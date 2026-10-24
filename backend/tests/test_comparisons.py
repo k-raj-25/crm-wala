@@ -177,3 +177,23 @@ def test_society_share_on_whatsapp(client):
     assert pdf.status_code == 200 and pdf.data.startswith(b"%PDF")
     with client.app.app_context(), bypass_scope():
         assert db.session.query(Activity).filter_by(title="Society comparison sent on WhatsApp").count() == 1
+
+
+def test_society_pdf_photos_are_shrunk_to_their_box():
+    """A 12 MP phone photo placed as-is cost ~90 MB of memory per photo and made the PDF too big to email."""
+    from PIL import Image as PILImage
+
+    from app.services.society_comparison import _fit_image
+
+    def img(fmt, size, mode="RGB"):
+        b = io.BytesIO()
+        PILImage.new(mode, size, "white").save(b, fmt)
+        return b.getvalue()
+
+    photo = _fit_image(img("JPEG", (4000, 3000)), 380, 250)
+    with PILImage.open(io.BytesIO(photo)) as im:
+        assert im.format == "JPEG" and im.width <= 380 / 72 * 200 and im.height <= 250 / 72 * 200 + 1
+    with PILImage.open(io.BytesIO(_fit_image(img("PNG", (5000, 4000), "RGBA"), 780, 470))) as im:
+        assert im.format == "PNG" and im.mode == "RGBA" and im.width <= 780 / 72 * 200
+    small = img("JPEG", (800, 600))
+    assert _fit_image(small, 380, 250) is small  # already small enough: left untouched

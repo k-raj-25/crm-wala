@@ -18,6 +18,14 @@ Release order: build → `flask db upgrade` (one-off job, run as the schema **ow
 
 **Required environment for production:** `SECRET_KEY`, `JWT_SECRET`, `ADMIN_JWT_SECRET` (≥32 random chars, all different), `ENCRYPTION_KEY`, `COOKIE_SECURE=true`, a real `BILLING_PROVIDER`, `DATABASE_URL`, `REDIS_URL`, `WEB_ORIGIN`/`ADMIN_ORIGIN`/`API_ORIGIN`. The API will refuse to boot otherwise. Rotating `ENCRYPTION_KEY` requires re-encrypting stored integration tokens and TOTP secrets — plan a migration before you need one.
 
+**Running everything on one small server (2 GB RAM).** Measured on 2026-10-24 with the whole stack on one box (api, worker, beat, web, admin, Postgres, Redis): about 800 MB idle; 20 users peaked at 1.1 GB; 200 users at a normal pace (about 10 requests a second) peaked at 0.9 GB and at a very heavy pace (35 a second, with frequent PDF shares) at 1.8 GB. To stay inside 2 GB:
+- Set `WEB_CONCURRENCY=2` and `GUNICORN_THREADS=4`. Without it gunicorn starts `2 × CPUs + 1` workers (about 120 MB each).
+- Run the worker with `-c 2` (or `-c 1`) instead of `-c 4`.
+- Add 2 GB of swap as a safety net, and cap Redis (`maxmemory 64mb`).
+- Build the Next.js apps somewhere else (CI or your laptop) or with the stack stopped: each build peaks at 0.5–0.6 GB.
+- Keep uploads on object storage (S3/R2), not the server's disk.
+- Move to 4 GB, or move Postgres to a managed database, when you pass about 300 logins or see swap in use during the day.
+
 ## Backups and disaster recovery
 - **PostgreSQL:** enable continuous WAL archiving / PITR on your managed provider (target RPO ≤ 5 min) plus a nightly logical `pg_dump -Fc`. Retain 35 days; copy weekly dumps to a second region/account.
 - **Object storage:** enable bucket versioning and a lifecycle rule that keeps non-current versions 30 days. Uploaded files are keyed by workspace id.
