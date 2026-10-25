@@ -77,9 +77,15 @@ export function ProjectSkyline({ towers, counts, className, wide }: { towers: To
   const x0 = (320 - total) / 2;
   return (
     <Sky className={className} tilt={false}>
-      {/* `wide` adds open ground either side, so the same towers sit in a shorter, letterbox-shaped picture */}
-      <svg viewBox={wide ? "-70 0 460 150" : "0 0 320 150"} className="block w-full" aria-hidden>
-        <rect x={wide ? -70 : 0} y="128" width={wide ? 460 : 320} height="22" fill="var(--ground)" />
+      {/* `wide` fills its box (cropping the sides, never the ground): open land either side and a deep lawn under the towers,
+          so they stand on grass instead of a thin strip with sky showing below it. */}
+      <svg viewBox={wide ? "-70 0 460 172" : "0 0 320 150"} preserveAspectRatio={wide ? "xMidYMax slice" : undefined} className={wide ? "block size-full" : "block w-full"} aria-hidden>
+        {wide ? <>
+          <defs><linearGradient id="lawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={dark ? "#2a4a36" : "#9cc98f"} /><stop offset="1" stopColor={dark ? "#132219" : "#5f9a5c"} /></linearGradient></defs>
+          <rect x="-500" y="127" width="1320" height="60" fill="url(#lawn)" />
+          <rect x="-500" y="127" width="1320" height="1.2" fill={dark ? "#3d6a4d" : "#b9dcae"} />
+          {list.map((t, ti) => { const x = x0 + ti * (bw + 12); return <ellipse key={t.id} cx={x + bw / 2} cy="129.5" rx={bw * 0.62} ry="3.2" fill="#000" opacity={dark ? 0.45 : 0.18} />; })}
+        </> : <rect x="0" y="128" width="320" height="22" fill="var(--ground)" />}
         {list.length === 0 && <text x="160" y="96" textAnchor="middle" fontSize="12" fill="var(--fg-subtle)">No towers yet</text>}
         {list.map((t, ti) => {
           const floors = t.floors + (t.has_ground ? 1 : 0);
@@ -98,6 +104,10 @@ export function ProjectSkyline({ towers, counts, className, wide }: { towers: To
                 )))}
             </motion.g>
           );
+        })}
+        {wide && list.map((t, ti) => {
+          const x = x0 + ti * (bw + 12);
+          return <g key={t.id} fill={dark ? "#1f6b3a" : "#2f8f47"}><circle cx={x - 2} cy="126" r="4.5" /><circle cx={x + 4} cy="127.5" r="3" /><circle cx={x + bw + 2} cy="126" r="4.5" /><circle cx={x + bw - 4} cy="127.5" r="3" /></g>;
         })}
       </svg>
     </Sky>

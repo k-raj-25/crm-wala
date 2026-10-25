@@ -69,7 +69,7 @@ function ProjectCard({ p, i }: { p: Project; i: number }) {
         className="group relative block h-[350px] overflow-hidden rounded-[22px] shadow-md ring-1 ring-black/5 transition-shadow hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)] dark:ring-white/10">
         <div aria-hidden className="absolute inset-x-0 top-0 h-[170px] overflow-hidden">
           <div className={`absolute inset-0 scale-110 opacity-0 transition-[opacity,transform] ${ease} group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100 [@media(hover:none)]:scale-100 [@media(hover:none)]:opacity-100`}>
-            {p.cover_url ? <img src={p.cover_url} alt="" loading="lazy" className="size-full object-cover" /> : <ProjectSkyline wide towers={p.towers} counts={s.counts} className="h-full [&_svg]:h-full" />}
+            {p.cover_url ? <img src={p.cover_url} alt="" loading="lazy" className="size-full object-cover" /> : <ProjectSkyline wide towers={p.towers} counts={s.counts} className="h-full" />}
           </div>
           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,transparent_42%,rgba(255,255,255,.38)_50%,transparent_58%)] mix-blend-soft-light" />
         </div>

@@ -70,7 +70,7 @@ export function Sky({ children, className, tilt = true }: { children: React.Reac
         </motion.svg>
       </motion.div>
       <div className="haze pointer-events-none absolute inset-0" aria-hidden />
-      <motion.div className="relative" style={on ? { rotateY: rotY, rotateX: rotX, transformPerspective: 1200 } : undefined}>{children}</motion.div>
+      <motion.div className="relative h-full" style={on ? { rotateY: rotY, rotateX: rotX, transformPerspective: 1200 } : undefined}>{children}</motion.div>
     </div>
   );
 }
