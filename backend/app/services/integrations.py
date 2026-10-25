@@ -41,6 +41,7 @@ CATALOG: dict[str, dict] = {
     "google_sheets": {"name": "Google Sheets", "category": "Productivity", "description": "Export reports and pipeline snapshots to Google Sheets.", "kind": "google", "scopes": ["https://www.googleapis.com/auth/spreadsheets"]},
     "stripe": {"name": "Stripe", "category": "Payments", "description": "See customer payments and subscriptions on contact and company records.", "kind": "sandbox"},
     "razorpay": {"name": "Razorpay", "category": "Payments", "description": "Track Razorpay payments against deals and customers.", "kind": "sandbox"},
+    "99acres": {"name": "99acres", "category": "Marketing", "description": "Every enquiry on your 99acres listings and projects arrives as a lead on its own, checked every 15 minutes.", "kind": "portal"},
     "mailchimp": {"name": "Mailchimp", "category": "Marketing", "description": "Sync contacts to Mailchimp audiences.", "kind": "sandbox"},
     "meta_lead_ads": {"name": "Meta Lead Ads", "category": "Marketing", "description": "Capture Facebook & Instagram lead-ad submissions as leads.", "kind": "sandbox"},
     "google_analytics": {"name": "Google Analytics", "category": "Analytics", "description": "Attribute leads and revenue to marketing channels.", "kind": "sandbox"},
@@ -88,7 +89,7 @@ def public_view(provider: str, i: Integration | None) -> dict:
     return {"provider": provider, "name": meta["name"], "category": meta["category"], "description": meta["description"], "feature": meta.get("feature"),
             "status": i.status if i else "not_connected", "mode": i.mode if i else None, "account_label": i.account_label if i else None,
             "last_synced_at": i.last_synced_at.isoformat() if i and i.last_synced_at else None, "last_error": i.last_error if i else None, "config": cfg,
-            "live_capable": meta["kind"] in ("webhook_url", "webhooks", "whatsapp", "telephony") or (meta["kind"] == "google" and bool(current_app.config["GOOGLE_CLIENT_ID"]))}
+            "live_capable": meta["kind"] in ("webhook_url", "webhooks", "whatsapp", "telephony", "portal") or (meta["kind"] == "google" and bool(current_app.config["GOOGLE_CLIENT_ID"]))}
 
 
 # ---- Google OAuth -------------------------------------------------------------------------

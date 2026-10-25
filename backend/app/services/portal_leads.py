@@ -1,24 +1,29 @@
 """Leads from property portals (99acres). Each enquiry lands as a lead in "Awaiting review" until an owner accepts it.
 
-99acres has no public pull API. It delivers enquiries two ways, and both end up in `intake()`:
+99acres delivers enquiries three ways, and all of them end up in `intake()`:
+- pull: the owner connects their 99acres login in Integrations and we fetch new responses every 15 minutes (`sync()`)
+- lead push: XML/JSON/form fields POSTed to our endpoint, switched on by the 99acres account manager
 - e-mail: the "You have received a response" mail, forwarded by an inbound-parse provider (SendGrid/Postmark/Mailgun/Zapier)
-- lead push: JSON or form fields POSTed to our endpoint, set up by the 99acres account manager
 
-Neither format is formally documented, so parsing is label-based and tolerant: unknown fields are kept in `custom.portal_raw`.
+None of the formats is publicly documented, so parsing is label-based and tolerant: unknown fields are kept in `custom.portal_raw`.
 """
 from __future__ import annotations
 
 import decimal
 import logging
 import re
+import datetime as dt
 from dataclasses import dataclass, field
+from xml.etree import ElementTree
 
-from flask import g
+import httpx
+from flask import current_app, g
 from sqlalchemy import func
 
 from app.extensions import db
-from app.models import Lead, Project, Workspace
-from app.services import activities, analytics, audit, events, notifications
+from app.models import Integration, Lead, Project, Workspace
+from app.models.base import utcnow
+from app.services import activities, analytics, audit, events, integrations, notifications
 
 log = logging.getLogger("app.portal_leads")
 PENDING_STATUS = {"key": "pending_review", "label": "Awaiting review", "color": "#f59e0b"}
@@ -30,11 +35,11 @@ _ALIASES = {
     "email": ("email", "email id", "e mail", "email address", "sender email", "buyer email", "user email"),
     "phone": ("mobile", "phone", "mobile number", "mobile no", "phone number", "phone no", "contact number", "contact no", "sender mobile",
               "buyer mobile", "user mobile", "isd mobile"),
-    "message": ("message", "query", "enquiry", "inquiry", "requirement", "comments", "remarks", "query details"),
+    "message": ("message", "query", "enquiry", "inquiry", "requirement", "comments", "remarks", "query details", "qry info"),
     "property": ("property", "property details", "project", "project name", "listing", "listing title", "interested in", "regarding",
-                 "property name", "property title"),
-    "property_id": ("property id", "listing id", "prop id", "property code", "project id"),
-    "enquiry_id": ("enquiry id", "inquiry id", "query id", "lead id", "response id", "id"),
+                 "property name", "property title", "cmpct labl"),
+    "property_id": ("property id", "listing id", "prop id", "property code", "project id", "proj id", "prod id", "project code"),
+    "enquiry_id": ("enquiry id", "inquiry id", "query id", "qry id", "lead id", "response id", "id"),
     "location": ("city", "location", "locality", "property location"),
     "budget": ("budget", "price", "expected price"),
 }
@@ -112,6 +117,32 @@ def parse_email(subject: str, text: str) -> Enquiry:
         m = re.search(r"\(\s*(?:ID|Property ID)\s*[:#]?\s*([A-Z0-9-]{5,})\s*\)", f"{subject}\n{text}", re.I)
         e.property_id = m.group(1) if m else None
     return e
+
+
+def parse_xml(text: str) -> tuple[list[dict], dict | None]:
+    """99acres speaks XML both when we pull and when it pushes. Returns (records, error) where each record is the flat
+    {tag-or-attribute: text} of one response, e.g. {"QueryId": "...", "QryInfo": "...", "Name": "...", "Phone": "..."}."""
+    text = (text or "").strip()
+    if "<!doctype" in text[:2000].lower() or "<!entity" in text.lower():  # no DTDs: blocks entity-expansion bombs
+        raise ValueError("XML with a DTD is not accepted")
+    root = ElementTree.fromstring(text)
+    error = None
+    if str(root.get("ActionStatus", "")).lower() == "false" or root.find(".//ErrorCode") is not None:
+        error = {"code": (root.findtext(".//ErrorCode") or "").strip(), "message": (root.findtext(".//Message") or root.findtext(".//ErrorMsg") or "").strip()}
+    recs = root.findall(".//Resp") or root.findall(".//Lead") or root.findall(".//lead")
+    if not recs and any(root.find(f".//{t}") is not None for t in ("QryId", "QueryId", "QryInfo", "Phone")):
+        recs = [root]  # a single pushed enquiry: <Xml><QryId>..</QryId><Name>..</Name>…</Xml>
+    out = []
+    for r in recs:
+        flat: dict = {}
+        for el in r.iter():
+            for k, v in el.attrib.items():
+                flat.setdefault(k, v)
+            if len(el) == 0 and el is not r and (el.text or "").strip():
+                flat.setdefault(el.tag, el.text.strip())
+        if flat:
+            out.append(flat)
+    return out, error
 
 
 def parse_push(payload: dict) -> Enquiry:
@@ -223,21 +254,23 @@ def ensure_pending_status(ws: Workspace) -> None:
     ws.settings = {**(ws.settings or {}), "lead_statuses": statuses}
 
 
-def _existing(ws_id, key: str | None):
-    if not key:
+def _existing(ws_id, keys: list[str]):
+    if not keys:
         return None
-    return db.session.query(Lead).filter(Lead.workspace_id == ws_id, Lead.source == SOURCE, Lead.custom["intake_key"].astext == key).first()
+    return db.session.query(Lead).filter(Lead.workspace_id == ws_id, Lead.source == SOURCE, Lead.custom["intake_key"].astext.in_(keys)).first()
 
 
 def intake(ws: Workspace, e: Enquiry, *, via: str, dedupe_key: str | None = None) -> tuple[Lead | None, bool]:
     """Create a pending-review lead from a parsed enquiry. Returns (lead, created); (None, False) if there is nobody to contact."""
     if not (e.phone or e.email):
         return None, False
-    key = e.enquiry_id or dedupe_key
-    if key:
-        key = f"{via}:{key}"
-        if (found := _existing(ws.id, key)) is not None:
-            return found, False
+    key, also = None, []
+    if e.enquiry_id and via in ("push", "pull"):  # the same 99acres query id can arrive by push and by pull
+        key, also = f"query:{e.enquiry_id}", [f"push:{e.enquiry_id}"]  # "push:" is how leads were keyed before pulling existed
+    elif e.enquiry_id or dedupe_key:
+        key = f"{via}:{e.enquiry_id or dedupe_key}"
+    if key and (found := _existing(ws.id, [key, *also])) is not None:
+        return found, False
     ensure_pending_status(ws)
     first, last = _split_name(e.name)
     lo, hi = parse_amount(e.budget)
@@ -270,6 +303,111 @@ def intake(ws: Workspace, e: Enquiry, *, via: str, dedupe_key: str | None = None
                          (e.property or e.message or "")[:140] or None, f"/app/leads/{lead.id}")
     events.emit("lead.created", {"lead_id": str(lead.id), "name": lead.name, "email": lead.email, "status": lead.status, "source": SOURCE}, workspace_id=ws.id)
     return lead, True
+
+
+# ---- pulling from 99acres ---------------------------------------------------------------------------------------------
+
+PROVIDER = "99acres"
+PULL_URL = "https://www.99acres.com/99api/v1/getmy99Response/OeAuXClO43hwseaXEQ/uid/"
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+MAX_WINDOW = dt.timedelta(days=7)  # 99acres answers at most 7 days per request
+OVERLAP = dt.timedelta(minutes=30)  # re-read a little of the last window; query ids make repeats harmless
+FIRST_SYNC = dt.timedelta(days=7)
+EVERY = dt.timedelta(minutes=15)
+
+
+class PortalError(Exception):
+    def __init__(self, message: str, *, login: bool = False):
+        super().__init__(message)
+        self.login = login
+
+
+def fetch(creds: dict, start: dt.datetime, end: dt.datetime) -> list[dict]:
+    """One call to the 99acres responses API for [start, end] (at most 7 days). Raises PortalError with a message for the owner."""
+    fmt = "%Y-%m-%d %H:%M:%S"
+    q = ElementTree.Element("query")
+    for tag, val in (("user_name", creds["username"]), ("pswd", creds["password"]), ("start_date", start.astimezone(IST).strftime(fmt)),
+                     ("end_date", end.astimezone(IST).strftime(fmt))):
+        ElementTree.SubElement(q, tag).text = val
+    xml = "<?xml version='1.0'?>" + ElementTree.tostring(q, encoding="unicode")
+    try:
+        r = httpx.post(current_app.config.get("NINETYNINE_ACRES_PULL_URL") or PULL_URL, data={"xml": xml}, timeout=30)
+    except httpx.HTTPError as e:
+        raise PortalError(f"Couldn't reach 99acres ({type(e).__name__}). We'll try again on the next sync.") from e
+    if r.status_code >= 500:
+        raise PortalError(f"99acres is having trouble right now (HTTP {r.status_code}). We'll try again on the next sync.")
+    try:
+        records, error = parse_xml(r.text)
+    except (ElementTree.ParseError, ValueError) as e:
+        log.warning("99acres pull: unexpected reply %s %s", r.status_code, r.text[:300])
+        raise PortalError(f"99acres sent back something we couldn't read (HTTP {r.status_code}). If this keeps happening, ask your 99acres "
+                          "account manager to switch on API access for your account.") from e
+    if error:
+        msg = (error["message"] or f"error {error['code']}").rstrip(".") + "."
+        login = bool(re.search(r"user|pass|login|credential|auth|invalid", msg, re.I))
+        if re.search(r"no (record|response|data|lead)s?|not found", msg, re.I):
+            return []  # some accounts answer an empty window with an "error"
+        raise PortalError(f"99acres said: {msg}" + (" Check the username and password you use to log in to 99acres." if login else ""), login=login)
+    return records
+
+
+def verify(creds: dict) -> int:
+    """Try the login on a short recent window. Returns how many responses it saw."""
+    now = utcnow()
+    return len(fetch(creds, now - dt.timedelta(days=1), now))
+
+
+def get(ws_id) -> Integration | None:
+    return integrations.get(ws_id, PROVIDER)
+
+
+def sync(i: Integration, ws: Workspace) -> dict:
+    """Fetch everything since the last sync (7-day windows), turn each response into a lead. Leaves status/last_error on `i`."""
+    creds = integrations.get_creds(i)
+    cfg = dict(i.config or {})
+    now = utcnow()
+    since = dt.datetime.fromisoformat(cfg["synced_until"]) - OVERLAP if cfg.get("synced_until") else now - FIRST_SYNC
+    since = max(since, now - dt.timedelta(days=30))  # a long outage: don't walk back forever
+    bind(ws)
+    seen = created = skipped = 0
+    try:
+        while since < now:
+            end = min(since + MAX_WINDOW, now)
+            for rec in fetch(creds, since, end):
+                seen += 1
+                lead, new = intake(ws, parse_push(rec), via="pull")
+                created += int(new)
+                skipped += int(lead is None)
+            cfg["synced_until"] = end.isoformat()
+            since = end
+    except PortalError as e:
+        i.status, i.last_error = ("reconnect" if e.login else "error"), str(e)
+        i.config = cfg
+        return {"seen": seen, "created": created, "error": str(e)}
+    result = {"seen": seen, "created": created, "skipped": skipped, "at": now.isoformat()}
+    cfg["last_result"] = result
+    i.config, i.status, i.last_error, i.last_synced_at = cfg, "connected", None, now
+    return result
+
+
+def sync_due() -> dict:
+    """Celery beat / run-jobs: pull every connected 99acres account that hasn't synced in the last 15 minutes."""
+    from app.core.tenant import tenant_scope
+
+    now, done = utcnow(), {}
+    rows = [(i.id, i.workspace_id) for i in db.session.query(Integration).filter(Integration.provider == PROVIDER, Integration.status.in_(("connected", "error")))
+            if not i.last_synced_at or now - i.last_synced_at >= EVERY - dt.timedelta(minutes=1)]
+    for iid, wid in rows:
+        try:
+            with tenant_scope(wid):
+                i, ws = db.session.get(Integration, iid), db.session.get(Workspace, wid)
+                done[str(wid)] = sync(i, ws)
+                db.session.commit()
+        except Exception as e:  # one workspace must never stop the others
+            db.session.rollback()
+            log.exception("99acres sync failed for %s", wid)
+            done[str(wid)] = {"error": str(e)[:200]}
+    return {"workspaces": len(rows), "created": sum(r.get("created", 0) for r in done.values())}
 
 
 def bind(ws: Workspace) -> None:

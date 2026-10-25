@@ -12,7 +12,7 @@ from app.extensions import db
 from app.models import Contact, Integration
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
-from app.services import accounts, activities, audit, integrations as svc
+from app.services import accounts, activities, audit, integrations as svc, portal_leads
 from app.services.automation import safe_url
 from app.services.usage import check_limit
 
@@ -60,6 +60,8 @@ def connect(provider):
         from app.api.v1 import calling
 
         return ok(calling.connect(i, request.get_json(silent=True) or {}))
+    if kind == "portal":
+        return ok(_connect_99acres(i, request.get_json(silent=True) or {}))
     if kind == "webhook_url":
         if not body.webhook_url or not body.webhook_url.startswith("https://hooks.slack.com/"):
             raise ApiError(422, "validation_error", "Paste a Slack incoming webhook URL (https://hooks.slack.com/…)", {"webhook_url": "Invalid Slack webhook URL"})
@@ -87,6 +89,28 @@ def connect(provider):
     audit.record("integration.connected", entity_type="integration", entity_id=i.id, summary=f"Connected {meta['name']} ({i.mode})")
     db.session.commit()
     return ok(svc.public_view(provider, i))
+
+
+def _connect_99acres(i: Integration, body: dict) -> dict:
+    """Check the owner's 99acres login against the responses API, store it encrypted, then pull the last 7 days straight away."""
+    old = svc.get_creds(i) if i.credentials_enc else {}
+    creds = {"username": str(body.get("username") or "").strip() or old.get("username", ""), "password": str(body.get("password") or "") or old.get("password", "")}
+    missing = {k: "Required" for k, v in creds.items() if not v}
+    if missing:
+        raise ApiError(422, "validation_error", "Enter the username and password you use to log in to 99acres.", missing)
+    try:
+        portal_leads.verify(creds)
+    except portal_leads.PortalError as e:
+        raise ApiError(422, "portal_login_failed", str(e), {"password" if e.login else "username": str(e)}) from e
+    first = old.get("username") != creds["username"]
+    svc.set_creds(i, creds)
+    cfg = {} if first else dict(i.config or {})  # a different 99acres account starts its own 7-day look-back
+    i.config, i.mode, i.account_label = cfg, "live", creds["username"]
+    i.status, i.last_error, i.connected_by = "connected", None, g.user.id
+    audit.record("integration.connected", entity_type="integration", entity_id=i.id, summary=f"Connected 99acres ({creds['username']})")
+    result = portal_leads.sync(i, g.workspace)
+    db.session.commit()
+    return {**svc.public_view(i.provider, i), "result": result}
 
 
 @bp.get("/google/callback")
@@ -132,9 +156,15 @@ def disconnect(provider):
 def sync(provider):
     _meta(provider)
     i = svc.get(g.workspace.id, provider, g.user.id)
-    if i is None or i.status != "connected":
+    if i is None or not (i.status == "connected" or (provider == portal_leads.PROVIDER and i.status == "error")):  # a failed pull can be retried
         raise ApiError(409, "not_connected", "Connect this integration first.")
     imported = 0
+    if provider == portal_leads.PROVIDER:
+        result = portal_leads.sync(i, g.workspace)
+        db.session.commit()
+        if result.get("error"):
+            raise ApiError(502, "sync_failed", result["error"])
+        return ok({"imported": result["created"], "result": result, "integration": svc.public_view(provider, i)})
     if provider == "google_contacts" and i.mode == "sandbox":
         check_limit(g.workspace, "contacts", 5)
         samples = [("Priya", "Nair", "priya.nair@example.org", "Product Manager"), ("Arjun", "Mehta", "arjun.mehta@example.org", "Founder"), ("Sana", "Khan", "sana.khan@example.org", "Marketing Lead"),
