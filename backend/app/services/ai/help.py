@@ -22,6 +22,8 @@ ARTICLES: list[dict] = [
      "body": "On a lead, set the Follow-up date in Details, or create a task. Daily Plan shows everything due today."},
     {"title": "Check in, check out and apply for leave", "url": "/app/attendance", "keywords": "attendance check in check out leave holiday absent late present office",
      "body": "Press Check in at the top of any page when you start, and again to check out. Attendance → Apply for leave sends a request to your manager."},
+    {"title": "See where the team is (location history)", "url": "/app/attendance?tab=locations", "keywords": "location gps geotag tracking where field rep map history live",
+     "body": "While someone has the CRM open, their location is noted every 30 minutes. The owner sees each person's last location and their day on a map under Attendance → Locations. Change how often in Settings → Attendance."},
     {"title": "Move a deal through the pipeline", "url": "/app/pipeline", "keywords": "deal pipeline stage kanban won lost",
      "body": "Pipeline shows deals by stage; drag a card to move it. Mark Won or Lost from the deal page."},
     {"title": "Invite your team", "url": "/app/settings/team", "keywords": "invite team user member staff agent add",

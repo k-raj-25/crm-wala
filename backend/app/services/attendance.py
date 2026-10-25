@@ -32,6 +32,7 @@ DEFAULTS = {
     "weekly_off": ["sun"], "location": "ask",  # off|ask|require
     "allowances": {"casual": 12, "sick": 6, "earned": 12, "comp_off": 0},  # days a year; unpaid has no limit
     "holidays": [],  # [{"date": "2026-11-08", "name": "Diwali"}]
+    "track_every": 30, "track_when": "always",  # location every N minutes while the CRM is open (0 = off), see services/locations.py
 }
 # A day's code in the register, and what it counts as.
 CODES = {

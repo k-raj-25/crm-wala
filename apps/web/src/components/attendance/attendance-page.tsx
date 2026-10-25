@@ -11,6 +11,8 @@ import {
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
+import { LocationsView } from "./locations";
+import { TrackingNote } from "./location-tracker";
 import { CELL, CheckDialog, DOT, MODE_LABEL, STATUS, hoursLabel, mapLink, useLiveHours, useToday, useTz, type Day, type DayStatus, type Today } from "./attendance";
 
 type Summary = { present: number; late: number; half_days: number; absent: number; leave: number; offs: number; missed_check_out: number; hours: number; avg_hours: number | null };
@@ -425,7 +427,7 @@ function RegisterView({ onOpenPerson }: { onOpenPerson: (p: { id: string; name: 
 }
 
 /* ---------- page ---------- */
-type TabKey = "me" | "team" | "register" | "leave";
+type TabKey = "me" | "team" | "register" | "leave" | "locations";
 
 export function AttendancePage() {
   const t = useToday(); const router = useRouter(); const path = usePathname(); const params = useSearchParams();
@@ -440,13 +442,14 @@ export function AttendancePage() {
   const leaveQ = useQuery({ queryKey: ["attendance", "leave", "mine"], queryFn: () => api.page<Leave>("/api/v1/attendance/leave", { scope: "mine" }) });
   const meta = leaveQ.data?.meta as unknown as LeaveMeta | undefined;
   const tabParam = params.get("tab") as TabKey | null;
-  const tab: TabKey = team && tabParam && ["team", "register", "leave"].includes(tabParam) ? tabParam : "me";
+  const tab: TabKey = team && tabParam && ["team", "register", "leave", ...(boss ? ["locations"] : [])].includes(tabParam) ? tabParam : "me";
   const setTab = (v: string) => router.replace(v === "me" ? path : `${path}?tab=${v}`, { scroll: false });
 
   if (t.isError) return <PageContainer><ErrorState onRetry={() => t.refetch()} /></PageContainer>;
   const me = (
     <div className="space-y-5">
       {t.data ? <TodayCard t={t.data} /> : <Skeleton className="h-36 rounded-2xl" />}
+      <TrackingNote tz={t.data?.timezone} />
       <div className="grid gap-5 xl:grid-cols-[1fr_400px]">
         <MonthCard />
         <MyLeave onApply={() => setApply(true)} />
@@ -465,11 +468,13 @@ export function AttendancePage() {
             <TabsTrigger value="team">Team today</TabsTrigger>
             <TabsTrigger value="register">Monthly register</TabsTrigger>
             <TabsTrigger value="leave" count={meta?.pending_for_me}>Leave requests</TabsTrigger>
+            {boss && <TabsTrigger value="locations">Locations</TabsTrigger>}
           </TabsList>
           <TabsContent value="me">{me}</TabsContent>
           <TabsContent value="team"><TeamToday onOpenPerson={setPerson} onEdit={setEdit} canEdit={canEdit} /></TabsContent>
           <TabsContent value="register"><RegisterView onOpenPerson={setPerson} /></TabsContent>
           <TabsContent value="leave"><LeaveApprovals /></TabsContent>
+          {boss && <TabsContent value="locations"><LocationsView /></TabsContent>}
         </Tabs>
       ) : me}
       <LeaveDialog open={apply} onOpenChange={setApply} balances={meta?.balances ?? []} />

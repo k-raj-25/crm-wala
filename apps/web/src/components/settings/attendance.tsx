@@ -11,6 +11,7 @@ type Day = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 type Cfg = {
   enabled: boolean; start_time: string; end_time: string; grace_minutes: number; half_day_hours: number; weekly_off: Day[];
   location: "off" | "ask" | "require"; allowances: Record<"casual" | "sick" | "earned" | "comp_off", number>; holidays: { date: string; name: string }[];
+  track_every: 0 | 15 | 30 | 60; track_when: "always" | "checked_in";
 };
 type View = { settings: Cfg; leave_kinds: Record<string, string>; can_edit: boolean; can_view_team: boolean; timezone: string };
 
@@ -58,6 +59,14 @@ export function AttendanceSettings() {
           </FieldRow>
           <FieldRow label="Location at check-in" hint="Saved from the phone or browser, so you can see a field rep really was at the site.">
             <Segmented value={s.location} onChange={(x) => !dis && save({ location: x })} options={[{ value: "off", label: "Don't ask" }, { value: "ask", label: "Ask" }, { value: "require", label: "Required" }]} />
+          </FieldRow>
+          <FieldRow label="Location through the day" hint="While someone has the CRM open, their location is noted this often. Only the owner and admins see it, under Attendance → Locations. The owner isn't tracked.">
+            <div className="flex flex-wrap items-center gap-2">
+              <NativeSelect value={String(s.track_every ?? 30)} disabled={off} onChange={(e) => save({ track_every: Number(e.target.value) as Cfg["track_every"] })} aria-label="How often">
+                <option value="0">Don&apos;t track</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option>
+              </NativeSelect>
+              {(s.track_every ?? 30) > 0 && <Segmented value={s.track_when ?? "always"} onChange={(x) => !off && save({ track_when: x })} options={[{ value: "always", label: "Whenever it's open" }, { value: "checked_in", label: "Only while checked in" }]} />}
+            </div>
           </FieldRow>
           <FieldRow label="Leave each year" hint="Paid days per person per year. Set 0 for a kind you don't give. Unpaid leave has no limit.">
             <div className="grid grid-cols-2 gap-3">{(["casual", "sick", "earned", "comp_off"] as const).map((k) => (

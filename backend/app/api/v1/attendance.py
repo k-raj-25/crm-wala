@@ -15,7 +15,7 @@ from app.core.responses import created, ok
 from app.extensions import db
 from app.models import LeaveRequest, WorkspaceMember
 from app.schemas.common import Schema, parse
-from app.services import attendance as svc, audit
+from app.services import attendance as svc, audit, locations
 
 bp = Blueprint("attendance", __name__, url_prefix="/api/v1/attendance")
 TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -88,6 +88,8 @@ class SettingsIn(Schema):
     location: Literal["off", "ask", "require"] | None = None
     allowances: AllowancesIn | None = None
     holidays: list[HolidayIn] | None = Field(default=None, max_length=60)
+    track_every: Literal[0, 15, 30, 60] | None = None
+    track_when: Literal["always", "checked_in"] | None = None
 
     @field_validator("start_time", "end_time")
     @classmethod
@@ -142,7 +144,9 @@ class CheckOut(Schema):
 @protect()
 def check_in():
     d = parse(CheckIn)
-    svc.check_in(g.workspace, g.user.id, d.mode, d.location.model_dump() if d.location else None, d.note)
+    loc = d.location.model_dump() if d.location else None
+    svc.check_in(g.workspace, g.user.id, d.mode, loc, d.note)
+    locations.record_check(g.workspace, g.member, loc, "check_in")
     db.session.commit()
     return ok(svc.today_for(g.workspace, g.member))
 
@@ -151,7 +155,9 @@ def check_in():
 @protect()
 def check_out():
     d = parse(CheckOut)
-    svc.check_out(g.workspace, g.user.id, d.location.model_dump() if d.location else None, d.note)
+    loc = d.location.model_dump() if d.location else None
+    svc.check_out(g.workspace, g.user.id, loc, d.note)
+    locations.record_check(g.workspace, g.member, loc, "check_out")
     db.session.commit()
     return ok(svc.today_for(g.workspace, g.member))
 

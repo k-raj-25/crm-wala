@@ -3,13 +3,14 @@ users, so it can never mix with production tenants and can be wiped with `flask 
 from __future__ import annotations
 
 import datetime as dt
+import math
 import random
 
 from app.core.passwords import hash_password
 from app.core.tenant import bypass_scope, tenant_scope
 from app.extensions import db
 from app.models import (
-    Activity, AttendanceDay, Automation, Call, Company, Contact, CustomFieldDef, Deal, Email, Lead, LeaveRequest, Meeting, Note, Notification, Pipeline, PipelineStage,
+    Activity, AttendanceDay, Automation, Call, Company, Contact, CustomFieldDef, Deal, Email, Lead, LeaveRequest, LocationPing, Meeting, Note, Notification, Pipeline, PipelineStage,
     Project, Tag, Task, Tower, Unit, UnitEvent, User, Workspace, WorkspaceMember,
 )
 from app.models.base import utcnow
@@ -125,6 +126,33 @@ def _demo_attendance(ws: Workspace, users: list[User], rnd: random.Random, now: 
                                     decided_at=now - dt.timedelta(days=2) if status == "approved" else None))
     db.session.query(WorkspaceMember).filter_by(workspace_id=ws.id, user_id=users[2].id).update({"reports_to": users[1].id})
     db.session.query(WorkspaceMember).filter_by(workspace_id=ws.id, user_id=users[3].id).update({"reports_to": users[1].id})
+
+
+def _demo_locations(ws: Workspace, users: list[User], rnd: random.Random, now: dt.datetime) -> None:
+    """Three days of 30-minute location pings for the team, walking between the office and Godrej Aria on field days."""
+    office, site = (28.4595, 77.0266), (28.4089, 77.0418)
+    rows = (db.session.query(AttendanceDay).filter(AttendanceDay.workspace_id == ws.id, AttendanceDay.user_id.in_([u.id for u in users[1:]]),
+                                                   AttendanceDay.check_in_at.isnot(None), AttendanceDay.day >= (now - dt.timedelta(days=3)).date()).all())
+    for r in rows:
+        last = r.user_id == users[2].id and now - r.check_in_at < dt.timedelta(hours=20)  # Rohit closed the CRM an hour ago
+        end = min(r.check_out_at or now, now - dt.timedelta(minutes=70) if last else now)
+        t, step = r.check_in_at, 0
+        while t <= end:
+            if r.mode == "field":  # out to the site mid-morning, back after lunch
+                back = step >= 8
+                f = max(0.0, 1 - (step - 8) / 3) if back else min(1.0, max(0.0, (step - 2) / 3))
+                bend = 0.012 * math.sin(math.pi * f) if back else 0.0  # home by the expressway, not the way they came
+                base = (office[0] + (site[0] - office[0]) * f, office[1] + (site[1] - office[1]) * f + bend)
+            else:
+                base = office
+            lost = r.user_id == users[3].id and step in (3, 4)
+            db.session.add(LocationPing(workspace_id=ws.id, user_id=r.user_id, at=t, source="check_in" if step == 0 else "auto",
+                                        status="unavailable" if lost else "ok", lat=None if lost else round(base[0] + rnd.uniform(-0.0006, 0.0006), 6),
+                                        lng=None if lost else round(base[1] + rnd.uniform(-0.0006, 0.0006), 6), accuracy=None if lost else rnd.randint(8, 45)))
+            t += dt.timedelta(minutes=30 + rnd.randint(-2, 3))
+            step += 1
+    # someone who blocked location in their browser today
+    db.session.add(LocationPing(workspace_id=ws.id, user_id=users[-1].id, at=now - dt.timedelta(minutes=12), status="denied", source="auto"))
 
 
 def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
@@ -365,6 +393,8 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
                                              ("Site visit today: Gautam Bhatt", None, "task_assigned", "/app/calendar"), ("Your trial ends in 2 days", "Choose a plan to keep access", "trial_ending", "/app/billing")]:
                 db.session.add(Notification(workspace_id=ws.id, user_id=users[0].id, type=ntype, title=title, body=body, link=link, created_at=now - dt.timedelta(hours=rnd.randint(1, 30))))
             _demo_attendance(ws, users, rnd, now)
+            db.session.flush()
+            _demo_locations(ws, users, rnd, now)
             ws.last_activity_at = now
             db.session.commit()
             counts = {"projects": len(projects), "units": len(all_units), "leads": len(leads), "contacts": len(contacts), "deals": db.session.query(Deal).count()}
