@@ -63,7 +63,7 @@ export function CardsSkeleton() {
   return (
     <Status><PageContainer wide>
       <Header actions={1} />
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[380px] rounded-2xl" />)}</div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[290px] rounded-2xl" />)}</div>
     </PageContainer></Status>
   );
 }

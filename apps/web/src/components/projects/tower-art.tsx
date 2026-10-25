@@ -67,7 +67,7 @@ function pickStatus(counts: CountMap, r: number): UnitStatus {
 }
 
 /** Project card artwork: one silhouette per tower (height follows its real floor count), windows lit in the project's real mix of statuses. */
-export function ProjectSkyline({ towers, counts, className }: { towers: TowerLite[]; counts: CountMap; className?: string }) {
+export function ProjectSkyline({ towers, counts, className, wide }: { towers: TowerLite[]; counts: CountMap; className?: string; wide?: boolean }) {
   const { resolved } = useTheme();
   const dark = resolved === "dark";
   const list = towers.slice(0, 5);
@@ -77,8 +77,9 @@ export function ProjectSkyline({ towers, counts, className }: { towers: TowerLit
   const x0 = (320 - total) / 2;
   return (
     <Sky className={className} tilt={false}>
-      <svg viewBox="0 0 320 150" className="block w-full" aria-hidden>
-        <rect x="0" y="128" width="320" height="22" fill="var(--ground)" />
+      {/* `wide` adds open ground either side, so the same towers sit in a shorter, letterbox-shaped picture */}
+      <svg viewBox={wide ? "-70 0 460 150" : "0 0 320 150"} className="block w-full" aria-hidden>
+        <rect x={wide ? -70 : 0} y="128" width={wide ? 460 : 320} height="22" fill="var(--ground)" />
         {list.length === 0 && <text x="160" y="96" textAnchor="middle" fontSize="12" fill="var(--fg-subtle)">No towers yet</text>}
         {list.map((t, ti) => {
           const floors = t.floors + (t.has_ground ? 1 : 0);

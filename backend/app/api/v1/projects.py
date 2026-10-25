@@ -42,9 +42,15 @@ class ProjectResource(CrudResource):
         by_tower = inventory.counts_by(Unit.tower_id, tower_ids)
         prices = dict(db.session.query(Unit.project_id, func.min(Unit.sale_price)).filter(
             Unit.project_id.in_(pids), Unit.deleted_at.is_(None), Unit.status.in_(inventory.AVAILABLE), Unit.sale_price.isnot(None)).group_by(Unit.project_id).all())
+        # Flat types a client could still pick, so the list can be filtered by "2 BHK" etc.
+        bhks: dict = {}
+        for pid, bhk in db.session.query(Unit.project_id, Unit.bhk).filter(
+                Unit.project_id.in_(pids), Unit.deleted_at.is_(None), Unit.status.in_(inventory.AVAILABLE), Unit.bhk.isnot(None)).distinct():
+            bhks.setdefault(pid, []).append(bhk)
         for d, o in zip(out, objs):
             d["summary"] = inventory.summarize(by_project[o.id])
             d["starting_price"] = inventory.money(prices.get(o.id))
+            d["available_bhks"] = sorted(bhks.get(o.id, []))
             d["towers"] = [{**t.to_dict(exclude=("workspace_id",)), "summary": inventory.summarize(by_tower[t.id])} for t in o.towers]
         return out
 
