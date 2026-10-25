@@ -16,6 +16,7 @@ import { QuickCreateDrawer, QuickCreateMenu } from "./quick-create";
 import { CompareTray } from "@/components/compare/compare-tray";
 import { LiveCalls } from "@/components/calls/calling";
 import { ReminderPopups } from "@/components/reminders/reminders";
+import { AttendanceChip } from "@/components/attendance/attendance";
 import { Sidebar, UserMenu, WorkspaceSwitcher, useNavItems } from "./sidebar";
 import { UIProvider, useUI } from "./ui-context";
 import { NotificationsPopover } from "./notifications";
@@ -124,7 +125,7 @@ function Topbar() {
       <button onClick={() => ui.openCommand()} className="group flex h-9 max-w-md flex-1 items-center gap-2.5 rounded-full border border-transparent bg-bg-subtle px-3.5 text-sm text-fg-subtle transition-colors hover:border-border-strong" aria-label="Search or run a command">
         <Search className="size-4" /><span className="flex-1 text-left">Search or jump to…</span><span className="hidden gap-1 sm:flex"><Kbd>{mod}</Kbd><Kbd>K</Kbd></span>
       </button>
-      <div className="ml-auto flex items-center gap-2"><div className="md:hidden"><NotificationsPopover collapsed /></div><QuickCreateMenu /></div>
+      <div className="ml-auto flex items-center gap-2"><AttendanceChip /><div className="md:hidden"><NotificationsPopover collapsed /></div><QuickCreateMenu /></div>
     </header>
   );
 }

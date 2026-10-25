@@ -491,3 +491,45 @@ class ReminderLog(Base, UUIDPk, Tenant, Serializable):
 
 
 Index("ix_reminder_logs_ws_user_item", ReminderLog.workspace_id, ReminderLog.user_id, ReminderLog.item_id)
+
+
+class AttendanceDay(Base, UUIDPk, Timestamps, Tenant, Serializable):
+    """One person's working day: when they checked in and out, from where, and any correction a manager made.
+    Days with no row are worked out from the calendar (weekly off, holiday, leave or absent), see services/attendance.py."""
+
+    __tablename__ = "attendance_days"
+    __table_args__ = (UniqueConstraint("workspace_id", "user_id", "day", name="uq_attendance_ws_user_day"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[dt.date] = mapped_column(Date, index=True)  # in the workspace's time zone
+    check_in_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    check_out_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    check_in_loc: Mapped[dict | None] = mapped_column(JSONB)  # {"lat", "lng", "accuracy"} from the browser, when they allowed it
+    check_out_loc: Mapped[dict | None] = mapped_column(JSONB)
+    mode: Mapped[str] = mapped_column(String(10), default="office", server_default="office")  # office|field|remote
+    note: Mapped[str | None] = mapped_column(String(300))
+    status: Mapped[str | None] = mapped_column(String(12))  # a manager's correction: present|half_day|absent|leave|off; NULL = worked out
+    edited_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    edited_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))  # {"edits": [...]}
+
+
+class LeaveRequest(Base, UUIDPk, Timestamps, Tenant, Serializable):
+    """A request for days off. The person's manager (or the owner) approves or turns it down."""
+
+    __tablename__ = "leave_requests"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(12))  # casual|sick|earned|comp_off|unpaid
+    start_date: Mapped[dt.date] = mapped_column(Date)
+    end_date: Mapped[dt.date] = mapped_column(Date)
+    half_day: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    days: Mapped[decimal.Decimal] = mapped_column(Numeric(5, 1))  # working days it takes, not counting offs and holidays
+    reason: Mapped[str | None] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(10), default="pending", server_default="pending")  # pending|approved|rejected|cancelled
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    decided_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    decision_note: Mapped[str | None] = mapped_column(String(300))
+
+
+Index("ix_leave_requests_ws_user_dates", LeaveRequest.workspace_id, LeaveRequest.user_id, LeaveRequest.start_date)
