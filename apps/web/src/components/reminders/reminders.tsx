@@ -101,12 +101,13 @@ function useLock(key: string, seconds: number) {
 }
 
 function LockRing({ left, total }: { left: number; total: number }) {
-  const r = 8, c = 2 * Math.PI * r, frac = total ? left / total : 0;
+  const r = 10.5, c = 2 * Math.PI * r, frac = total ? left / total : 0;
   return (
-    <span className="relative grid size-5 place-items-center" aria-hidden>
-      <svg viewBox="0 0 20 20" className="absolute inset-0 -rotate-90"><circle cx="10" cy="10" r={r} fill="none" stroke="currentColor" strokeOpacity={0.2} strokeWidth="2" />
-        <circle cx="10" cy="10" r={r} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} className="transition-[stroke-dashoffset] duration-200 ease-linear" /></svg>
-      <span className="tabular text-[10px] font-semibold">{left}</span>
+    <span className="relative grid size-6 shrink-0 place-items-center" aria-hidden>
+      {/* !size-full: buttons shrink every svg inside them to 16px */}
+      <svg viewBox="0 0 24 24" className="absolute inset-0 !size-full -rotate-90"><circle cx="12" cy="12" r={r} fill="none" stroke="currentColor" strokeOpacity={0.25} strokeWidth="2" />
+        <circle cx="12" cy="12" r={r} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} className="transition-[stroke-dashoffset] duration-200 ease-linear" /></svg>
+      <span className="tabular text-[11px] font-semibold leading-none">{left}</span>
     </span>
   );
 }
