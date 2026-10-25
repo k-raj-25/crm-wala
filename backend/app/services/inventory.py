@@ -204,21 +204,121 @@ def matching_leads(unit: Unit, limit: int = 8) -> list[dict]:
              "budget_max": _num(ld.budget_max), "status": ld.status, "score": s, "reasons": r} for s, ld, r in scored[:limit]]
 
 
+def _area_words(text: str | None) -> list[str]:
+    import re
+
+    return [w for w in re.split(r"[,/;&]+|\band\b|\bor\b", (text or "").lower()) if len(w.strip()) >= 3 and w.strip() not in ("any", "anywhere")]
+
+
+def area_match(lead: Lead, p: Project | None) -> str | None:
+    """The part of the lead's preferred area this project is in ("Sector 67"), or None."""
+    if not p or not lead.location:
+        return None
+    where = " ".join(x for x in (p.name, p.city, p.locality, p.sector, p.address) if x).lower()
+    for w in _area_words(lead.location):
+        w = " ".join(w.split())
+        if w in where or (w.replace("sector ", "sec ") in where) or (w.replace("sec ", "sector ") in where):
+            return w.title()
+    return None
+
+
+def _city_only(area: str, p: Project | None) -> bool:
+    """Matched just the city ("Gurgaon"), which says far less than a sector or locality."""
+    return bool(p and p.city and area.lower() == p.city.lower())
+
+
 def matching_units(lead: Lead, limit: int = 12) -> list[Unit]:
     q = db.session.query(Unit).filter(Unit.workspace_id == lead.workspace_id, Unit.deleted_at.is_(None), Unit.status.in_(AVAILABLE + ("on_hold",)))
     if lead.project_id:
         q = q.order_by((Unit.project_id == lead.project_id).desc(), Unit.sale_price)
+    projects = {p.id: p for p in db.session.query(Project).filter(Project.workspace_id == lead.workspace_id, Project.deleted_at.is_(None))} if lead.location else {}
     scored = []
     for u in q.limit(1500).all():
+        if u.status == "on_hold" and u.hold_lead_id and u.hold_lead_id != lead.id:
+            continue  # held for someone else
         m = score_match(lead, u)
         if m:
-            scored.append((m[0], u, m[1]))
+            s, r = m
+            area = area_match(lead, projects.get(u.project_id))
+            if area:
+                s, r = s + (5 if _city_only(area, projects.get(u.project_id)) else 15), r + [f"in {area}"]
+            scored.append((s, u, r))
     scored.sort(key=lambda t: -t[0])
     out = []
     for s, u, r in scored[:limit]:
         u._match = {"score": s, "reasons": r}  # type: ignore[attr-defined]
         out.append(u)
     return out
+
+
+def matching_projects(lead: Lead, limit: int = 4) -> list[dict]:
+    """Societies worth suggesting to this lead: where their flats fit, plus projects in their preferred area when no exact flat does."""
+    projects = {p.id: p for p in db.session.query(Project).filter(Project.workspace_id == lead.workspace_id, Project.deleted_at.is_(None))}
+    if not projects or lead.intent in ("sell", "lease"):
+        return []
+    units = db.session.query(Unit).filter(Unit.workspace_id == lead.workspace_id, Unit.deleted_at.is_(None), Unit.status.in_(AVAILABLE + ("on_hold",))).limit(3000).all()
+    rent = lead.intent == "rent"
+    agg: dict = {}
+    for u in units:
+        if u.status == "on_hold" and u.hold_lead_id != lead.id:
+            continue
+        a = agg.setdefault(u.project_id, {"fits": 0, "best": 0, "best_unit": None, "available": 0, "prices": [], "bhks": set(), "fit_prices": []})
+        a["available"] += 1
+        price = _num(u.monthly_rent if rent else u.sale_price)
+        if price is not None:
+            a["prices"].append(price)
+        if u.bhk:
+            a["bhks"].add(u.bhk)
+        m = score_match(lead, u)
+        if m:
+            a["fits"] += 1
+            if price is not None:
+                a["fit_prices"].append(price)
+            if m[0] > a["best"]:
+                a["best"], a["best_unit"] = m[0], u
+    hi = _num(lead.budget_max)
+    out = []
+    for pid, a in agg.items():
+        p = projects.get(pid)
+        if not p:
+            continue
+        area = area_match(lead, p)
+        if lead.property_type and lead.property_type != "apartment" and p.kind == "residential" and not a["fits"]:
+            continue
+        reasons: list[str] = []
+        score = 0
+        if a["fits"]:
+            score += 40 + a["best"] + min(a["fits"], 10)
+            reasons.append(f"{a['fits']} flat{'s' if a['fits'] != 1 else ''} fit{'s' if a['fits'] == 1 else ''} their needs")
+        if area:
+            score += 10 if _city_only(area, p) else 30
+            reasons.append(f"in {area}")
+        if lead.project_id == pid:
+            score += 25
+            reasons.append("the project they asked about")
+        if not a["fits"]:
+            if not (area or lead.project_id == pid):
+                continue
+            # Right area but no exact flat: say what's close, so the rep can pitch it honestly.
+            lo = min(a["prices"]) if a["prices"] else None
+            if hi is not None and lo is not None and lo > hi * 1.3:
+                continue
+            if lead.bhk and a["bhks"] and lead.bhk not in a["bhks"]:
+                reasons.append(f"has {', '.join(sorted(a['bhks']))}, not {lead.bhk}")
+            elif hi is not None and lo is not None and lo > hi:
+                reasons.append("a little above budget")
+        if p.stage == "ready":
+            reasons.append("ready to move")
+        elif p.possession_date:
+            reasons.append(f"possession {p.possession_date:%b %Y}")
+        prices = a["fit_prices"] or a["prices"]
+        best = a["best_unit"]
+        out.append({"id": str(p.id), "name": p.name, "developer": p.developer, "where": ", ".join(x for x in (p.sector or p.locality, p.city) if x) or None,
+                    "cover_url": p.cover_url, "stage": p.stage, "score": score, "reasons": reasons, "fits": a["fits"], "available": a["available"],
+                    "price_from": min(prices) if prices else None, "price_to": max(prices) if prices else None, "rent": rent,
+                    "bhks": sorted(a["bhks"]), "best_unit": {"id": str(best.id), "tower_id": str(best.tower_id), "number": best.number} if best else None})
+    out.sort(key=lambda r: -r["score"])
+    return out[:limit]
 
 
 def people(ids: set) -> dict:

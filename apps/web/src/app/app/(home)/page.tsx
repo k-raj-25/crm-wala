@@ -5,6 +5,7 @@ import * as React from "react";
 import { AreaTrend, BarsChart, Button, Card, CardBody, CardHeader, FunnelBars, LineTrend, Popover, PopoverContent, PopoverTrigger, Segmented, Switch, formatMoneyCompact, formatNumber, formatPercent } from "@crm/ui";
 import { ActivityFeed, GettingStarted, Metric, NextBestActions, TodaysFocus, type Focus } from "@/components/dashboard/widgets";
 import { InventorySnapshot } from "@/components/dashboard/inventory";
+import { DoThisNext } from "@/components/leads/next-action";
 import { MyDayCard } from "@/components/ai/my-day";
 import { PageContainer, PageHeader, Stagger, StaggerItem } from "@/components/shell/page";
 import { useUI } from "@/components/shell/ui-context";
@@ -23,7 +24,7 @@ type Dash = {
   deal_velocity: { period: string; avg_days: number; deals: number }[]; forecast: { period: string; best_case: number; weighted: number; commit: number; deals: number }[];
   activity_feed: Activity[]; focus: Focus;
 };
-const WIDGETS = [["focus", "Today's Focus"], ["inventory", "Your inventory"], ["metrics", "Key metrics"], ["revenue", "Sales over time"], ["pipeline", "Deals in progress"], ["lead_funnel", "Lead conversion"], ["sales_funnel", "Deal funnel"], ["velocity", "Deal velocity"], ["forecast", "Sales forecast"], ["activity", "Recent activity"], ["nba", "Next best actions"]] as const;
+const WIDGETS = [["next", "Do this next"], ["focus", "Today's Focus"], ["inventory", "Your inventory"], ["metrics", "Key metrics"], ["revenue", "Sales over time"], ["pipeline", "Deals in progress"], ["lead_funnel", "Lead conversion"], ["sales_funnel", "Deal funnel"], ["velocity", "Deal velocity"], ["forecast", "Sales forecast"], ["activity", "Recent activity"], ["nba", "Next best actions"]] as const;
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const fmtMonth = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
 
@@ -32,12 +33,14 @@ export default function Home() {
   const ui = useUI(); const inv = useInvalidate(); const dayOn = useAiFeature("briefing");
   const [days, setDays] = React.useState("30");
   const [scope, setScope] = React.useState<"all" | "mine">("all");
-  const enabled = new Set(me?.user.preferences.dashboard_widgets ?? WIDGETS.map(([k]) => k));
+  const saved = me?.user.preferences.dashboard_widgets;
+  // "Do this next" came after people had saved their widgets, so it is on unless hidden ("hide:next") rather than off unless listed.
+  const enabled = new Set([...(saved ?? WIDGETS.map(([k]) => k)).filter((k) => k !== "next"), ...(saved?.includes("hide:next") ? [] : ["next"])]);
   const canReports = can("reports.read");
   const q = useQuery({ queryKey: ["dashboard", days, scope], enabled: canReports, queryFn: () => api.get<Dash>("/api/v1/dashboard", { days, scope: scope === "mine" ? "mine" : undefined }), refetchInterval: 120_000 });
   const nba = useQuery({ queryKey: ["nba"], enabled: has("ai_insights") && can("ai.use"), queryFn: () => api.get<{ kind: string; title: string; reason: string; url: string; cta: string }[]>("/api/v1/ai/next-best-actions") });
   const counts = useQuery({ queryKey: ["onboard-counts"], enabled: canReports, queryFn: async () => ({ projects: can("projects.read") ? (await api.page("/api/v1/projects", { per_page: 1 })).meta.total : 1, leads: (await api.page("/api/v1/leads", { per_page: 1 })).meta.total, deals: (await api.page("/api/v1/deals", { per_page: 1 })).meta.total, won: (await api.page("/api/v1/deals", { per_page: 1, status: "won" })).meta.total, converted: (await api.page("/api/v1/leads", { per_page: 1, status: "converted" })).meta.total, team: (await api.get<unknown[]>("/api/v1/team/members")).length }), staleTime: 60_000 });
-  const toggle = async (k: string) => { const next = new Set(enabled); next.has(k) ? next.delete(k) : next.add(k); await api.patch("/api/v1/me/preferences", { dashboard_widgets: [...next] }); inv(keys.me); };
+  const toggle = async (k: string) => { const next = new Set(enabled); next.has(k) ? next.delete(k) : next.add(k); const hideNext = !next.has("next"); next.delete("next"); await api.patch("/api/v1/me/preferences", { dashboard_widgets: [...next, ...(hideNext ? ["hide:next"] : [])] }); inv(keys.me); };
   const d = q.data; const m = d?.metrics; const cur = me?.workspace?.currency ?? "INR";
   const hour = new Date().getHours();
   const first = me?.user.name.split(" ")[0];
@@ -52,7 +55,7 @@ export default function Home() {
     { done: counts.data.team > 1, title: "Invite your team", description: "Share one live view of inventory.", href: "/app/settings/team", cta: "Invite people" },
   ] : [];
 
-  if (!canReports) return <PageContainer><PageHeader title={`Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${first}`} description="Use the sidebar to get started." />{dayOn && <div className="max-w-2xl"><MyDayCard /></div>}</PageContainer>;
+  if (!canReports) return <PageContainer><PageHeader title={`Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${first}`} description="Here's what to do next with your leads." /><div className="space-y-5">{can("leads.read") && <DoThisNext />}{dayOn && <div className="max-w-2xl"><MyDayCard /></div>}</div></PageContainer>;
   return (
     <PageContainer wide>
       <PageHeader title={<>Good {hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, {first} 👋</>} description={new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }) + " — here's what needs your attention."}
@@ -64,6 +67,7 @@ export default function Home() {
         </>} />
       <Stagger className="space-y-5">
         {steps.length > 0 && <StaggerItem><GettingStarted steps={steps} /></StaggerItem>}
+        {show("next") && can("leads.read") && <StaggerItem><DoThisNext /></StaggerItem>}
         {show("focus") && <StaggerItem><TodaysFocus focus={d?.focus} loading={loading} name={first} /></StaggerItem>}
         {show("inventory") && can("projects.read") && <StaggerItem><InventorySnapshot /></StaggerItem>}
         {show("metrics") && (
