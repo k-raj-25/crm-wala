@@ -9,7 +9,7 @@ from app.core.passwords import hash_password
 from app.core.tenant import bypass_scope, tenant_scope
 from app.extensions import db
 from app.models import (
-    Activity, Automation, Call, Company, Contact, CustomFieldDef, Deal, Email, Lead, Meeting, Note, Notification, Pipeline, PipelineStage,
+    Activity, AttendanceDay, Automation, Call, Company, Contact, CustomFieldDef, Deal, Email, Lead, LeaveRequest, Meeting, Note, Notification, Pipeline, PipelineStage,
     Project, Tag, Task, Tower, Unit, UnitEvent, User, Workspace, WorkspaceMember,
 )
 from app.models.base import utcnow
@@ -76,6 +76,55 @@ def _wipe() -> None:
 
 def _pick_status(rnd: random.Random) -> str:
     return rnd.choices([s for s, _ in STATUS_WEIGHTS], weights=[w for _, w in STATUS_WEIGHTS])[0]
+
+
+def _demo_attendance(ws: Workspace, users: list[User], rnd: random.Random, now: dt.datetime) -> None:
+    """Six weeks of check-ins for the sales team (some late, a couple of field days, one forgotten check-out) and a few leave requests."""
+    from zoneinfo import ZoneInfo
+
+    from app.services import attendance
+
+    ws.settings = {**(ws.settings or {}), "attendance": {**attendance.DEFAULTS, "weekly_off": ["tue"], "holidays": [{"date": f"{now.year}-11-08", "name": "Diwali"}]}}
+    for m in db.session.query(WorkspaceMember).filter_by(workspace_id=ws.id):
+        m.created_at = now - dt.timedelta(days=120)
+    zone, today = ZoneInfo(ws.timezone or "Asia/Kolkata"), attendance.today(ws, now)
+    staff = users
+    absent = {(2, 9), (3, 16)}  # (person, days ago)
+    for back in range(42, -1, -1):
+        d = today - dt.timedelta(days=back)
+        if d.weekday() == 1:
+            continue
+        for i, u in enumerate(staff):
+            if (i, back) in absent or (i == 0 and back % 6 == 0):
+                continue
+            if back == 0 and i == 3:
+                continue  # Sneha hasn't come in yet today
+            late = rnd.random() < (0.3 if i == 2 else 0.12)
+            start = dt.datetime.combine(d, dt.time(9, 40), zone) + dt.timedelta(minutes=rnd.randint(0, 25) + (rnd.randint(20, 55) if late else 0))
+            hours = rnd.uniform(7.6, 9.6) if rnd.random() > 0.05 else rnd.uniform(3, 3.8)
+            end = None if back == 0 or (i == 2 and back == 4) else start + dt.timedelta(hours=hours)
+            if end and end > now:
+                end = None
+            if start > now:
+                continue
+            field = i in (2, 3) and rnd.random() < 0.45
+            base = (28.4089, 77.0418) if field else (28.4595, 77.0266)
+            loc = {"lat": round(base[0] + rnd.uniform(-0.004, 0.004), 6), "lng": round(base[1] + rnd.uniform(-0.004, 0.004), 6), "accuracy": rnd.randint(8, 40)}
+            db.session.add(AttendanceDay(workspace_id=ws.id, user_id=u.id, day=d, check_in_at=start, check_out_at=end, check_in_loc=loc, check_out_loc=loc if end else None,
+                                         mode="field" if field else "office", note="Site visits at Godrej Aria" if field and rnd.random() < 0.4 else None, data={}))
+    for u, kind, start, length, status, reason in [
+        (users[3], "casual", today + dt.timedelta(days=6), 2, "pending", "Cousin's wedding in Jaipur"),
+        (users[2], "sick", today - dt.timedelta(days=9), 1, "approved", "Fever"),
+        (users[1], "earned", today + dt.timedelta(days=14), 3, "approved", "Family trip"),
+        (users[2], "casual", today + dt.timedelta(days=3), 1, "pending", "Bank work for my home loan"),
+    ]:
+        end = start + dt.timedelta(days=length - 1)
+        db.session.add(LeaveRequest(workspace_id=ws.id, user_id=u.id, kind=kind, start_date=start, end_date=end, half_day=False, reason=reason, status=status,
+                                    days=attendance.leave_days(attendance.Calendar(attendance.settings_for(ws)), start, end, False),
+                                    decided_by=users[1].id if status == "approved" and u is not users[1] else (users[0].id if status == "approved" else None),
+                                    decided_at=now - dt.timedelta(days=2) if status == "approved" else None))
+    db.session.query(WorkspaceMember).filter_by(workspace_id=ws.id, user_id=users[2].id).update({"reports_to": users[1].id})
+    db.session.query(WorkspaceMember).filter_by(workspace_id=ws.id, user_id=users[3].id).update({"reports_to": users[1].id})
 
 
 def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
@@ -315,6 +364,7 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
             for title, body, ntype, link in [("New enquiry: Aarti Desai", "99acres · 3 BHK · ₹2–2.8 Cr", "new_lead", "/app/leads"), ("A hold expires today", "Unit 604, Tower D-13", "deal_update", "/app/projects"),
                                              ("Site visit today: Gautam Bhatt", None, "task_assigned", "/app/calendar"), ("Your trial ends in 2 days", "Choose a plan to keep access", "trial_ending", "/app/billing")]:
                 db.session.add(Notification(workspace_id=ws.id, user_id=users[0].id, type=ntype, title=title, body=body, link=link, created_at=now - dt.timedelta(hours=rnd.randint(1, 30))))
+            _demo_attendance(ws, users, rnd, now)
             ws.last_activity_at = now
             db.session.commit()
             counts = {"projects": len(projects), "units": len(all_units), "leads": len(leads), "contacts": len(contacts), "deals": db.session.query(Deal).count()}
