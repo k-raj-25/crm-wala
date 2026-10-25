@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Building2, ChevronRight, LayoutGrid, List, MapPin, Plus, Search, X } from "lucide-react";
+import { ArrowUpRight, Building2, ChevronRight, LayoutGrid, List, MapPin, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -40,27 +40,61 @@ function StagePill({ stage }: { stage: string }) {
   return <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] font-semibold text-fg shadow-xs"><span className={`size-1.5 rounded-full ${stageDot(stage)}`} />{label}</span>;
 }
 
+/** Card colours, picked by stage. They stay the same in light and dark, like printed cards. */
+const CARD = {
+  indigo: { art: "linear-gradient(160deg,#b4a3fb 0%,#7463f2 45%,#3a2fbf 100%)", body: "linear-gradient(180deg,#27227d 0%,#18164c 55%,#0f0e2e 100%)", ink: "text-white", muted: "text-white/60", chip: "bg-white/10 text-white/85" },
+  rose: { art: "linear-gradient(160deg,#f7ab93 0%,#e2637a 55%,#a6346b 100%)", body: "linear-gradient(180deg,#f3f3f6 0%,#dedee4 55%,#a8a8b2 100%)", ink: "text-slate-900", muted: "text-slate-600", chip: "bg-slate-900/[.06] text-slate-700" },
+  steel: { art: "linear-gradient(160deg,#eef2f7 0%,#aebdd0 50%,#5c6e88 100%)", body: "linear-gradient(180deg,#1e232c 0%,#151920 60%,#0d1015 100%)", ink: "text-white", muted: "text-white/55", chip: "bg-white/10 text-white/80" },
+};
+const CARD_BY_STAGE: Record<string, keyof typeof CARD> = { ready: "indigo", under_construction: "rose", upcoming: "steel" };
+/** The panel's top edge steps down on the right, like a folder tab. Drawn as a mask so the panel keeps its gradient. */
+const TAB = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="150" height="40"><path d="M0 0H10C22 0 24 4 27 11C30 18 33 22 46 22H136Q150 22 150 36V40H0Z"/></svg>')}")`;
+const TAB_MASK: React.CSSProperties = {
+  maskImage: `${TAB},linear-gradient(#000,#000),linear-gradient(#000,#000)`, WebkitMaskImage: `${TAB},linear-gradient(#000,#000),linear-gradient(#000,#000)`,
+  maskPosition: "right top,left bottom,left top", WebkitMaskPosition: "right top,left bottom,left top",
+  maskSize: "150px 40px,100% calc(100% - 40px),calc(100% - 150px) 40px", WebkitMaskSize: "150px 40px,100% calc(100% - 40px),calc(100% - 150px) 40px",
+  maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat",
+};
+
+/** A coloured card whose panel slides down on hover to show the society's photo (or its towers when there's no photo yet).
+ *  Touch screens can't hover, so there the photo is always showing. */
 function ProjectCard({ p, i }: { p: Project; i: number }) {
   const s = p.summary;
   const held = s.counts.on_hold ?? 0;
+  const c = CARD[CARD_BY_STAGE[p.stage] ?? (["indigo", "rose", "steel"] as const)[i % 3]];
+  const ease = "duration-500 ease-[cubic-bezier(.16,1,.3,1)]";
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.03, 0.3), duration: 0.3, ease: [0.16, 1, 0.3, 1] }}>
-      <Link href={`/app/projects/${p.id}`} className="group block h-full overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-all hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)]">
-        <div className="relative"><ProjectSkyline wide towers={p.towers} counts={s.counts} />
-          <div className="absolute left-2.5 top-2.5"><StagePill stage={p.stage} /></div></div>
-        <div className="space-y-2.5 p-3.5">
-          <div className="min-w-0">
-            <h2 className="truncate text-[15px] font-semibold tracking-tight group-hover:text-primary">{p.name}</h2>
-            <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-fg-muted"><MapPin className="size-3 shrink-0" /><span className="truncate">{where(p) || "No address yet"}{p.developer ? ` · ${p.developer}` : ""}</span></p>
+      <Link href={`/app/projects/${p.id}`} style={{ background: c.art }}
+        className="group relative block h-[350px] overflow-hidden rounded-[22px] shadow-md ring-1 ring-black/5 transition-shadow hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)] dark:ring-white/10">
+        <div aria-hidden className="absolute inset-x-0 top-0 h-[170px] overflow-hidden">
+          <div className={`absolute inset-0 scale-110 opacity-0 transition-[opacity,transform] ${ease} group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100 [@media(hover:none)]:scale-100 [@media(hover:none)]:opacity-100`}>
+            {p.cover_url ? <img src={p.cover_url} alt="" loading="lazy" className="size-full object-cover" /> : <ProjectSkyline wide towers={p.towers} counts={s.counts} className="h-full [&_svg]:h-full" />}
           </div>
-          <StatusBar counts={s.counts} height={6} />
-          <div className="flex items-end justify-between gap-3">
-            <div><span className="text-xl font-semibold leading-none tabular-nums text-success">{s.available}</span><span className="ml-1 text-xs text-fg-muted">of {s.total} free</span></div>
-            <div className="text-right text-[13px] font-semibold tabular-nums">{p.starting_price ? `from ${money(p.starting_price)}` : "—"}</div>
+          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,transparent_42%,rgba(255,255,255,.38)_50%,transparent_58%)] mix-blend-soft-light" />
+        </div>
+        <div className="absolute left-3 top-3 z-10"><StagePill stage={p.stage} /></div>
+        <div style={{ ...TAB_MASK, background: c.body }}
+          className={`absolute inset-x-0 bottom-0 top-[58px] flex flex-col px-4 pb-4 pt-3.5 transition-[top] ${ease} group-hover:top-[140px] group-focus-visible:top-[140px] [@media(hover:none)]:top-[140px] ${c.ink}`}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-baseline gap-1.5"><span className="text-[34px] font-semibold leading-none tracking-tight tabular-nums">{s.available}</span><span className={`text-xs ${c.muted}`}>of {s.total} free</span></div>
+            <ArrowUpRight className={`mt-6 size-4 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${c.muted}`} />
           </div>
-          <div className="flex h-5 gap-1 overflow-hidden">
-            {bhksOf(p).sort(byBhk).slice(0, 3).map((b) => <span key={b} className="shrink-0 rounded-full bg-bg-subtle px-2 py-0.5 text-[11px] font-medium text-fg-muted">{b}</span>)}
-            {held > 0 && <span className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: STATUS.on_hold.bg, color: STATUS.on_hold.ink }}>{held} on hold</span>}
+          <div className="min-h-2 flex-1" />
+          <div className="space-y-2.5">
+            <StatusBar counts={s.counts} height={5} />
+            <div className="flex items-baseline justify-between gap-3 text-[13px]">
+              <span className="font-semibold tabular-nums">{p.starting_price ? `from ${money(p.starting_price)}` : "No price yet"}</span>
+              <span className={`text-xs ${c.muted}`}>{p.towers.length} tower{p.towers.length === 1 ? "" : "s"}</span>
+            </div>
+            <div className="flex h-5 gap-1 overflow-hidden">
+              {bhksOf(p).sort(byBhk).slice(0, 3).map((b) => <span key={b} className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${c.chip}`}>{b}</span>)}
+              {held > 0 && <span className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: STATUS.on_hold.bg, color: STATUS.on_hold.ink }}>{held} on hold</span>}
+            </div>
+            <div className="min-w-0 pt-0.5">
+              <h2 className="truncate text-[15px] font-semibold tracking-tight">{p.name}</h2>
+              <p className={`mt-0.5 flex items-center gap-1 truncate text-xs ${c.muted}`}><MapPin className="size-3 shrink-0" /><span className="truncate">{where(p) || "No address yet"}{p.developer ? ` · ${p.developer}` : ""}</span></p>
+            </div>
           </div>
         </div>
       </Link>
@@ -178,7 +212,7 @@ export function ProjectList() {
           </div>
         </div>
       )}
-      {list.isLoading ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[290px] rounded-2xl" />)}</div>
+      {list.isLoading ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[350px] rounded-[22px]" />)}</div>
         : list.isError ? <ErrorState kind="unavailable" onRetry={() => list.refetch()} />
         : !items.length ? <Card><EmptyState icon={<Building2 />} title={narrowed ? "No projects match" : "Add your first project"}
             description={narrowed ? "Try a different search, or loosen a filter." : "Create a project, tell us how many floors and flats it has, and we'll draw the building for you."}

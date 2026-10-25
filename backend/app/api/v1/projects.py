@@ -47,10 +47,18 @@ class ProjectResource(CrudResource):
         for pid, bhk in db.session.query(Unit.project_id, Unit.bhk).filter(
                 Unit.project_id.in_(pids), Unit.deleted_at.is_(None), Unit.status.in_(inventory.AVAILABLE), Unit.bhk.isnot(None)).distinct():
             bhks.setdefault(pid, []).append(bhk)
+        # The first society photo is the card's picture.
+        covers: dict = {}
+        for f in db.session.query(FileAsset).filter(FileAsset.project_id.in_(pids), FileAsset.unit_id.is_(None), FileAsset.deleted_at.is_(None),
+                                                    FileAsset.doc_kind == "photo").order_by(FileAsset.created_at):
+            covers.setdefault(f.project_id, f)
+        st = storage.get_storage() if covers else None
         for d, o in zip(out, objs):
             d["summary"] = inventory.summarize(by_project[o.id])
             d["starting_price"] = inventory.money(prices.get(o.id))
             d["available_bhks"] = sorted(bhks.get(o.id, []))
+            cover = covers.get(o.id)
+            d["cover_url"] = st.signed_url(cover.storage_key, cover.filename, expires=3600) if cover else None
             d["towers"] = [{**t.to_dict(exclude=("workspace_id",)), "summary": inventory.summarize(by_tower[t.id])} for t in o.towers]
         return out
 
