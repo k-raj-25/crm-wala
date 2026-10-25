@@ -182,6 +182,29 @@ def attachments(projects: list[Project], picks: dict[uuid.UUID, dict]) -> dict[u
     return out
 
 
+PRINT_DPI = 200  # sharp on screen and on paper; a phone photo is ~4x more than its box on the page needs
+
+
+def _fit_image(raw: bytes, max_w: float, max_h: float) -> bytes:
+    """Shrink an image to what its box (in points) needs at PRINT_DPI. Placing a 12 MP phone photo as-is costs reportlab
+    ~90 MB of memory and makes the PDF too big to email; JPEGs are decoded at reduced scale so even the shrink stays small."""
+    from PIL import Image as PILImage
+
+    box = (round(max_w / 72 * PRINT_DPI), round(max_h / 72 * PRINT_DPI))
+    with PILImage.open(io.BytesIO(raw)) as im:
+        if im.width <= box[0] and im.height <= box[1]:
+            return raw
+        is_jpeg = im.format == "JPEG"
+        if is_jpeg:
+            im.draft("RGB", box)
+        im = im.convert("RGB" if is_jpeg else "RGBA" if "A" in im.getbands() else "RGB")
+        im.thumbnail(box)
+        out = io.BytesIO()
+        # photos stay JPEG; floor plans (usually PNG line drawings) stay lossless so thin lines and labels stay crisp
+        im.save(out, "JPEG", quality=85, optimize=True) if is_jpeg else im.save(out, "PNG", optimize=True)
+        return out.getvalue()
+
+
 def render_pdf(data: dict, extras: dict[uuid.UUID, dict], projects: list[Project], *, title: str, client_name: str | None, prepared_by: str,
                workspace_name: str, note: str | None = None) -> bytes:
     from pypdf import PdfReader, PdfWriter
@@ -225,6 +248,7 @@ def render_pdf(data: dict, extras: dict[uuid.UUID, dict], projects: list[Project
 
     def picture(raw: bytes, max_w: float, max_h: float):
         try:
+            raw = _fit_image(raw, max_w, max_h)
             w, h = ImageReader(io.BytesIO(raw)).getSize()
         except Exception:
             return None
