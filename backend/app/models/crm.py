@@ -470,3 +470,24 @@ class WhatsAppMessage(Base, UUIDPk, Timestamps, Tenant, Related, Serializable):
     wa_message_id: Mapped[str | None] = mapped_column(String(200))
     error: Mapped[str | None] = mapped_column(String(400))
     data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+
+
+class ReminderLog(Base, UUIDPk, Tenant, Serializable):
+    """Follow-up reminder pop-ups: a row each time one is shown to someone, and one for each button they press on it.
+    Managers and the owner read these to see who dismissed what, and how long it was on screen."""
+
+    __tablename__ = "reminder_logs"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    item_type: Mapped[str] = mapped_column(String(15))  # site_visit|meeting|follow_up|task|call
+    item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    due_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    title: Mapped[str] = mapped_column(String(240))
+    action: Mapped[str] = mapped_column(String(12))  # shown|dismissed|snoozed|opened|done
+    seconds_open: Mapped[int | None] = mapped_column(Integer)  # how long the pop-up was up before the button was pressed
+    snooze_until: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))  # the lead / client it was about
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"), index=True)
+
+
+Index("ix_reminder_logs_ws_user_item", ReminderLog.workspace_id, ReminderLog.user_id, ReminderLog.item_id)
