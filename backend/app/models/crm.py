@@ -533,3 +533,21 @@ class LeaveRequest(Base, UUIDPk, Timestamps, Tenant, Serializable):
 
 
 Index("ix_leave_requests_ws_user_dates", LeaveRequest.workspace_id, LeaveRequest.user_id, LeaveRequest.start_date)
+
+
+class LocationPing(Base, UUIDPk, Tenant, Serializable):
+    """Where someone was while they had the CRM open: one row about every 30 minutes, plus their check-in and check-out.
+    A row with no lat/lng means the browser was asked and couldn't say (blocked, no signal), so the owner sees the gap."""
+
+    __tablename__ = "location_pings"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    lat: Mapped[float | None] = mapped_column(Numeric(9, 6))
+    lng: Mapped[float | None] = mapped_column(Numeric(9, 6))
+    accuracy: Mapped[int | None] = mapped_column(Integer)  # metres, as the browser reports it
+    status: Mapped[str] = mapped_column(String(12), default="ok", server_default="ok")  # ok|denied|unavailable|declined
+    source: Mapped[str] = mapped_column(String(10), default="auto", server_default="auto")  # auto|check_in|check_out
+
+
+Index("ix_location_pings_ws_user_at", LocationPing.workspace_id, LocationPing.user_id, LocationPing.at)
