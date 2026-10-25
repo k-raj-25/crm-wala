@@ -25,6 +25,7 @@ def test_tower_generates_units_and_building_view(client):
     assert b["summary"]["total"] == 8 and b["summary"]["counts"] == {"vacant": 8} and b["summary"]["available"] == 8
     p = client.get(f"/api/v1/projects/{pid}").get_json()["data"]
     assert p["summary"]["total"] == 8 and p["towers"][0]["summary"]["total"] == 8
+    assert p["available_bhks"] == ["3 BHK"] and p["starting_price"] is not None  # what the projects list filters on
 
 
 def test_status_change_hold_and_history(client):
@@ -136,6 +137,7 @@ def test_project_details_brochure_photos_sizes_and_floor_plans(client):
     m = client.get(f"/api/v1/projects/{pid}/media").get_json()["data"]
     assert len(m["brochures"]) == 1 and len(m["photos"]) == 10 and m["max_photos"] == 10 and m["floor_plans"][0]["id"] == plan["id"]
     assert all(x["url"] for x in m["photos"])
+    assert client.get(f"/api/v1/projects/{pid}").get_json()["data"]["cover_url"]  # the first photo is the list card's picture
 
     assert client.delete(f"/api/v1/files/{plan['id']}").status_code == 204  # removing the plan unlinks it from its size
     assert client.get(f"/api/v1/projects/{pid}").get_json()["data"]["sizes"][0]["floor_plan_file_id"] is None
