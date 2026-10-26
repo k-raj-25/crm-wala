@@ -85,7 +85,7 @@ CAPTURE_PROMPT = (
     "Read this property enquiry (it may be a WhatsApp message or chat, a broker's forward, a visiting card photo, a register page or a transcribed voice note, "
     "in English, Hindi or Hinglish) and return JSON with these keys (omit unknown ones): first_name, last_name, phone, email, intent (buy|rent|invest|sell|lease), "
     "property_type (apartment|villa|plot|office|shop|other), bhk (like '3 BHK'), budget_min, budget_max (numbers in rupees: 1.2 Cr = 12000000, 85 lakh = 8500000; "
-    "for rent use monthly rent), location (preferred areas; several go in one string separated by '; '), project (project name if one is mentioned), company_name, source (99acres|magicbricks|housing|walk_in|referral|"
+    "for rent use monthly rent), location (preferred areas; several go in one string separated by '; '), project (project name if one is mentioned), company_name, source (99acres|nobroker|magicbricks|housing|walk_in|referral|"
     "broker|facebook_ads|instagram|website|other, only if stated), description (1-3 short lines: timeline, must-haves, anything else useful). "
     "If several people appear, pick the buyer/tenant, not the broker or our own agent."
 )
@@ -576,7 +576,7 @@ def _search_fallback(query: str) -> dict:
         p["follow_up"] = "overdue"
     elif re.search(r"follow.?up (?:due )?today", q):
         p["follow_up"] = "today"
-    for s in ("99acres", "magicbricks", "housing", "referral", "walk_in", "website", "broker", "facebook_ads", "instagram"):
+    for s in ("99acres", "nobroker", "magicbricks", "housing", "referral", "walk_in", "website", "broker", "facebook_ads", "instagram"):
         if s.replace("_", " ") in q or s.replace("_", "-") in q:
             p["source"] = s
     statuses = {st["label"].lower(): st["key"] for st in (g.workspace.settings or {}).get("lead_statuses", [])}
@@ -768,7 +768,7 @@ def draft_reply(lead: Lead, workspace_id, channel: str = "whatsapp") -> str:
 
 
 def portal_cleanup(lead: Lead) -> None:
-    """Run on each 99acres enquiry: fill the requirement from the message and tag brokers / spam. Rules always; AI when a key is connected."""
+    """Run on each portal (99acres, NoBroker) enquiry: fill the requirement from the message and tag brokers / spam. Rules always; AI when a key is connected."""
     cfg = ai_settings.resolve(lead.workspace_id)
     if not cfg.enabled("portal"):
         return

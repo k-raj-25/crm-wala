@@ -8,7 +8,7 @@ import { useAccess } from "@/lib/queries";
 import { ProposalList } from "./proposal-card";
 import { VoiceInput, appendText } from "./lead-ai-bits";
 
-const CAPTURE_SOURCES: [string, string][] = [["whatsapp", "WhatsApp"], ["walk_in", "Walk-in"], ["call", "Call"], ["referral", "Referral"], ["99acres", "99acres"], ["magicbricks", "MagicBricks"], ["housing", "Housing"], ["facebook_ads", "Facebook"], ["website", "Website"], ["other", "Other"]];
+const CAPTURE_SOURCES: [string, string][] = [["whatsapp", "WhatsApp"], ["walk_in", "Walk-in"], ["call", "Call"], ["referral", "Referral"], ["99acres", "99acres"], ["nobroker", "NoBroker"], ["magicbricks", "MagicBricks"], ["housing", "Housing"], ["facebook_ads", "Facebook"], ["website", "Website"], ["other", "Other"]];
 type Img = { media_type: string; data: string; name: string };
 type CaptureOut = { fields: Record<string, unknown>; duplicates: unknown[]; proposals: AiProposal[] };
 

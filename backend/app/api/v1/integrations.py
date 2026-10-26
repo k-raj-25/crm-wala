@@ -12,7 +12,7 @@ from app.extensions import db
 from app.models import Contact, Integration
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
-from app.services import accounts, activities, audit, integrations as svc, portal_leads
+from app.services import accounts, activities, audit, integrations as svc, nobroker, portal_leads
 from app.services.automation import safe_url
 from app.services.usage import check_limit
 
@@ -34,7 +34,9 @@ def list_():
     rows = {i.provider: i for i in db.session.query(Integration).filter_by(workspace_id=g.workspace.id) if i.provider not in svc.PER_USER or i.connected_by == g.user.id}
     return ok({"categories": svc.CATEGORIES, "integrations": [svc.public_view(p, rows.get(p)) for p in svc.CATALOG], "webhook_events": svc.WEBHOOK_EVENTS,
                "lead_form": {"token": (g.workspace.settings or {}).get("public_form_token"), "endpoint": f"{current_app.config['WEB_ORIGIN']}/api/v1/public/forms/{(g.workspace.settings or {}).get('public_form_token')}"},
-               "portal_intake": {"99acres": f"{current_app.config['WEB_ORIGIN']}/api/v1/inbound/99acres/{(g.workspace.settings or {}).get('public_form_token')}"}})
+               "portal_intake": {p: f"{current_app.config['WEB_ORIGIN']}/api/v1/inbound/{p}/{(g.workspace.settings or {}).get('public_form_token')}"
+                                 for p in portal_leads.PORTALS},
+               "company_mailbox": (m := nobroker.company_mailbox(g.workspace.id)) and m["username"]})
 
 
 class ConnectIn(Schema):
@@ -61,7 +63,8 @@ def connect(provider):
 
         return ok(calling.connect(i, request.get_json(silent=True) or {}))
     if kind == "portal":
-        return ok(_connect_99acres(i, request.get_json(silent=True) or {}))
+        connect_portal = _connect_nobroker if provider == nobroker.PROVIDER else _connect_99acres
+        return ok(connect_portal(i, request.get_json(silent=True) or {}))
     if kind == "webhook_url":
         if not body.webhook_url or not body.webhook_url.startswith("https://hooks.slack.com/"):
             raise ApiError(422, "validation_error", "Paste a Slack incoming webhook URL (https://hooks.slack.com/…)", {"webhook_url": "Invalid Slack webhook URL"})
@@ -113,6 +116,36 @@ def _connect_99acres(i: Integration, body: dict) -> dict:
     return {**svc.public_view(i.provider, i), "result": result}
 
 
+def _connect_nobroker(i: Integration, body: dict) -> dict:
+    """Log in to the mailbox NoBroker sends its lead alerts to (the company email, or another one), then read the last 7 days."""
+    old = svc.get_creds(i) if i.credentials_enc else {}
+    if body.get("use_company_email"):
+        creds = nobroker.company_mailbox(g.workspace.id)
+        if creds is None:
+            raise ApiError(422, "validation_error", "Set up the company email in Settings > Email first, or enter the mailbox below.")
+    else:
+        user = str(body.get("username") or "").strip() or old.get("username", "")
+        same = user == old.get("username")
+        host = str(body.get("host") or "").strip().lower() or (old.get("host") if same else None) or nobroker.guess_host(user)
+        creds = {"username": user, "password": str(body.get("password") or "") or (old.get("password", "") if same else ""), "host": host or "", "port": 993}
+        missing = {k: "Required" for k in ("username", "password", "host") if not creds[k]}
+        if missing:
+            msg = "Enter the IMAP server of this mailbox (ask your email host)." if list(missing) == ["host"] else "Enter the email address NoBroker sends lead alerts to, and its password."
+            raise ApiError(422, "validation_error", msg, missing)
+    try:
+        nobroker.verify(creds)
+    except nobroker.MailboxError as e:
+        raise ApiError(422, "mailbox_login_failed", str(e), {"password" if e.login else "host": str(e)}) from e
+    first = old.get("username") != creds["username"]
+    svc.set_creds(i, creds)
+    i.config, i.mode, i.account_label = ({} if first else dict(i.config or {})), "live", creds["username"]
+    i.status, i.last_error, i.connected_by = "connected", None, g.user.id
+    audit.record("integration.connected", entity_type="integration", entity_id=i.id, summary=f"Connected NoBroker (mailbox {creds['username']})")
+    result = nobroker.sync(i, g.workspace)
+    db.session.commit()
+    return {**svc.public_view(i.provider, i), "result": result}
+
+
 @bp.get("/google/callback")
 @protect("integrations.manage", workspace=False, allow_restricted=True)
 def google_callback():
@@ -156,11 +189,12 @@ def disconnect(provider):
 def sync(provider):
     _meta(provider)
     i = svc.get(g.workspace.id, provider, g.user.id)
-    if i is None or not (i.status == "connected" or (provider == portal_leads.PROVIDER and i.status == "error")):  # a failed pull can be retried
+    pulled = {portal_leads.PROVIDER: portal_leads, nobroker.PROVIDER: nobroker}.get(provider)
+    if i is None or not (i.status == "connected" or (pulled and i.status == "error")):  # a failed pull can be retried
         raise ApiError(409, "not_connected", "Connect this integration first.")
     imported = 0
-    if provider == portal_leads.PROVIDER:
-        result = portal_leads.sync(i, g.workspace)
+    if pulled:
+        result = pulled.sync(i, g.workspace)
         db.session.commit()
         if result.get("error"):
             raise ApiError(502, "sync_failed", result["error"])

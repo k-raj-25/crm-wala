@@ -18,6 +18,7 @@ celery.conf.update(
         "scheduled-reports": {"task": "jobs.send_scheduled_reports", "schedule": crontab(minute=5, hour="*")},
         "release-expired-holds": {"task": "jobs.release_expired_holds", "schedule": crontab(minute="*/10")},
         "sync-99acres": {"task": "jobs.sync_99acres", "schedule": crontab(minute="*/15")},
+        "sync-nobroker": {"task": "jobs.sync_nobroker", "schedule": crontab(minute="*/15")},
         "housekeeping": {"task": "jobs.housekeeping", "schedule": crontab(minute=30, hour=3)},
     },
 )

@@ -42,6 +42,7 @@ CATALOG: dict[str, dict] = {
     "stripe": {"name": "Stripe", "category": "Payments", "description": "See customer payments and subscriptions on contact and company records.", "kind": "sandbox"},
     "razorpay": {"name": "Razorpay", "category": "Payments", "description": "Track Razorpay payments against deals and customers.", "kind": "sandbox"},
     "99acres": {"name": "99acres", "category": "Marketing", "description": "Every enquiry on your 99acres listings and projects arrives as a lead on its own, checked every 15 minutes.", "kind": "portal"},
+    "nobroker": {"name": "NoBroker", "category": "Marketing", "description": "Every NoBroker enquiry alert in your inbox becomes a lead on its own, checked every 15 minutes.", "kind": "portal"},
     "mailchimp": {"name": "Mailchimp", "category": "Marketing", "description": "Sync contacts to Mailchimp audiences.", "kind": "sandbox"},
     "meta_lead_ads": {"name": "Meta Lead Ads", "category": "Marketing", "description": "Capture Facebook & Instagram lead-ad submissions as leads.", "kind": "sandbox"},
     "google_analytics": {"name": "Google Analytics", "category": "Analytics", "description": "Attribute leads and revenue to marketing channels.", "kind": "sandbox"},

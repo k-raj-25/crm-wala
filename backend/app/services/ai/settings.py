@@ -40,7 +40,7 @@ FEATURES: list[tuple[str, str, str]] = [
     ("briefing", "My day", "A morning plan for each person, and a team view for managers."),
     ("search", "Search in plain words", "Type what you want to see; it becomes filters you can save."),
     ("automations", "AI in automations", "Describe an automation in words, plus AI steps inside automations."),
-    ("portal", "Portal lead clean-up", "Reads 99acres enquiries, fills the requirement and flags brokers and spam."),
+    ("portal", "Portal lead clean-up", "Reads 99acres and NoBroker enquiries, fills the requirement and flags brokers and spam."),
     ("import", "Smart import", "Maps messy spreadsheet columns and cleans phone numbers and budgets."),
     ("insights", "Insights", "Why deals are lost, which flats to push, and weekly coaching."),
     ("writer", "Listing writer", "Project and flat descriptions, WhatsApp broadcasts and portal listings."),

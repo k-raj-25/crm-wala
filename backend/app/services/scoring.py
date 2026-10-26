@@ -8,7 +8,7 @@ from app.models.base import utcnow
 
 FREE_MAIL = {"gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "proton.me", "protonmail.com", "aol.com", "rediffmail.com", "live.com"}
 SOURCE_POINTS = {"referral": 15, "website": 12, "demo_request": 15, "pricing_page": 12, "event": 8, "linkedin": 6, "webinar": 8, "ads": 5, "cold_outreach": 1, "import": 2,
-                 "walk_in": 15, "99acres": 10, "magicbricks": 10, "housing": 10, "facebook_ads": 6, "instagram": 6, "site_visit": 15}
+                 "walk_in": 15, "99acres": 10, "nobroker": 10, "magicbricks": 10, "housing": 10, "facebook_ads": 6, "instagram": 6, "site_visit": 15}
 STATUS_POINTS = {"qualified": 15, "contacted": 5, "unqualified": -30, "lost": -20, "converted": 10}
 
 

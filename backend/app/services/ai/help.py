@@ -42,6 +42,8 @@ ARTICLES: list[dict] = [
      "body": "Reports has tiles for each question. You can also ask the assistant, e.g. 'Which source converted best last quarter?'."},
     {"title": "Receive 99acres leads", "url": "/app/integrations", "keywords": "99acres portal magicbricks housing integration leads",
      "body": "Integrations → 99acres gives you the forwarding address and push URL. New enquiries land as Awaiting review."},
+    {"title": "Receive NoBroker leads", "url": "/app/integrations", "keywords": "nobroker no broker portal integration leads alerts inbox",
+     "body": "Integrations → NoBroker → Connect the mailbox NoBroker sends lead alerts to. Every 15 minutes new alerts become leads in Awaiting review."},
     {"title": "Connect your AI key", "url": "/app/settings/ai", "keywords": "ai key openai chatgpt claude gemini api connect assistant settings",
      "body": "Settings → AI assistant. Pick your provider, paste the API key, press Test & save. Admins can switch features off and set monthly limits."},
     {"title": "Ask the assistant to make changes", "url": "/app/ai", "keywords": "ai do it for me update change approve assistant",

@@ -103,6 +103,8 @@ def inbound_email(token):
     set_tenant(ws.id)
     if portal_leads.looks_like_99acres(d.from_address, d.subject, d.text):
         return ok(_intake_99acres_email(ws, d))
+    if portal_leads.looks_like_nobroker(d.from_address, d.subject, d.text):
+        return ok(_intake_nobroker_email(ws, d))
     if d.message_id and db.session.query(Email.id).filter_by(workspace_id=ws.id, provider_message_id=d.message_id).first():
         return ok({"duplicate": True})
     from app.models import Contact
@@ -131,6 +133,34 @@ def _intake_99acres_email(ws: Workspace, d: InboundIn) -> dict:
     return {"lead_id": str(lead.id) if lead else None, "created": created, "status": lead.status if lead else None}
 
 
+def _intake_nobroker_email(ws: Workspace, d: InboundIn) -> dict:
+    from app.services import nobroker
+
+    portal_leads.bind(ws)
+    lead, created, _ = nobroker.intake_mail(ws, {"from": d.from_address, "subject": d.subject, "text": d.text, "message_id": d.message_id})
+    db.session.commit()
+    return {"lead_id": str(lead.id) if lead else None, "created": created, "status": lead.status if lead else None}
+
+
+@inbound_bp.post("/nobroker/<token>")
+@limiter.limit("120 per minute")
+def inbound_nobroker(token):
+    """NoBroker enquiries: a forwarded alert e-mail ({from, subject, text}) or a push set up with NoBroker's team (one record, a list,
+    or {"leads": [...]}, JSON or form). Each becomes a lead in "Awaiting review"."""
+    with bypass_scope():
+        ws = _workspace_by_token(token)
+    if not compute_access(ws).allowed:
+        raise ApiError(403, "intake_unavailable", "This workspace is not accepting leads right now.")
+    set_tenant(ws.id)
+    portal_leads.bind(ws)
+    body = request.get_json(silent=True)
+    if body is None:
+        body = request.form.to_dict() or {}
+    if isinstance(body, dict) and ("text" in body or "subject" in body) and ("from" in body or "from_address" in body):
+        return ok(_intake_nobroker_email(ws, parse(InboundIn)))
+    return _push_records(ws, body, "nobroker")
+
+
 @inbound_bp.post("/99acres/<token>")
 @limiter.limit("120 per minute")
 def inbound_99acres(token):
@@ -152,12 +182,16 @@ def inbound_99acres(token):
         body = request.form.to_dict() or {}
     if isinstance(body, dict) and ("text" in body or "subject" in body) and ("from" in body or "from_address" in body):
         return ok(_intake_99acres_email(ws, parse(InboundIn)))
+    return _push_records(ws, body, "99acres")
+
+
+def _push_records(ws: Workspace, body, portal: str) -> Response:
     records = body if isinstance(body, list) else body.get("leads", [body]) if isinstance(body, dict) else []
     if not isinstance(records, list) or not records or len(records) > 100 or not all(isinstance(r, dict) for r in records):
         raise ApiError(422, "validation_error", "Send one enquiry, a list of enquiries, or {\"leads\": [...]} (at most 100).")
     results = []
     for rec in records:
-        lead, created = portal_leads.intake(ws, portal_leads.parse_push(rec), via="push")
+        lead, created = portal_leads.intake(ws, portal_leads.parse_push(rec), via="push", portal=portal)
         results.append({"lead_id": str(lead.id) if lead else None, "created": created, "status": lead.status if lead else None,
                         **({} if lead else {"error": "No phone number or e-mail in this enquiry"})})
     db.session.commit()

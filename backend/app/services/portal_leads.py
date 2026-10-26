@@ -1,9 +1,12 @@
-"""Leads from property portals (99acres). Each enquiry lands as a lead in "Awaiting review" until an owner accepts it.
+"""Leads from property portals (99acres, NoBroker). Each enquiry lands as a lead in "Awaiting review" until an owner accepts it.
 
 99acres delivers enquiries three ways, and all of them end up in `intake()`:
 - pull: the owner connects their 99acres login in Integrations and we fetch new responses every 15 minutes (`sync()`)
 - lead push: XML/JSON/form fields POSTed to our endpoint, switched on by the 99acres account manager
 - e-mail: the "You have received a response" mail, forwarded by an inbound-parse provider (SendGrid/Postmark/Mailgun/Zapier)
+
+NoBroker has no lead API, so its enquiries come from the alert e-mails it sends (read from the owner's mailbox by
+`nobroker.sync()`, or forwarded), or from a push set up by NoBroker's team. They go through the same `intake()` with portal="nobroker".
 
 None of the formats is publicly documented, so parsing is label-based and tolerant: unknown fields are kept in `custom.portal_raw`.
 """
@@ -28,6 +31,8 @@ from app.services import activities, analytics, audit, events, integrations, not
 log = logging.getLogger("app.portal_leads")
 PENDING_STATUS = {"key": "pending_review", "label": "Awaiting review", "color": "#f59e0b"}
 SOURCE = "99acres"
+# portal key (= lead source and tag) -> display name
+PORTALS = {"99acres": "99acres", "nobroker": "NoBroker"}
 
 # label (lower-case, punctuation stripped) -> field. Used for both e-mail "Label: value" lines and push payload keys.
 _ALIASES = {
@@ -86,8 +91,12 @@ def looks_like_99acres(from_address: str, subject: str, text: str) -> bool:
     return from_address.lower().endswith(("@99acres.com", ".99acres.com")) or "99acres" in (subject or "").lower()
 
 
+def looks_like_nobroker(from_address: str, subject: str, text: str) -> bool:
+    return bool(re.search(r"[@.]nobroker\.(in|com)$", from_address.lower())) or "nobroker" in (subject or "").lower()
+
+
 def parse_email(subject: str, text: str) -> Enquiry:
-    """Pull an enquiry out of a 99acres response mail. Handles "Label: value" lines and HTML tables flattened to "Label\\nvalue"."""
+    """Pull an enquiry out of a 99acres response mail or a NoBroker lead alert. Handles "Label: value" lines and HTML tables flattened to "Label\\nvalue"."""
     e = Enquiry(raw={"subject": subject})
     lines = [ln.strip() for ln in (text or "").splitlines()]
     i = 0
@@ -105,7 +114,7 @@ def parse_email(subject: str, text: str) -> Enquiry:
         i += 1
     if e.email is None:
         m = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", text or "")
-        if m and not m.group(0).lower().endswith("99acres.com"):
+        if m and not re.search(r"(99acres|nobroker)\.(com|in)$", m.group(0).lower()):
             e.email = m.group(0)
     if e.phone is None:
         m = re.search(r"(?:\+?91[\s-]*)?[6-9]\d{4}[\s-]?\d{5}\b", text or "")
@@ -202,11 +211,15 @@ def _requirement(text: str) -> dict:
     return out
 
 
-def _split_name(name: str | None) -> tuple[str, str | None]:
+def _split_name(name: str | None, portal: str = SOURCE) -> tuple[str, str | None]:
     parts = (name or "").split()
     if not parts:
-        return "99acres enquiry", None
+        return f"{PORTALS[portal]} enquiry", None
     return parts[0][:100], (" ".join(parts[1:])[:100] or None)
+
+
+def hidden_phone(p: str) -> bool:
+    return bool(re.search(r"[xX*•]{2,}", p))
 
 
 def _phone(p: str | None) -> str | None:
@@ -254,32 +267,36 @@ def ensure_pending_status(ws: Workspace) -> None:
     ws.settings = {**(ws.settings or {}), "lead_statuses": statuses}
 
 
-def _existing(ws_id, keys: list[str]):
+def _existing(ws_id, keys: list[str], portal: str = SOURCE):
     if not keys:
         return None
-    return db.session.query(Lead).filter(Lead.workspace_id == ws_id, Lead.source == SOURCE, Lead.custom["intake_key"].astext.in_(keys)).first()
+    return db.session.query(Lead).filter(Lead.workspace_id == ws_id, Lead.source == portal, Lead.custom["intake_key"].astext.in_(keys)).first()
 
 
-def intake(ws: Workspace, e: Enquiry, *, via: str, dedupe_key: str | None = None) -> tuple[Lead | None, bool]:
+def intake(ws: Workspace, e: Enquiry, *, via: str, dedupe_key: str | None = None, portal: str = SOURCE) -> tuple[Lead | None, bool]:
     """Create a pending-review lead from a parsed enquiry. Returns (lead, created); (None, False) if there is nobody to contact."""
+    if e.phone and hidden_phone(e.phone):  # "98XXXXXX10": the portal kept the number back, nothing to call
+        e.raw = {**e.raw, "hidden_phone": e.phone}
+        e.phone = None
     if not (e.phone or e.email):
         return None, False
+    name = PORTALS[portal]
     key, also = None, []
     if e.enquiry_id and via in ("push", "pull"):  # the same 99acres query id can arrive by push and by pull
         key, also = f"query:{e.enquiry_id}", [f"push:{e.enquiry_id}"]  # "push:" is how leads were keyed before pulling existed
     elif e.enquiry_id or dedupe_key:
         key = f"{via}:{e.enquiry_id or dedupe_key}"
-    if key and (found := _existing(ws.id, [key, *also])) is not None:
+    if key and (found := _existing(ws.id, [key, *also], portal)) is not None:
         return found, False
     ensure_pending_status(ws)
-    first, last = _split_name(e.name)
+    first, last = _split_name(e.name, portal)
     lo, hi = parse_amount(e.budget)
     req = _requirement(" ".join(filter(None, [e.property, e.message, e.raw.get("subject") if isinstance(e.raw.get("subject"), str) else None])))
     desc = "\n".join(filter(None, [e.message, f"Property: {e.property}" if e.property else None, f"Property ID: {e.property_id}" if e.property_id else None]))
-    lead = Lead(workspace_id=ws.id, first_name=first, last_name=last, email=(e.email or "").lower()[:254] or None, phone=_phone(e.phone), source=SOURCE,
-                status=PENDING_STATUS["key"], owner_id=None, tags=["99acres"], location=(e.location or "")[:160] or None, description=desc or None,
+    lead = Lead(workspace_id=ws.id, first_name=first, last_name=last, email=(e.email or "").lower()[:254] or None, phone=_phone(e.phone), source=portal,
+                status=PENDING_STATUS["key"], owner_id=None, tags=[portal], location=(e.location or "")[:160] or None, description=desc or None,
                 budget_min=lo, budget_max=hi, project_id=_match_project(ws.id, f"{e.property or ''} {e.message or ''}"), **req,
-                custom={"intake_key": key, "portal": SOURCE, "portal_via": via, "portal_property": e.property, "portal_property_id": e.property_id,
+                custom={"intake_key": key, "portal": portal, "portal_via": via, "portal_property": e.property, "portal_property_id": e.property_id,
                         "portal_enquiry_id": e.enquiry_id, "portal_raw": e.raw})
     db.session.add(lead)
     db.session.flush()
@@ -294,14 +311,14 @@ def intake(ws: Workspace, e: Enquiry, *, via: str, dedupe_key: str | None = None
     from app.api.v1.leads import rescore
 
     rescore(lead)
-    activities.log_activity("created", "Enquiry received from 99acres", workspace_id=ws.id, lead_id=lead.id, body=e.message, user_id=None,
-                            data={"source": SOURCE, "via": via})
-    audit.record("lead.created", entity_type="lead", entity_id=lead.id, workspace_id=ws.id, actor_type="system", actor_label="99acres",
-                 summary=f"Lead “{lead.name}” received from 99acres, awaiting review")
-    analytics.track("lead_created", {"via": f"99acres_{via}"}, workspace_id=ws.id)
-    notifications.notify(ws.id, notifications.workspace_admins(ws.id), "new_lead", f"New 99acres enquiry to review: {lead.name}",
+    activities.log_activity("created", f"Enquiry received from {name}", workspace_id=ws.id, lead_id=lead.id, body=e.message, user_id=None,
+                            data={"source": portal, "via": via})
+    audit.record("lead.created", entity_type="lead", entity_id=lead.id, workspace_id=ws.id, actor_type="system", actor_label=name,
+                 summary=f"Lead “{lead.name}” received from {name}, awaiting review")
+    analytics.track("lead_created", {"via": f"{portal}_{via}"}, workspace_id=ws.id)
+    notifications.notify(ws.id, notifications.workspace_admins(ws.id), "new_lead", f"New {name} enquiry to review: {lead.name}",
                          (e.property or e.message or "")[:140] or None, f"/app/leads/{lead.id}")
-    events.emit("lead.created", {"lead_id": str(lead.id), "name": lead.name, "email": lead.email, "status": lead.status, "source": SOURCE}, workspace_id=ws.id)
+    events.emit("lead.created", {"lead_id": str(lead.id), "name": lead.name, "email": lead.email, "status": lead.status, "source": portal}, workspace_id=ws.id)
     return lead, True
 
 

@@ -179,6 +179,13 @@ def sync_99acres():
     return portal_leads.sync_due()
 
 
+@job("sync_nobroker")
+def sync_nobroker():
+    from app.services import nobroker
+
+    return nobroker.sync_due()
+
+
 @job("housekeeping")
 def housekeeping():
     from app.models import AnalyticsEvent, ApiErrorLog, AuthEvent, EmailLog, ImpersonationGrant, JobLog, UserSession, WebhookEvent
