@@ -17,7 +17,7 @@ from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, Pr
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.schemas.crm import LeadIn, LeadPatch
-from app.services import activities, analytics, audit, events, inventory, notifications, scoring
+from app.services import activities, analytics, audit, events, inventory, next_action, notifications, reminders, scoring
 from app.services.tags import ensure_tags
 from app.services.usage import check_limit
 
@@ -75,6 +75,10 @@ class LeadResource(CrudResource):
             d["name"] = o.name
             d["project_name"] = projects.get(o.project_id)
             d["unit_label"] = units.get(o.unit_id)
+        if request.args.get("with") == "next_action" or request.endpoint == "leads.leads_list":
+            acts = next_action.for_leads(objs)
+            for d, o in zip(out, objs):
+                d["next_action"] = acts.get(o.id)
         return out
 
     def extra_filters(self, q):
@@ -161,6 +165,39 @@ def matches(ident):
 
     lead = res.get_or_404(ident)
     return ok(unit_res.serialize_many(inventory.matching_units(lead)))
+
+
+@bp.get("/<uuid:ident>/project-matches")
+@protect("leads.read")
+def project_matches(ident):
+    """Societies worth suggesting to this client, with why."""
+    require("projects.read")
+    return ok(inventory.matching_projects(res.get_or_404(ident)))
+
+
+@bp.get("/<uuid:ident>/next-action")
+@protect("leads.read")
+def lead_next_action(ident):
+    lead = res.get_or_404(ident)
+    return ok(next_action.for_leads([lead])[lead.id])
+
+
+@bp.get("/next-actions")
+@protect("leads.read")
+def next_actions():
+    """The home "Do this next" list. scope=team shows the leads of everyone this person manages (everyone, for owners and admins)."""
+    team = request.args.get("scope") == "team"
+    owners = [g.user.id]
+    if team:
+        seen = reminders.visible_users(g.member, g.permissions)
+        owners = None if seen is None else list(seen or {g.user.id})
+    rows = next_action.queue(g.workspace.id, owners, limit=min(int(request.args.get("limit", 20) or 20), 50))
+    names = users_map({uuid.UUID(r["lead"]["owner_id"]) for r in rows if r["lead"]["owner_id"]}) if team else {}
+    for r in rows:
+        o = names.get(uuid.UUID(r["lead"]["owner_id"])) if r["lead"]["owner_id"] and names else None
+        r["lead"]["owner_name"] = o["name"] if o else None
+    can_team = reminders.visible_users(g.member, g.permissions)
+    return ok({"items": rows, "can_team": can_team is None or len(can_team) > 1})
 
 
 class ConvertIn(Schema):

@@ -4,6 +4,7 @@ import { Badge, formatMoney, formatMoneyCompact } from "@crm/ui";
 import { Ago, DueCell, InlineOwner, LeadStatus, Muted, NameCell, ScorePill, StageSelect, TagList } from "@/components/list/cells";
 import type { EntityConfig } from "@/components/list/types";
 import { PhoneText } from "@/components/records/phone-field";
+import { NextActionChip } from "@/components/leads/next-action";
 import { INTENTS, SOURCES, label } from "./constants";
 import { money } from "./realestate";
 
@@ -16,6 +17,7 @@ export const LEADS: EntityConfig = {
   empty: { title: "No leads yet", description: "Add your first enquiry — who they are, what they want and their budget — and we'll show you the flats that fit." },
   columns: [
     { key: "name", label: "Name", sort: "name", render: (r) => <NameCell name={r.name} sub={r.phone ?? r.email} href={`/app/leads/${r.id}`} /> },
+    { key: "next_action", label: "Do next", render: (r) => <NextActionChip a={r.next_action} /> },
     { key: "wants", label: "Looking for", render: (r) => <div className="min-w-[130px]"><div className="truncate text-[13px]">{[INTENTS.find((i) => i[0] === r.intent)?.[1]?.replace("Wants to ", ""), r.bhk].filter(Boolean).join(" · ") || "—"}</div>{(r.project_name || r.location) && <div className="truncate text-xs text-fg-subtle">{r.project_name ?? r.location}</div>}</div> },
     { key: "budget", label: "Budget", sort: "budget_max", render: (r) => <span className="tabular text-[13px]">{r.budget_min || r.budget_max ? `${r.budget_min ? money(r.budget_min) + " – " : "up to "}${money(r.budget_max)}`.replace("up to —", "") : "—"}</span> },
     { key: "status", label: "Status", sort: "status", render: (r, c) => <LeadStatus value={r.status} disabled={!c.canEdit} onChange={(s) => c.update(r.id, { status: s })} /> },

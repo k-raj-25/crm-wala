@@ -10,6 +10,7 @@ import { celebrate } from "@/lib/confetti";
 import { INTENTS, PRIORITIES, SOURCES, label } from "@/lib/constants";
 import { BHK_OPTIONS } from "@/lib/realestate";
 import { MatchingFlats } from "../projects/matching";
+import { MatchingSocieties, NextActionCard } from "../leads/next-action";
 import { LeadVoiceLog } from "../ai/lead-voice-log";
 import { LeadWhatsApp } from "../ai/lead-whatsapp";
 import { useAccess, useCustomFields, useMe, usePipelines } from "@/lib/queries";
@@ -175,6 +176,12 @@ export function RecordPage({ entity }: { entity: Entity }) {
         </div>
 
         <aside className="order-1 space-y-4 lg:sticky lg:top-20 lg:order-2">
+          {entity === "lead" && <NextActionCard leadId={id} version={`${rec.updated_at}|${rec.last_activity_at ?? ""}`} h={{
+            call: companyCall ? <CallButton entity="lead" id={id} name={name} size="sm" variant="primary" /> : <Button size="sm" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call</Button>,
+            whatsapp: wa && lead.phone ? () => setTab("whatsapp") : undefined,
+            visit: () => ui.openCreate("meeting", { lead_id: id, kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) }),
+            tab: setTab, edit: () => setEdit(true), followUp: (iso) => save({ next_follow_up_at: iso }),
+          }} />}
           {has("ai_assistant") && can("ai.use") && (
             <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary-soft/60 to-surface">
               <div className="p-4">
@@ -186,6 +193,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
             </Card>
           )}
           {entity === "lead" && lead.status !== "converted" && lead.status !== "lost" && <MatchingFlats leadId={id} hasRequirement={!!(lead.bhk || lead.budget_max || lead.intent)} firstName={lead.first_name ?? name.split(" ")[0]} phone={lead.phone} />}
+          {entity === "lead" && lead.status !== "converted" && lead.status !== "lost" && <MatchingSocieties leadId={id} version={`${lead.bhk}|${lead.budget_min}|${lead.budget_max}|${lead.location}|${lead.intent}|${lead.project_id}`} currency={me?.workspace?.currency} />}
           <Section title="Details" actions={canEdit && <Button variant="ghost" size="xs" onClick={() => setEdit(true)}><Pencil /> Edit all</Button>}>
             {entity === "lead" && <>
               <InlineField label="Email" type="email" value={lead.email} onSave={(v) => save({ email: v })} editable={canEdit} />
