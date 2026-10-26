@@ -25,6 +25,8 @@
   --primary-hover: #1f40bb;
   --primary-soft: rgba(42, 79, 214, 0.1);
   --primary-fg: #ffffff;
+  /* "on" fill for switches, checkboxes and radios, always a deep colour so the white knob/tick shows */
+  --toggle: #2a4fd6;
   --ring: rgba(42, 79, 214, 0.3);
   --success: #0f9d58; --success-soft: rgba(15, 157, 88, 0.11);
   --warning: #c26a00; --warning-soft: rgba(230, 140, 20, 0.13);
@@ -71,6 +73,7 @@
   --primary-hover: #ffffff;
   --primary-soft: rgba(255, 255, 255, 0.1);
   --primary-fg: #070b18;
+  --toggle: #3355d1;
   --ring: rgba(255, 255, 255, 0.32);
   --success: #2fd18a; --success-soft: rgba(47, 209, 138, 0.14);
   --warning: #f5a524; --warning-soft: rgba(245, 165, 36, 0.14);
@@ -101,7 +104,7 @@
    Light mode recolours the buttons; dark mode keeps near-white pills, tinted, and moves the colour into the glow and highlights.
    The landing page (`.noir`) sets its own values for every one of these, so it never changes. */
 [data-accent="violet"] {
-  --bg: #f5f2fc; --primary: #6d3fd9; --primary-hover: #5a2fc0; --primary-soft: rgba(109, 63, 217, 0.1); --primary-fg: #ffffff; --ring: rgba(109, 63, 217, 0.3);
+  --bg: #f5f2fc; --primary: #6d3fd9; --primary-hover: #5a2fc0; --primary-soft: rgba(109, 63, 217, 0.1); --primary-fg: #ffffff; --ring: rgba(109, 63, 217, 0.3); --toggle: #6d3fd9;
   --glow-live-a: rgba(140, 95, 255, 0.26); --glow-live-b: rgba(235, 120, 205, 0.18);
   --glow:
     radial-gradient(55% 45% at 12% 0%, rgba(140, 100, 255, 0.34), transparent 70%),
@@ -110,7 +113,7 @@
     linear-gradient(180deg, #f5f2fc 0%, #ece8f8 100%);
 }
 .dark[data-accent="violet"] {
-  --bg: #06040f; --primary: #f1ecff; --primary-hover: #ffffff; --primary-soft: rgba(170, 140, 255, 0.16); --primary-fg: #070b18; --ring: rgba(190, 170, 255, 0.4); --display: rgba(160, 130, 255, 0.1);
+  --bg: #06040f; --primary: #f1ecff; --primary-hover: #ffffff; --primary-soft: rgba(170, 140, 255, 0.16); --primary-fg: #070b18; --ring: rgba(190, 170, 255, 0.4); --toggle: #6f45d8; --display: rgba(160, 130, 255, 0.1);
   --glow-live-a: rgba(125, 70, 235, 0.26); --glow-live-b: rgba(200, 80, 200, 0.16);
   --glow:
     radial-gradient(50% 45% at 55% 78%, rgba(110, 60, 220, 0.42), transparent 72%),
@@ -119,7 +122,7 @@
     linear-gradient(180deg, #06040f 0%, #0b0820 100%);
 }
 [data-accent="teal"] {
-  --bg: #eff8f7; --primary: #0f766e; --primary-hover: #0b5f58; --primary-soft: rgba(15, 118, 110, 0.1); --primary-fg: #ffffff; --ring: rgba(15, 118, 110, 0.3);
+  --bg: #eff8f7; --primary: #0f766e; --primary-hover: #0b5f58; --primary-soft: rgba(15, 118, 110, 0.1); --primary-fg: #ffffff; --ring: rgba(15, 118, 110, 0.3); --toggle: #0f766e;
   --glow-live-a: rgba(30, 185, 170, 0.24); --glow-live-b: rgba(80, 150, 255, 0.18);
   --glow:
     radial-gradient(55% 45% at 12% 0%, rgba(40, 180, 170, 0.3), transparent 70%),
@@ -128,7 +131,7 @@
     linear-gradient(180deg, #eff8f7 0%, #e5f1f0 100%);
 }
 .dark[data-accent="teal"] {
-  --bg: #020a0b; --primary: #e6faf6; --primary-hover: #ffffff; --primary-soft: rgba(80, 220, 200, 0.14); --primary-fg: #070b18; --ring: rgba(120, 230, 210, 0.38); --display: rgba(80, 220, 200, 0.08);
+  --bg: #020a0b; --primary: #e6faf6; --primary-hover: #ffffff; --primary-soft: rgba(80, 220, 200, 0.14); --primary-fg: #070b18; --ring: rgba(120, 230, 210, 0.38); --toggle: #0e8a80; --display: rgba(80, 220, 200, 0.08);
   --glow-live-a: rgba(20, 160, 145, 0.24); --glow-live-b: rgba(30, 110, 170, 0.18);
   --glow:
     radial-gradient(50% 45% at 55% 78%, rgba(14, 130, 120, 0.4), transparent 72%),
@@ -137,7 +140,7 @@
     linear-gradient(180deg, #020a0b 0%, #05121a 100%);
 }
 [data-accent="rose"] {
-  --bg: #fcf2f5; --primary: #c42a55; --primary-hover: #a8204a; --primary-soft: rgba(196, 42, 85, 0.1); --primary-fg: #ffffff; --ring: rgba(196, 42, 85, 0.3);
+  --bg: #fcf2f5; --primary: #c42a55; --primary-hover: #a8204a; --primary-soft: rgba(196, 42, 85, 0.1); --primary-fg: #ffffff; --ring: rgba(196, 42, 85, 0.3); --toggle: #c42a55;
   --glow-live-a: rgba(240, 90, 140, 0.22); --glow-live-b: rgba(255, 150, 110, 0.18);
   --glow:
     radial-gradient(55% 45% at 12% 0%, rgba(240, 90, 140, 0.28), transparent 70%),
@@ -146,7 +149,7 @@
     linear-gradient(180deg, #fcf2f5 0%, #f6e8ee 100%);
 }
 .dark[data-accent="rose"] {
-  --bg: #0b0408; --primary: #fdebf1; --primary-hover: #ffffff; --primary-soft: rgba(255, 120, 160, 0.15); --primary-fg: #070b18; --ring: rgba(255, 150, 180, 0.38); --display: rgba(255, 110, 150, 0.08);
+  --bg: #0b0408; --primary: #fdebf1; --primary-hover: #ffffff; --primary-soft: rgba(255, 120, 160, 0.15); --primary-fg: #070b18; --ring: rgba(255, 150, 180, 0.38); --toggle: #c02c5a; --display: rgba(255, 110, 150, 0.08);
   --glow-live-a: rgba(210, 50, 105, 0.26); --glow-live-b: rgba(160, 50, 170, 0.16);
   --glow:
     radial-gradient(50% 45% at 55% 78%, rgba(190, 40, 90, 0.4), transparent 72%),
@@ -155,7 +158,7 @@
     linear-gradient(180deg, #0b0408 0%, #140812 100%);
 }
 [data-accent="amber"] {
-  --bg: #fcf6ee; --primary: #b84f0a; --primary-hover: #9a4108; --primary-soft: rgba(184, 79, 10, 0.1); --primary-fg: #ffffff; --ring: rgba(184, 79, 10, 0.3);
+  --bg: #fcf6ee; --primary: #b84f0a; --primary-hover: #9a4108; --primary-soft: rgba(184, 79, 10, 0.1); --primary-fg: #ffffff; --ring: rgba(184, 79, 10, 0.3); --toggle: #b84f0a;
   --glow-live-a: rgba(250, 160, 50, 0.24); --glow-live-b: rgba(255, 110, 80, 0.18);
   --glow:
     radial-gradient(55% 45% at 12% 0%, rgba(250, 160, 60, 0.3), transparent 70%),
@@ -164,7 +167,7 @@
     linear-gradient(180deg, #fcf6ee 0%, #f6ede1 100%);
 }
 .dark[data-accent="amber"] {
-  --bg: #0a0603; --primary: #fdf1df; --primary-hover: #ffffff; --primary-soft: rgba(255, 170, 80, 0.15); --primary-fg: #070b18; --ring: rgba(255, 190, 120, 0.38); --display: rgba(255, 170, 80, 0.08);
+  --bg: #0a0603; --primary: #fdf1df; --primary-hover: #ffffff; --primary-soft: rgba(255, 170, 80, 0.15); --primary-fg: #070b18; --ring: rgba(255, 190, 120, 0.38); --toggle: #b8590c; --display: rgba(255, 170, 80, 0.08);
   --glow-live-a: rgba(215, 115, 25, 0.26); --glow-live-b: rgba(190, 60, 35, 0.18);
   --glow:
     radial-gradient(50% 45% at 55% 78%, rgba(190, 100, 20, 0.38), transparent 72%),
@@ -178,7 +181,7 @@
   --color-bg: var(--bg); --color-bg-subtle: var(--bg-subtle); --color-surface: var(--surface); --color-surface-2: var(--surface-2);
   --color-surface-hover: var(--surface-hover); --color-surface-solid: var(--surface-solid); --color-surface-pop: var(--surface-pop); --color-border: var(--border); --color-border-strong: var(--border-strong);
   --color-fg: var(--fg); --color-fg-muted: var(--fg-muted); --color-fg-subtle: var(--fg-subtle);
-  --color-primary: var(--primary); --color-primary-hover: var(--primary-hover); --color-primary-soft: var(--primary-soft); --color-primary-fg: var(--primary-fg);
+  --color-primary: var(--primary); --color-primary-hover: var(--primary-hover); --color-primary-soft: var(--primary-soft); --color-primary-fg: var(--primary-fg); --color-toggle: var(--toggle);
   --color-success: var(--success); --color-success-soft: var(--success-soft); --color-warning: var(--warning); --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger); --color-danger-soft: var(--danger-soft); --color-info: var(--info); --color-info-soft: var(--info-soft);
   --radius-sm: 8px; --radius-md: 12px; --radius-lg: 18px; --radius-xl: 22px;
