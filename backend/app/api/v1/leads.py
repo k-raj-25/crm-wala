@@ -36,6 +36,14 @@ def rescore(lead: Lead) -> None:
     lead.score, lead.score_reasons = scoring.score_lead(lead, n)
 
 
+def _one_area_field(data: dict) -> None:
+    """Preferred areas come as a `locations` list (the app) or one `location` string (older callers); use whichever was sent."""
+    if data.get("locations") is not None:
+        data.pop("location", None)
+    else:
+        data.pop("locations", None)
+
+
 class LeadResource(CrudResource):
     name, entity_type, model = "leads", "lead", Lead
     create_schema, patch_schema = LeadIn, LeadPatch
@@ -110,6 +118,7 @@ class LeadResource(CrudResource):
         self._validate_status(data["status"])
         data["owner_id"] = data.get("owner_id") or g.user.id
         self._check_budget(data)
+        _one_area_field(data)
         return inventory.link_project(data)
 
     def after_create(self, lead, data):
@@ -127,6 +136,7 @@ class LeadResource(CrudResource):
             raise ApiError(422, "validation_error", "Minimum budget can't be above the maximum", {"budget_min": "Higher than maximum"})
 
     def prepare_update(self, lead, changes):
+        _one_area_field(changes)
         if {"budget_min", "budget_max"} & set(changes):
             self._check_budget({"budget_min": changes.get("budget_min", lead.budget_min), "budget_max": changes.get("budget_max", lead.budget_max)})
         if "unit_id" in changes:
@@ -225,12 +235,12 @@ def convert(ident):
         company = db.session.query(Company).filter(Company.workspace_id == g.workspace.id, Company.deleted_at.is_(None),
                                                    func.lower(Company.name) == lead.company_name.lower()).first()
         if company is None:
-            company = Company(workspace_id=g.workspace.id, name=lead.company_name, owner_id=lead.owner_id, location=lead.location)
+            company = Company(workspace_id=g.workspace.id, name=lead.company_name, owner_id=lead.owner_id, location=(lead.location or "")[:160] or None)
             db.session.add(company)
             db.session.flush()
             activities.log_activity("created", "Company created from lead conversion", company_id=company.id)
     contact = Contact(workspace_id=g.workspace.id, first_name=lead.first_name, last_name=lead.last_name, email=lead.email, phone=lead.phone,
-                      job_title=lead.job_title, company_id=company.id if company else None, owner_id=lead.owner_id, location=lead.location,
+                      job_title=lead.job_title, company_id=company.id if company else None, owner_id=lead.owner_id, location=(lead.location or "")[:160] or None,
                       tags=list(lead.tags or []), description=lead.description, custom=dict(lead.custom or {}), source_lead_id=lead.id,
                       last_contacted_at=lead.last_contacted_at)
     db.session.add(contact)

@@ -10,6 +10,7 @@ from sqlalchemy import func, or_
 from app.core.errors import ApiError
 from app.extensions import db
 from app.models import Contact, Lead, Project, Tower, Unit, UnitEvent, User
+from app.models.crm import split_areas
 from app.models.base import utcnow
 from app.services import privacy
 
@@ -211,15 +212,19 @@ def _area_words(text: str | None) -> list[str]:
 
 
 def area_match(lead: Lead, p: Project | None) -> str | None:
-    """The part of the lead's preferred area this project is in ("Sector 67"), or None."""
-    if not p or not lead.location:
+    """The part of the lead's preferred areas this project is in ("Sector 67"), or None. Any one of the areas counts, and a
+    sector or locality beats a city-only match ("Gurgaon"), whichever order the areas were added in."""
+    areas = lead.locations or split_areas(lead.location)
+    if not p or not areas:
         return None
     where = " ".join(x for x in (p.name, p.city, p.locality, p.sector, p.address) if x).lower()
-    for w in _area_words(lead.location):
-        w = " ".join(w.split())
-        if w in where or (w.replace("sector ", "sec ") in where) or (w.replace("sec ", "sector ") in where):
-            return w.title()
-    return None
+    hits = []
+    for area in areas:
+        for w in _area_words(area):
+            w = " ".join(w.split())
+            if w in where or (w.replace("sector ", "sec ") in where) or (w.replace("sec ", "sector ") in where):
+                hits.append(w.title())
+    return next((h for h in hits if not _city_only(h, p)), hits[0] if hits else None)
 
 
 def _city_only(area: str, p: Project | None) -> bool:

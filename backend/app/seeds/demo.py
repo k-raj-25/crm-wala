@@ -32,13 +32,13 @@ PEOPLE = [
     ("Wei", "Tan", "client"), ("Kabir", "Singh", "client"), ("Olivia", "Bennett", "client"), ("James", "Whitfield", "client"), ("Tara", "Shah", "client"),
     ("Arjun", "Menon", "client"), ("Riya", "Kulkarni", "client"), ("Dev", "Choudhary", "client"), ("Sana", "Qureshi", "client"), ("Nikhil", "Verma", "client"),
 ]
-LEADS = [  # first, last, source, intent, bhk, budget_min, budget_max, location, status
-    ("Aarti", "Desai", "99acres", "buy", "3 BHK", 2.0e7, 2.8e7, "Sector 67, Gurgaon", "new"), ("Mohit", "Agarwal", "magicbricks", "buy", "4 BHK", 3.0e7, 4.0e7, "Golf Course Ext. Road", "new"),
+LEADS = [  # first, last, source, intent, bhk, budget_min, budget_max, preferred areas ("; " between several), status
+    ("Aarti", "Desai", "99acres", "buy", "3 BHK", 2.0e7, 2.8e7, "Sector 67, Gurgaon; Sector 79, Gurgaon", "new"), ("Mohit", "Agarwal", "magicbricks", "buy", "4 BHK", 3.0e7, 4.0e7, "Golf Course Ext. Road", "new"),
     ("Fatima", "Sheikh", "housing", "rent", "2 BHK", 4.0e4, 6.0e4, "Sector 67, Gurgaon", "contacted"), ("Gautam", "Bhatt", "referral", "buy", "3 BHK", 2.2e7, 2.6e7, "Sector 79, Gurgaon", "contacted"),
     ("Lakshmi", "Pillai", "walk_in", "buy", "3 BHK", 2.4e7, 3.0e7, "Sector 67, Gurgaon", "qualified"), ("Harsh", "Vora", "website", "invest", None, 5.0e7, 9.0e7, "Business Park", "new"),
     ("Simran", "Kaur", "instagram", "rent", "2 BHK", 3.0e4, 4.5e4, "Gurgaon", "unqualified"), ("Oliver", "Grant", "website", "rent", "3 BHK", 6.0e4, 9.0e4, "Golf Course Ext. Road", "qualified"),
     ("Pooja", "Hegde", "99acres", "buy", "2 BHK", 1.4e7, 1.8e7, "Sector 67, Gurgaon", "contacted"), ("Yash", "Thakur", "facebook_ads", "buy", "3 BHK", 2.0e7, 2.5e7, "Sector 79, Gurgaon", "new"),
-    ("Isha", "Rastogi", "magicbricks", "rent", "3 BHK", 5.5e4, 7.0e4, "Sector 67, Gurgaon", "new"), ("Rohan", "Bose", "referral", "buy", "4 BHK", 3.2e7, 4.5e7, "Golf Course Ext. Road", "qualified"),
+    ("Isha", "Rastogi", "magicbricks", "rent", "3 BHK", 5.5e4, 7.0e4, "Sector 67, Gurgaon", "new"), ("Rohan", "Bose", "referral", "buy", "4 BHK", 3.2e7, 4.5e7, "Golf Course Ext. Road; Sector 67, Gurgaon", "qualified"),
     ("Tanvi", "Mishra", "housing", "buy", "2 BHK", 1.2e7, 1.6e7, "Gurgaon", "contacted"), ("Farhan", "Ali", "referral", "invest", None, 2.0e7, 4.0e7, "Business Park", "contacted"),
     ("Naina", "Saxena", "instagram", "buy", "3 BHK", 2.5e7, 3.0e7, "Sector 67, Gurgaon", "new"), ("Siddharth", "Rao", "website", "buy", "3 BHK", 2.3e7, 2.8e7, "Sector 79, Gurgaon", "qualified"),
     ("Kritika", "Jain", "99acres", "rent", "2 BHK", 3.5e4, 5.0e4, "Gurgaon", "lost"), ("Victor", "D'Souza", "walk_in", "buy", "4 BHK", 3.5e7, 5.0e7, "Golf Course Ext. Road", "new"),

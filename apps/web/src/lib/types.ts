@@ -15,7 +15,7 @@ export type PersonRef = { id: Id; name: string; avatar_url?: string | null; emai
 export type Related = { type: "lead" | "contact" | "company" | "deal"; id: Id; label: string };
 export type Lead = {
   id: Id; first_name: string; last_name: string | null; name?: string; email: string | null; phone: string | null; company_name: string | null; job_title: string | null; source: string | null; status: string;
-  owner_id: Id | null; owner: PersonRef | null; score: number; score_reasons: { label: string; points: number }[]; tags: string[]; location: string | null; description: string | null; custom: Record<string, unknown>;
+  owner_id: Id | null; owner: PersonRef | null; score: number; score_reasons: { label: string; points: number }[]; tags: string[]; locations: string[]; location: string | null; description: string | null; custom: Record<string, unknown>;
   last_contacted_at: string | null; next_follow_up_at: string | null; created_at: string; converted_at: string | null; converted_contact_id: Id | null; converted_deal_id: Id | null;
   intent: string | null; property_type: string | null; bhk: string | null; budget_min: number | null; budget_max: number | null; project_id: Id | null; unit_id: Id | null; project_name?: string | null; unit_label?: string | null;
 };

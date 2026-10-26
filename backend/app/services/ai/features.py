@@ -85,7 +85,7 @@ CAPTURE_PROMPT = (
     "Read this property enquiry (it may be a WhatsApp message or chat, a broker's forward, a visiting card photo, a register page or a transcribed voice note, "
     "in English, Hindi or Hinglish) and return JSON with these keys (omit unknown ones): first_name, last_name, phone, email, intent (buy|rent|invest|sell|lease), "
     "property_type (apartment|villa|plot|office|shop|other), bhk (like '3 BHK'), budget_min, budget_max (numbers in rupees: 1.2 Cr = 12000000, 85 lakh = 8500000; "
-    "for rent use monthly rent), location (preferred area), project (project name if one is mentioned), company_name, source (99acres|magicbricks|housing|walk_in|referral|"
+    "for rent use monthly rent), location (preferred areas; several go in one string separated by '; '), project (project name if one is mentioned), company_name, source (99acres|magicbricks|housing|walk_in|referral|"
     "broker|facebook_ads|instagram|website|other, only if stated), description (1-3 short lines: timeline, must-haves, anything else useful). "
     "If several people appear, pick the buyer/tenant, not the broker or our own agent."
 )
@@ -154,7 +154,7 @@ VISIT_PROMPT = (
     "An agent just described a {kind} with this client (dictated, may be Hinglish). Using the lead's current details, return JSON: "
     "note (a clean 1-4 line summary for the CRM, in English), outcome (connected|no_answer|follow_up_required|interested|not_interested), "
     "flats_seen (list of flat numbers mentioned), liked_flat (number or null), status (new lead status key from {statuses} or null if unchanged), "
-    "changes (only lead fields that should change: budget_min, budget_max (rupees), bhk, intent, property_type, location), "
+    "changes (only lead fields that should change: budget_min, budget_max (rupees), bhk, intent, property_type, location (all preferred areas, separated by '; ')), "
     "next_follow_up_at (ISO local time or null; e.g. 'wife will visit Sunday' -> Sunday 11:00), follow_up_reason (short), "
     "whatsapp_message (a short warm thank-you/next-step message to the client in the language they likely use, signed with the agent's first name, no placeholders)."
 )
@@ -300,7 +300,7 @@ def smart_matches(lead_id: uuid.UUID) -> dict:
     fb_msg = f"Hi {lead.first_name}, here are {len(lines)} options that match what you're looking for:\n" + "\n".join(lines) + \
         f"\n\nShall I book a site visit? – {g.user.name.split()[0]}"
     facts = {"lead": {"name": lead.first_name, "intent": lead.intent, "bhk": lead.bhk, "budget_min": lead.budget_min, "budget_max": lead.budget_max,
-                      "preferred_area": lead.location, "notes": notes},
+                      "preferred_areas": lead.locations, "notes": notes},
              "candidates": [{**_unit_facts(u, labels), "base_score": u._match["score"]} for u in cands]}  # type: ignore[attr-defined]
     prompt = ("Pick the best 3 flats for this client from the candidates (all already fit size and budget). Use soft preferences in their notes "
               "(facing, floor, Vastu, view, schools…). Return JSON: picks: [{unit_id, reason (one short line, why it suits THEM)}], preferences (list of preferences you found), "
@@ -351,7 +351,7 @@ WA_PROMPT = (
     "summary (2-3 short lines: what they want, where things stand), reply (the agent's next message: short, warm, in the SAME language and script the client uses, "
     "grounded only in the facts given; ask for missing budget / size / area / timeline one or two at a time; never promise prices or availability not in the facts), "
     "language (english|hindi|hinglish|other), hot (true if they show intent to book/pay/visit soon), signals (short list), "
-    "fields (lead fields you can now fill: first_name, last_name, intent, property_type, bhk, budget_min, budget_max (rupees), location, email)."
+    "fields (lead fields you can now fill: first_name, last_name, intent, property_type, bhk, budget_min, budget_max (rupees), location (preferred areas, separated by '; '), email)."
 )
 
 
@@ -760,7 +760,7 @@ def extract_requirements(lead: Lead, workspace_id) -> dict:
 
 def draft_reply(lead: Lead, workspace_id, channel: str = "whatsapp") -> str:
     first = lead.first_name
-    want = " ".join(x for x in (lead.bhk, {"rent": "on rent", "buy": "to buy"}.get(lead.intent or ""), f"in {lead.location}" if lead.location else "") if x)
+    want = " ".join(x for x in (lead.bhk, {"rent": "on rent", "buy": "to buy"}.get(lead.intent or ""), f"in {' or '.join(lead.locations)}" if lead.locations else "") if x)
     fb = f"Hi {first}, thank you for your enquiry{' for a ' + want if want else ''}. I'm sharing a few options that match — when is a good time for a quick call?"
     data = _auto_ai(workspace_id, "draft_reply", f"Write the first {channel} reply to this new property enquiry: short, warm, asks one useful question. Return JSON: message.\n\n"
                     f"{assistant.ctx({'name': first, 'requirement': want, 'message': lead_text(lead)[:1500]})}", {"message": fb}, "automation_ai")
