@@ -72,5 +72,46 @@ export function TagInput({ value, onChange, id, placeholder = "Add tag…" }: { 
   );
 }
 
+/** Areas from the workspace's projects ("Sector 67, Gurgaon"), so reps pick the same spelling the flat matching looks for. */
+function useAreaSuggestions() {
+  return useQuery({
+    queryKey: ["area-suggestions"], staleTime: 10 * 60_000,
+    queryFn: async () => {
+      const page = await api.page<{ sector: string | null; locality: string | null; city: string | null }>("/api/v1/projects", { per_page: 100 });
+      const seen = new Map<string, string>();
+      for (const p of page.data) for (const a of [p.sector, p.locality]) if (a) { const v = p.city && !a.toLowerCase().includes(p.city.toLowerCase()) ? `${a}, ${p.city}` : a; seen.set(v.toLowerCase(), v); }
+      return [...seen.values()].sort();
+    },
+  });
+}
+
+/** A lead's preferred areas as chips. Enter (or ";") adds one; commas stay inside an area, as in "Sector 67, Gurgaon". */
+export function AreaInput({ value, onChange, id, placeholder = "Add an area, press Enter…" }: { value: string[]; onChange: (v: string[]) => void; id?: string; placeholder?: string }) {
+  const [text, setText] = React.useState("");
+  const known = useAreaSuggestions();
+  const has = (a: string) => value.some((x) => x.toLowerCase() === a.toLowerCase());
+  const add = (raw: string) => {
+    const next = [...value];
+    for (const part of raw.split(/[;|\n]+/)) { const a = part.trim().replace(/\s+/g, " ").slice(0, 120); if (a && !next.some((x) => x.toLowerCase() === a.toLowerCase())) next.push(a); }
+    if (next.length !== value.length) onChange(next.slice(0, 10));
+    setText("");
+  };
+  const q = text.trim().toLowerCase();
+  const suggestions = (known.data ?? []).filter((a) => !has(a) && (!q || a.toLowerCase().includes(q))).slice(0, 6);
+  return (
+    <div>
+      <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1.5 shadow-xs focus-within:border-primary focus-within:ring-4 focus-within:ring-[var(--ring)]">
+        {value.map((a) => (
+          <span key={a} className="inline-flex items-center gap-1 rounded-full bg-primary/10 py-0.5 pl-2.5 pr-1 text-xs font-medium text-fg">{a}<button type="button" aria-label={`Remove ${a}`} onClick={() => onChange(value.filter((x) => x !== a))} className="rounded-full p-0.5 hover:bg-black/10"><X className="size-3" /></button></span>
+        ))}
+        {value.length < 10 && <input id={id} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === ";") { e.preventDefault(); add(text); } else if (e.key === "Backspace" && !text && value.length) onChange(value.slice(0, -1)); }}
+          onPaste={(e) => { const t = e.clipboardData.getData("text"); if (/[;\n|]/.test(t)) { e.preventDefault(); add(text + t); } }} onBlur={() => text && add(text)} placeholder={value.length ? "Add another…" : placeholder}
+          className="min-w-[120px] flex-1 bg-transparent text-sm outline-none placeholder:text-fg-subtle" />}
+      </div>
+      {value.length < 10 && suggestions.length > 0 && (text || !value.length) && <div className="mt-1.5 flex flex-wrap gap-1.5">{suggestions.map((a) => <button key={a} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => add(a)} className="rounded-full border border-border px-2.5 py-0.5 text-xs text-fg-muted hover:bg-surface-hover"><Plus className="-ml-0.5 mr-0.5 inline size-3" />{a}</button>)}</div>}
+    </div>
+  );
+}
+
 export const toLocalInput = (iso?: string | null) => { if (!iso) return ""; const d = new Date(iso); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 export const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);

@@ -29,7 +29,7 @@ MAX_BULK = 200
 LEAD_FIELDS = {
     "first_name": ("First name", "text"), "last_name": ("Last name", "text"), "phone": ("Phone", "text"), "email": ("Email", "text"),
     "status": ("Status", "select"), "owner": ("Owner", "select"), "intent": ("Looking to", "select"), "property_type": ("Property type", "select"),
-    "bhk": ("Size", "text"), "budget_min": ("Budget from", "money"), "budget_max": ("Budget up to", "money"), "location": ("Preferred area", "text"),
+    "bhk": ("Size", "text"), "budget_min": ("Budget from", "money"), "budget_max": ("Budget up to", "money"), "location": ("Preferred areas", "text"),
     "next_follow_up_at": ("Follow-up", "datetime"), "source": ("Source", "text"), "description": ("Notes", "textarea"), "tags": ("Tags", "tags"),
     "project": ("Project", "text"), "unit": ("Flat", "text"), "company_name": ("Company", "text"), "lost_reason": ("Lost reason", "text"),
 }
@@ -668,7 +668,7 @@ LEAD_CHANGE_PROPS = {
     "status": {"type": "string", "description": "Lead status key or label"}, "owner": {"type": "string", "description": "Teammate name, email or 'me'"},
     "budget_min": {"type": "number", "description": "Rupees, e.g. 8500000 for 85 lakh"}, "budget_max": {"type": "number", "description": "Rupees"},
     "bhk": {"type": "string", "description": "e.g. '3 BHK'"}, "intent": {"type": "string", "enum": [i[0] for i in INTENTS]},
-    "property_type": {"type": "string", "enum": [i[0] for i in PROPERTY_TYPES]}, "location": {"type": "string", "description": "Preferred area"},
+    "property_type": {"type": "string", "enum": [i[0] for i in PROPERTY_TYPES]}, "location": {"type": "string", "description": "Preferred areas, all of them separated by '; ' (replaces the current ones)"},
     "next_follow_up_at": _WHEN, "source": {"type": "string"}, "phone": {"type": "string"}, "email": {"type": "string"}, "first_name": {"type": "string"},
     "last_name": {"type": "string"}, "description": {"type": "string", "description": "Replaces the lead's notes field"}, "add_tags": {"type": "array", "items": {"type": "string"}},
     "remove_tags": {"type": "array", "items": {"type": "string"}}, "project": {"type": "string", "description": "Project name the lead is interested in"},

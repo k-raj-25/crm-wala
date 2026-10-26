@@ -166,7 +166,7 @@ def record_context(entity: str, ident: str) -> dict:
         base.update(_lead_row(rec), email=rec.email, phone=rec.phone, job_title=rec.job_title, description=rec.description,
                     next_follow_up=rec.next_follow_up_at.isoformat() if rec.next_follow_up_at else None, score_reasons=rec.score_reasons, intent=rec.intent,
                     property_type=rec.property_type, bhk=rec.bhk, budget_min=float(rec.budget_min) if rec.budget_min is not None else None,
-                    budget_max=float(rec.budget_max) if rec.budget_max is not None else None, preferred_area=rec.location, tags=rec.tags,
+                    budget_max=float(rec.budget_max) if rec.budget_max is not None else None, preferred_areas=rec.locations, tags=rec.tags,
                     project=projects.get(rec.project_id), flat=units.get(rec.unit_id), owner=(db.session.get(User, rec.owner_id).name if rec.owner_id else None))
     elif entity == "contact":
         deals = db.session.query(Deal).filter(Deal.contact_id == rid, Deal.deleted_at.is_(None)).all() if _can("deals.read") else []

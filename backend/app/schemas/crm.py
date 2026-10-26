@@ -41,7 +41,8 @@ class LeadIn(_Tagged):
     source: str | None = Field(default=None, max_length=60)
     status: str = "new"
     owner_id: uuid.UUID | None = None
-    location: str | None = Field(default=None, max_length=160)
+    locations: list[str] | None = None  # preferred areas; `location` (one string, several split by ";") still works
+    location: str | None = Field(default=None, max_length=1300)
     description: str | None = Field(default=None, max_length=10000)
     custom: dict[str, Any] = Field(default_factory=dict)
     next_follow_up_at: dt.datetime | None = None

@@ -15,7 +15,7 @@ import { LeadVoiceLog } from "../ai/lead-voice-log";
 import { LeadWhatsApp } from "../ai/lead-whatsapp";
 import { useAccess, useCustomFields, useMe, usePipelines } from "@/lib/queries";
 import type { Company, Contact, Deal, Lead } from "@/lib/types";
-import { AsyncSelect, MemberSelect, TagInput, fromLocalInput, toLocalInput } from "../forms/fields";
+import { AreaInput, AsyncSelect, MemberSelect, TagInput, fromLocalInput, toLocalInput } from "../forms/fields";
 import { FORMS, RecordForm } from "../forms/record-form";
 import { Markdown } from "../markdown";
 import { PageContainer } from "../shell/page";
@@ -193,7 +193,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
             </Card>
           )}
           {entity === "lead" && lead.status !== "converted" && lead.status !== "lost" && <MatchingFlats leadId={id} hasRequirement={!!(lead.bhk || lead.budget_max || lead.intent)} firstName={lead.first_name ?? name.split(" ")[0]} phone={lead.phone} />}
-          {entity === "lead" && lead.status !== "converted" && lead.status !== "lost" && <MatchingSocieties leadId={id} version={`${lead.bhk}|${lead.budget_min}|${lead.budget_max}|${lead.location}|${lead.intent}|${lead.project_id}`} currency={me?.workspace?.currency} />}
+          {entity === "lead" && lead.status !== "converted" && lead.status !== "lost" && <MatchingSocieties leadId={id} version={`${lead.bhk}|${lead.budget_min}|${lead.budget_max}|${(lead.locations ?? []).join(";")}|${lead.intent}|${lead.project_id}`} currency={me?.workspace?.currency} />}
           <Section title="Details" actions={canEdit && <Button variant="ghost" size="xs" onClick={() => setEdit(true)}><Pencil /> Edit all</Button>}>
             {entity === "lead" && <>
               <InlineField label="Email" type="email" value={lead.email} onSave={(v) => save({ email: v })} editable={canEdit} />
@@ -207,7 +207,9 @@ export function RecordPage({ entity }: { entity: Entity }) {
               <InlineField label="Status" value={lead.status} display={<ColorChip color={statuses.find((s) => s.key === lead.status)?.color}>{statuses.find((s) => s.key === lead.status)?.label ?? lead.status}</ColorChip>} options={statuses.filter((s) => s.key !== "converted").map((s) => [s.key, s.label])} onSave={(v) => v && save({ status: v })} editable={canEdit && lead.status !== "converted"} />
               <InlineField label="Source" value={lead.source} display={lead.source && label(lead.source)} options={SOURCES.map((s) => [s, label(s)])} onSave={(v) => save({ source: v })} editable={canEdit} />
               <InlineField label="Follow-up" type="datetime-local" value={toLocalInput(lead.next_follow_up_at)} display={lead.next_follow_up_at && formatDate(lead.next_follow_up_at, "datetime")} onSave={(v) => save({ next_follow_up_at: fromLocalInput(v ?? "") })} editable={canEdit} placeholder="Schedule…" />
-              <InlineField label="Preferred area" value={lead.location} onSave={(v) => save({ location: v })} editable={canEdit} />
+              <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2 text-sm"><dt className="pt-1.5 text-[13px] text-fg-muted">Preferred areas</dt><dd className="min-w-0">{canEdit
+                ? <AreaInput value={lead.locations ?? []} onChange={(a) => save({ locations: a })} placeholder="Add areas…" />
+                : lead.locations?.length ? <div className="flex flex-wrap gap-1.5 pt-1">{lead.locations.map((a) => <span key={a} className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium">{a}</span>)}</div> : <span className="text-fg-subtle">—</span>}</dd></div>
               <Row label="Last contacted">{lead.last_contacted_at ? timeAgo(lead.last_contacted_at) : "Never"}</Row>
             </>}
             {entity === "contact" && <>

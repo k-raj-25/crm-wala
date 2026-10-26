@@ -8,10 +8,10 @@ import { CALL_OUTCOMES, INTENTS, PRIORITIES, PROPERTY_TYPES, SOURCES, label as p
 import { BHK_OPTIONS } from "@/lib/realestate";
 import { useCustomFields, usePipelines, useMe } from "@/lib/queries";
 import type { CustomFieldDef } from "@/lib/types";
-import { AsyncSelect, MemberSelect, TagInput, fromLocalInput, toLocalInput } from "./fields";
+import { AreaInput, AsyncSelect, MemberSelect, TagInput, fromLocalInput, toLocalInput } from "./fields";
 
 export type Kind = "lead" | "contact" | "company" | "deal" | "task" | "meeting" | "note" | "call";
-type FType = "text" | "email" | "tel" | "url" | "textarea" | "number" | "date" | "datetime" | "member" | "company" | "contact" | "tags" | "status" | "priority" | "source" | "stage" | "money" | "related" | "select" | "duration" | "checkbox" | "project" | "unit";
+type FType = "text" | "email" | "tel" | "url" | "textarea" | "number" | "date" | "datetime" | "member" | "company" | "contact" | "tags" | "status" | "priority" | "source" | "stage" | "money" | "related" | "select" | "duration" | "checkbox" | "project" | "unit" | "areas";
 export type FieldDef = { key: string; label: string; type: FType; required?: boolean; span?: 1 | 2; placeholder?: string; hint?: string; options?: [string, string][]; advanced?: boolean };
 
 const F = (key: string, label: string, type: FType, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type, ...extra });
@@ -22,7 +22,7 @@ export const FORMS: Record<Kind, { title: string; noun: string; endpoint: string
     F("intent", "Looking to", "select", { options: INTENTS.map(([a, b]) => [a, b.replace("Wants to ", "").replace(/^\w/, (c) => c.toUpperCase())] as [string, string]) }), F("bhk", "Size", "select", { options: BHK_OPTIONS.map((b) => [b, b] as [string, string]) }),
     F("budget_min", "Budget from (₹)", "money"), F("budget_max", "Budget up to (₹)", "money"), F("project_id", "Interested in project", "project"), F("source", "Source", "source"),
     F("status", "Status", "status"), F("owner_id", "Owner", "member"), F("next_follow_up_at", "Next follow-up", "datetime"), F("property_type", "Property type", "select", { advanced: true, options: PROPERTY_TYPES.map(([a, b]) => [a, b] as [string, string]) }),
-    F("unit_id", "Interested in flat", "unit", { advanced: true }), F("location", "Preferred area", "text", { advanced: true }), F("tags", "Tags", "tags", { span: 2, advanced: true }), F("description", "Notes", "textarea", { span: 2, advanced: true }),
+    F("unit_id", "Interested in flat", "unit", { advanced: true }), F("locations", "Preferred areas", "areas", { span: 2, advanced: true }), F("tags", "Tags", "tags", { span: 2, advanced: true }), F("description", "Notes", "textarea", { span: 2, advanced: true }),
   ] },
   contact: { title: "New client", noun: "client", plural: "contacts", endpoint: "/api/v1/contacts", custom: true, fields: [
     F("first_name", "First name", "text", { required: true }), F("last_name", "Last name", "text"), F("email", "Email", "email"), F("phone", "Phone", "tel"),
@@ -76,7 +76,11 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
   const pipelines = usePipelines();
   const customDefs = useCustomFields(cfg.custom ? kind : undefined);
   const editing = !!initial?.id;
-  const [values, setValues] = React.useState<Record<string, unknown>>(() => ({ ...(defaults ?? {}), ...(initial ?? {}) }));
+  const [values, setValues] = React.useState<Record<string, unknown>>(() => {
+    const v: Record<string, unknown> = { ...(defaults ?? {}), ...(initial ?? {}) };
+    if (kind === "lead" && !Array.isArray(v.locations) && typeof v.location === "string") v.locations = v.location.split(/[;|\n]+/).map((a) => a.trim()).filter(Boolean);  // a prefill with one area string
+    return v;
+  });
   const [custom, setCustom] = React.useState<Record<string, unknown>>(() => ({ ...((initial?.custom as Record<string, unknown>) ?? {}) }));
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -106,6 +110,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
       case "project": return <AsyncSelect {...common} endpoint="/api/v1/projects" value={v as string} initialLabel={(initial?.project_name as string) ?? (defaults?._project_label as string)} onChange={(x) => { set(f.key, x); if (!x) set("unit_id", null); }} placeholder="Search projects…" />;
       case "unit": return <AsyncSelect {...common} endpoint="/api/v1/units" labelKey="label" params={values.project_id ? { project_id: values.project_id } : undefined} value={v as string} initialLabel={((initial?.unit_label ?? (initial?.unit as { label?: string } | null)?.label) as string) ?? (defaults?._unit_label as string)} onChange={(x, item) => { set(f.key, x); if (item?.project_id && !values.project_id) set("project_id", item.project_id); }} placeholder="Search by flat number…" />;
       case "tags": return <TagInput {...common} value={(v as string[]) ?? []} onChange={(x) => set(f.key, x)} />;
+      case "areas": return <AreaInput {...common} value={(v as string[]) ?? []} onChange={(x) => set(f.key, x)} />;
       case "status": return <Select {...common} value={(v as string) ?? "new"} onValueChange={(x) => set(f.key, x)} options={(me?.workspace?.lead_statuses ?? []).filter((s) => s.key !== "converted" || v === "converted").map((s) => ({ value: s.key, label: s.label }))} />;
       case "priority": return <Select {...common} value={(v as string) ?? "medium"} onValueChange={(x) => set(f.key, x)} options={PRIORITIES.map(([a, b]) => ({ value: a, label: b }))} />;
       case "source": return <Select {...common} value={(v as string) ?? undefined} onValueChange={(x) => set(f.key, x)} placeholder="Select source" options={SOURCES.map((s) => ({ value: s, label: pretty(s) }))} />;
@@ -137,7 +142,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
       if (v === "" || v === undefined) v = null;
       if (f.key === "attendees") v = typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean).map((email) => ({ name: email.split("@")[0], email })) : [];
       if (["value", "annual_revenue", "probability", "budget_min", "budget_max"].includes(f.key) && v !== null) v = Number(v);
-      if (f.key === "tags") v = v ?? [];
+      if (f.key === "tags" || f.type === "areas") v = v ?? [];
       p[f.key] = v;
     }
     if (kind === "deal") { p.currency = values.currency ?? me?.workspace?.currency ?? "INR"; if (!p.value) p.value = 0; }

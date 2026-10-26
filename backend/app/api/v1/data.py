@@ -247,6 +247,8 @@ def duplicate_merge():
             if not getattr(primary, f) and getattr(o, f):
                 setattr(primary, f, getattr(o, f))
         primary.tags = sorted(set(primary.tags or []) | set(o.tags or []))
+        if d.entity_type == "lead":
+            primary.locations = [*(primary.locations or []), *(o.locations or [])]
         primary.custom = {**(o.custom or {}), **(primary.custom or {})}
         for rel in (Activity, Task, Note, Call, Meeting, Email, FileAsset):
             db.session.query(rel).filter(getattr(rel, fk) == o.id).update({fk: primary.id}, synchronize_session=False)

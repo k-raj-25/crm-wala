@@ -8,7 +8,7 @@ from sqlalchemy import (
     ARRAY, BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
+from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship, validates
 
 from app.extensions import Base
 from app.models.base import Serializable, SoftDelete, Tenant, Timestamps, UUIDPk
@@ -106,6 +106,23 @@ class Contact(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
         return f"{self.first_name} {self.last_name or ''}".strip()
 
 
+AREA_SEP = "; "
+MAX_AREAS = 10
+
+
+def split_areas(value) -> list[str]:
+    """Preferred areas from a list or from text like "Sector 67, Gurgaon; Golf Course Road" (commas stay inside one area)."""
+    import re
+
+    raw = value if isinstance(value, (list, tuple)) else re.split(r"[;|\n]+", value or "")
+    out: list[str] = []
+    for a in raw:
+        a = " ".join(str(a or "").split())[:120]
+        if a and a.lower() not in (x.lower() for x in out):
+            out.append(a)
+    return out[:MAX_AREAS]
+
+
 class Lead(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     __tablename__ = "leads"
 
@@ -121,7 +138,10 @@ class Lead(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     score: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     score_reasons: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
-    location: Mapped[str | None] = mapped_column(String(160))
+    # Preferred areas: `locations` is the list, `location` the same areas joined with "; " so search, filters, exports and
+    # older callers that read or write one string keep working. Setting either one updates the other.
+    locations: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    location: Mapped[str | None] = mapped_column(String(1300))
     description: Mapped[str | None] = mapped_column(Text)
     custom: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
     last_contacted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
@@ -143,6 +163,21 @@ class Lead(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     @property
     def name(self) -> str:
         return f"{self.first_name} {self.last_name or ''}".strip()
+
+    @validates("locations", "location")
+    def _sync_areas(self, key, value):
+        if self.__dict__.get("_syncing_areas"):
+            return value
+        areas = split_areas(value)
+        self.__dict__["_syncing_areas"] = True
+        try:
+            if key == "locations":
+                self.location = AREA_SEP.join(areas) or None
+            else:
+                self.locations = areas
+        finally:
+            self.__dict__.pop("_syncing_areas", None)
+        return areas if key == "locations" else (AREA_SEP.join(areas) or None)
 
 
 class Deal(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):

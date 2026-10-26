@@ -123,10 +123,33 @@ def property_type(text: str) -> str | None:
     return None
 
 
+_SECTOR = re.compile(r"\b((?i:sector)[\s-]*\d+[a-zA-Z]?\b(?:,?\s*(?!(?:Under|Above|Below|Budget|For|With|And|Or|Near|To)\b)[A-Z][a-z]+)?)")
+
+
+def _sector(raw: str) -> str:
+    a = re.sub(r"\s+", " ", raw).strip().title().replace("Sector-", "Sector ")
+    return re.sub(r"^(Sector \d+[A-Za-z]?) ([A-Z][a-z]+)$", r"\1, \2", a)  # "Sector 67 Gurgaon" -> "Sector 67, Gurgaon"
+
+
+def locations(text: str) -> list[str]:
+    """Every preferred area in the text: "sector 65 or sector 67" gives both (a shared city goes on each, "Sector 65, Gurgaon")."""
+    found = [_sector(m.group(1)) for m in _SECTOR.finditer(text or "")]
+    if not found:
+        one = location(text)
+        return [one] if one else []
+    city = next((a.split(", ", 1)[1] for a in found if ", " in a), None)
+    out: list[str] = []
+    for a in found:
+        a = a if ", " in a or not city else f"{a}, {city}"
+        if a not in out:
+            out.append(a)
+    return out
+
+
 def location(text: str) -> str | None:
-    m = re.search(r"\b((?i:sector)[\s-]*\d+[a-zA-Z]?\b(?:,?\s*(?!(?:Under|Above|Below|Budget|For|With|And|Near|To)\b)[A-Z][a-z]+)?)", text or "")
+    m = _SECTOR.search(text or "")
     if m:
-        return re.sub(r"\s+", " ", m.group(1)).strip().title().replace("Sector-", "Sector ")
+        return _sector(m.group(1))
     m = re.search(r"\b(?:in|at|near|around)\s+([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,2})", text or "")
     if m and m.group(1).lower() not in ("the", "my", "our", "a", "budget"):
         return m.group(1).strip()
@@ -211,6 +234,6 @@ def lead_from_text(text: str) -> dict:
     em = _EMAIL.search(t)
     out = {
         "first_name": first, "last_name": last, "phone": ph[0] if ph else None, "email": em.group(0).lower() if em else None,
-        "intent": intent(t), "property_type": property_type(t), "bhk": bhk(t), "budget_min": lo, "budget_max": hi, "location": location(t),
+        "intent": intent(t), "property_type": property_type(t), "bhk": bhk(t), "budget_min": lo, "budget_max": hi, "location": "; ".join(locations(t)) or None,
     }
     return {k: v for k, v in out.items() if v not in (None, "")}
