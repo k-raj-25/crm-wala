@@ -39,6 +39,8 @@ def money_values(text: str) -> list[float]:
     text = _EMAIL.sub(" ", _PHONE.sub(" ", text or ""))  # a mobile number is not a budget
     for m in _MONEY.finditer(text):
         raw = m.group(0)
+        if m.start(1) and text[m.start(1) - 1].isalpha() and not re.match(r"\s*(₹|rs|inr)", raw, re.I):
+            continue  # part of a code such as a listing id "A81234567"
         v = to_number(m.group(1), m.group(2))
         if v is None:
             continue

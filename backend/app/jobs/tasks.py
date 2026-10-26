@@ -172,6 +172,13 @@ def release_expired_holds():
     return {"released": inventory.release_expired_holds()}
 
 
+@job("sync_99acres")
+def sync_99acres():
+    from app.services import portal_leads
+
+    return portal_leads.sync_due()
+
+
 @job("housekeeping")
 def housekeeping():
     from app.models import AnalyticsEvent, ApiErrorLog, AuthEvent, EmailLog, ImpersonationGrant, JobLog, UserSession, WebhookEvent

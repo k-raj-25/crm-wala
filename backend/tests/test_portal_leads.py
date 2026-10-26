@@ -1,3 +1,4 @@
+import pytest
 import decimal
 
 from app.core.tenant import bypass_scope
@@ -110,3 +111,130 @@ def test_pending_status_added_to_older_workspaces(client):
     assert r.get_json()["data"]["created"] == 1
     keys = [s["key"] for s in client.get("/api/v1/workspace").get_json()["data"]["lead_statuses"]]
     assert keys[:2] == ["new", "pending_review"]
+
+
+# ---- connecting a 99acres account and pulling responses ---------------------------------------------------------------
+
+PULL_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<Xml ActionStatus="true">
+  <Resp>
+    <QryDtl ResType="EOI" QueryId="99Q-5001">
+      <CmpctLabl>3 BHK Apartment in Ireo Victory Valley, Sector 67, Gurgaon</CmpctLabl>
+      <QryInfo>I am interested in this property. Please call me.</QryInfo>
+      <RcvdOn>2026-10-25 10:15:00</RcvdOn>
+      <ProjId>A73912458</ProjId>
+    </QryDtl>
+    <CntctDtl><Name>Kavita Rao</Name><Email>kavita@example.com</Email><Phone>+91-9876501234</Phone></CntctDtl>
+  </Resp>
+  <Resp>
+    <QryDtl ResType="CV" QueryId="99Q-5002"><CmpctLabl>2 BHK for Rent in DLF Phase 3</CmpctLabl><QryInfo></QryInfo></QryDtl>
+    <CntctDtl><Name>Imran Ali</Name><Phone>9811100000</Phone></CntctDtl>
+  </Resp>
+</Xml>"""
+
+
+class _Fake99:
+    def __init__(self, reply=PULL_XML, status=200):
+        self.reply, self.status, self.calls = reply, status, []
+
+    def post(self, url, data=None, timeout=None):
+        import httpx
+
+        self.calls.append(data["xml"])
+        return httpx.Response(self.status, text=self.reply)
+
+
+@pytest.fixture
+def acres(monkeypatch):
+    from app.services import portal_leads
+
+    f = _Fake99()
+    monkeypatch.setattr(portal_leads.httpx, "post", f.post)
+    return f
+
+
+def _card(cl):
+    return next(i for i in cl.get("/api/v1/integrations").get_json()["data"]["integrations"] if i["provider"] == "99acres")
+
+
+def test_connect_99acres_pulls_responses(client, acres):
+    assert _card(client)["status"] == "not_connected"
+    pid = client.post("/api/v1/projects", json={"name": "Ireo Victory Valley", "city": "Gurgaon"}).get_json()["data"]["id"]
+    assert client.post("/api/v1/integrations/99acres/connect", json={"username": "sunrise"}).status_code == 422
+
+    r = client.post("/api/v1/integrations/99acres/connect", json={"username": "sunrise", "password": "s3cret"})
+    assert r.status_code == 200, r.get_json()
+    d = r.get_json()["data"]
+    assert d["status"] == "connected" and d["account_label"] == "sunrise" and d["result"]["created"] == 2
+    assert "<user_name>sunrise</user_name>" in acres.calls[0] and "<pswd>s3cret</pswd>" in acres.calls[0]
+
+    leads = client.get("/api/v1/leads?status=pending_review").get_json()["data"]
+    kavita = next(l for l in leads if l["first_name"] == "Kavita")
+    assert (kavita["phone"], kavita["email"], kavita["source"], kavita["project_id"]) == ("+919876501234", "kavita@example.com", "99acres", pid)
+    full = _lead(client, kavita["id"])
+    assert full["custom"]["portal_enquiry_id"] == "99Q-5001" and full["custom"]["portal_property_id"] == "A73912458" and full["bhk"] == "3 BHK"
+    assert full["custom"]["portal_raw"]["ResType"] == "EOI"
+    imran = _lead(client, next(l["id"] for l in leads if l["first_name"] == "Imran"))
+    assert imran["intent"] == "rent"
+
+    # syncing again (or 99acres pushing the same query) never makes a second lead
+    s = client.post("/api/v1/integrations/99acres/sync").get_json()["data"]
+    assert s["imported"] == 0 and s["result"]["seen"] == 2
+    tok = _token(client)
+    push = "<Xml><QryId>99Q-5001</QryId><Name>Kavita Rao</Name><Phone>9876501234</Phone><QryInfo>again</QryInfo></Xml>"
+    r = client.post(f"/api/v1/inbound/99acres/{tok}", data={"Xml": push})
+    assert r.status_code == 200 and b"<status>Y</status>" in r.data
+    assert len(client.get("/api/v1/leads?status=pending_review").get_json()["data"]) == 2
+    # the password is stored encrypted and never sent back
+    assert "s3cret" not in str(client.get("/api/v1/integrations").get_json())
+
+
+def test_99acres_wrong_login_and_outage(client, acres):
+    acres.reply = '<Xml ActionStatus="false"><ErrorCode>3</ErrorCode><Message>Invalid username or password</Message></Xml>'
+    r = client.post("/api/v1/integrations/99acres/connect", json={"username": "sunrise", "password": "bad"})
+    assert r.status_code == 422 and "Invalid username or password" in r.get_json()["error"]["message"]
+    assert _card(client)["status"] != "connected"
+
+    acres.reply = PULL_XML
+    assert client.post("/api/v1/integrations/99acres/connect", json={"username": "sunrise", "password": "good"}).status_code == 200
+    # 99acres down: an error that the next sync clears by itself
+    acres.reply, acres.status = "<html>Service Unavailable</html>", 503
+    assert client.post("/api/v1/integrations/99acres/sync").status_code == 502
+    assert _card(client)["status"] == "error"
+    acres.reply, acres.status = PULL_XML, 200
+    assert client.post("/api/v1/integrations/99acres/sync").status_code == 200 and _card(client)["status"] == "connected"
+    # later the password changes on 99acres: the card asks to reconnect instead of silently missing leads
+    acres.reply = '<Xml ActionStatus="false"><ErrorCode>3</ErrorCode><Message>Invalid username or password</Message></Xml>'
+    assert client.post("/api/v1/integrations/99acres/sync").status_code == 502
+    c = _card(client)
+    assert c["status"] == "reconnect" and "password" in c["last_error"]
+    # reconnecting with a blank password keeps the saved one
+    acres.reply = PULL_XML
+    assert client.post("/api/v1/integrations/99acres/connect", json={"username": "sunrise", "password": ""}).status_code == 200
+    assert "<pswd>good</pswd>" in acres.calls[-1]
+
+
+def test_99acres_background_sync(client, acres):
+    from app.jobs import tasks
+    from app.models import Integration
+
+    acres.reply = PULL_XML.replace("99Q-5002", "99Q-6002").replace("99Q-5001", "99Q-6001")
+    assert client.post("/api/v1/integrations/99acres/connect", json={"username": "sunrise", "password": "good"}).status_code == 200
+    n = len(acres.calls)
+    with client.app.app_context(), bypass_scope():  # just synced: the job leaves it alone
+        assert tasks.sync_99acres()["workspaces"] == 0
+        i = db.session.query(Integration).filter_by(provider="99acres").one()
+        import datetime as dt
+
+        i.last_synced_at -= dt.timedelta(minutes=20)
+        db.session.commit()
+    acres.reply = acres.reply.replace("99Q-6001", "99Q-7001")  # one new response
+    with client.app.app_context():
+        out = tasks.sync_99acres()
+    assert out == {"workspaces": 1, "created": 1} and len(acres.calls) == n + 1
+
+
+def test_listing_id_is_not_a_budget():
+    from app.services.ai.extract import parse_budget
+
+    assert parse_budget("Budget around 1.6 Cr. Please call after 6 pm.\nProperty ID: A81234567") == (None, 16000000.0)

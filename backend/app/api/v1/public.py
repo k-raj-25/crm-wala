@@ -142,6 +142,11 @@ def inbound_99acres(token):
         raise ApiError(403, "intake_unavailable", "This workspace is not accepting leads right now.")
     set_tenant(ws.id)
     portal_leads.bind(ws)
+    xml = request.form.get("Xml") or request.form.get("xml") or request.form.get("XML")
+    if xml is None and not request.form and request.get_data(as_text=True).lstrip().startswith("<"):
+        xml = request.get_data(as_text=True)
+    if xml is not None:
+        return _intake_99acres_xml(ws, xml)
     body = request.get_json(silent=True)
     if body is None:
         body = request.form.to_dict() or {}
@@ -157,3 +162,23 @@ def inbound_99acres(token):
                         **({} if lead else {"error": "No phone number or e-mail in this enquiry"})})
     db.session.commit()
     return ok({"received": len(results), "created": sum(r["created"] for r in results), "results": results})
+
+
+def _intake_99acres_xml(ws: Workspace, xml: str) -> Response:
+    """99acres' own lead push: form field "Xml" (or a raw XML body) holding one or more enquiries. Answers in XML with
+    <status>Y</status> per query id, the reply 99acres' push expects."""
+    from xml.sax.saxutils import escape
+
+    try:
+        records, _ = portal_leads.parse_xml(xml)
+    except Exception:
+        records = []
+    if not records or len(records) > 100:
+        return Response("<?xml version='1.0'?><Xml><status>N</status><message>No enquiry found in the XML</message></Xml>", status=422, mimetype="application/xml")
+    out = []
+    for rec in records:
+        e = portal_leads.parse_push(rec)
+        lead, _ = portal_leads.intake(ws, e, via="push")
+        out.append(f"<Resp><QryId>{escape(e.enquiry_id or '')}</QryId><status>{'Y' if lead else 'N'}</status></Resp>")
+    db.session.commit()
+    return Response(f"<?xml version='1.0'?><Xml>{''.join(out)}</Xml>", mimetype="application/xml")

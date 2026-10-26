@@ -111,6 +111,7 @@ class Config:
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     }
 
+    NINETYNINE_ACRES_PULL_URL = os.environ.get("NINETYNINE_ACRES_PULL_URL", "")  # override only if 99acres gives you a different responses-API URL
     JOBS_TOKEN = os.environ.get("JOBS_TOKEN", "")  # enables POST /api/v1/internal/run-jobs for external schedulers
     CELERY_ALWAYS_EAGER = _bool("CELERY_ALWAYS_EAGER", False)
     SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
