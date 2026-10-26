@@ -67,7 +67,7 @@ export default function Home() {
         </>} />
       <Stagger className="space-y-5">
         {steps.length > 0 && <StaggerItem><GettingStarted steps={steps} /></StaggerItem>}
-        {show("next") && can("leads.read") && <StaggerItem><DoThisNext /></StaggerItem>}
+        {show("next") && can("leads.read") && <StaggerItem><DoThisNext scope={scope === "mine" ? "mine" : "team"} /></StaggerItem>}
         {show("focus") && <StaggerItem><TodaysFocus focus={d?.focus} loading={loading} name={first} /></StaggerItem>}
         {show("inventory") && can("projects.read") && <StaggerItem><InventorySnapshot /></StaggerItem>}
         {show("metrics") && (

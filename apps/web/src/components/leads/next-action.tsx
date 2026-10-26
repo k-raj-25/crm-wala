@@ -1,9 +1,9 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Building2, CalendarPlus, CheckCircle2, ClipboardCheck, Clock, ListChecks, MessageCircle, Pencil, Phone, Zap } from "lucide-react";
+import { ArrowRight, Building2, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Clock, ListChecks, MessageCircle, Pencil, Phone, Zap } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Button, Card, CardBody, CardHeader, Segmented, Skeleton, cn, formatMoneyCompact } from "@crm/ui";
+import { Button, Card, CardBody, CardHeader, Skeleton, cn, formatMoneyCompact } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 
@@ -88,32 +88,43 @@ export function NextActionCard({ leadId, version, h }: { leadId: string; version
 
 type QueueItem = NextAction & { lead: { id: string; name: string; status: string; score: number; owner_name?: string | null; hint?: string } };
 
-/** Home: the most urgent step on each lead, most urgent first. */
-export function DoThisNext() {
-  const [scope, setScope] = React.useState<"mine" | "team">("mine");
+/** Home: the most urgent step on each lead, most urgent first. Follows the dashboard's Team/Me switch; three to a row, scrolling sideways. */
+export function DoThisNext({ scope = "mine" }: { scope?: "mine" | "team" }) {
   const q = useQuery({ queryKey: ["next-actions", scope], queryFn: () => api.get<{ items: QueueItem[]; can_team: boolean }>("/api/v1/leads/next-actions", { scope, limit: "12" }), refetchInterval: 120_000 });
   const items = q.data?.items ?? [];
   const urgent = items.filter((i) => i.urgency === "now" || i.urgency === "overdue").length;
+  const team = scope === "team" && !!q.data?.can_team;
+  const row = React.useRef<HTMLUListElement>(null);
+  const [edge, setEdge] = React.useState({ start: true, end: true });
+  const measure = React.useCallback(() => { const el = row.current; if (el) setEdge({ start: el.scrollLeft <= 2, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2 }); }, []);
+  React.useEffect(() => { measure(); window.addEventListener("resize", measure); return () => window.removeEventListener("resize", measure); }, [measure, items.length]);
+  const page = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth, behavior: "smooth" });
+  const tile = "w-[85%] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-1.5rem)/3)]";
   return (
     <Card>
       <CardHeader title={<span className="flex items-center gap-2"><Zap className="size-4 text-primary" /> Do this next</span>}
-        description={q.isLoading ? "Working out your next steps…" : items.length ? `${items.length} lead${items.length === 1 ? "" : "s"} need${items.length === 1 ? "s" : ""} something${urgent ? `, ${urgent} right now` : ""}` : "One clear step for each lead, most urgent first"}
-        actions={q.data?.can_team ? <Segmented size="sm" value={scope} onChange={setScope} options={[{ value: "mine", label: "Mine" }, { value: "team", label: "Team" }]} /> : undefined} />
+        description={q.isLoading ? "Working out the next steps…" : items.length ? `${items.length} ${team ? "team " : ""}lead${items.length === 1 ? "" : "s"} need${items.length === 1 ? "s" : ""} something${urgent ? `, ${urgent} right now` : ""}` : "One clear step for each lead, most urgent first"}
+        actions={!edge.start || !edge.end ? <div className="hidden items-center gap-1 sm:flex">
+          <Button size="icon-sm" variant="secondary" aria-label="Previous" disabled={edge.start} onClick={() => page(-1)}><ChevronLeft /></Button>
+          <Button size="icon-sm" variant="secondary" aria-label="Next" disabled={edge.end} onClick={() => page(1)}><ChevronRight /></Button>
+        </div> : undefined} />
       <CardBody className="pt-3">
-        {q.isLoading ? <div className="grid gap-2 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[68px]" />)}</div> : !items.length ? (
+        {q.isLoading ? <div className="flex gap-3 overflow-hidden">{[0, 1, 2].map((i) => <Skeleton key={i} className={cn("h-[92px]", tile)} />)}</div> : !items.length ? (
           <p className="py-6 text-center text-sm text-fg-muted">Nothing waiting. Every lead has its next step planned. 🎉</p>
         ) : (
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-2">{items.map((a) => {
+          <ul ref={row} onScroll={measure} className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-1 px-1 pb-2">{items.map((a) => {
             const t = TONE[a.urgency]; const Icon = ICON[a.cta];
             return (
-              <li key={a.lead.id} className="min-w-0"><Link href={`/app/leads/${a.lead.id}`} className="flex h-full items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:border-primary/40 hover:bg-primary-soft/40">
+              <li key={a.lead.id} className={cn("min-w-0", tile)}><Link href={`/app/leads/${a.lead.id}`} className="flex h-full items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:border-primary/40 hover:bg-primary-soft/40">
                 <span className="relative mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"><Icon className="size-3.5" /><span className={cn("absolute -right-0.5 -top-0.5 size-2.5 rounded-full ring-2 ring-surface", t.dot)} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13.5px] font-medium">{a.title}</span>
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="min-w-0 truncate text-[13.5px] font-medium">{a.title}</span>
+                    <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium", t.chip)}>{t.label}</span>
+                  </span>
                   <span className="mt-0.5 line-clamp-2 block text-xs text-fg-muted">{a.reason}</span>
-                  <span className="mt-1 block truncate text-[11px] text-fg-subtle">{[a.lead.name, a.lead.hint, scope === "team" ? a.lead.owner_name : null].filter(Boolean).join(" · ")}</span>
+                  <span className="mt-1 block truncate text-[11px] text-fg-subtle">{[a.lead.name, a.lead.hint, team ? a.lead.owner_name : null].filter(Boolean).join(" · ")}</span>
                 </span>
-                <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium", t.chip)}>{t.label}</span>
               </Link></li>
             );
           })}</ul>
