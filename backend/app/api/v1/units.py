@@ -91,6 +91,7 @@ class UnitResource(CrudResource):
     def prepare_create(self, data):
         t = self._tower_of(data["tower_id"])
         self._unique(t.id, data["number"])
+        inventory.free_number(t.id, data["number"])
         data["project_id"] = t.project_id
         data["position"] = (db.session.query(func.coalesce(func.max(Unit.position), 0)).filter(Unit.tower_id == t.id, Unit.floor == data["floor"]).scalar() or 0) + 1
         data["status_changed_at"] = utcnow()
@@ -103,9 +104,15 @@ class UnitResource(CrudResource):
         if st != "vacant":
             inventory.apply_status(u, st, note="Created")
 
+    def before_delete(self, unit):
+        if unit.status not in inventory.REMOVABLE:
+            label = inventory.STATUSES[unit.status]["label"].lower()
+            raise conflict(f"{unit.name} is {label}. Make it vacant or for sale before removing it from the floor.")
+
     def prepare_update(self, unit, changes):
         if "number" in changes and changes["number"] != unit.number:
             self._unique(unit.tower_id, changes["number"], unit.id)
+            inventory.free_number(unit.tower_id, changes["number"])
         g.unit_status = changes.pop("status", None)
         return changes
 
