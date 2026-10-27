@@ -6,6 +6,7 @@ import { CustomFieldSettings, EmailSettings, LeadStatusSettings, PipelineSetting
 import { AiSettings } from "@/components/settings/ai";
 import { ReminderSettings } from "@/components/settings/reminders";
 import { AttendanceSettings } from "@/components/settings/attendance";
+import { FirstCallSettings } from "@/components/leads/first-call";
 import { AuditSettings, DataSettings } from "@/components/settings/data";
 import { NotificationSettings, ProfileSettings, SecuritySettings } from "@/components/settings/personal";
 import { RolesSettings, TeamSettings, WorkspaceSettings } from "@/components/settings/workspace";
@@ -14,7 +15,7 @@ import { useAccess } from "@/lib/queries";
 const SECTIONS: Record<string, () => React.ReactNode> = {
   profile: () => <ProfileSettings />, notifications: () => <NotificationSettings />, security: () => <SecuritySettings />, workspace: () => <WorkspaceSettings />,
   team: () => <TeamSettings />, roles: () => <RolesSettings />, pipelines: () => <PipelineSettings />, "lead-statuses": () => <LeadStatusSettings />, "custom-fields": () => <CustomFieldSettings />,
-  tags: () => <TagSettings />, email: () => <EmailSettings />, data: () => <DataSettings />, audit: () => <AuditSettings />, ai: () => <AiSettings />, reminders: () => <ReminderSettings />, attendance: () => <AttendanceSettings />,
+  tags: () => <TagSettings />, email: () => <EmailSettings />, data: () => <DataSettings />, audit: () => <AuditSettings />, ai: () => <AiSettings />, reminders: () => <ReminderSettings />, attendance: () => <AttendanceSettings />, "first-call": () => <FirstCallSettings />,
 };
 export default function Page() {
   const { section } = useParams<{ section: string }>(); const { can } = useAccess();

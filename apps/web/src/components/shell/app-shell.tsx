@@ -16,6 +16,7 @@ import { QuickCreateDrawer, QuickCreateMenu } from "./quick-create";
 import { CompareTray } from "@/components/compare/compare-tray";
 import { LiveCalls } from "@/components/calls/calling";
 import { ReminderPopups } from "@/components/reminders/reminders";
+import { CallNowPopup } from "@/components/leads/first-call";
 import { AttendanceChip } from "@/components/attendance/attendance";
 import { LocationTracker } from "@/components/attendance/location-tracker";
 import { Sidebar, UserMenu, WorkspaceSwitcher, useNavItems } from "./sidebar";
@@ -184,6 +185,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <CompareTray />
       <LiveCalls />
       <ReminderPopups />
+      <CallNowPopup />
       <LocationTracker />
       <PendingNavigation /><CommandPalette /><AiDock /><QuickCreateDrawer /><ShortcutsDialog />
       <ComposeEmail open={!!ui.compose} onOpenChange={(o) => !o && ui.closeCompose()} defaults={ui.compose?.defaults} />
