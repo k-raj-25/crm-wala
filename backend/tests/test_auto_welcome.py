@@ -172,3 +172,26 @@ def test_daily_limit_old_and_stuck_rows(app, smtp):
     assert got[0][1] == "failed" and "Not retried" in got[0][2]
     assert got[1][1] == "skipped" and "2 days" in got[1][2]
     assert len(smtp["sent"]) == 1
+
+
+def test_leads_awaiting_review_wait_for_acceptance(app, smtp):
+    owner, _ = signup(app)
+    owner.put("/api/v1/emails/company", json=SETUP)
+    _email_on(owner)
+    with app.app_context(), bypass_scope():
+        ws = db.session.query(Workspace).one().id
+    lead = _lead(owner)  # its welcome goes out at once; start again as if it had arrived awaiting review
+    smtp["sent"].clear()
+    with app.app_context(), bypass_scope():
+        db.session.query(WelcomeMessage).delete()
+        db.session.query(Lead).filter_by(id=lead["id"]).update({"status": "pending_review"})
+        db.session.commit()
+        auto_welcome._queue(ws, [lead["id"]], ["email"], "99acres")
+        db.session.commit()
+        auto_welcome.process(ws)
+    assert _rows(app) == [("email", "pending", None)] and len(smtp["sent"]) == 0
+    with app.app_context(), bypass_scope():
+        db.session.query(Lead).filter_by(id=lead["id"]).update({"status": "new"})
+        db.session.commit()
+        auto_welcome.process(ws)
+    assert _rows(app) == [("email", "sent", None)] and len(smtp["sent"]) == 1

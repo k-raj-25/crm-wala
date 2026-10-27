@@ -34,6 +34,11 @@ def _lead(cl, lid):
     return cl.get(f"/api/v1/leads/{lid}").get_json()["data"]
 
 
+def _review_first(cl):
+    """New leads are assigned straight away by default; these tests are about the review queue."""
+    assert cl.put("/api/v1/lead-routing/settings", json={"mode": "review"}).status_code == 200
+
+
 def test_parse_sample_email():
     e = parse_email(SAMPLE_SUBJECT, SAMPLE_TEXT)
     assert (e.name, e.email, e.phone, e.location) == ("Rahul Sharma", "rahul.sharma@example.com", "+91-9876543210", "Gurgaon")
@@ -53,6 +58,7 @@ def test_parse_amount():
 
 
 def test_99acres_email_creates_lead_awaiting_review(client):
+    _review_first(client)
     pid = client.post("/api/v1/projects", json={"name": "Ireo Victory Valley", "city": "Gurgaon"}).get_json()["data"]["id"]
     tok = _token(client)
     mail = {"from": "noreply@99acres.com", "to": ["leads@sunrise.in"], "subject": SAMPLE_SUBJECT, "text": SAMPLE_TEXT, "message_id": "<abc123@99acres.com>"}
@@ -82,6 +88,7 @@ def test_99acres_email_creates_lead_awaiting_review(client):
 
 
 def test_99acres_lead_push(client):
+    _review_first(client)
     tok = _token(client)
     batch = {"leads": [
         {"QueryId": "Q-1001", "SenderName": "Anita Desai", "SenderMobile": "9811122233", "SenderEmail": "anita@example.com",
@@ -158,6 +165,7 @@ def _card(cl):
 
 
 def test_connect_99acres_pulls_responses(client, acres):
+    _review_first(client)
     assert _card(client)["status"] == "not_connected"
     pid = client.post("/api/v1/projects", json={"name": "Ireo Victory Valley", "city": "Gurgaon"}).get_json()["data"]["id"]
     assert client.post("/api/v1/integrations/99acres/connect", json={"username": "sunrise"}).status_code == 422

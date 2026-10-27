@@ -5,6 +5,7 @@ import Link from "next/link";
 import * as React from "react";
 import { Button, Field, Input, cn, timeAgo, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
+import { newLeadsText, useLeadRoutingMode } from "@/components/settings/lead-routing";
 
 export type AcresCreds = { username: string; password: string };
 export type AcresResult = { seen: number; created: number; skipped?: number; at?: string; error?: string };
@@ -23,6 +24,7 @@ function CopyRow({ label, text }: { label: string; text: string }) {
 
 /** The owner's own 99acres login. We check it with 99acres before saving; on a reconnect a blank password keeps the saved one. */
 export function AcresConnectFields({ value, onChange, reconnect }: { value: AcresCreds; onChange: (v: AcresCreds) => void; reconnect?: boolean }) {
+  const mode = useLeadRoutingMode();
   return (
     <div className="space-y-3">
       <p className="text-sm text-fg-muted">Use the login of your firm's <b className="text-fg">99acres advertiser account</b>, the one you use on 99acres.com to see responses. We check it with 99acres, bring in the last 7 days of enquiries, then look for new ones every 15 minutes.{reconnect && " Leave the password empty to keep the saved one."}</p>
@@ -30,7 +32,9 @@ export function AcresConnectFields({ value, onChange, reconnect }: { value: Acre
         <Field label="99acres username or email"><Input value={value.username} onChange={(e) => onChange({ ...value, username: e.target.value })} autoComplete="off" /></Field>
         <Field label="99acres password"><Input type="password" value={value.password} onChange={(e) => onChange({ ...value, password: e.target.value })} autoComplete="new-password" /></Field>
       </div>
-      <p className="text-xs text-fg-subtle">The password is stored encrypted and is only ever sent to 99acres. New enquiries arrive in <b>Awaiting review</b> so you decide who handles each one.</p>
+      <p className="text-xs text-fg-subtle">The password is stored encrypted and is only ever sent to 99acres. {mode === "review"
+        ? <>New enquiries wait in <b>Awaiting review</b> so you decide who handles each one.</>
+        : <>New enquiries go straight to a salesperson. <Link href="/app/settings/lead-assignment" className="text-primary hover:underline">Change who gets them</Link></>}</p>
     </div>
   );
 }
@@ -42,10 +46,10 @@ export function acresSummary(r?: AcresResult) {
 
 /** Manage view: when 99acres was last checked, a "check now" button, and the optional instant (push) and email routes. */
 export function AcresManage({ integ, pushUrl, emailUrl, onChangeLogin }: { integ: Integ; pushUrl?: string; emailUrl?: string; onChangeLogin: () => void }) {
-  const qc = useQueryClient(); const toast = useToast(); const [more, setMore] = React.useState(false);
+  const qc = useQueryClient(); const toast = useToast(); const [more, setMore] = React.useState(false); const mode = useLeadRoutingMode();
   const sync = useMutation({
     mutationFn: () => api.post<{ imported: number; result: AcresResult }>("/api/v1/integrations/99acres/sync"),
-    onSuccess: (r) => { qc.invalidateQueries({ queryKey: ["integrations"] }); qc.invalidateQueries({ queryKey: ["leads"] }); toast.success("99acres checked", r.imported ? `${r.imported} new lead${r.imported === 1 ? "" : "s"} waiting for review.` : "No new enquiries."); },
+    onSuccess: (r) => { qc.invalidateQueries({ queryKey: ["integrations"] }); qc.invalidateQueries({ queryKey: ["leads"] }); toast.success("99acres checked", r.imported ? `${newLeadsText(r.imported, mode)}.` : "No new enquiries."); },
     onError: (e) => { qc.invalidateQueries({ queryKey: ["integrations"] }); toast.error("Couldn't reach 99acres", (e as Error).message); },
   });
   const last = integ.config.last_result;
@@ -53,11 +57,14 @@ export function AcresManage({ integ, pushUrl, emailUrl, onChangeLogin }: { integ
     <div className="space-y-4">
       <div className="rounded-xl border border-border bg-bg-subtle p-4">
         <p className="text-sm font-medium">{integ.status === "connected" ? "Checking 99acres every 15 minutes" : "Paused until the problem below is fixed"}</p>
+        <p className="mt-1 text-xs text-fg-muted">{mode === "review" ? "New enquiries wait in Awaiting review. " : "New enquiries go straight to a salesperson. "}<Link href="/app/settings/lead-assignment" className="text-primary hover:underline">Lead assignment</Link></p>
         <p className="mt-1 text-xs text-fg-muted">{integ.last_synced_at ? <>Last checked {timeAgo(integ.last_synced_at)}{last && <> · {acresSummary(last)}</>}</> : "Not checked yet."}</p>
         {integ.last_error && <p role="alert" className="mt-2 text-xs text-danger">{integ.last_error}</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" loading={sync.isPending} disabled={integ.status === "reconnect"} onClick={() => sync.mutate()}><RefreshCw /> Check now</Button>
-          <Button size="sm" variant="ghost" asChild><Link href="/app/leads?status=pending_review"><Inbox /> Leads awaiting review</Link></Button>
+          {mode === "review"
+            ? <Button size="sm" variant="ghost" asChild><Link href="/app/leads?status=pending_review"><Inbox /> Leads awaiting review</Link></Button>
+            : <Button size="sm" variant="ghost" asChild><Link href="/app/leads?source=99acres"><Inbox /> 99acres leads</Link></Button>}
           <Button size="sm" variant="ghost" onClick={onChangeLogin}>Change 99acres login</Button>
         </div>
       </div>

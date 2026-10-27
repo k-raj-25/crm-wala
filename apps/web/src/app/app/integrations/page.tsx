@@ -8,6 +8,7 @@ import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 import { WhatsAppConnectFields, WhatsAppManage, WhatsAppWebhook, type WaCreds, type WaWebhook } from "@/components/whatsapp/settings";
+import { newLeadsText, useLeadRoutingMode } from "@/components/settings/lead-routing";
 import { AcresConnectFields, AcresManage, acresSummary, emptyAcresCreds, type AcresCreds, type AcresResult } from "@/components/integrations/ninety-nine-acres";
 import { CallingConnectFields, CallingHooks, CallingManage, callingCredsReady, emptyCallingCreds, type CallingSettings } from "@/components/calls/calling";
 
@@ -23,6 +24,7 @@ function Copy({ text, label }: { text: string; label: string }) {
 
 export default function IntegrationsPage() {
   const qc = useQueryClient(); const toast = useToast(); const { can, has } = useAccess(); const sp = useSearchParams();
+  const routing = useLeadRoutingMode();
   const q = useQuery({ queryKey: ["integrations"], queryFn: () => api.get<Resp>("/api/v1/integrations") });
   const [cat, setCat] = React.useState("All"); const [search, setSearch] = React.useState(""); const [dlg, setDlg] = React.useState<Integ | null>(null); const [disc, setDisc] = React.useState<Integ | null>(null);
   const [url, setUrl] = React.useState(""); const [eps, setEps] = React.useState("");  const [secret, setSecret] = React.useState<string | null>(null); const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState<string | null>(null);
@@ -31,7 +33,7 @@ export default function IntegrationsPage() {
   const [acres, setAcres] = React.useState<AcresCreds>(emptyAcresCreds());
   const refresh = () => qc.invalidateQueries({ queryKey: ["integrations"] });
   React.useEffect(() => { const c = sp.get("connect"); if (c && q.data) { const i = q.data.integrations.find((x) => x.provider === c); if (i) setDlg(i); } if (sp.get("connected")) toast.success("Connected"); if (sp.get("error")) toast.error("Couldn't connect", "Authorisation failed. Please try again."); }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
-  const sync = useMutation({ mutationFn: (p: string) => api.post<{ imported: number }>(`/api/v1/integrations/${p}/sync`), onSuccess: (r, p) => { refresh(); qc.invalidateQueries({ queryKey: [p === "99acres" ? "leads" : "contacts"] }); toast.success("Sync complete", r.imported ? `${r.imported} ${p === "99acres" ? "new leads waiting for review" : "contacts imported"}.` : "Everything is up to date."); }, onError: (e) => { refresh(); toast.error("Sync failed", (e as Error).message); } });
+  const sync = useMutation({ mutationFn: (p: string) => api.post<{ imported: number }>(`/api/v1/integrations/${p}/sync`), onSuccess: (r, p) => { refresh(); qc.invalidateQueries({ queryKey: [p === "99acres" ? "leads" : "contacts"] }); toast.success("Sync complete", r.imported ? p === "99acres" ? `${newLeadsText(r.imported, routing)}.` : `${r.imported} contacts imported.` : "Everything is up to date."); }, onError: (e) => { refresh(); toast.error("Sync failed", (e as Error).message); } });
   const connect = async (i: Integ) => {
     setBusy(true); setErr(null);
     try {
@@ -39,7 +41,7 @@ export default function IntegrationsPage() {
       const r = await api.post<Integ & { auth_url?: string; signing_secret?: string; webhook?: WaWebhook; calling?: CallingSettings; result?: AcresResult }>(`/api/v1/integrations/${i.provider}/connect`, body);
       if (r.auth_url) { window.location.href = r.auth_url; return; }
       if (r.calling) { setTelHooks(r.calling.hooks); setTel(emptyCallingCreds()); refresh(); qc.invalidateQueries({ queryKey: ["calling-status"] }); qc.invalidateQueries({ queryKey: ["calling-settings"] }); return; }
-      if (i.provider === "99acres") { setDlg(null); setAcres(emptyAcresCreds()); refresh(); qc.invalidateQueries({ queryKey: ["leads"] }); toast.success("99acres connected", r.result?.created ? `${acresSummary(r.result)} from the last 7 days, waiting in Awaiting review.` : "No enquiries in the last 7 days. New ones are checked every 15 minutes."); return; }
+      if (i.provider === "99acres") { setDlg(null); setAcres(emptyAcresCreds()); refresh(); qc.invalidateQueries({ queryKey: ["leads"] }); toast.success("99acres connected", r.result?.created ? `${acresSummary(r.result)} from the last 7 days, ${routing === "review" ? "waiting in Awaiting review" : "given to your team"}.` : "No enquiries in the last 7 days. New ones are checked every 15 minutes."); return; }
       if (r.webhook) { setHook(r.webhook); setWa({ phone_number_id: "", waba_id: "", access_token: "", app_secret: "" }); refresh(); return; }
       if (r.signing_secret) { setSecret(r.signing_secret); } else { setDlg(null); toast.success(`${i.name} connected`, r.mode === "sandbox" ? "Running in sandbox mode — no data leaves your workspace." : undefined); }
       refresh();

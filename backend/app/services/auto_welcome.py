@@ -12,6 +12,7 @@ How a send happens
 - After the request that created the lead has committed, the queue is worked: inline for tests, in a short background
   thread when Celery runs eagerly (Render free tier), otherwise as a Celery task. The every-minute job picks up anything
   left over (leads from the 99acres sync job, a restart mid-way).
+- Leads waiting in "Awaiting review" (lead assignment in review mode) are held until someone accepts them.
 - Rules are checked at send time, so a rep assigned straight after creation (auto-assign) is the one named in the message.
 - A row is marked "sending" and committed before the message goes out. If the process dies mid-send it is never retried,
   because a second welcome is worse than a missing one.
@@ -185,8 +186,11 @@ def process(workspace_id) -> dict:
             .update({"status": "failed", "detail": "Interrupted while sending. Not retried, so the client never gets it twice."}, synchronize_session=False)
         db.session.commit()
         for _ in range(PER_RUN):
-            row = db.session.query(WelcomeMessage).filter(WelcomeMessage.workspace_id == wid, WelcomeMessage.status == "pending") \
-                .order_by(WelcomeMessage.created_at).with_for_update(skip_locked=True).first()
+            # Leads waiting in "Awaiting review" keep their welcome queued until someone accepts them (or it gets too old).
+            row = db.session.query(WelcomeMessage).join(Lead, Lead.id == WelcomeMessage.lead_id) \
+                .filter(WelcomeMessage.workspace_id == wid, WelcomeMessage.status == "pending",
+                        or_(Lead.status != "pending_review", WelcomeMessage.created_at < now - MAX_AGE)) \
+                .order_by(WelcomeMessage.created_at).with_for_update(of=WelcomeMessage, skip_locked=True).first()
             if row is None:
                 break
             row.status = "sending"
