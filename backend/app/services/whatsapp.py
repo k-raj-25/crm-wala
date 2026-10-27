@@ -247,8 +247,10 @@ def recipient_phone(entity) -> str:
 
 
 def send(i: Integration, entity_type: str, entity, *, text: str | None = None, template: dict | None = None,
-         file: FileAsset | None = None, caption: str | None = None, unit: Unit | None = None) -> WhatsAppMessage:
-    """Send one message to a lead or contact and log it on their timeline. Exactly one of text / template / file."""
+         file: FileAsset | None = None, caption: str | None = None, unit: Unit | None = None, automated: bool = False,
+         activity_title: str | None = None) -> WhatsAppMessage:
+    """Send one message to a lead or contact and log it on their timeline. Exactly one of text / template / file.
+    `automated` sends with no user (the chat shows "Automation") and leaves the record's last-contacted time alone."""
     ws_id = entity.workspace_id
     phone = recipient_phone(entity)
     data: dict = {}
@@ -287,7 +289,7 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
         raise ApiError(422, "validation_error", "Nothing to send.")
 
     wamid = _post(i, payload)
-    user_id = g.user.id if has_request_context() and getattr(g, "user", None) else None
+    user_id = g.user.id if has_request_context() and getattr(g, "user", None) and not automated else None
     links = activities.links_for(entity_type, entity)
     m = WhatsAppMessage(workspace_id=ws_id, direction="outbound", status="sent", kind=kind, phone=phone, body=body,
                         template_name=template["name"] if template else None, template_language=template.get("language") if template else None,
@@ -302,9 +304,13 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
         title = f"WhatsApp: sent template “{template['name']}”"
     else:
         title = "WhatsApp message sent"
-    activities.log_activity("whatsapp", title, workspace_id=ws_id, body=body, user_id=user_id,
-                            data={"whatsapp_message_id": str(m.id), "direction": "outbound", **({"file_id": str(file.id)} if file else {})}, **links)
-    entity.last_contacted_at = utcnow()
+    a = activities.log_activity("whatsapp", activity_title or title, workspace_id=ws_id, body=body, user_id=user_id,
+                                data={"whatsapp_message_id": str(m.id), "direction": "outbound", **({"file_id": str(file.id)} if file else {}),
+                                      **({"auto_welcome": True} if automated else {})}, **links)
+    if automated:
+        a.user_id = None
+    else:
+        entity.last_contacted_at = utcnow()
     if unit is not None:
         from app.services import inventory
 

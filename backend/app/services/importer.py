@@ -221,6 +221,7 @@ def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_dupli
     dup_rows = {e["row"] for e in result["errors"] if e.get("severity") == "warning"}
     ws = g.workspace.id
     created = skipped = 0
+    lead_ids: list = []
     now = utcnow()
     company_cache: dict[str, uuid.UUID] = {}
     default_pipeline = None
@@ -261,6 +262,7 @@ def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_dupli
             db.session.add(obj)
             db.session.flush()
             rescore(obj)
+            lead_ids.append(obj.id)
             db.session.add(Activity(workspace_id=ws, type="created", title="Lead imported from CSV", lead_id=obj.id, user_id=g.user.id, occurred_at=now))
         elif entity == "contacts":
             cname = d.pop("company", None)
@@ -291,5 +293,9 @@ def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_dupli
             db.session.flush()
             db.session.add(Activity(workspace_id=ws, type="created", title=f"Deal imported into {stage.name}", deal_id=obj.id, company_id=obj.company_id, contact_id=obj.contact_id, user_id=g.user.id, occurred_at=now))
         created += 1
+    if lead_ids:
+        from app.services import auto_welcome
+
+        auto_welcome.queue_import(ws, lead_ids)
     result.update(created=created, skipped=skipped)
     return result

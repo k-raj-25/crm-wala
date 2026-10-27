@@ -72,6 +72,13 @@ def resume_automations():
     return {"resumed": resume_due()}
 
 
+@job("send_welcome_messages")
+def send_welcome_messages(workspace_id: str | None = None):
+    from app.services import auto_welcome
+
+    return auto_welcome.process(workspace_id) if workspace_id else auto_welcome.process_all()
+
+
 @job("send_scheduled_emails")
 def send_scheduled_emails():
     from app.core.tenant import tenant_scope

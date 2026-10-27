@@ -586,3 +586,19 @@ class LocationPing(Base, UUIDPk, Tenant, Serializable):
 
 
 Index("ix_location_pings_ws_user_at", LocationPing.workspace_id, LocationPing.user_id, LocationPing.at)
+
+
+class WelcomeMessage(Base, UUIDPk, Timestamps, Tenant, Serializable):
+    """One automatic welcome message (WhatsApp or email) for a new lead. The (lead, channel) pair is unique, so a lead can
+    never be welcomed twice on the same channel; see services/auto_welcome.py."""
+
+    __tablename__ = "welcome_messages"
+    __table_args__ = (UniqueConstraint("lead_id", "channel", name="uq_welcome_messages_lead_channel"),)
+
+    lead_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"), index=True)
+    channel: Mapped[str] = mapped_column(String(10))  # whatsapp|email
+    status: Mapped[str] = mapped_column(String(10), default="pending", server_default="pending", index=True)  # pending|sending|sent|failed|skipped
+    via: Mapped[str | None] = mapped_column(String(20))  # how the lead came in: form, portal, import, manual...
+    detail: Mapped[str | None] = mapped_column(String(300))  # why it failed or was skipped
+    sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))  # whatsapp_message_id / email_id

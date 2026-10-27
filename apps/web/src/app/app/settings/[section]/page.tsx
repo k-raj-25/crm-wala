@@ -5,6 +5,7 @@ import { ErrorState } from "@crm/ui";
 import { CustomFieldSettings, EmailSettings, LeadStatusSettings, PipelineSettings, TagSettings } from "@/components/settings/config";
 import { AiSettings } from "@/components/settings/ai";
 import { ReminderSettings } from "@/components/settings/reminders";
+import { WelcomeSettings } from "@/components/settings/welcome";
 import { AttendanceSettings } from "@/components/settings/attendance";
 import { AuditSettings, DataSettings } from "@/components/settings/data";
 import { NotificationSettings, ProfileSettings, SecuritySettings } from "@/components/settings/personal";
@@ -14,7 +15,7 @@ import { useAccess } from "@/lib/queries";
 const SECTIONS: Record<string, () => React.ReactNode> = {
   profile: () => <ProfileSettings />, notifications: () => <NotificationSettings />, security: () => <SecuritySettings />, workspace: () => <WorkspaceSettings />,
   team: () => <TeamSettings />, roles: () => <RolesSettings />, pipelines: () => <PipelineSettings />, "lead-statuses": () => <LeadStatusSettings />, "custom-fields": () => <CustomFieldSettings />,
-  tags: () => <TagSettings />, email: () => <EmailSettings />, data: () => <DataSettings />, audit: () => <AuditSettings />, ai: () => <AiSettings />, reminders: () => <ReminderSettings />, attendance: () => <AttendanceSettings />,
+  tags: () => <TagSettings />, email: () => <EmailSettings />, data: () => <DataSettings />, audit: () => <AuditSettings />, ai: () => <AiSettings />, reminders: () => <ReminderSettings />, welcome: () => <WelcomeSettings />, attendance: () => <AttendanceSettings />,
 };
 export default function Page() {
   const { section } = useParams<{ section: string }>(); const { can } = useAccess();
