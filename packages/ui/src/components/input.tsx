@@ -7,13 +7,30 @@ import type { Option } from "./menus";
 const base =
   "w-full rounded-md border border-border bg-surface px-3 text-sm text-fg shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-fg-subtle hover:border-border-strong focus:border-primary focus:outline-none focus:ring-4 focus:ring-[var(--ring)] disabled:cursor-not-allowed disabled:bg-bg-subtle disabled:opacity-70 aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-[color-mix(in_srgb,var(--danger)_25%,transparent)]";
 
+/** What a phone box accepts: digits, spaces and dashes, with one optional + at the start. `"Ph: +91 (98765) 43210"` -> `"+91 98765 43210"`. */
+export const cleanPhone = (v: string): string => v.replace(/[^\d\s+-]/g, "").replace(/^\s+/, "").replace(/(?!^)\+/g, "");
+
+/** Strips what a phone can't hold as it's typed or pasted, keeping the caret where the user was. */
+function cleanTelInput(e: React.ChangeEvent<HTMLInputElement>) {
+  const el = e.target;
+  const clean = cleanPhone(el.value);
+  if (clean === el.value) return;
+  const caret = cleanPhone(el.value.slice(0, el.selectionStart ?? el.value.length)).length;
+  el.value = clean;
+  try { el.setSelectionRange(caret, caret); } catch { /* not focused */ }
+}
+
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement> & { icon?: React.ReactNode; invalid?: boolean }>(
-  ({ className, icon, invalid, ...props }, ref) => (
-    <div className="relative w-full">
-      {icon && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle [&_svg]:size-4">{icon}</span>}
-      <input ref={ref} aria-invalid={invalid || undefined} className={cn(base, "h-9", icon && "pl-9", className)} {...props} />
-    </div>
-  ),
+  ({ className, icon, invalid, ...props }, ref) => {
+    const tel = props.type === "tel";
+    const onChange = tel ? (e: React.ChangeEvent<HTMLInputElement>) => { cleanTelInput(e); props.onChange?.(e); } : props.onChange;
+    return (
+      <div className="relative w-full">
+        {icon && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle [&_svg]:size-4">{icon}</span>}
+        <input ref={ref} aria-invalid={invalid || undefined} className={cn(base, "h-9", icon && "pl-9", className)} inputMode={tel ? "tel" : undefined} {...props} onChange={onChange} />
+      </div>
+    );
+  },
 );
 Input.displayName = "Input";
 

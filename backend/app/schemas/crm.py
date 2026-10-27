@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import Field, field_validator
 
-from app.schemas.common import Email, Schema, patchify
+from app.schemas.common import Email, Phone, Schema, patchify
 
 Priority = Literal["low", "medium", "high", "urgent"]
 Tags = list[str]
@@ -35,7 +35,7 @@ class LeadIn(_Tagged):
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
     email: Email | None = None
-    phone: str | None = Field(default=None, max_length=40)
+    phone: Phone | None = Field(default=None, max_length=40)
     company_name: str | None = Field(default=None, max_length=200)
     job_title: str | None = Field(default=None, max_length=120)
     source: str | None = Field(default=None, max_length=60)
@@ -63,7 +63,7 @@ class ContactIn(_Tagged):
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
     email: Email | None = None
-    phone: str | None = Field(default=None, max_length=40)
+    phone: Phone | None = Field(default=None, max_length=40)
     job_title: str | None = Field(default=None, max_length=120)
     company_id: uuid.UUID | None = None
     owner_id: uuid.UUID | None = None
@@ -91,7 +91,7 @@ class CompanyIn(_Tagged):
     size: str | None = Field(default=None, max_length=40)
     location: str | None = Field(default=None, max_length=160)
     annual_revenue: decimal.Decimal | None = Field(default=None, ge=0)
-    phone: str | None = Field(default=None, max_length=40)
+    phone: Phone | None = Field(default=None, max_length=40)
     owner_id: uuid.UUID | None = None
     description: str | None = Field(default=None, max_length=10000)
     custom: dict[str, Any] = Field(default_factory=dict)
@@ -155,7 +155,7 @@ class CallIn(Schema):
     direction: Literal["inbound", "outbound"] = "outbound"
     status: Literal["scheduled", "completed", "canceled"] = "completed"
     outcome: Literal["connected", "no_answer", "follow_up_required", "interested", "not_interested"] | None = None
-    phone: str | None = Field(default=None, max_length=40)
+    phone: Phone | None = Field(default=None, max_length=40)
     scheduled_at: dt.datetime | None = None
     occurred_at: dt.datetime | None = None
     duration_seconds: int | None = Field(default=None, ge=0, le=86400)
