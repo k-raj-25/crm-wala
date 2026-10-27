@@ -14,7 +14,7 @@ from app.extensions import db, limiter
 from app.models import Activity, Email, Lead, Workspace
 from app.models.base import utcnow
 from app.schemas.common import Email as EmailStr, Schema, parse
-from app.services import activities, analytics, audit, notifications, portal_leads
+from app.services import activities, analytics, audit, lead_routing, notifications, portal_leads
 from app.services.access import compute_access
 
 bp = Blueprint("public", __name__, url_prefix="/api/v1/public")
@@ -64,9 +64,11 @@ def submit_form(token):
     activities.log_activity("created", "Lead captured from website form", workspace_id=ws.id, lead_id=lead.id, body=d.message, user_id=None)
     audit.record("lead.created", entity_type="lead", entity_id=lead.id, workspace_id=ws.id, actor_type="system", actor_label="Website form", summary=f"Lead “{lead.name}” captured from website form")
     analytics.track("lead_created", {"via": "form"}, workspace_id=ws.id)
-    notifications.notify(ws.id, notifications.workspace_admins(ws.id), "new_lead", f"New lead from your website: {lead.name}", d.message[:140] if d.message else None, f"/app/leads/{lead.id}")
     events.emit("form.submitted", {"lead_id": str(lead.id), "name": lead.name, "email": lead.email}, workspace_id=ws.id)
     events.emit("lead.created", {"lead_id": str(lead.id), "name": lead.name, "email": lead.email}, workspace_id=ws.id)
+    owner = lead_routing.assign_new(ws, lead, via="your website form")
+    notifications.notify(ws.id, notifications.workspace_admins(ws.id), "new_lead", f"New lead from your website: {lead.name}", d.message[:140] if d.message else None,
+                         f"/app/leads/{lead.id}", exclude_user_id=owner)
     db.session.commit()
     return ok({"received": True})
 

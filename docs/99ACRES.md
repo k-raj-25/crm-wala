@@ -1,6 +1,6 @@
 # 99acres leads
 
-Every enquiry on the firm's 99acres listings and projects becomes a lead in CRM Wala on its own, with the status **Awaiting review**, the tag `99acres` and no owner. The owner (or an admin) opens it, picks who handles it and moves it to **New enquiry**.
+Every enquiry on the firm's 99acres listings and projects becomes a lead in CRM Wala on its own, tagged `99acres`. By default it goes straight to a salesperson, who is notified (see **Settings → Lead assignment** for who gets them and how they are chosen). If the owner picks **Review portal leads first** there, enquiries instead wait with the status **Awaiting review** and no owner until the owner (or an admin) picks who handles each one and moves it to **New enquiry**.
 
 ## Connect (owner, 2 minutes)
 
