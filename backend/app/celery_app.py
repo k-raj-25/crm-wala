@@ -13,6 +13,7 @@ celery.conf.update(
     beat_schedule={
         "billing-lifecycle": {"task": "jobs.billing_lifecycle", "schedule": crontab(minute="*/10")},
         "resume-automations": {"task": "jobs.resume_automations", "schedule": crontab(minute="*")},
+        "send-welcome-messages": {"task": "jobs.send_welcome_messages", "schedule": crontab(minute="*")},
         "send-scheduled-emails": {"task": "jobs.send_scheduled_emails", "schedule": crontab(minute="*")},
         "first-call-clocks": {"task": "jobs.check_first_calls", "schedule": crontab(minute="*")},
         "first-call-summaries": {"task": "jobs.send_first_call_summaries", "schedule": crontab(minute="*/15")},

@@ -24,3 +24,10 @@ def emit(trigger: str, payload: dict, *, workspace_id=None) -> None:
             publish(wid, f"deal.{payload['stage_kind']}", payload)
     except Exception:
         log.exception("outbound publish failed for %s", trigger)
+    if trigger == "lead.created" and payload.get("lead_id"):
+        from app.services import auto_welcome
+
+        try:
+            auto_welcome.on_lead_created(wid, payload["lead_id"], via=payload.get("source"))
+        except Exception:
+            log.exception("auto welcome queueing failed")
