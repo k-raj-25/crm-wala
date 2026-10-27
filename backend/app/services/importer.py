@@ -1,4 +1,5 @@
-"""CSV import: parse -> suggest mapping -> validate per row -> commit. Pure functions + a commit that writes in one transaction."""
+"""CSV / Excel import: parse -> suggest mapping -> validate per row -> commit. Pure functions + a commit that writes in one transaction.
+Projects have their own rules in project_import."""
 from __future__ import annotations
 
 import csv
@@ -18,6 +19,7 @@ from app.extensions import db
 from app.models import Activity, Company, Contact, Deal, Lead, Pipeline, PipelineStage
 from app.models.base import utcnow
 from app.schemas.crm import CompanyIn, ContactIn, DealIn, LeadIn
+from app.services import project_import
 
 MAX_ROWS = 5000
 MAX_BYTES = 10 * 1024 * 1024
@@ -49,6 +51,7 @@ FIELDS: dict[str, list[dict]] = {
         {"key": "expected_close_date", "label": "Expected close", "hint": "YYYY-MM-DD"}, {"key": "priority", "label": "Priority"},
         {"key": "source", "label": "Source"}, {"key": "tags", "label": "Tags"}, {"key": "description", "label": "Notes"},
     ],
+    "projects": project_import.FIELDS,
 }
 ALIASES = {
     "full_name": ["name", "full name", "fullname", "contact name", "contact", "naam", "client name", "customer name", "buyer name"], "first_name": ["first name", "firstname", "given name", "first"],
@@ -70,6 +73,52 @@ def _norm(h: str) -> str:
     return re.sub(r"[^a-z0-9 ]", "", h.lower().replace("_", " ").replace("-", " ")).strip()
 
 
+def parse_file(data: bytes, filename: str | None = None) -> tuple[list[str], list[list[str]]]:
+    """A CSV, or the first sheet of an Excel (.xlsx) workbook."""
+    name = (filename or "").lower()
+    if name.endswith(".xls"):
+        raise bad_request("Old .xls files can't be read. In Excel, use Save As → Excel Workbook (.xlsx) or CSV.", "unsupported_file")
+    if name.endswith((".xlsx", ".xlsm")) or data[:4] == b"PK\x03\x04":
+        return parse_xlsx(data)
+    return parse_csv(data)
+
+
+def _cell(v: Any) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, dt.datetime):
+        return v.date().isoformat() if v.time() == dt.time() else v.isoformat(sep=" ", timespec="minutes")
+    if isinstance(v, dt.date):
+        return v.isoformat()
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v).strip()
+
+
+def parse_xlsx(data: bytes) -> tuple[list[str], list[list[str]]]:
+    from openpyxl import load_workbook
+
+    if len(data) > MAX_BYTES:
+        raise ApiError(413, "payload_too_large", "Files up to 10 MB are supported.")
+    try:
+        wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    except Exception:
+        raise bad_request("That Excel file couldn't be opened. Save it again as .xlsx or CSV and retry.", "bad_xlsx") from None
+    rows: list[list[str]] = []
+    try:
+        for r in wb.worksheets[0].iter_rows(values_only=True):
+            cells = [_cell(v) for v in r[:200]]
+            if any(cells):
+                rows.append(cells)
+            if len(rows) > MAX_ROWS + 1:
+                raise ApiError(413, "too_many_rows", f"Import up to {MAX_ROWS:,} rows at a time. Split your file and import in batches.")
+    finally:
+        wb.close()
+    width = max((max((i for i, c in enumerate(r) if c), default=-1) + 1 for r in rows), default=0)  # Excel often reports empty trailing columns
+    rows = [r[:width] for r in rows]
+    return _table(rows)
+
+
 def parse_csv(data: bytes) -> tuple[list[str], list[list[str]]]:
     if len(data) > MAX_BYTES:
         raise ApiError(413, "payload_too_large", "CSV files up to 10 MB are supported.")
@@ -81,7 +130,10 @@ def parse_csv(data: bytes) -> tuple[list[str], list[list[str]]]:
         dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|")
     except csv.Error:
         dialect = csv.excel
-    rows = list(csv.reader(io.StringIO(text), dialect))
+    return _table(list(csv.reader(io.StringIO(text), dialect)))
+
+
+def _table(rows: list[list[str]]) -> tuple[list[str], list[list[str]]]:
     rows = [r for r in rows if any(c.strip() for c in r)]
     if len(rows) < 2:
         raise bad_request("The file needs a header row and at least one data row.", "empty_csv")
@@ -102,11 +154,12 @@ def suggest_mapping(entity: str, headers: list[str]) -> dict[str, str]:
                 mapping[key] = h
                 used.add(h)
                 break
+    aliases = {**ALIASES, **project_import.ALIASES} if entity == "projects" else ALIASES
     for key in fields:
         if key in mapping:
             continue
         for h in headers:
-            if h not in used and _norm(h) in ALIASES.get(key, []):
+            if h not in used and _norm(h) in aliases.get(key, []):
                 mapping[key] = h
                 used.add(h)
                 break
@@ -177,6 +230,8 @@ def _schema(entity: str):
 
 
 def validate_rows(entity: str, mapping: dict[str, str], rows: list[dict]) -> dict:
+    if entity == "projects":
+        return project_import.validate(mapping, rows)
     schema = _schema(entity)
     statuses = [s["key"] for s in (g.workspace.settings or {}).get("lead_statuses", [])]
     stage_names = {}
@@ -216,6 +271,8 @@ def validate_rows(entity: str, mapping: dict[str, str], rows: list[dict]) -> dic
 
 
 def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_duplicates: bool = True) -> dict:
+    if entity == "projects":
+        return project_import.commit(mapping, rows, skip_duplicates=skip_duplicates)
     result = validate_rows(entity, mapping, rows)
     bad_rows = {e["row"] for e in result["errors"] if e.get("severity") != "warning"}
     dup_rows = {e["row"] for e in result["errors"] if e.get("severity") == "warning"}

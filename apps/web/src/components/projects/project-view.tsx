@@ -1,11 +1,11 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ArrowRight, BarChart3, Building2, Check, ChevronRight, Download, FileText, Layers, LayoutGrid, List, MapPin, MoreHorizontal, Plus, Rows3, Scale, Search, Trash2, Wand2 } from "lucide-react";
+import { ArrowRight, BarChart3, Building2, Check, ChevronRight, Download, FileText, Info, Layers, LayoutGrid, List, MapPin, MoreHorizontal, Pencil, Plus, Rows3, Scale, Search, Trash2, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Badge, BarsChart, Button, Card, ConfirmDialog, DonutChart, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, Segmented, Skeleton, Tooltip, cn, formatMoneyCompact, useTheme, useToast } from "@crm/ui";
+import { ApiError, Badge, BarsChart, Button, Card, ConfirmDialog, DonutChart, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, Segmented, Skeleton, Tooltip, cn, formatMoneyCompact, useTheme, useToast } from "@crm/ui";
 import { ListingWriter } from "@/components/ai/listing-writer";
 import { SocietyCompareButton } from "@/components/compare/society-compare";
 import { ShareSocietyButton } from "@/components/society/share-society";
@@ -18,8 +18,8 @@ import { useAccess } from "@/lib/queries";
 import { AVAILABLE, PROJECT_KINDS, PROJECT_STAGES, STATUS, STATUS_ORDER, floorLabel, priceLine, where } from "@/lib/realestate";
 import type { Building, Project, Summary, UnitMini, UnitStatus } from "@/lib/realestate";
 import { AddFloorsDialog, AddTowerDialog, AddUnitDialog } from "./forms";
-import { EditDetailsDialog, ProjectDetailsCard } from "./details";
-import { BuildingView, Legend, NO_SPOT, Sky, fitsSpot, isSpotting } from "./building";
+import { EditDetailsDialog, ProjectCover, ProjectDetailsDialog } from "./details";
+import { BuildingView, NO_SPOT, REMOVABLE, Sky, fitsSpot, isSpotting } from "./building";
 import type { Spot } from "./building";
 import { TowerArt } from "./tower-art";
 import { UnitDrawer } from "./unit-drawer";
@@ -37,7 +37,7 @@ export function ProjectView() {
   const canEditProject = can("projects.update");
   const [spot, setSpot] = React.useState<Spot>(NO_SPOT);
   const [unitId, setUnitId] = React.useState<string | null>(sp.get("unit"));
-  const [dialog, setDialog] = React.useState<null | "tower" | "floors" | "unit" | "delete" | "details">(null);
+  const [dialog, setDialog] = React.useState<null | "tower" | "floors" | "unit" | "delete" | "details" | "info">(null);
   const [flash, setFlash] = React.useState<number | null>(null);
   const writer = useAiFeature("writer"); const [writing, setWriting] = React.useState(false);
   const floorEls = React.useRef(new Map<number, HTMLElement>());
@@ -46,6 +46,14 @@ export function ProjectView() {
   const picked = React.useMemo(() => new Set(cmpList.map((f) => f.id)), [cmpList]);
   const pickRef = React.useRef<(id: string) => void>(() => {});
   const pickStable = React.useCallback((uid: string) => pickRef.current(uid), []); // stable, so the memoised flat tiles don't all re-render
+  // Floor-editing mode: add one flat to a floor, or take one off (only flats nobody is holding, buying or living in)
+  const qc = useQueryClient();
+  const canShape = can("units.create") && can("units.delete");
+  const [shaping, setShaping] = React.useState(false);
+  const [adding, setAdding] = React.useState<number | null>(null);
+  const [removing, setRemoving] = React.useState<UnitMini | null>(null);
+  const removeRef = React.useRef<(id: string) => void>(() => {});
+  const removeStable = React.useCallback((uid: string) => removeRef.current(uid), []);
 
   const unitProbe = useQuery({ queryKey: ["unit", sp.get("unit")], enabled: !!sp.get("unit") && !sp.get("tower"), queryFn: () => api.get<{ tower_id: string }>(`/api/v1/units/${sp.get("unit")}`) });
   const project = useQuery({ queryKey: ["project", id], queryFn: () => api.get<Project>(`/api/v1/projects/${id}`) });
@@ -81,7 +89,31 @@ export function ProjectView() {
     if (compare.toggle({ id: u.id, number: u.number, where: [tower?.name, p?.name].filter(Boolean).join(" · ") }) === "full") toast.error(`You can compare up to ${MAX_COMPARE} flats`, "Remove one to add another.");
   };
   pickRef.current = pickUnit;
-  const openOrPick = picking ? pickStable : setUnitId;
+  removeRef.current = (uid: string) => {
+    const u = b?.floors.flatMap((f) => f.units).find((x) => x.id === uid);
+    if (!u) return;
+    if (!REMOVABLE.includes(u.status)) toast.error(`Unit ${u.number} is ${STATUS[u.status].label.toLowerCase()}`, "Make it vacant or for sale first, then remove it.");
+    else setRemoving(u);
+  };
+  const openOrPick = shaping ? removeStable : picking ? pickStable : setUnitId;
+  const refreshTower = () => ["building", "project", "projects", "units"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  const addFlat = async (floor: number) => {
+    setAdding(floor);
+    try {
+      const r = await api.post<{ number: string }>(`/api/v1/projects/${id}/towers/${towerId}/floors/${floor}/units`);
+      toast.success(`Unit ${r.number} added to ${floorName(floor)}`);
+      refreshTower();
+    } catch (e) { toast.error(e instanceof ApiError ? e.message : "Couldn't add the flat"); } finally { setAdding(null); }
+  };
+  const removeFlat = async () => {
+    if (!removing) return;
+    try {
+      await api.delete(`/api/v1/units/${removing.id}`);
+      compare.remove(removing.id); // a removed flat can't stay in the comparison
+      toast.success(`Unit ${removing.number} removed from ${floorName(removing.floor)}`);
+      refreshTower();
+    } catch (e) { toast.error(e instanceof ApiError ? e.message : "Couldn't remove the flat"); throw e; }
+  };
 
   return (
     <PageContainer wide>
@@ -94,13 +126,17 @@ export function ProjectView() {
         {tower && <><ChevronRight className="size-3.5" /><span className="font-medium text-primary">{tower.name}</span></>}
       </nav>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-3">
+          {p && <ProjectCover thumb project={p} canEdit={canEditProject} onOpen={() => setDialog("info")} onEdit={() => setDialog("details")} className="lg:hidden" />}
+          <div className="min-w-0">
           {p ? <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight sm:text-[28px]">{p.name}<Badge tone={p.stage === "ready" ? "success" : p.stage === "under_construction" ? "warning" : "info"}>{PROJECT_STAGES.find((s) => s[0] === p.stage)?.[1]}</Badge></h1> : <Skeleton className="h-9 w-72" />}
           {p && <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-fg-muted"><span className="inline-flex items-center gap-1"><MapPin className="size-4" />{where(p) || "No address yet"}</span>{p.developer && <span>by {p.developer}</span>}<span>{PROJECT_KINDS.find((k) => k[0] === p.kind)?.[1]}</span></p>}
+          </div>
         </div>
-        {p && !canEdit && <div className="flex items-center gap-2"><ShareSocietyButton p={p} /><SocietyCompareButton p={p} />{writer && <Button variant="secondary" onClick={() => setWriting(true)}><Wand2 /> Write listing</Button>}</div>}
+        {p && !canEdit && <div className="flex items-center gap-2"><Button variant="secondary" onClick={() => setDialog("info")}><Info /> Details</Button><ShareSocietyButton p={p} /><SocietyCompareButton p={p} />{writer && <Button variant="secondary" onClick={() => setWriting(true)}><Wand2 /> Write listing</Button>}</div>}
         {canEdit && p && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => setDialog("info")}><Info /> Details</Button>
             <ShareSocietyButton p={p} />
             <SocietyCompareButton p={p} />
             {writer && <Button variant="secondary" aria-label="Write listing" onClick={() => setWriting(true)}><Wand2 /> <span className="hidden sm:inline">Write listing</span></Button>}
@@ -118,8 +154,6 @@ export function ProjectView() {
           </div>
         )}
       </div>
-
-      {p && <ProjectDetailsCard project={p} canEdit={canEditProject} onEdit={() => setDialog("details")} />}
 
       {p && towers.length > 1 && (
         <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Towers">
@@ -143,9 +177,10 @@ export function ProjectView() {
                 <div className="relative"><TowerArt data={b} spot={spot} onPickFloor={view === "building" ? pickFloor : undefined} />
                   <span className="absolute left-3 top-3 rounded-full bg-surface/90 px-2.5 py-1 text-xs font-semibold shadow-sm backdrop-blur">{b.tower.name}</span></div>
                 <div className="grid grid-cols-3 divide-x divide-border border-t border-border text-center">
-                  {[[b.summary.floors, "Floors"], [b.summary.units_per_floor, "Per floor"], [b.summary.total, "Flats"]].map(([n, l]) => <div key={String(l)} className="py-3"><div className="text-lg font-semibold tabular-nums">{n}</div><div className="text-xs text-fg-muted">{l}</div></div>)}
+                  {[[b.summary.floors, "Floors"], [perFloor(b), "Per floor"], [b.summary.total, "Flats"]].map(([n, l]) => <div key={String(l)} className="py-3"><div className="text-lg font-semibold tabular-nums">{n}</div><div className="text-xs text-fg-muted">{l}</div></div>)}
                 </div>
               </Card>
+              {p && <ProjectCover project={p} canEdit={canEditProject} onOpen={() => setDialog("info")} onEdit={() => setDialog("details")} />}
               <p className="hidden px-1 text-xs text-fg-subtle lg:block">Tip: tap a floor in the picture to jump to it.</p>
             </div>
 
@@ -155,7 +190,8 @@ export function ProjectView() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <Segmented value={view} onChange={(v) => { if (v === "analytics") setPicking(false); nav({ view: v === "building" ? null : v }); }} options={[{ value: "building", label: "Building", icon: <LayoutGrid /> }, { value: "list", label: "List", icon: <List /> }, { value: "analytics", label: "Analytics", icon: <BarChart3 /> }]} />
-                    {view !== "analytics" && <Button variant={picking ? "primary" : "secondary"} onClick={() => setPicking((x) => !x)} aria-pressed={picking}>{picking ? <Check /> : <Scale />} {picking ? "Done picking" : "Compare"}</Button>}
+                    {view !== "analytics" && <Button variant={picking ? "primary" : "secondary"} onClick={() => { setShaping(false); setPicking((x) => !x); }} aria-pressed={picking}>{picking ? <Check /> : <Scale />} {picking ? "Done picking" : "Compare"}</Button>}
+                    {view === "building" && canShape && <Button variant={shaping ? "primary" : "secondary"} onClick={() => { setPicking(false); setShaping((x) => !x); }} aria-pressed={shaping}>{shaping ? <Check /> : <Pencil />} {shaping ? "Done editing" : "Edit floors"}</Button>}
                   </div>
                   {view !== "analytics" && (
                     <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -164,18 +200,18 @@ export function ProjectView() {
                     </div>
                   )}
                 </div>
-                {view !== "analytics" && (
+                {view !== "analytics" && (isSpotting(spot) || picking || (shaping && view === "building")) && (
                   <div className="mt-3 space-y-3">
-                    <Legend counts={counts} active={spot.statuses} onToggle={toggleStatus} />
                     {isSpotting(spot) && <SpotBar b={b} spot={spot} onClear={() => setSpot(NO_SPOT)} />}
                     {picking && <PickBar n={cmpList.length} onCompare={() => navigate(router, "/app/compare")} />}
+                    {shaping && view === "building" && <ShapeBar />}
                   </div>
                 )}
               </Card>
 
               {view === "building" && (
                 <Sky className="rounded-2xl border border-border px-2 pb-0 pt-5 sm:px-6">
-                  <BuildingView data={b} spot={spot} onOpen={openOrPick} picked={picking ? picked : null} flashFloor={flash} registerFloor={(f, el) => { if (el) floorEls.current.set(f, el); else floorEls.current.delete(f); }} />
+                  <BuildingView data={b} spot={spot} onOpen={openOrPick} picked={picking ? picked : null} onAddFlat={shaping ? addFlat : undefined} adding={adding} flashFloor={flash} registerFloor={(f, el) => { if (el) floorEls.current.set(f, el); else floorEls.current.delete(f); }} />
                 </Sky>
               )}
               {view === "list" && <UnitTable b={b} spot={spot} onOpen={openOrPick} picked={picking ? picked : null} />}
@@ -207,10 +243,13 @@ export function ProjectView() {
 
       <UnitDrawer unitId={unitId} onClose={() => setUnitId(null)} canEdit={canEdit} />
       {writer && p && <ListingWriter open={writing} onOpenChange={setWriting} projectId={p.id} label={p.name} />}
+      {p && <ProjectDetailsDialog open={dialog === "info"} onOpenChange={(o) => !o && setDialog(null)} project={p} canEdit={canEditProject} onEdit={() => setDialog("details")} />}
       {p && canEditProject && <EditDetailsDialog open={dialog === "details"} onOpenChange={(o) => !o && setDialog(null)} project={p} />}
       {p && <AddTowerDialog open={dialog === "tower"} onOpenChange={(o) => !o && setDialog(null)} projectId={p.id} projectKind={p.kind} onCreated={(tid) => { setSpot(NO_SPOT); nav({ tower: tid, view: null }); }} />}
       {p && tower && towerId && <AddFloorsDialog open={dialog === "floors"} onOpenChange={(o) => !o && setDialog(null)} projectId={p.id} towerId={towerId} perFloor={b?.summary.units_per_floor ?? 4} />}
       {tower && towerId && <AddUnitDialog open={dialog === "unit"} onOpenChange={(o) => !o && setDialog(null)} towerId={towerId} floors={tower.floors} hasGround={tower.has_ground} />}
+      <ConfirmDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} title={`Remove unit ${removing?.number ?? ""}?`} confirmLabel="Remove flat" onConfirm={removeFlat}
+        description={removing ? `It comes off ${floorName(removing.floor)} of ${tower?.name ?? "this tower"}. The other flats keep their numbers, and you can add a flat back to this floor any time.` : ""} />
       <ConfirmDialog open={dialog === "delete"} onOpenChange={(o) => !o && setDialog(null)} title={`Delete ${p?.name ?? "this project"}?`} description="All its towers and flats will be removed from your inventory. Clients and deals stay, but they will no longer be linked to these flats." confirmLabel="Delete project" typeToConfirm={p?.name} onConfirm={remove} />
     </PageContainer>
   );
@@ -222,6 +261,23 @@ function SpotBar({ b, spot, onClear }: { b: Building; spot: Spot; onClear: () =>
     <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-between gap-3 rounded-lg bg-primary-soft px-3 py-2 text-[13px]" role="status">
       <span><b>{n}</b> {n === 1 ? "flat matches" : "flats match"} — they're lit up on the building{n === 0 && ". Try removing a filter."}</span>
       <button type="button" onClick={onClear} className="font-medium text-primary hover:underline">Clear</button>
+    </motion.div>
+  );
+}
+
+const floorName = (f: number) => (f === 0 ? "the ground floor" : `floor ${f}`);
+
+/** "6" for a regular tower, "2–6" when some floors have fewer flats. */
+const perFloor = (b: Building) => {
+  const ns = b.floors.map((f) => f.units.length).filter((n) => n > 0);
+  const lo = Math.min(...ns), hi = Math.max(...ns);
+  return !ns.length ? 0 : lo === hi ? hi : `${lo}–${hi}`;
+};
+
+function ShapeBar() {
+  return (
+    <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="rounded-lg bg-primary-soft px-3 py-2 text-[13px]" role="status">
+      <Pencil className="mr-1.5 inline size-4 align-[-3px] text-primary" />Tap <b>+ Flat</b> to add a flat to that floor, or tap a flat to remove it. Other flats keep their numbers.
     </motion.div>
   );
 }

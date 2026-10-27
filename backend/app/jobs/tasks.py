@@ -139,6 +139,20 @@ def send_reminders():
     return {"reminders": n}
 
 
+@job("check_first_calls")
+def check_first_calls():
+    from app.services import first_call
+
+    return first_call.check_due()
+
+
+@job("send_first_call_summaries")
+def send_first_call_summaries():
+    from app.services import first_call
+
+    return first_call.send_summaries()
+
+
 @job("send_scheduled_reports")
 def send_scheduled_reports():
     from flask import current_app, g

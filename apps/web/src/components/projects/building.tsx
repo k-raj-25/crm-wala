@@ -1,9 +1,9 @@
 "use client";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
-import { Check } from "lucide-react";
+import { Check, Minus, Plus } from "lucide-react";
 import * as React from "react";
 import { cn, useTheme } from "@crm/ui";
-import { STATUS, STATUS_ORDER, floorLabel, holdLeft, money, priceLine } from "@/lib/realestate";
+import { STATUS, floorLabel, holdLeft, money, priceLine } from "@/lib/realestate";
 import type { Building, UnitMini, UnitStatus } from "@/lib/realestate";
 
 /* ---- spotlight filter ------------------------------------------------------------------------------------------------ */
@@ -89,12 +89,18 @@ function tileStyle(status: UnitStatus, dark: boolean): React.CSSProperties {
   };
 }
 
-const UnitTile = React.memo(function UnitTile({ u, dark, dim, hit, delay, animate, picking, picked, onOpen, onHover }: {
-  u: UnitMini; dark: boolean; dim: boolean; hit: boolean; delay: number; animate: boolean; picking: boolean; picked: boolean; onOpen: (id: string) => void; onHover: (u: UnitMini | null, el: HTMLElement | null) => void;
+/** Flats that can be taken off a floor: nobody is holding, buying, renting or living in them. Mirrors the API's rule. */
+export const REMOVABLE: UnitStatus[] = ["vacant", "for_sale", "for_rent"];
+
+const UnitTile = React.memo(function UnitTile({ u, dark, dim, hit, delay, animate, picking, picked, shaping, onOpen, onHover }: {
+  u: UnitMini; dark: boolean; dim: boolean; hit: boolean; delay: number; animate: boolean; picking: boolean; picked: boolean;
+  /** Floor-editing mode: a tap removes the flat (if it can go). */
+  shaping?: boolean; onOpen: (id: string) => void; onHover: (u: UnitMini | null, el: HTMLElement | null) => void;
 }) {
   const s = STATUS[u.status];
   const Icon = s.icon;
   const left = u.status === "on_hold" ? holdLeft(u.hold_until) : null;
+  const locked = shaping && !REMOVABLE.includes(u.status);
   return (
     <motion.button
       type="button"
@@ -108,20 +114,21 @@ const UnitTile = React.memo(function UnitTile({ u, dark, dim, hit, delay, animat
       onPointerLeave={() => onHover(null, null)}
       onFocus={(e) => (!picking || e.currentTarget.matches(":focus-visible")) && onHover(u, e.currentTarget)}
       onBlur={() => onHover(null, null)}
-      aria-label={`Unit ${u.number}${u.bhk ? `, ${u.bhk}` : ""}, ${s.label}${u.sale_price ? `, ${money(u.sale_price)}` : ""}`}
+      aria-label={`${shaping ? (locked ? "Can't remove " : "Remove ") : ""}Unit ${u.number}${u.bhk ? `, ${u.bhk}` : ""}, ${s.label}${u.sale_price ? `, ${money(u.sale_price)}` : ""}`}
       aria-pressed={picking ? picked : undefined}
       data-unit={u.id}
       data-dim={dim ? "1" : undefined}
       style={{ ...tileStyle(u.status, dark), ...(animate ? { ["--d" as string]: `${delay + 0.35}s` } : null) }}
       className={cn("unit-tile @container/tile relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[7px] text-left outline-none focus-visible:ring-2 focus-visible:ring-primary",
         `unit-${u.status}`, "h-[60px] px-2 py-1.5", animate && "tile-wave", u.status === "on_hold" && "unit-hold", hit && "tile-hit z-10",
-        picking && !picked && "opacity-80", picked && "tile-picked z-10")}>
+        picking && !picked && "opacity-80", picked && "tile-picked z-10", locked && "opacity-60")}>
+      {shaping && !locked && <span aria-hidden className="absolute bottom-0 right-0 z-10 grid size-5 place-items-center rounded-tl-[7px] bg-danger text-white"><Minus className="size-3.5" strokeWidth={3} /></span>}
       {picked && <span aria-hidden className="pick-badge absolute bottom-0 right-0 z-10 grid size-5 place-items-center rounded-tl-[7px] bg-primary text-primary-fg"><Check className="size-3.5" strokeWidth={3} /></span>}
       <span className="flex items-start justify-between gap-1">
         <span className="text-[13px] font-semibold tabular-nums leading-none">{u.number}</span>
         <Icon className={cn("size-3.5 shrink-0 opacity-90", `ico-${u.status}`)} aria-hidden />
       </span>
-      <span className={cn("flex items-end justify-between gap-1 text-[10.5px] font-medium leading-none opacity-90", picked && "pr-4")}>
+      <span className={cn("flex items-end justify-between gap-1 text-[10.5px] font-medium leading-none opacity-90", (picked || (shaping && !locked)) && "pr-4")}>
         <span className="truncate">{left ? <>{left.replace(" left", "")}<span className="@max-[100px]/tile:hidden"> left</span></> : u.bhk?.replace(" BHK", "BHK") ?? ""}</span>
         <span className="truncate @max-[80px]/tile:hidden">{u.status === "vacant" ? "" : priceLine(u).replace("/mo", "")}</span>
       </span>
@@ -194,10 +201,12 @@ type Hover = { u: UnitMini; x: number; y: number; w: number } | null;
 
 /** The hero: the tower as you'd see it from the street. Floors stack bottom-to-top, each flat is a lit window coloured by its status.
  *  Move the pointer over it and the flats swell toward you; a glint of sunlight sweeps across the glass every few seconds. */
-export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, picked }: {
+export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, picked, onAddFlat, adding }: {
   data: Building; spot: Spot; onOpen: (id: string) => void; flashFloor?: number | null; registerFloor?: (floor: number, el: HTMLElement | null) => void;
   /** Compare mode: the flats already picked. Tapping a flat then picks it instead of opening it. */
   picked?: Set<string> | null;
+  /** Floor-editing mode: every floor gets a + tile to add one flat, and tapping a flat (onOpen) removes it. */
+  onAddFlat?: (floor: number) => void; adding?: number | null;
 }) {
   const dark = useSky() === "night"; // at night the empty flats go dark; lit ones glow
   const reduce = useReducedMotion();
@@ -205,7 +214,8 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
   const frame = React.useRef<HTMLDivElement>(null);
   const [hover, setHover] = React.useState<Hover>(null);
   const spotting = isSpotting(spot);
-  const cols = Math.max(data.summary.units_per_floor ?? 4, 1);
+  const shaping = !!onAddFlat;
+  const cols = Math.max(data.summary.units_per_floor ?? 4, 1) + (shaping ? 1 : 0); // room for the + tile on the widest floor
   const total = data.summary.total;
   const animateTiles = !reduce && total <= 260;
   const magnifyOn = !reduce && total <= 260;
@@ -267,9 +277,15 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
                 <div className="grid gap-2 @2xl:gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
                   {f.units.map((u) => {
                     const hit = spotting && fitsSpot(u, spot);
-                    return <UnitTile key={u.id} u={u} dark={dark} dim={spotting && !hit} hit={hit} animate={animateTiles} delay={Math.min(fromBottom * 0.045 + (u.position - 1) * 0.02, 1.5)} picking={!!picked} picked={!!picked?.has(u.id)} onOpen={onOpen} onHover={onHover} />;
+                    return <UnitTile key={u.id} u={u} dark={dark} dim={spotting && !hit} hit={hit} animate={animateTiles} delay={Math.min(fromBottom * 0.045 + (u.position - 1) * 0.02, 1.5)} picking={!!picked} picked={!!picked?.has(u.id)} shaping={shaping} onOpen={onOpen} onHover={onHover} />;
                   })}
-                  {f.units.length === 0 && <div className="col-span-full rounded-md border border-dashed border-border-strong py-3 text-center text-xs text-fg-subtle">No flats on this floor yet</div>}
+                  {shaping && f.units.length < 24 && (
+                    <button type="button" onClick={() => onAddFlat(f.floor)} disabled={adding != null} aria-label={`Add a flat to ${floorLabel(f.floor)}`}
+                      className="grid h-[60px] place-items-center rounded-[7px] border-2 border-dashed border-[var(--facade-ink)]/35 text-[color:var(--facade-ink)] opacity-70 outline-none transition hover:opacity-100 focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait">
+                      <span className="flex items-center gap-1 text-xs font-semibold"><Plus className={cn("size-4", adding === f.floor && "animate-spin")} />Flat</span>
+                    </button>
+                  )}
+                  {f.units.length === 0 && !shaping && <div className="col-span-full rounded-md border border-dashed border-border-strong py-3 text-center text-xs text-fg-subtle">No flats on this floor yet</div>}
                 </div>
               </div>
             );
@@ -284,7 +300,7 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
           <motion.div key="hc" initial={{ opacity: 0, y: 6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={{ type: "spring", stiffness: 500, damping: 34 }}
             className="pointer-events-none absolute z-30 glass-pop w-[236px] rounded-xl border border-border p-3.5 shadow-lg"
             style={{ left: Math.min(Math.max(hover.x - 118, 4), Math.max(hover.w - 240, 4)), top: Math.max(hover.y - 8, 0), transform: "translateY(-100%)" }}>
-            <HoverCard u={hover.u} hint={picked ? (picked.has(hover.u.id) ? "Click to remove from comparison" : "Click to add to comparison") : "Click to open"} />
+            <HoverCard u={hover.u} hint={shaping ? (REMOVABLE.includes(hover.u.status) ? "Click to remove this flat from the floor" : "Held, booked or occupied flats can't be removed") : picked ? (picked.has(hover.u.id) ? "Click to remove from comparison" : "Click to add to comparison") : "Click to open"} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -308,28 +324,6 @@ function HoverCard({ u, hint }: { u: UnitMini; hint: string }) {
       </div>
       {left && <p className="mt-1 text-xs font-medium text-[#7c3aed] dark:text-[#a78bfa]">Hold · {left}</p>}
       <p className="mt-1.5 text-[11px] text-fg-subtle">{hint}</p>
-    </div>
-  );
-}
-
-/** Colour key. Doubles as the quickest filter: tap a status to spotlight just those flats on the building. */
-export function Legend({ counts, active, onToggle, className }: { counts: Partial<Record<UnitStatus, number>>; active: UnitStatus[]; onToggle: (s: UnitStatus) => void; className?: string }) {
-  const { resolved } = useTheme();
-  return (
-    <div className={cn("flex flex-wrap gap-1.5", className)} role="group" aria-label="Filter by status">
-      {STATUS_ORDER.filter((s) => (counts[s] ?? 0) > 0 || active.includes(s)).map((s) => {
-        const m = STATUS[s];
-        const on = active.includes(s);
-        const Icon = m.icon;
-        return (
-          <button key={s} type="button" onClick={() => onToggle(s)} aria-pressed={on} title={m.hint}
-            className={cn("group inline-flex h-8 items-center gap-2 rounded-full border px-2.5 text-[13px] font-medium transition-all", on ? "border-transparent shadow-sm" : "border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg")}
-            style={on ? { background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink } : undefined}>
-            <span className="grid size-5 place-items-center rounded-full" style={{ background: on ? "rgba(255,255,255,.22)" : resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink }}><Icon className="size-3" /></span>
-            {m.label}<span className={cn("tabular-nums", on ? "opacity-90" : "text-fg-subtle")}>{counts[s] ?? 0}</span>
-          </button>
-        );
-      })}
     </div>
   );
 }

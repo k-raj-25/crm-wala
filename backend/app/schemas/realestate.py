@@ -56,6 +56,8 @@ class TowerIn(Schema):
     name: str = Field(min_length=1, max_length=80)
     floors: int = Field(default=10, ge=0, le=120, description="Floors above the ground floor")
     units_per_floor: int = Field(default=4, ge=1, le=24)
+    # Floors that don't follow the usual count, e.g. {"3": 2, "9": 2} when floors 3 and 9 have only two flats (0 = no flats)
+    floor_units: dict[int, int] = Field(default_factory=dict, max_length=121)
     has_ground: bool = True
     # Defaults stamped on every generated unit (edit individually afterwards)
     kind: UnitKind = "apartment"
@@ -66,9 +68,22 @@ class TowerIn(Schema):
     status: UnitStatus = "vacant"
 
 
+    @field_validator("floor_units")
+    @classmethod
+    def _floor_units(cls, v: dict[int, int]) -> dict[int, int]:
+        for f, n in v.items():
+            if not 0 <= f <= 120 or not 0 <= n <= 24:
+                raise ValueError("Each floor can have between 0 and 24 flats")
+        return v
+
+
 class TowerPatch(Schema):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     status: Literal["active", "upcoming", "completed"] | None = None
+
+
+class CoverIn(Schema):
+    file_id: uuid.UUID
 
 
 class AddFloorsIn(Schema):

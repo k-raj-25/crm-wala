@@ -10,11 +10,11 @@ from app.core.passwords import hash_password
 from app.core.tenant import bypass_scope, tenant_scope
 from app.extensions import db
 from app.models import (
-    Activity, AttendanceDay, Automation, Call, Company, Contact, CustomFieldDef, Deal, Email, Lead, LeaveRequest, LocationPing, Meeting, Note, Notification, Pipeline, PipelineStage,
+    Activity, AttendanceDay, Automation, Call, Company, Contact, CustomFieldDef, Deal, Email, FirstCall, Lead, LeaveRequest, LocationPing, Meeting, Note, Notification, Pipeline, PipelineStage,
     Project, Tag, Task, Tower, Unit, UnitEvent, User, Workspace, WorkspaceMember,
 )
 from app.models.base import utcnow
-from app.services import inventory, scoring
+from app.services import first_call, inventory, scoring
 from app.services.workspaces import create_workspace, seed_platform, system_role
 
 PASSWORD = "Demo@12345"
@@ -128,6 +128,24 @@ def _demo_attendance(ws: Workspace, users: list[User], rnd: random.Random, now: 
     db.session.query(WorkspaceMember).filter_by(workspace_id=ws.id, user_id=users[3].id).update({"reports_to": users[1].id})
 
 
+def _demo_first_calls(ws: Workspace, users: list[User], leads: list, rnd: random.Random, now: dt.datetime) -> None:
+    """Two weeks of first-call clocks for the reps: Sneha is quick, Rohit lets a few slip; one fresh lead is still ticking."""
+    speed = {users[1].id: (15, 70), users[2].id: (25, 240), users[3].id: (8, 55)}
+    for i, lead in enumerate(leads[:24]):
+        uid = users[1 + i % 3].id
+        start = now - dt.timedelta(days=rnd.randint(0, 13), hours=rnd.randint(0, 6), minutes=rnd.randint(0, 50))
+        secs = rnd.randint(*speed[uid])
+        called = start + dt.timedelta(seconds=secs) if i % 11 != 5 else None
+        status = "met" if called and secs <= 60 else "missed"
+        db.session.add(FirstCall(workspace_id=ws.id, lead_id=lead.id, user_id=uid, trigger="created", arrived_at=start, started_at=start,
+                                 due_at=start + dt.timedelta(seconds=60), status=status, called_at=called, called_by=uid if called else None,
+                                 alerted_at=start + dt.timedelta(seconds=90) if status == "missed" else None))
+    fresh = next((ld for ld in leads if ld.status == "new" and ld.owner_id == users[2].id), None)
+    if fresh:
+        db.session.add(FirstCall(workspace_id=ws.id, lead_id=fresh.id, user_id=fresh.owner_id, trigger="created", arrived_at=now, started_at=now,
+                                 due_at=now + dt.timedelta(seconds=60)))
+
+
 def _demo_locations(ws: Workspace, users: list[User], rnd: random.Random, now: dt.datetime) -> None:
     """Three days of 30-minute location pings for the team, walking between the office and Godrej Aria on field days."""
     office, site = (28.4595, 77.0266), (28.4089, 77.0418)
@@ -162,7 +180,7 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
         seed_platform()
     if reset:
         _wipe()
-    with bypass_scope():
+    with bypass_scope(), first_call.paused():  # demo leads get made-up first-call history below, not live clocks
         if db.session.query(Workspace).filter_by(slug=SLUG).first():
             return {"email": "demo@demo.crmwala.dev", "password": PASSWORD, "workspace": f"{WORKSPACE} (already exists — use --reset to recreate)", "counts": "unchanged"}
         pw = hash_password(PASSWORD)
@@ -395,6 +413,7 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
             _demo_attendance(ws, users, rnd, now)
             db.session.flush()
             _demo_locations(ws, users, rnd, now)
+            _demo_first_calls(ws, users, leads, rnd, now)
             ws.last_activity_at = now
             db.session.commit()
             counts = {"projects": len(projects), "units": len(all_units), "leads": len(leads), "contacts": len(contacts), "deals": db.session.query(Deal).count()}

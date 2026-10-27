@@ -11,6 +11,7 @@ import { INTENTS, PRIORITIES, SOURCES, label } from "@/lib/constants";
 import { BHK_OPTIONS } from "@/lib/realestate";
 import { MatchingFlats } from "../projects/matching";
 import { MatchingSocieties, NextActionCard } from "../leads/next-action";
+import { FirstCallBanner, type FirstCall } from "../leads/first-call";
 import { LeadVoiceLog } from "../ai/lead-voice-log";
 import { LeadWhatsApp } from "../ai/lead-whatsapp";
 import { useAccess, useCustomFields, useMe, usePipelines } from "@/lib/queries";
@@ -176,6 +177,8 @@ export function RecordPage({ entity }: { entity: Entity }) {
         </div>
 
         <aside className="order-1 space-y-4 lg:sticky lg:top-20 lg:order-2">
+          {entity === "lead" && <FirstCallBanner fc={rec.first_call as FirstCall | null | undefined}
+            call={companyCall ? <CallButton entity="lead" id={id} name={name} size="sm" variant="primary" /> : <Button size="sm" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call</Button>} />}
           {entity === "lead" && <NextActionCard leadId={id} version={`${rec.updated_at}|${rec.last_activity_at ?? ""}`} h={{
             call: companyCall ? <CallButton entity="lead" id={id} name={name} size="sm" variant="primary" /> : <Button size="sm" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call</Button>,
             whatsapp: wa && lead.phone ? () => setTab("whatsapp") : undefined,

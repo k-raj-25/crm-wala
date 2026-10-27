@@ -5,6 +5,7 @@ import { Ago, DueCell, InlineOwner, LeadStatus, Muted, NameCell, ScorePill, Stag
 import type { EntityConfig } from "@/components/list/types";
 import { PhoneText } from "@/components/records/phone-field";
 import { NextActionChip } from "@/components/leads/next-action";
+import { FirstCallChip } from "@/components/leads/first-call";
 import { INTENTS, SOURCES, label } from "./constants";
 import { money } from "./realestate";
 
@@ -18,6 +19,7 @@ export const LEADS: EntityConfig = {
   columns: [
     { key: "name", label: "Name", sort: "name", render: (r) => <NameCell name={r.name} sub={r.phone ?? r.email} href={`/app/leads/${r.id}`} /> },
     { key: "next_action", label: "Do next", render: (r) => <NextActionChip a={r.next_action} /> },
+    { key: "first_call", label: "First call", render: (r) => <FirstCallChip fc={r.first_call} /> },
     { key: "wants", label: "Looking for", render: (r) => <div className="min-w-[130px]"><div className="truncate text-[13px]">{[INTENTS.find((i) => i[0] === r.intent)?.[1]?.replace("Wants to ", ""), r.bhk].filter(Boolean).join(" · ") || "—"}</div>{(r.project_name || r.location) && <div className="truncate text-xs text-fg-subtle">{r.project_name ?? r.location}</div>}</div> },
     { key: "budget", label: "Budget", sort: "budget_max", render: (r) => <span className="tabular text-[13px]">{r.budget_min || r.budget_max ? `${r.budget_min ? money(r.budget_min) + " – " : "up to "}${money(r.budget_max)}`.replace("up to —", "") : "—"}</span> },
     { key: "status", label: "Status", sort: "status", render: (r, c) => <LeadStatus value={r.status} disabled={!c.canEdit} onChange={(s) => c.update(r.id, { status: s })} /> },
@@ -37,12 +39,14 @@ export const LEADS: EntityConfig = {
     { kind: "range", param: "budget_max", label: "Budget (₹)" },
     { kind: "multi", param: "source", label: "Source", options: SOURCES.map((s) => ({ value: s, label: label(s) })) }, { kind: "multi", param: "tags", label: "Tags", from: "tags" },
     { kind: "range", param: "score", label: "Lead score" }, { kind: "select", param: "follow_up", label: "Follow-up", options: [{ value: "overdue", label: "Overdue" }, { value: "today", label: "Due today" }, { value: "upcoming", label: "Upcoming" }, { value: "none", label: "None scheduled" }] },
+    { kind: "select", param: "first_call", label: "First call", options: [{ value: "pending", label: "Waiting for a call" }, { value: "missed", label: "Late, not called yet" }, { value: "met", label: "Called in time" }] },
     { kind: "date", param: "created_at", label: "Created" },
   ],
   defaultViews: [
     { id: "all", name: "All leads", params: {} }, { id: "mine", name: "My leads", params: { owner_id: "me" } }, { id: "hot", name: "Hot leads", params: { score_min: "70" } },
     { id: "buyers", name: "Buyers", params: { intent: "buy" } }, { id: "renters", name: "Renters", params: { intent: "rent" } }, { id: "investors", name: "Investors", params: { intent: "invest" } },
     { id: "followup", name: "Overdue follow-ups", params: { follow_up: "overdue" } }, { id: "stale", name: "Not contacted in 7 days", params: { stale_days: "7" } }, { id: "new", name: "New this week", params: { created_at_from: "date:7" } },
+    { id: "first_call_late", name: "First call late", params: { first_call: "missed" } },
   ],
   mobile: (r) => ({ title: r.name, subtitle: [INTENTS.find((i) => i[0] === r.intent)?.[1], r.bhk, r.budget_max ? `up to ${money(r.budget_max)}` : null].filter(Boolean).join(" · ") || r.phone || r.email, meta: <ScorePill score={r.score} /> }),
 };

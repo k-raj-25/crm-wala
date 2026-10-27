@@ -602,3 +602,31 @@ class WelcomeMessage(Base, UUIDPk, Timestamps, Tenant, Serializable):
     detail: Mapped[str | None] = mapped_column(String(300))  # why it failed or was skipped
     sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))  # whatsapp_message_id / email_id
+
+
+class FirstCall(Base, UUIDPk, Tenant, Serializable):
+    """The first-call clock on a fresh lead: when it reached its owner, when they had to call by, and when somebody did.
+    A lead gets a new row each time it goes to someone new before anyone has called it. See services/first_call.py."""
+
+    __tablename__ = "first_calls"
+
+    lead_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)  # whose clock it is
+    trigger: Mapped[str] = mapped_column(String(10))  # created|assigned
+    arrived_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))  # the lead came in / was given to them
+    started_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))  # the clock started (office opening, for a lead at night)
+    due_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), index=True)
+    # pending|met|missed|excused (rep on leave)|closed (lead closed or deleted first)|moved (given to someone else first)
+    status: Mapped[str] = mapped_column(String(10), default="pending", server_default="pending", index=True)
+    called_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    called_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    call_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    reason: Mapped[str | None] = mapped_column(String(120))
+    alerted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))  # the manager was told it was missed
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"), index=True)
+
+    lead: Mapped[Lead] = relationship()
+
+
+Index("ix_first_calls_ws_status_due", FirstCall.workspace_id, FirstCall.status, FirstCall.due_at)
+Index("ix_first_calls_ws_user_started", FirstCall.workspace_id, FirstCall.user_id, FirstCall.started_at)

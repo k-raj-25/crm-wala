@@ -5,7 +5,7 @@ import decimal
 import uuid
 
 from flask import Blueprint, g, request
-from sqlalchemy import func, or_
+from sqlalchemy import exists, func, or_
 
 from app.core import search_expr
 from app.core.auth import protect, require
@@ -17,7 +17,7 @@ from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, Pr
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.schemas.crm import LeadIn, LeadPatch
-from app.services import activities, analytics, audit, events, inventory, next_action, notifications, reminders, scoring
+from app.services import activities, analytics, audit, events, first_call, inventory, next_action, notifications, reminders, scoring
 from app.services.tags import ensure_tags
 from app.services.usage import check_limit
 
@@ -83,6 +83,9 @@ class LeadResource(CrudResource):
             d["name"] = o.name
             d["project_name"] = projects.get(o.project_id)
             d["unit_label"] = units.get(o.unit_id)
+        clocks = first_call.for_leads([o.id for o in objs])
+        for d, o in zip(out, objs):
+            d["first_call"] = clocks.get(o.id)
         if request.args.get("with") == "next_action" or request.endpoint == "leads.leads_list":
             acts = next_action.for_leads(objs)
             for d, o in zip(out, objs):
@@ -102,6 +105,16 @@ class LeadResource(CrudResource):
             q = q.where(Lead.next_follow_up_at >= end)
         elif f == "none":
             q = q.where(Lead.next_follow_up_at.is_(None), open_)
+        fc = request.args.get("first_call")
+        if fc in ("pending", "missed", "met"):
+            from app.models import FirstCall
+
+            hit = FirstCall.lead_id == Lead.id
+            if fc == "missed":  # missed, and still nobody has called
+                hit = hit & (FirstCall.status == "missed") & FirstCall.called_at.is_(None)
+            else:
+                hit = hit & (FirstCall.status == fc)
+            q = q.where(exists().where(hit))
         stale = request.args.get("stale_days")
         if stale and stale.isdigit():
             cutoff = now - dt.timedelta(days=int(stale))
