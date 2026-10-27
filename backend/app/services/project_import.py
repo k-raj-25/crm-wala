@@ -1,4 +1,5 @@
 """Bulk project upload: one spreadsheet row per project, optionally with its towers and flats.
+Towers that differ (floors, flats per floor, price…) go on extra rows with the same project name: each row adds its towers.
 Photos, brochures and floor plans can't come from a spreadsheet, so they're added on the project page afterwards."""
 from __future__ import annotations
 
@@ -43,7 +44,7 @@ ALIASES = {
 }
 TOWER_KEYS = ("towers", "floors", "units_per_floor", "unit_bhk", "unit_area", "unit_price")
 MAX_TOWERS = 26
-MAX_UNITS_PER_ROW = 5000
+MAX_UNITS_PER_PROJECT = 5000
 MAX_UNITS_PER_FILE = 50000
 
 KINDS = {"residential": "residential", "apartment": "residential", "apartments": "residential", "flat": "residential", "flats": "residential", "housing": "residential",
@@ -108,12 +109,13 @@ def _floors(v: str) -> tuple[int, bool]:
     return int(m[2]), not (m[1] and m[1].lower() != "g")
 
 
-def _tower_names(v: str) -> list[str]:
+def _tower_names(v: str) -> list[str | None]:
+    """'A; B' -> those names. A count like '3' -> 3 unnamed towers, named Tower A, B, C… once the whole project is known."""
     if re.fullmatch(r"\d+", v.strip()):
         n = int(v)
         if not 1 <= n <= MAX_TOWERS:
             raise ValueError(f"Between 1 and {MAX_TOWERS} towers per project")
-        return [f"Tower {chr(65 + i)}" for i in range(n)]
+        return [None] * n
     names = _split(v)
     if len(names) > MAX_TOWERS:
         raise ValueError(f"Up to {MAX_TOWERS} towers per project")
@@ -170,7 +172,7 @@ def build(mapping: dict[str, str], raw: dict[str, Any]) -> tuple[dict, dict | No
 
     tower = None
     if any(k in d for k in TOWER_KEYS):
-        names = attempt("towers", _tower_names) or (["Tower A"] if "towers" not in d else None)
+        names = attempt("towers", _tower_names) or ([None] if "towers" not in d else None)
         floors = attempt("floors", _floors)
         per_floor = attempt("units_per_floor", lambda v: int(_number(v)))
         area = attempt("unit_area", _number)
@@ -191,14 +193,11 @@ def build(mapping: dict[str, str], raw: dict[str, Any]) -> tuple[dict, dict | No
             tower = {"names": names, "floors": floors[0], "has_ground": floors[1], "units_per_floor": per_floor, "kind": UNIT_KIND.get(p.get("kind") or "residential", "apartment"),
                      "bhk": bhk, "area_sqft": area, "sale_price": price}
             try:
-                TowerIn.model_validate({"name": names[0], **{k: v for k, v in tower.items() if k != "names" and v is not None}})
+                TowerIn.model_validate({"name": names[0] or "Tower A", **{k: v for k, v in tower.items() if k != "names" and v is not None}})
             except ValidationError as e:
                 for err in e.errors():
                     loc = str(err["loc"][0]) if err["loc"] else "floors"
                     errors.setdefault({"area_sqft": "unit_area", "sale_price": "unit_price", "bhk": "unit_bhk"}.get(loc, loc), err["msg"].removeprefix("Value error, "))
-            n = units_in(tower)
-            if n > MAX_UNITS_PER_ROW:
-                errors.setdefault("floors", f"That's {n:,} flats. Import up to {MAX_UNITS_PER_ROW:,} per project, then add floors on the project page")
     return p, tower, errors
 
 
@@ -206,52 +205,110 @@ def units_in(tower: dict) -> int:
     return len(tower["names"]) * (tower["floors"] + (1 if tower["has_ground"] else 0)) * tower["units_per_floor"]
 
 
-def validate(mapping: dict[str, str], rows: list[dict]) -> dict:
+def _plan(mapping: dict[str, str], rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Check every row, then group rows by project name. Returns (problems, projects); a project with any bad row is left out whole,
+    so it's never created with a tower missing."""
     existing = {n.lower() for (n,) in db.session.query(Project.name).filter(Project.workspace_id == g.workspace.id, Project.deleted_at.is_(None))}
-    errors, valid, seen = [], 0, set()
+    errors: list[dict] = []
+    groups: dict[str, dict] = {}
     for i, raw in enumerate(rows):
-        p, _, row_errors = build(mapping, raw)
+        p, tower, row_errors = build(mapping, raw)
         for field, msg in row_errors.items():
             errors.append({"row": i, "field": field, "message": msg, "value": raw.get(mapping.get(field, ""))})
-        if not row_errors:
-            valid += 1
-        name = (p.get("name") or "").strip().lower()
-        if name and "name" not in row_errors:
-            if name in existing or name in seen:
-                errors.append({"row": i, "field": "name", "message": "A project with this name is already in your CRM or earlier in this file", "severity": "warning", "value": p["name"]})
-            seen.add(name)
-    return {"total": len(rows), "valid": valid, "errors": errors}
+        key = (p.get("name") or raw.get(mapping.get("name", ""), "") or "").strip().lower()
+        if not key:
+            continue
+        grp = groups.setdefault(key, {"rows": [], "bad": set(), "project": {}, "towers": [], "duplicate": key in existing})
+        grp["rows"].append(i)
+        if row_errors:
+            grp["bad"].add(i)
+            continue
+        for k, v in p.items():  # the first row's details win; later rows only fill blanks
+            grp["project"].setdefault(k, v)
+        if tower:
+            grp["towers"].append((i, tower))
+
+    projects = []
+    for grp in groups.values():
+        first = grp["rows"][0] + 2  # spreadsheet row number (header is row 1)
+        if grp["bad"] and len(grp["rows"]) > 1:
+            for i in grp["rows"]:
+                if i not in grp["bad"]:
+                    errors.append({"row": i, "field": "name", "message": f"Not imported: another row of this project (row {min(grp['bad']) + 2}) has a problem", "value": rows[i].get(mapping["name"])})
+        if grp["duplicate"]:
+            for i in grp["rows"]:
+                errors.append({"row": i, "field": "name", "message": "A project with this name is already in your CRM", "severity": "warning", "value": rows[i].get(mapping["name"])})
+        if grp["bad"]:
+            continue
+        # Name the towers: explicit names stay, unnamed ones take the next free "Tower A/B/C…".
+        taken: dict[str, int] = {}
+        problem = None
+        for i, t in grp["towers"]:
+            for n in t["names"]:
+                if n and n.lower() in taken and not problem:
+                    problem = (i, f"Tower “{n}” is already on row {taken[n.lower()] + 2}")
+                if n:
+                    taken.setdefault(n.lower(), i)
+        letters = (f"Tower {chr(65 + k)}" for k in range(MAX_TOWERS * 2))
+        for i, t in grp["towers"]:
+            t["names"] = [n or next(x for x in letters if x.lower() not in taken) for n in t["names"]]
+        count = sum(len(t["names"]) for _, t in grp["towers"])
+        units = sum(units_in(t) for _, t in grp["towers"])
+        if not problem and count > MAX_TOWERS:
+            problem = (grp["towers"][-1][0], f"Up to {MAX_TOWERS} towers per project (this one has {count})")
+        if not problem and units > MAX_UNITS_PER_PROJECT:
+            problem = (grp["towers"][-1][0], f"That's {units:,} flats for this project. Import up to {MAX_UNITS_PER_PROJECT:,}, then add floors on the project page")
+        if problem:
+            i, msg = problem
+            errors.append({"row": i, "field": "towers", "message": msg, "value": rows[i].get(mapping.get("towers", ""))})
+            for j in grp["rows"]:
+                if j != i:
+                    errors.append({"row": j, "field": "name", "message": f"Not imported: row {i + 2} of this project has a problem", "value": rows[j].get(mapping["name"])})
+            continue
+        projects.append({"first_row": first, "rows": grp["rows"], "project": grp["project"], "towers": [t for _, t in grp["towers"]], "duplicate": grp["duplicate"], "units": units})
+    errors.sort(key=lambda e: e["row"])
+    return errors, projects
+
+
+def validate(mapping: dict[str, str], rows: list[dict]) -> dict:
+    return _summary(rows, *_plan(mapping, rows))
+
+
+def _summary(rows: list[dict], errors: list[dict], projects: list[dict]) -> dict:
+    bad = {e["row"] for e in errors if e.get("severity") != "warning"}
+    return {"total": len(rows), "valid": len(rows) - len(bad), "errors": errors,
+            "projects": {"valid": len(projects), "duplicates": sum(1 for p in projects if p["duplicate"])}}
 
 
 def commit(mapping: dict[str, str], rows: list[dict], *, skip_duplicates: bool = True) -> dict:
     from app.api.v1.projects import _sizes as clean_sizes
     from app.services import inventory
 
-    result = validate(mapping, rows)
-    bad_rows = {e["row"] for e in result["errors"] if e.get("severity") != "warning"}
-    dup_rows = {e["row"] for e in result["errors"] if e.get("severity") == "warning"}
-    todo = [i for i in range(len(rows)) if i not in bad_rows and not (skip_duplicates and i in dup_rows)]
-    plans = {i: build(mapping, rows[i]) for i in todo}
-    total_units = sum(units_in(t) for _, t, _ in plans.values() if t)
+    errors, projects = _plan(mapping, rows)
+    result = _summary(rows, errors, projects)
+    todo = [p for p in projects if not (skip_duplicates and p["duplicate"])]
+    total_units = sum(p["units"] for p in todo)
     if total_units > MAX_UNITS_PER_FILE:
         raise bad_request(f"This file would create {total_units:,} flats. Import up to {MAX_UNITS_PER_FILE:,} at a time — split the file into smaller ones.", "too_many_units")
     ws, now = g.workspace.id, utcnow()
-    created = towers_n = units_n = 0
-    for i in todo:
-        p, tower, _ = plans[i]
+    towers_n = units_n = 0
+    for plan in todo:
+        p = plan["project"]
         p["sizes"] = clean_sizes(p.get("sizes"))
+        unit_kind = UNIT_KIND.get(p.get("kind") or "residential", "apartment")
         project = Project(workspace_id=ws, owner_id=g.user.id, **p)
         db.session.add(project)
         db.session.flush()
-        if tower:
-            for pos, name in enumerate(tower["names"]):
-                t = Tower(workspace_id=ws, project_id=project.id, name=name[:80], floors=tower["floors"], has_ground=tower["has_ground"], position=pos)
+        position = 0
+        for tower in plan["towers"]:
+            for name in tower["names"]:
+                t = Tower(workspace_id=ws, project_id=project.id, name=name[:80], floors=tower["floors"], has_ground=tower["has_ground"], position=position)
+                position += 1
                 db.session.add(t)
                 db.session.flush()
-                units_n += inventory.generate_tower(t, tower["units_per_floor"], kind=tower["kind"], bhk=tower["bhk"], area=tower["area_sqft"], sale_price=tower["sale_price"])
+                units_n += inventory.generate_tower(t, tower["units_per_floor"], kind=unit_kind, bhk=tower["bhk"], area=tower["area_sqft"], sale_price=tower["sale_price"])
                 towers_n += 1
         db.session.add(Activity(workspace_id=ws, type="created", title=f"Project imported: {project.name}"[:300], user_id=g.user.id, occurred_at=now))
-        created += 1
-    result.update(created=created, skipped=len(rows) - created, towers_created=towers_n, units_created=units_n)
+    imported_rows = sum(len(p["rows"]) for p in todo)
+    result.update(created=len(todo), skipped=len(rows) - imported_rows, towers_created=towers_n, units_created=units_n)
     return result
-

@@ -11,7 +11,7 @@ CSV = (
     "Green Meadows,Acme Builders,Residential,Under construction,Pune,Baner,P52100012345,Dec 2027,\"Pool, Gym; Clubhouse\",\"2 BHK - 1,200; 3 BHK (1650 sq ft)\",youtu.be/abc,A; B,G+3,2,3 BHK,1650,1.2 Cr\n"
     "Sky Plots,,plots,new launch,Nashik,,,2028,,,,,,,,,\n"
     "Bad Row,,castle,someday,Pune,,,next year,,,,2,,,,,\n"
-    "green meadows,,,,,,,,,,,,,,,,\n"
+    "green meadows,,,,,,,,,,,C,G+20,6,4 BHK,2400,2.5 Cr\n"  # same project, a taller tower on its own row
 )
 
 
@@ -30,27 +30,62 @@ def test_project_import_flow(app):
     body = {"entity_type": "projects", "mapping": m, "rows": d["rows"], "filename": "projects.csv"}
 
     v = cl.post("/api/v1/import/validate", json=body).get_json()["data"]
-    assert v["total"] == 4 and v["valid"] == 3
+    assert v["total"] == 4 and v["valid"] == 3 and v["projects"] == {"valid": 2, "duplicates": 0}
     bad = {e["field"]: e["message"] for e in v["errors"] if e["row"] == 2 and e.get("severity") != "warning"}
     assert set(bad) >= {"kind", "stage", "possession_date", "floors", "units_per_floor"}
-    assert [e["row"] for e in v["errors"] if e.get("severity") == "warning"] == [3]  # same name as row 0, any case
+    assert {e["row"] for e in v["errors"]} == {2}
 
     c = cl.post("/api/v1/import/commit", json=body).get_json()["data"]
-    assert c["created"] == 2 and c["skipped"] == 2 and c["towers_created"] == 2 and c["units_created"] == 16  # 2 towers × (G + 3 floors) × 2 flats
+    assert c["created"] == 2 and c["skipped"] == 1 and c["towers_created"] == 3 and c["units_created"] == 16 + 21 * 6  # A, B: (G + 3) × 2; C: (G + 20) × 6
 
     projects = {p["name"]: p for p in cl.get("/api/v1/projects").get_json()["data"]}
     gm = projects["Green Meadows"]
     assert gm["developer"] == "Acme Builders" and gm["stage"] == "under_construction" and gm["kind"] == "residential"
     assert gm["possession_date"] == "2027-12-31" and gm["amenities"] == ["Pool", "Gym", "Clubhouse"] and gm["video_url"] == "https://youtu.be/abc"
     assert [(s["label"], s["area_sqft"]) for s in gm["sizes"]] == [("2 BHK", 1200), ("3 BHK", 1650)]
-    assert [t["name"] for t in gm["towers"]] == ["A", "B"] and gm["summary"]["total"] == 16
-    assert gm["starting_price"] == 12000000 and gm["available_bhks"] == ["3 BHK"]
+    assert [(t["name"], t["floors"]) for t in gm["towers"]] == [("A", 3), ("B", 3), ("C", 20)] and gm["summary"]["total"] == 142
+    assert gm["starting_price"] == 12000000 and gm["available_bhks"] == ["3 BHK", "4 BHK"]
     sp = projects["Sky Plots"]
     assert sp["kind"] == "plotted" and sp["stage"] == "upcoming" and sp["possession_date"] == "2028-12-31" and sp["towers"] == []
 
     # Importing the same file again: everything is now a duplicate and skipped.
+    v = cl.post("/api/v1/import/validate", json=body).get_json()["data"]
+    assert v["projects"] == {"valid": 2, "duplicates": 2}
     again = cl.post("/api/v1/import/commit", json=body).get_json()["data"]
     assert again["created"] == 0
+
+
+def test_project_import_towers_on_several_rows(app):
+    cl, _ = signup(app)
+    mapping = {"name": "Project", "city": "City", "towers": "Towers", "floors": "Floors", "units_per_floor": "Per floor"}
+    rows = [
+        {"Project": "Palm Court", "City": "Noida", "Towers": "2", "Floors": "G+4", "Per floor": "2"},  # Tower A, Tower B
+        {"Project": "Palm Court", "City": "", "Towers": "", "Floors": "S+8", "Per floor": "3"},  # next free name: Tower C
+        {"Project": "Palm Court", "City": "", "Towers": "Tower D", "Floors": "5", "Per floor": "2"},
+        {"Project": "Oak Hills", "City": "Pune", "Towers": "A", "Floors": "3", "Per floor": "2"},
+        {"Project": "Oak Hills", "City": "", "Towers": "a", "Floors": "4", "Per floor": "2"},  # same tower name as row 5
+        {"Project": "Oak Hills", "City": "", "Towers": "C", "Floors": "abc", "Per floor": "2"},  # a bad row holds back the whole project
+    ]
+    body = {"entity_type": "projects", "mapping": mapping, "rows": rows}
+    v = cl.post("/api/v1/import/validate", json=body).get_json()["data"]
+    msgs = {(e["row"], e["field"]): e["message"] for e in v["errors"]}
+    assert (5, "floors") in msgs and "row 7" in msgs[(3, "name")] and "row 7" in msgs[(4, "name")]
+    assert not any(e["row"] < 3 for e in v["errors"]) and v["projects"]["valid"] == 1
+
+    rows[5]["Floors"] = "4"
+    v = cl.post("/api/v1/import/validate", json=body).get_json()["data"]
+    msgs = {(e["row"], e["field"]): e["message"] for e in v["errors"]}
+    assert "already on row 5" in msgs[(4, "towers")] and "row 6" in msgs[(3, "name")] and v["projects"]["valid"] == 1
+
+    rows[4]["Towers"] = "B"
+    c = cl.post("/api/v1/import/commit", json=body).get_json()["data"]
+    assert c["created"] == 2 and c["skipped"] == 0 and c["towers_created"] == 7
+    projects = {p["name"]: p for p in cl.get("/api/v1/projects").get_json()["data"]}
+    pc = projects["Palm Court"]
+    assert pc["city"] == "Noida" and [(t["name"], t["floors"], t["has_ground"]) for t in pc["towers"]] == [
+        ("Tower A", 4, True), ("Tower B", 4, True), ("Tower C", 8, False), ("Tower D", 5, True)]
+    assert pc["summary"]["total"] == 2 * 5 * 2 + 8 * 3 + 6 * 2
+    assert [t["name"] for t in projects["Oak Hills"]["towers"]] == ["A", "B", "C"]
 
 
 def test_project_import_from_excel(app):
@@ -82,4 +117,4 @@ def test_cell_parsers():
     assert project_import._floors("G+12") == (12, True) and project_import._floors("S+7") == (7, False) and project_import._floors("15") == (15, True)
     assert project_import._date("31/12/2027") == dt.date(2027, 12, 31) and project_import._date("Feb 2028") == dt.date(2028, 2, 29)
     assert project_import._date("Q2 2027") == dt.date(2027, 6, 30)
-    assert project_import._tower_names("2") == ["Tower A", "Tower B"]
+    assert project_import._tower_names("2") == [None, None] and project_import._tower_names("A; B") == ["A", "B"]
