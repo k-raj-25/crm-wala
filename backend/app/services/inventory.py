@@ -51,13 +51,45 @@ def add_floor_units(tower: Tower, floor: int, count: int, *, kind="apartment", b
     return out
 
 
-def generate_tower(tower: Tower, units_per_floor: int, **defaults) -> int:
+def generate_tower(tower: Tower, units_per_floor: int, floor_units: dict[int, int] | None = None, **defaults) -> int:
+    """Every floor gets `units_per_floor` flats, except the floors listed in `floor_units` ({3: 2, 9: 2})."""
     floors = ([0] if tower.has_ground else []) + list(range(1, tower.floors + 1))
     n = 0
     for f in floors:
-        n += len(add_floor_units(tower, f, units_per_floor, **defaults))
+        n += len(add_floor_units(tower, f, (floor_units or {}).get(f, units_per_floor), **defaults))
     db.session.flush()
     return n
+
+
+def free_number(tower_id, number: str) -> None:
+    """Removed flats are soft-deleted but still hold their number in the tower; let a new flat take it."""
+    db.session.query(Unit).filter(Unit.tower_id == tower_id, Unit.number == number, Unit.deleted_at.isnot(None)).delete(synchronize_session=False)
+
+
+def add_one_unit(tower: Tower, floor: int) -> Unit:
+    """One more flat at the end of a floor, numbered after the last one there (a 2-flat floor 3 gets 303), and like its neighbours."""
+    live = db.session.query(Unit).filter(Unit.tower_id == tower.id, Unit.deleted_at.is_(None))
+    taken = {n for (n,) in live.with_entities(Unit.number)}
+    on_floor = live.filter(Unit.floor == floor).order_by(Unit.position.desc()).all()
+    # Copy size and price from this floor's last flat, else from the nearest floor that has flats
+    like = on_floor[0] if on_floor else live.order_by(func.abs(Unit.floor - floor), Unit.floor.desc(), Unit.position.desc()).first()
+    pos = (on_floor[0].position if on_floor else 0) + 1
+    n = pos
+    while unit_number(floor, n) in taken:
+        n += 1
+    number = unit_number(floor, n)
+    free_number(tower.id, number)
+    u = Unit(workspace_id=tower.workspace_id, project_id=tower.project_id, tower_id=tower.id, floor=floor, position=pos, number=number,
+             kind=like.kind if like else "apartment", bhk=like and like.bhk, area_sqft=like and like.area_sqft, facing=like and like.facing,
+             sale_price=like and like.sale_price, monthly_rent=like and like.monthly_rent,
+             status=like.status if like and like.status in ("for_sale", "for_rent") else "vacant", status_changed_at=utcnow())
+    db.session.add(u)
+    db.session.flush()
+    log_event(u, "created", to_status=u.status, note=f"Added to {floor_label(floor).lower()}")
+    return u
+
+
+REMOVABLE = AVAILABLE  # a flat that's held, booked, sold, rented or lived in can't just disappear
 
 
 # ---- status changes --------------------------------------------------------------------------------------------------

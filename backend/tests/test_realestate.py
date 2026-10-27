@@ -166,3 +166,44 @@ def test_project_video_link(client):
     pid = r.get_json()["data"]["id"]
     assert client.patch(f"/api/v1/projects/{pid}", json={"video_url": "not a link"}).status_code == 400
     assert client.patch(f"/api/v1/projects/{pid}", json={"video_url": "  "}).get_json()["data"]["video_url"] is None
+
+
+def test_uneven_floors_and_adding_or_removing_single_flats(client):
+    # Six flats a floor, but floors 3 and 9 have only two
+    pid, tid = _project(client, floors=10, per_floor=6, floor_units={"3": 2, "9": 2})
+    b = client.get(f"/api/v1/projects/{pid}/towers/{tid}/building").get_json()["data"]
+    per = {f["floor"]: [u["number"] for u in f["units"]] for f in b["floors"]}
+    assert per[3] == ["301", "302"] and per[9] == ["901", "902"] and len(per[4]) == 6 and len(per[0]) == 6
+    assert b["summary"]["total"] == 9 * 6 + 2 * 2 and b["summary"]["units_per_floor"] == 6 and b["summary"]["min_units_per_floor"] == 2
+
+    # Add one more flat to floor 3: numbered after the last, priced like its neighbours
+    r = client.post(f"/api/v1/projects/{pid}/towers/{tid}/floors/3/units")
+    assert r.status_code == 201 and r.get_json()["data"]["number"] == "303"
+    u = client.get(f"/api/v1/units/{r.get_json()['data']['id']}").get_json()["data"]
+    assert u["bhk"] == "3 BHK" and float(u["sale_price"]) == 20000000 and u["floor"] == 3
+    assert client.post(f"/api/v1/projects/{pid}/towers/{tid}/floors/11/units").status_code == 400
+
+    # Remove a flat from floor 4; a held flat can't be removed
+    by = {x["number"]: x["id"] for f in b["floors"] for x in f["units"]}
+    assert client.delete(f"/api/v1/units/{by['406']}").status_code == 204
+    client.post(f"/api/v1/units/{by['405']}/status", json={"status": "on_hold"})
+    r = client.delete(f"/api/v1/units/{by['405']}")
+    assert r.status_code == 409 and "on hold" in r.get_json()["error"]["message"]
+    b = client.get(f"/api/v1/projects/{pid}/towers/{tid}/building").get_json()["data"]
+    per = {f["floor"]: [u["number"] for u in f["units"]] for f in b["floors"]}
+    assert per[4] == ["401", "402", "403", "404", "405"] and per[3] == ["301", "302", "303"]
+
+    # Adding back to floor 4 reuses the removed number, even though the old row is only soft-deleted
+    r = client.post(f"/api/v1/projects/{pid}/towers/{tid}/floors/4/units")
+    assert r.status_code == 201 and r.get_json()["data"]["number"] == "406"
+    # ...and so does typing the number by hand after removing it again
+    assert client.delete(f"/api/v1/units/{r.get_json()['data']['id']}").status_code == 204
+    assert client.post("/api/v1/units", json={"tower_id": tid, "floor": 4, "number": "406"}).status_code == 201
+
+
+def test_floor_counts_are_validated(client):
+    pid = client.post("/api/v1/projects", json={"name": "P"}).get_json()["data"]["id"]
+    r = client.post(f"/api/v1/projects/{pid}/towers", json={"name": "T", "floors": 2, "units_per_floor": 4, "floor_units": {"1": 30}})
+    assert r.status_code == 422
+    r = client.post(f"/api/v1/projects/{pid}/towers", json={"name": "T", "floors": 2, "units_per_floor": 4, "floor_units": {"1": 0}})
+    assert r.status_code == 201 and r.get_json()["data"]["units_created"] == 8

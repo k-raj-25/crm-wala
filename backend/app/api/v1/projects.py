@@ -150,7 +150,7 @@ def create_tower(pid):
               position=db.session.query(func.count(Tower.id)).filter_by(project_id=project.id).scalar())
     db.session.add(t)
     db.session.flush()
-    n = inventory.generate_tower(t, d.units_per_floor, kind=d.kind, bhk=d.bhk, area=d.area_sqft, sale_price=d.sale_price, monthly_rent=d.monthly_rent, status=d.status)
+    n = inventory.generate_tower(t, d.units_per_floor, d.floor_units, kind=d.kind, bhk=d.bhk, area=d.area_sqft, sale_price=d.sale_price, monthly_rent=d.monthly_rent, status=d.status)
     audit.record("tower.created", entity_type="project", entity_id=project.id, summary=f"Added {t.name} ({n} units) to {project.name}")
     db.session.commit()
     return created({**t.to_dict(), "units_created": n})
@@ -198,6 +198,20 @@ def add_floors(pid, tid):
     return ok({"floors": t.floors, "units_created": created_n})
 
 
+@bp.post("/<uuid:pid>/towers/<uuid:tid>/floors/<int:floor>/units")
+@protect("projects.update")
+def add_unit_to_floor(pid, tid, floor):
+    """One more flat on a floor, numbered and priced like the flats already there."""
+    t = _tower(pid, tid)
+    require("units.create")
+    if floor > t.floors or (floor == 0 and not t.has_ground):
+        raise bad_request("This tower doesn't have that floor", "invalid_floor")
+    u = inventory.add_one_unit(t, floor)
+    audit.record("unit.created", entity_type="unit", entity_id=u.id, summary=f"Added {u.name} to {inventory.floor_label(floor)} of {t.name}")
+    db.session.commit()
+    return created({"id": str(u.id), "number": u.number, "floor": u.floor, "status": u.status})
+
+
 @bp.get("/<uuid:pid>/towers/<uuid:tid>/building")
 @protect("projects.read")
 def building(pid, tid):
@@ -225,7 +239,8 @@ def building(pid, tid):
                     "developer": project.developer, "stage": project.stage},
         "tower": t.to_dict(),
         "floors": [{"floor": f, "units": floors[f]} for f in sorted(floors, reverse=True)],
-        "summary": {**inventory.summarize(counts), "for_sale_value": float(stock or 0), "units_per_floor": max((len(v) for v in floors.values()), default=0), "floors": len(floors)},
+        "summary": {**inventory.summarize(counts), "for_sale_value": float(stock or 0), "units_per_floor": max((len(v) for v in floors.values()), default=0),
+                    "min_units_per_floor": min((len(v) for v in floors.values()), default=0), "floors": len(floors)},
         "statuses": inventory.STATUSES,
     })
 

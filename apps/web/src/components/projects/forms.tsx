@@ -1,9 +1,10 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
+import { Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { ApiError, Button, Checkbox, Dialog, DialogContent, DialogFooter, Field, Input, NativeSelect, useToast } from "@crm/ui";
+import { ApiError, Button, Checkbox, Dialog, DialogContent, DialogFooter, Field, Input, NativeSelect, cn, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { BHK_OPTIONS, PROJECT_KINDS, PROJECT_STAGES, UNIT_KINDS } from "@/lib/realestate";
 import type { Project } from "@/lib/realestate";
@@ -12,23 +13,65 @@ import type { DetailsDraft } from "./details";
 
 const KIND_TO_UNIT: Record<string, string> = { residential: "apartment", commercial: "office", villa: "villa", plotted: "plot", mixed: "apartment" };
 
-type TowerForm = { name: string; floors: number; per_floor: number; ground: boolean; kind: string; bhk: string; area: string; price: string };
-const emptyTower = (name = "Tower A", kind = "apartment"): TowerForm => ({ name, floors: 10, per_floor: 4, ground: true, kind, bhk: kind === "apartment" ? "3 BHK" : "", area: "", price: "" });
+/** `odd`: floors that don't have the usual number of flats, e.g. floors 3 and 9 with only 2. */
+type OddFloor = { floor: number; n: number };
+type TowerForm = { name: string; floors: number; per_floor: number; ground: boolean; kind: string; bhk: string; area: string; price: string; odd: OddFloor[] };
+const emptyTower = (name = "Tower A", kind = "apartment"): TowerForm => ({ name, floors: 10, per_floor: 4, ground: true, kind, bhk: kind === "apartment" ? "3 BHK" : "", area: "", price: "", odd: [] });
+const floorList = (floors: number, ground: boolean) => [...(ground ? [0] : []), ...Array.from({ length: floors }, (_, i) => i + 1)];
+/** Flats on each floor of the tower being drawn, bottom first. Odd floors outside the tower are ignored. */
+const flatsByFloor = (v: Pick<TowerForm, "floors" | "per_floor" | "ground" | "odd">) => {
+  const odd = new Map(v.odd.map((o) => [o.floor, o.n]));
+  return floorList(v.floors, v.ground).map((f) => ({ floor: f, n: odd.get(f) ?? v.per_floor }));
+};
 
 /** The building you're about to create, drawn live as you change the numbers. */
-export function GridPreview({ floors, perFloor, ground }: { floors: number; perFloor: number; ground: boolean }) {
-  const rows = Math.min(floors + (ground ? 1 : 0), 16);
-  const cols = Math.min(perFloor, 10);
+export function GridPreview({ floors, perFloor, ground, odd = [] }: { floors: number; perFloor: number; ground: boolean; odd?: OddFloor[] }) {
+  const all = flatsByFloor({ floors, per_floor: perFloor, ground, odd });
+  const shown = all.slice(0, 16);
+  const widest = Math.max(perFloor, ...all.map((f) => f.n));
+  const cols = Math.min(widest, 10);
+  const total = all.reduce((a, f) => a + f.n, 0);
+  const uneven = all.some((f) => f.n !== perFloor);
   return (
     <div className="rounded-xl bg-bg-subtle p-4" aria-hidden>
       <div className="mx-auto flex w-full max-w-[260px] flex-col-reverse gap-[3px] rounded-md border border-border-strong bg-surface p-1.5">
-        {Array.from({ length: rows }).map((_, r) => (
-          <motion.div key={r} layout initial={{ opacity: 0, scaleY: 0.4 }} animate={{ opacity: 1, scaleY: 1 }} transition={{ delay: r * 0.02 }} className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
-            {Array.from({ length: cols }).map((__, c) => <span key={c} className="h-3.5 rounded-[3px] bg-[#dfe5ee] dark:bg-[#2b3140]" />)}
+        {shown.map((f, r) => (
+          <motion.div key={f.floor} layout initial={{ opacity: 0, scaleY: 0.4 }} animate={{ opacity: 1, scaleY: 1 }} transition={{ delay: r * 0.02 }} className="grid min-h-3.5 gap-[3px]" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+            {Array.from({ length: Math.min(f.n, cols) }).map((__, c) => <span key={c} className={cn("h-3.5 rounded-[3px]", f.n !== perFloor ? "bg-primary/45" : "bg-[#dfe5ee] dark:bg-[#2b3140]")} />)}
           </motion.div>
         ))}
       </div>
-      <p className="mt-3 text-center text-xs text-fg-muted">{floors + (ground ? 1 : 0)} floors × {perFloor} flats = <b className="text-fg">{(floors + (ground ? 1 : 0)) * perFloor} flats</b>{(rows < floors + (ground ? 1 : 0) || cols < perFloor) && " (preview trimmed)"}</p>
+      <p className="mt-3 text-center text-xs text-fg-muted">{all.length} floors{uneven ? ", mostly" : " ×"} {perFloor} flats{uneven ? " each" : ""} = <b className="text-fg">{total} flats</b>{(shown.length < all.length || cols < widest) && " (preview trimmed)"}</p>
+    </div>
+  );
+}
+
+/** "Floors with a different number of flats": each row is one floor and how many flats it has. */
+function OddFloors({ v, onChange }: { v: TowerForm; onChange: (odd: OddFloor[]) => void }) {
+  const floors = floorList(v.floors, v.ground);
+  const used = new Set(v.odd.map((o) => o.floor));
+  const next = floors.find((f) => f > 0 && !used.has(f)) ?? floors.find((f) => !used.has(f));
+  const set = (i: number, o: Partial<OddFloor>) => onChange(v.odd.map((x, j) => (j === i ? { ...x, ...o } : x)));
+  return (
+    <div className="col-span-2 rounded-lg border border-border p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div><p className="text-sm font-medium">Floors with a different number of flats</p><p className="text-xs text-fg-muted">E.g. floors 3 and 9 have only 2 flats. Every other floor gets {v.per_floor}.</p></div>
+        {next != null && <Button size="sm" variant="secondary" onClick={() => onChange([...v.odd, { floor: next, n: Math.max(v.per_floor - 2, 1) }])}><Plus /> Add</Button>}
+      </div>
+      {v.odd.length > 0 && (
+        <div className="mt-3 space-y-2">
+          {v.odd.map((o, i) => (
+            <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+              <NativeSelect aria-label="Floor" value={o.floor} onChange={(e) => set(i, { floor: Number(e.target.value) })}>
+                {floors.filter((f) => f === o.floor || !used.has(f)).map((f) => <option key={f} value={f}>{f === 0 ? "Ground floor" : `Floor ${f}`}</option>)}
+                {!floors.includes(o.floor) && <option value={o.floor}>Floor {o.floor} (not in this tower)</option>}
+              </NativeSelect>
+              <Input aria-label="Flats on this floor" type="number" min={0} max={24} value={o.n} onChange={(e) => set(i, { n: Math.min(Math.max(Number(e.target.value) || 0, 0), 24) })} />
+              <Button size="icon" variant="ghost" aria-label="Remove this floor" onClick={() => onChange(v.odd.filter((_, j) => j !== i))}><X /></Button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -47,13 +90,15 @@ function TowerFields({ v, onChange, errors }: { v: TowerForm; onChange: (v: Towe
         <Field label="Usual size"><NativeSelect value={v.bhk} onChange={(e) => set("bhk", e.target.value)}><option value="">Mixed / not sure</option>{BHK_OPTIONS.map((b) => <option key={b}>{b}</option>)}</NativeSelect></Field>
         <Field label="Usual area (sq ft)" hint="You can change each flat later"><Input type="number" min={0} value={v.area} onChange={(e) => set("area", e.target.value)} placeholder="1800" /></Field>
         <Field label="Usual price (₹)"><Input type="number" min={0} value={v.price} onChange={(e) => set("price", e.target.value)} placeholder="24000000" /></Field>
+        <OddFloors v={v} onChange={(odd) => set("odd", odd)} />
       </div>
-      <GridPreview floors={v.floors} perFloor={v.per_floor} ground={v.ground} />
+      <GridPreview floors={v.floors} perFloor={v.per_floor} ground={v.ground} odd={v.odd} />
     </div>
   );
 }
 
-const towerBody = (v: TowerForm) => ({ name: v.name.trim(), floors: v.floors, units_per_floor: v.per_floor, has_ground: v.ground, kind: v.kind, bhk: v.bhk || undefined, area_sqft: v.area ? Number(v.area) : undefined, sale_price: v.price ? Number(v.price) : undefined });
+const towerBody = (v: TowerForm) => ({ name: v.name.trim(), floors: v.floors, units_per_floor: v.per_floor,
+  floor_units: Object.fromEntries(flatsByFloor(v).filter((f) => f.n !== v.per_floor).map((f) => [f.floor, f.n])), has_ground: v.ground, kind: v.kind, bhk: v.bhk || undefined, area_sqft: v.area ? Number(v.area) : undefined, sale_price: v.price ? Number(v.price) : undefined });
 
 export function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const router = useRouter(); const qc = useQueryClient(); const toast = useToast();
