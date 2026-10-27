@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ArrowRight, BarChart3, Building2, Check, ChevronRight, Download, FileText, Layers, LayoutGrid, List, MapPin, MoreHorizontal, Plus, Rows3, Scale, Search, Trash2, Wand2 } from "lucide-react";
+import { ArrowRight, BarChart3, Building2, Check, ChevronRight, Download, FileText, Info, Layers, LayoutGrid, List, MapPin, MoreHorizontal, Plus, Rows3, Scale, Search, Trash2, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -18,7 +18,7 @@ import { useAccess } from "@/lib/queries";
 import { AVAILABLE, PROJECT_KINDS, PROJECT_STAGES, STATUS, STATUS_ORDER, floorLabel, priceLine, where } from "@/lib/realestate";
 import type { Building, Project, Summary, UnitMini, UnitStatus } from "@/lib/realestate";
 import { AddFloorsDialog, AddTowerDialog, AddUnitDialog } from "./forms";
-import { EditDetailsDialog, ProjectDetailsCard } from "./details";
+import { EditDetailsDialog, ProjectCover, ProjectDetailsDialog } from "./details";
 import { BuildingView, Legend, NO_SPOT, Sky, fitsSpot, isSpotting } from "./building";
 import type { Spot } from "./building";
 import { TowerArt } from "./tower-art";
@@ -37,7 +37,7 @@ export function ProjectView() {
   const canEditProject = can("projects.update");
   const [spot, setSpot] = React.useState<Spot>(NO_SPOT);
   const [unitId, setUnitId] = React.useState<string | null>(sp.get("unit"));
-  const [dialog, setDialog] = React.useState<null | "tower" | "floors" | "unit" | "delete" | "details">(null);
+  const [dialog, setDialog] = React.useState<null | "tower" | "floors" | "unit" | "delete" | "details" | "info">(null);
   const [flash, setFlash] = React.useState<number | null>(null);
   const writer = useAiFeature("writer"); const [writing, setWriting] = React.useState(false);
   const floorEls = React.useRef(new Map<number, HTMLElement>());
@@ -94,13 +94,17 @@ export function ProjectView() {
         {tower && <><ChevronRight className="size-3.5" /><span className="font-medium text-primary">{tower.name}</span></>}
       </nav>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-3">
+          {p && <ProjectCover thumb project={p} canEdit={canEditProject} onOpen={() => setDialog("info")} onEdit={() => setDialog("details")} className="lg:hidden" />}
+          <div className="min-w-0">
           {p ? <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight sm:text-[28px]">{p.name}<Badge tone={p.stage === "ready" ? "success" : p.stage === "under_construction" ? "warning" : "info"}>{PROJECT_STAGES.find((s) => s[0] === p.stage)?.[1]}</Badge></h1> : <Skeleton className="h-9 w-72" />}
           {p && <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-fg-muted"><span className="inline-flex items-center gap-1"><MapPin className="size-4" />{where(p) || "No address yet"}</span>{p.developer && <span>by {p.developer}</span>}<span>{PROJECT_KINDS.find((k) => k[0] === p.kind)?.[1]}</span></p>}
+          </div>
         </div>
-        {p && !canEdit && <div className="flex items-center gap-2"><ShareSocietyButton p={p} /><SocietyCompareButton p={p} />{writer && <Button variant="secondary" onClick={() => setWriting(true)}><Wand2 /> Write listing</Button>}</div>}
+        {p && !canEdit && <div className="flex items-center gap-2"><Button variant="secondary" onClick={() => setDialog("info")}><Info /> Details</Button><ShareSocietyButton p={p} /><SocietyCompareButton p={p} />{writer && <Button variant="secondary" onClick={() => setWriting(true)}><Wand2 /> Write listing</Button>}</div>}
         {canEdit && p && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => setDialog("info")}><Info /> Details</Button>
             <ShareSocietyButton p={p} />
             <SocietyCompareButton p={p} />
             {writer && <Button variant="secondary" aria-label="Write listing" onClick={() => setWriting(true)}><Wand2 /> <span className="hidden sm:inline">Write listing</span></Button>}
@@ -118,8 +122,6 @@ export function ProjectView() {
           </div>
         )}
       </div>
-
-      {p && <ProjectDetailsCard project={p} canEdit={canEditProject} onEdit={() => setDialog("details")} />}
 
       {p && towers.length > 1 && (
         <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Towers">
@@ -146,6 +148,7 @@ export function ProjectView() {
                   {[[b.summary.floors, "Floors"], [b.summary.units_per_floor, "Per floor"], [b.summary.total, "Flats"]].map(([n, l]) => <div key={String(l)} className="py-3"><div className="text-lg font-semibold tabular-nums">{n}</div><div className="text-xs text-fg-muted">{l}</div></div>)}
                 </div>
               </Card>
+              {p && <ProjectCover project={p} canEdit={canEditProject} onOpen={() => setDialog("info")} onEdit={() => setDialog("details")} />}
               <p className="hidden px-1 text-xs text-fg-subtle lg:block">Tip: tap a floor in the picture to jump to it.</p>
             </div>
 
@@ -207,6 +210,7 @@ export function ProjectView() {
 
       <UnitDrawer unitId={unitId} onClose={() => setUnitId(null)} canEdit={canEdit} />
       {writer && p && <ListingWriter open={writing} onOpenChange={setWriting} projectId={p.id} label={p.name} />}
+      {p && <ProjectDetailsDialog open={dialog === "info"} onOpenChange={(o) => !o && setDialog(null)} project={p} canEdit={canEditProject} onEdit={() => setDialog("details")} />}
       {p && canEditProject && <EditDetailsDialog open={dialog === "details"} onOpenChange={(o) => !o && setDialog(null)} project={p} />}
       {p && <AddTowerDialog open={dialog === "tower"} onOpenChange={(o) => !o && setDialog(null)} projectId={p.id} projectKind={p.kind} onCreated={(tid) => { setSpot(NO_SPOT); nav({ tower: tid, view: null }); }} />}
       {p && tower && towerId && <AddFloorsDialog open={dialog === "floors"} onOpenChange={(o) => !o && setDialog(null)} projectId={p.id} towerId={towerId} perFloor={b?.summary.units_per_floor ?? 4} />}

@@ -138,6 +138,11 @@ def test_project_details_brochure_photos_sizes_and_floor_plans(client):
     assert len(m["brochures"]) == 1 and len(m["photos"]) == 10 and m["max_photos"] == 10 and m["floor_plans"][0]["id"] == plan["id"]
     assert all(x["url"] for x in m["photos"])
     assert client.get(f"/api/v1/projects/{pid}").get_json()["data"]["cover_url"]  # the first photo is the list card's picture
+    third = m["photos"][2]["id"]  # the owner picks another photo as the cover
+    assert client.post(f"/api/v1/projects/{pid}/cover", json={"file_id": third}).status_code == 200
+    m = client.get(f"/api/v1/projects/{pid}/media").get_json()["data"]
+    assert m["photos"][0]["id"] == third and len(m["photos"]) == 10
+    assert client.post(f"/api/v1/projects/{pid}/cover", json={"file_id": m["brochures"][0]["id"]}).status_code == 404  # only a photo can be the cover
 
     assert client.delete(f"/api/v1/files/{plan['id']}").status_code == 204  # removing the plan unlinks it from its size
     assert client.get(f"/api/v1/projects/{pid}").get_json()["data"]["sizes"][0]["floor_plan_file_id"] is None
