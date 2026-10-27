@@ -33,6 +33,7 @@ export function CommandPalette() {
     { label: "Add builder", icon: Landmark, perm: "companies.create", on: create("company"), kw: "new developer company" },
     { label: "Schedule event", icon: CalendarPlus, perm: "meetings.create", on: create("meeting"), kw: "calendar book meeting site visit show" }, { label: "Send email", icon: Mail, perm: "emails.create", on: run(() => ui.openCompose()), kw: "compose write" },
     { label: "Import clients", icon: FileUp, perm: "data.import", on: run(() => navigate(router, "/app/settings/data?import=contacts")), kw: "csv upload" },
+    { label: "Import projects", icon: FileUp, perm: "data.import", on: run(() => navigate(router, "/app/settings/data?import=projects")), kw: "bulk upload csv excel spreadsheet societies" },
     { label: "Open settings", icon: Settings, perm: "", on: run(() => navigate(router, "/app/settings")), kw: "preferences" },
     { label: resolved === "dark" ? "Switch to light mode" : "Switch to dark mode", icon: resolved === "dark" ? Sun : Moon, perm: "", on: run(() => setTheme(resolved === "dark" ? "light" : "dark")), kw: "theme" },
   ].filter((c) => !c.perm || can(c.perm));
