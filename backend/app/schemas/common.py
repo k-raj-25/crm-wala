@@ -24,6 +24,21 @@ def _check_email(v: str) -> str:
 Email = Annotated[str, AfterValidator(_check_email)]
 
 
+_PHONE_RE = re.compile(r"^\+?[\d\s().-]+$")
+
+
+def _check_phone(v: str) -> str:
+    v = v.strip()
+    if "\u2022" in v:  # a masked number sent back in an edit; privacy keeps the saved one
+        return v
+    if not _PHONE_RE.match(v) or not 6 <= len(re.sub(r"\D", "", v)) <= 15:
+        raise ValueError("Enter a valid phone number: digits only, with an optional + at the start")
+    return v
+
+
+Phone = Annotated[str, AfterValidator(_check_phone)]
+
+
 class Schema(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="ignore")
 

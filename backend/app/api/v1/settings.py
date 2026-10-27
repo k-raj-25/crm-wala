@@ -14,7 +14,7 @@ from app.core.errors import ApiError, conflict, not_found
 from app.core.responses import created, no_content, ok
 from app.extensions import db
 from app.models import CustomFieldDef, Lead, SavedView, Tag
-from app.schemas.common import Schema, parse, provided
+from app.schemas.common import Phone, Schema, parse, provided
 from app.services import audit
 from app.services.custom_fields import TYPES
 from app.services.notifications import DEFAULT_PREFS, NOTIFICATION_TYPES, prefs_for
@@ -239,7 +239,7 @@ class PrefsIn(Schema):
     sidebar_collapsed: bool | None = None
     name: str | None = Field(default=None, min_length=1, max_length=160)
     job_role: str | None = Field(default=None, max_length=120)
-    phone: str | None = Field(default=None, max_length=40)
+    phone: Phone | None = Field(default=None, max_length=40)
     avatar_url: str | None = Field(default=None, max_length=500)
 
 
