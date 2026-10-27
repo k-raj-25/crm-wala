@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, ChevronLeft, ChevronRight, Download, FileText, ImagePlus, LayoutTemplate, Pencil, Plus, Ruler, Sparkles, Upload, Video, X } from "lucide-react";
+import { BadgeCheck, Building2, ChevronLeft, ChevronRight, Download, FileText, ImagePlus, Info, LayoutTemplate, Pencil, Plus, Ruler, Sparkles, Star, Upload, Video, X } from "lucide-react";
 import * as React from "react";
 import { ApiError, Button, Card, Dialog, DialogContent, DialogFooter, Field, Input, Skeleton, cn, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
@@ -79,14 +79,15 @@ export function DetailsFields({ v, onChange }: { v: DetailsDraft; onChange: (v: 
 
       <section>
         <div className="mb-2 flex items-end justify-between gap-3">
-          <div><h3 className="text-sm font-medium">Society images</h3><p className="text-xs text-fg-muted">Elevation, entrance, clubhouse, pool. Up to {MAX_PHOTOS}; the first one is the cover.</p></div>
+          <div><h3 className="text-sm font-medium">Society images</h3><p className="text-xs text-fg-muted">Elevation, entrance, clubhouse, pool. Up to {MAX_PHOTOS}. The cover is always shown on the project page.</p></div>
           <span className="shrink-0 text-xs tabular-nums text-fg-subtle">{v.photos.length}/{MAX_PHOTOS}</span>
         </div>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {v.photos.map((p, i) => (
             <div key={p.key} className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-bg-subtle">
               {p.preview && <img src={p.preview} alt={nameOf(p)} className="size-full object-cover" />}
-              {i === 0 && <span className="absolute bottom-1 left-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur">Cover</span>}
+              {i === 0 ? <span className="absolute bottom-1 left-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur">Cover</span>
+                : <button type="button" onClick={() => set("photos", [p, ...v.photos.filter((x) => x.key !== p.key)])} className="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur transition-opacity hover:bg-black/75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"><Star className="size-2.5" />Make cover</button>}
               <button type="button" aria-label={`Remove ${nameOf(p)}`} onClick={() => set("photos", v.photos.filter((x) => x.key !== p.key))} className="absolute right-1 top-1 rounded-full bg-black/55 p-1 text-white backdrop-blur transition-opacity hover:bg-black/75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"><X className="size-3" /></button>
             </div>
           ))}
@@ -170,6 +171,9 @@ export async function saveDetails(projectId: string, v: DetailsDraft, before?: D
     try { ids.set(p.key, (await api.upload<{ id: string }>("/api/v1/files", fd)).id); } catch (e) { failed.push(e instanceof ApiError && e.message ? `${p.file!.name} (${e.message})` : p.file!.name); }
     onProgress?.(++done, uploads.length);
   }
+  // The cover is the first photo. Tell the server when the owner picked a different one.
+  const cover = v.photos[0] && (v.photos[0].stored?.id ?? ids.get(v.photos[0].key));
+  if (cover && v.photos.length > 1 && cover !== before?.photos[0]?.stored?.id) await api.post(`/api/v1/projects/${projectId}/cover`, { file_id: cover }).catch(() => undefined);
   const sizes: ProjectSize[] = v.sizes.filter((z) => z.label.trim()).map((z) => ({ label: z.label.trim(), area_sqft: z.area ? Number(z.area) : null, floor_plan_file_id: z.plan ? (z.plan.stored?.id ?? ids.get(z.plan.key) ?? null) : null }));
   await api.patch(`/api/v1/projects/${projectId}`, { rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, amenities: v.amenities, sizes });
   return failed;
@@ -207,8 +211,42 @@ export function EditDetailsDialog({ open, onOpenChange, project }: { open: boole
 
 const fmtArea = (n: number | null) => (n ? `${Math.round(n).toLocaleString("en-IN")} sq ft` : null);
 
-/** The project page's details card: photos, RERA, brochure, amenities and sizes with their floor plans. */
-export function ProjectDetailsCard({ project, canEdit, onEdit }: { project: Project; canEdit: boolean; onEdit: () => void }) {
+/** The project's cover: its first society photo. Sits under the small tower so a rep can tell at a glance which society this is. */
+export function ProjectCover({ project, canEdit, onOpen, onEdit, className, thumb }: { project: Project; canEdit: boolean; onOpen: () => void; onEdit: () => void; className?: string; thumb?: boolean }) {
+  const media = useProjectMedia(project.id);
+  const cover = media.data?.photos[0];
+  // Phones: a small picture beside the name, since the tower column sits below the building there
+  if (thumb) return cover ? <button type="button" onClick={onOpen} aria-label={`Open ${project.name} details`} className={cn("size-14 shrink-0 overflow-hidden rounded-xl border border-border bg-bg-subtle", className)}><img src={cover.url} alt="" className="size-full object-cover" /></button> : null;
+  if (media.isLoading) return <Skeleton className={cn("aspect-[4/3] w-full rounded-2xl", className)} />;
+  if (!cover) {
+    return (
+      <Card className={cn("flex aspect-[4/3] flex-col items-center justify-center gap-2 p-4 text-center", className)}>
+        <span className="grid size-10 place-items-center rounded-full bg-primary-soft text-primary"><Building2 className="size-5" /></span>
+        <p className="text-sm font-medium">No cover photo yet</p>
+        {canEdit ? <Button variant="secondary" size="sm" onClick={onEdit}><ImagePlus /> Add photos</Button> : <p className="text-xs text-fg-muted">The owner can add society photos.</p>}
+      </Card>
+    );
+  }
+  return (
+    <button type="button" onClick={onOpen} aria-label={`Open ${project.name} details`} className={cn("group relative block aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border bg-bg-subtle shadow-sm outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)]", className)}>
+      <img src={cover.url} alt={`${project.name} cover`} className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
+      <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur"><Info className="size-3.5" />Details</span>
+    </button>
+  );
+}
+
+/** The project's details in a popup: photos, RERA, brochure, video, sizes with their floor plans and amenities. */
+export function ProjectDetailsDialog({ open, onOpenChange, project, canEdit, onEdit }: { open: boolean; onOpenChange: (o: boolean) => void; project: Project; canEdit: boolean; onEdit: () => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent size="xl" title={project.name} description="Photos, RERA, brochure, sizes, floor plans and amenities.">
+        <ProjectDetailsBody project={project} canEdit={canEdit} onEdit={() => { onOpenChange(false); onEdit(); }} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ProjectDetailsBody({ project, canEdit, onEdit }: { project: Project; canEdit: boolean; onEdit: () => void }) {
   const media = useProjectMedia(project.id);
   const [view, setView] = React.useState<{ items: StoredFile[]; i: number } | null>(null);
   const m = media.data;
@@ -219,63 +257,59 @@ export function ProjectDetailsCard({ project, canEdit, onEdit }: { project: Proj
   const empty = !project.rera_id && !project.video_url && !project.amenities?.length && !sizes.length && !photos.length && !brochure;
   const openFile = (f: StoredFile, set: StoredFile[] = [f]) => { if (f.mime_type.startsWith("image/")) setView({ items: set, i: Math.max(set.indexOf(f), 0) }); else window.open(f.url, "_blank", "noopener"); };
 
-  if (media.isLoading) return <Skeleton className="mb-5 h-40" />;
+  if (media.isLoading) return <div className="space-y-3"><Skeleton className="h-56" /><Skeleton className="h-20" /></div>;
   if (empty) {
-    if (!canEdit) return null;
     return (
-      <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-lg bg-primary-soft text-primary"><Sparkles className="size-4" /></span><div><p className="text-sm font-medium">Add the details buyers ask for</p><p className="text-xs text-fg-muted">Brochure, society photos, a video link, RERA No., amenities, sizes and floor plans.</p></div></div>
-        <Button variant="secondary" onClick={onEdit}><Plus /> Add details</Button>
-      </Card>
+      <div className="flex flex-col items-center gap-3 py-8 text-center">
+        <span className="grid size-10 place-items-center rounded-lg bg-primary-soft text-primary"><Sparkles className="size-5" /></span>
+        <div><p className="text-sm font-medium">{canEdit ? "Add the details buyers ask for" : "No details added yet"}</p><p className="text-xs text-fg-muted">Brochure, society photos, a video link, RERA No., amenities, sizes and floor plans.</p></div>
+        {canEdit && <Button variant="secondary" onClick={onEdit}><Plus /> Add details</Button>}
+      </div>
     );
   }
   const planImages = sizes.map((z) => (z.floor_plan_file_id ? plans.get(z.floor_plan_file_id) : undefined)).filter((f): f is StoredFile => !!f && f.mime_type.startsWith("image/"));
   return (
-    <Card className="mb-5 overflow-hidden">
-      <div className={cn("grid", photos.length > 0 && "md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]")}>
-        {photos.length > 0 && (
-          <div className="grid h-44 grid-cols-4 grid-rows-2 gap-1 p-1 sm:h-64">
-            {photos.slice(0, 5).map((f, i) => (
-              <button key={f.id} type="button" onClick={() => openFile(f, photos)} aria-label={`Open photo ${i + 1} of ${photos.length}`}
-                className={cn("group relative overflow-hidden rounded-md bg-bg-subtle", i === 0 ? (photos.length === 1 ? "col-span-4 row-span-2" : "col-span-2 row-span-2") : photos.length === 2 ? "col-span-2 row-span-2" : photos.length === 3 ? "col-span-2" : "")}>
-                <img src={f.url} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
-                {i === 4 && photos.length > 5 && <span className="absolute inset-0 grid place-items-center bg-black/45 text-sm font-semibold text-white">+{photos.length - 5} more</span>}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="min-w-0 space-y-4 p-5">
-          <div className="flex items-start gap-2">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-              {project.rera_id && <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium"><BadgeCheck className="size-3.5 text-success" />RERA {project.rera_id}</span>}
-              {brochure && <Button variant="soft" size="sm" onClick={() => openFile(brochure)}><Download /> Brochure</Button>}
-              {project.video_url && <Button asChild variant="soft" size="sm"><a href={project.video_url} target="_blank" rel="noopener noreferrer"><Video /> Watch video</a></Button>}
-            </div>
-            {canEdit && <Button variant="ghost" size="sm" className="shrink-0" onClick={onEdit} aria-label="Edit details"><Pencil /> <span className="hidden sm:inline">Edit details</span></Button>}
-          </div>
-          {sizes.length > 0 && (
-            <div>
-              <h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-muted">Sizes</h2>
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {sizes.map((z, i) => { const plan = z.floor_plan_file_id ? plans.get(z.floor_plan_file_id) : undefined; return (
-                  <li key={`${z.label}-${i}`} className="flex items-center gap-3 rounded-xl border border-border bg-surface-2/60 px-3 py-2">
-                    <Ruler className="size-4 shrink-0 text-fg-subtle" />
-                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold leading-snug">{z.label}</p>{fmtArea(z.area_sqft) && <p className="text-xs tabular-nums text-fg-muted">{fmtArea(z.area_sqft)}</p>}</div>
-                    {plan && <Button variant="secondary" size="xs" onClick={() => openFile(plan, plan.mime_type.startsWith("image/") ? planImages : [plan])}><LayoutTemplate /> Floor plan</Button>}
-                  </li>); })}
-              </ul>
-            </div>
-          )}
-          {project.amenities?.length > 0 && (
-            <div>
-              <h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-muted">Amenities</h2>
-              <div className="flex flex-wrap gap-1.5">{project.amenities.map((a) => <span key={a} className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary">{a}</span>)}</div>
-            </div>
-          )}
+    <div className="space-y-5">
+      {photos.length > 0 && (
+        <div className="grid h-48 grid-cols-4 grid-rows-2 gap-1 overflow-hidden rounded-xl sm:h-72">
+          {photos.slice(0, 5).map((f, i) => (
+            <button key={f.id} type="button" onClick={() => openFile(f, photos)} aria-label={`Open photo ${i + 1} of ${photos.length}`}
+              className={cn("group relative overflow-hidden rounded-md bg-bg-subtle", i === 0 ? (photos.length === 1 ? "col-span-4 row-span-2" : "col-span-2 row-span-2") : photos.length === 2 ? "col-span-2 row-span-2" : photos.length === 3 ? "col-span-2" : "")}>
+              <img src={f.url} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
+              {i === 4 && photos.length > 5 && <span className="absolute inset-0 grid place-items-center bg-black/45 text-sm font-semibold text-white">+{photos.length - 5} more</span>}
+            </button>
+          ))}
         </div>
+      )}
+      <div className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          {project.rera_id && <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium"><BadgeCheck className="size-3.5 text-success" />RERA {project.rera_id}</span>}
+          {brochure && <Button variant="soft" size="sm" onClick={() => openFile(brochure)}><Download /> Brochure</Button>}
+          {project.video_url && <Button asChild variant="soft" size="sm"><a href={project.video_url} target="_blank" rel="noopener noreferrer"><Video /> Watch video</a></Button>}
+        </div>
+        {canEdit && <Button variant="ghost" size="sm" className="shrink-0" onClick={onEdit} aria-label="Edit details"><Pencil /> <span className="hidden sm:inline">Edit details</span></Button>}
       </div>
+      {sizes.length > 0 && (
+        <div>
+          <h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-muted">Sizes</h2>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {sizes.map((z, i) => { const plan = z.floor_plan_file_id ? plans.get(z.floor_plan_file_id) : undefined; return (
+              <li key={`${z.label}-${i}`} className="flex items-center gap-3 rounded-xl border border-border bg-surface-2/60 px-3 py-2">
+                <Ruler className="size-4 shrink-0 text-fg-subtle" />
+                <div className="min-w-0 flex-1"><p className="text-sm font-semibold leading-snug">{z.label}</p>{fmtArea(z.area_sqft) && <p className="text-xs tabular-nums text-fg-muted">{fmtArea(z.area_sqft)}</p>}</div>
+                {plan && <Button variant="secondary" size="xs" onClick={() => openFile(plan, plan.mime_type.startsWith("image/") ? planImages : [plan])}><LayoutTemplate /> Floor plan</Button>}
+              </li>); })}
+          </ul>
+        </div>
+      )}
+      {project.amenities?.length > 0 && (
+        <div>
+          <h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-muted">Amenities</h2>
+          <div className="flex flex-wrap gap-1.5">{project.amenities.map((a) => <span key={a} className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary">{a}</span>)}</div>
+        </div>
+      )}
       <Lightbox view={view} onClose={() => setView(null)} onMove={(i) => setView((x) => (x ? { ...x, i } : x))} />
-    </Card>
+    </div>
   );
 }
 

@@ -1,6 +1,8 @@
 """Real-estate projects and their towers. The building view payload lives here too."""
 from __future__ import annotations
 
+import datetime as dt
+
 from flask import Blueprint, g
 from sqlalchemy import func, literal_column
 
@@ -12,7 +14,7 @@ from app.extensions import db
 from app.models import FileAsset, Project, Tower, Unit
 from app.models.base import utcnow
 from app.schemas.common import parse, provided
-from app.schemas.realestate import AddFloorsIn, ProjectIn, ProjectPatch, TowerIn, TowerPatch
+from app.schemas.realestate import AddFloorsIn, CoverIn, ProjectIn, ProjectPatch, TowerIn, TowerPatch
 from app.services import activities, audit, inventory, storage
 
 bp = Blueprint("projects", __name__, url_prefix="/api/v1/projects")
@@ -127,6 +129,23 @@ def media(pid):
     for f in rows:
         out[f.doc_kind].append({**f.to_dict(), "url": st.signed_url(f.storage_key, f.filename, expires=3600)})
     return ok({"brochures": out["brochure"], "photos": out["photo"], "floor_plans": out["floor_plan"], "max_photos": inventory.MAX_PROJECT_PHOTOS})
+
+
+@bp.post("/<uuid:pid>/cover")
+@protect("projects.update")
+def set_cover(pid):
+    """Make one of the society photos the cover. Photos are shown oldest first, so the cover is moved to the front of that order."""
+    project = res.get_or_404(pid)
+    photos = db.session.query(FileAsset).filter(FileAsset.project_id == project.id, FileAsset.unit_id.is_(None), FileAsset.deleted_at.is_(None),
+                                                FileAsset.doc_kind == "photo").order_by(FileAsset.created_at).all()
+    fid = parse(CoverIn).file_id
+    cover = next((f for f in photos if f.id == fid), None)
+    if cover is None:
+        raise not_found("Photo")
+    if photos[0] is not cover:
+        cover.created_at = photos[0].created_at - dt.timedelta(seconds=1)
+        db.session.commit()
+    return ok({"cover_id": str(cover.id)})
 
 
 # ---- towers ----------------------------------------------------------------------------------------------------------

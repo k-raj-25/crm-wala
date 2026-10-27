@@ -82,6 +82,10 @@ class TowerPatch(Schema):
     status: Literal["active", "upcoming", "completed"] | None = None
 
 
+class CoverIn(Schema):
+    file_id: uuid.UUID
+
+
 class AddFloorsIn(Schema):
     count: int = Field(default=1, ge=1, le=20)
     units_per_floor: int = Field(default=4, ge=1, le=24)
