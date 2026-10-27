@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ErrorState } from "@crm/ui";
 import { CustomFieldSettings, EmailSettings, LeadStatusSettings, PipelineSettings, TagSettings } from "@/components/settings/config";
 import { AiSettings } from "@/components/settings/ai";
+import { LeadRoutingSettings } from "@/components/settings/lead-routing";
 import { ReminderSettings } from "@/components/settings/reminders";
 import { AttendanceSettings } from "@/components/settings/attendance";
 import { FirstCallSettings } from "@/components/leads/first-call";
@@ -16,6 +17,7 @@ const SECTIONS: Record<string, () => React.ReactNode> = {
   profile: () => <ProfileSettings />, notifications: () => <NotificationSettings />, security: () => <SecuritySettings />, workspace: () => <WorkspaceSettings />,
   team: () => <TeamSettings />, roles: () => <RolesSettings />, pipelines: () => <PipelineSettings />, "lead-statuses": () => <LeadStatusSettings />, "custom-fields": () => <CustomFieldSettings />,
   tags: () => <TagSettings />, email: () => <EmailSettings />, data: () => <DataSettings />, audit: () => <AuditSettings />, ai: () => <AiSettings />, reminders: () => <ReminderSettings />, attendance: () => <AttendanceSettings />, "first-call": () => <FirstCallSettings />,
+  "lead-assignment": () => <LeadRoutingSettings />,
 };
 export default function Page() {
   const { section } = useParams<{ section: string }>(); const { can } = useAccess();

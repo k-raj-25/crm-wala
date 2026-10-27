@@ -1,4 +1,5 @@
-"""Leads from property portals (99acres). Each enquiry lands as a lead in "Awaiting review" until an owner accepts it.
+"""Leads from property portals (99acres). Each enquiry goes straight to a rep, or waits in "Awaiting review" when the owner
+reviews portal leads first (Settings > Lead assignment, see lead_routing).
 
 99acres delivers enquiries three ways, and all of them end up in `intake()`:
 - pull: the owner connects their 99acres login in Integrations and we fetch new responses every 15 minutes (`sync()`)
@@ -21,9 +22,9 @@ from flask import current_app, g
 from sqlalchemy import func
 
 from app.extensions import db
-from app.models import Integration, Lead, Project, Workspace
+from app.models import Integration, Lead, Project, User, Workspace
 from app.models.base import utcnow
-from app.services import activities, analytics, audit, events, integrations, notifications
+from app.services import activities, analytics, audit, events, integrations, lead_routing, notifications
 
 log = logging.getLogger("app.portal_leads")
 PENDING_STATUS = {"key": "pending_review", "label": "Awaiting review", "color": "#f59e0b"}
@@ -261,7 +262,7 @@ def _existing(ws_id, keys: list[str]):
 
 
 def intake(ws: Workspace, e: Enquiry, *, via: str, dedupe_key: str | None = None) -> tuple[Lead | None, bool]:
-    """Create a pending-review lead from a parsed enquiry. Returns (lead, created); (None, False) if there is nobody to contact."""
+    """Create a lead from a parsed enquiry and hand it to a rep (or leave it awaiting review). Returns (lead, created); (None, False) if there is nobody to contact."""
     if not (e.phone or e.email):
         return None, False
     key, also = None, []
@@ -297,11 +298,17 @@ def intake(ws: Workspace, e: Enquiry, *, via: str, dedupe_key: str | None = None
     activities.log_activity("created", "Enquiry received from 99acres", workspace_id=ws.id, lead_id=lead.id, body=e.message, user_id=None,
                             data={"source": SOURCE, "via": via})
     audit.record("lead.created", entity_type="lead", entity_id=lead.id, workspace_id=ws.id, actor_type="system", actor_label="99acres",
-                 summary=f"Lead “{lead.name}” received from 99acres, awaiting review")
+                 summary=f"Lead “{lead.name}” received from 99acres")
     analytics.track("lead_created", {"via": f"99acres_{via}"}, workspace_id=ws.id)
-    notifications.notify(ws.id, notifications.workspace_admins(ws.id), "new_lead", f"New 99acres enquiry to review: {lead.name}",
-                         (e.property or e.message or "")[:140] or None, f"/app/leads/{lead.id}")
     events.emit("lead.created", {"lead_id": str(lead.id), "name": lead.name, "email": lead.email, "status": lead.status, "source": SOURCE}, workspace_id=ws.id)
+    owner = lead_routing.assign_new(ws, lead, via="99acres")
+    if owner is None:  # review first, or nobody to give it to
+        notifications.notify(ws.id, notifications.workspace_admins(ws.id), "new_lead", f"New 99acres enquiry to review: {lead.name}",
+                             (e.property or e.message or "")[:140] or None, f"/app/leads/{lead.id}")
+    else:
+        u = db.session.get(User, owner)
+        notifications.notify(ws.id, notifications.workspace_admins(ws.id), "new_lead", f"New 99acres enquiry: {lead.name}, given to {u.name if u else 'a teammate'}",
+                             (e.property or e.message or "")[:140] or None, f"/app/leads/{lead.id}", exclude_user_id=owner)
     return lead, True
 
 
