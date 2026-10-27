@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, u
 import { Check, Minus, Plus } from "lucide-react";
 import * as React from "react";
 import { cn, useTheme } from "@crm/ui";
-import { STATUS, STATUS_ORDER, floorLabel, holdLeft, money, priceLine } from "@/lib/realestate";
+import { STATUS, floorLabel, holdLeft, money, priceLine } from "@/lib/realestate";
 import type { Building, UnitMini, UnitStatus } from "@/lib/realestate";
 
 /* ---- spotlight filter ------------------------------------------------------------------------------------------------ */
@@ -324,28 +324,6 @@ function HoverCard({ u, hint }: { u: UnitMini; hint: string }) {
       </div>
       {left && <p className="mt-1 text-xs font-medium text-[#7c3aed] dark:text-[#a78bfa]">Hold · {left}</p>}
       <p className="mt-1.5 text-[11px] text-fg-subtle">{hint}</p>
-    </div>
-  );
-}
-
-/** Colour key. Doubles as the quickest filter: tap a status to spotlight just those flats on the building. */
-export function Legend({ counts, active, onToggle, className }: { counts: Partial<Record<UnitStatus, number>>; active: UnitStatus[]; onToggle: (s: UnitStatus) => void; className?: string }) {
-  const { resolved } = useTheme();
-  return (
-    <div className={cn("flex flex-wrap gap-1.5", className)} role="group" aria-label="Filter by status">
-      {STATUS_ORDER.filter((s) => (counts[s] ?? 0) > 0 || active.includes(s)).map((s) => {
-        const m = STATUS[s];
-        const on = active.includes(s);
-        const Icon = m.icon;
-        return (
-          <button key={s} type="button" onClick={() => onToggle(s)} aria-pressed={on} title={m.hint}
-            className={cn("group inline-flex h-8 items-center gap-2 rounded-full border px-2.5 text-[13px] font-medium transition-all", on ? "border-transparent shadow-sm" : "border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg")}
-            style={on ? { background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink } : undefined}>
-            <span className="grid size-5 place-items-center rounded-full" style={{ background: on ? "rgba(255,255,255,.22)" : resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink }}><Icon className="size-3" /></span>
-            {m.label}<span className={cn("tabular-nums", on ? "opacity-90" : "text-fg-subtle")}>{counts[s] ?? 0}</span>
-          </button>
-        );
-      })}
     </div>
   );
 }

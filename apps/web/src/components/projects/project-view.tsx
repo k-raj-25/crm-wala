@@ -19,7 +19,7 @@ import { AVAILABLE, PROJECT_KINDS, PROJECT_STAGES, STATUS, STATUS_ORDER, floorLa
 import type { Building, Project, Summary, UnitMini, UnitStatus } from "@/lib/realestate";
 import { AddFloorsDialog, AddTowerDialog, AddUnitDialog } from "./forms";
 import { EditDetailsDialog, ProjectDetailsCard } from "./details";
-import { BuildingView, Legend, NO_SPOT, REMOVABLE, Sky, fitsSpot, isSpotting } from "./building";
+import { BuildingView, NO_SPOT, REMOVABLE, Sky, fitsSpot, isSpotting } from "./building";
 import type { Spot } from "./building";
 import { TowerArt } from "./tower-art";
 import { UnitDrawer } from "./unit-drawer";
@@ -197,9 +197,8 @@ export function ProjectView() {
                     </div>
                   )}
                 </div>
-                {view !== "analytics" && (
+                {view !== "analytics" && (isSpotting(spot) || picking || (shaping && view === "building")) && (
                   <div className="mt-3 space-y-3">
-                    <Legend counts={counts} active={spot.statuses} onToggle={toggleStatus} />
                     {isSpotting(spot) && <SpotBar b={b} spot={spot} onClear={() => setSpot(NO_SPOT)} />}
                     {picking && <PickBar n={cmpList.length} onCompare={() => navigate(router, "/app/compare")} />}
                     {shaping && view === "building" && <ShapeBar />}
