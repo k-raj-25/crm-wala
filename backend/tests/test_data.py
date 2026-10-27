@@ -23,3 +23,14 @@ def test_import_flow_and_duplicates(app):
     assert cl.get("/api/v1/duplicates?entity_type=contact").get_json()["data"] == []
     z = cl.get("/api/v1/export/workspace")
     assert z.data[:2] == b"PK"
+
+
+def test_import_leads_with_source_column(app):
+    cl, _ = signup(app)
+    mapping = {"full_name": "Name", "phone": "Mobile", "source": "Source"}
+    rows = [{"Name": "Asha Verma", "Mobile": "9876500001", "Source": "Facebook"}, {"Name": "Ravi Kumar", "Mobile": "9876500002", "Source": ""}]
+    r = cl.post("/api/v1/import/commit", json={"entity_type": "leads", "mapping": mapping, "rows": rows, "skip_duplicates": False})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["data"]["created"] == 2
+    leads = {x["first_name"]: x for x in cl.get("/api/v1/leads").get_json()["data"]}
+    assert leads["Asha"]["source"] == "Facebook" and leads["Ravi"]["source"] == "import"

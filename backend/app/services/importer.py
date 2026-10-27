@@ -254,7 +254,10 @@ def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_dupli
         if entity == "leads":
             from app.api.v1.leads import rescore
 
-            obj = Lead(workspace_id=ws, owner_id=g.user.id, source=d.get("source") or "import", **{k: v for k, v in LeadIn.model_validate(d).model_dump(exclude_unset=True).items() if k not in ("custom",)})
+            data = {k: v for k, v in LeadIn.model_validate(d).model_dump(exclude_unset=True).items() if k != "custom"}
+            # A mapped "Source" column is already in data; fall back to "import" only when it's blank.
+            data["source"] = data.get("source") or "import"
+            obj = Lead(workspace_id=ws, owner_id=g.user.id, **data)
             db.session.add(obj)
             db.session.flush()
             rescore(obj)
