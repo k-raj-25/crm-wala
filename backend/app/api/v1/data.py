@@ -19,17 +19,17 @@ from app.models import (
 )
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
-from app.services import audit, importer, privacy
+from app.services import audit, importer, privacy, project_import
 from app.services.usage import check_limit
 
 bp = Blueprint("data", __name__, url_prefix="/api/v1")
 
-ENTITY_PERM = {"leads": "leads.create", "contacts": "contacts.create", "companies": "companies.create", "deals": "deals.create"}
+ENTITY_PERM = {"leads": "leads.create", "contacts": "contacts.create", "companies": "companies.create", "deals": "deals.create", "projects": "projects.create"}
 
 
 def _entity(v: str) -> str:
     if v not in importer.FIELDS:
-        raise bad_request("Unknown entity. Use leads, contacts, companies or deals.")
+        raise bad_request("Unknown entity. Use leads, contacts, companies, deals or projects.")
     return v
 
 
@@ -47,8 +47,8 @@ def import_parse():
     require(ENTITY_PERM[entity])
     f = request.files.get("file")
     if f is None:
-        raise bad_request("Choose a CSV file", "no_file")
-    headers, rows = importer.parse_csv(f.read())
+        raise bad_request("Choose a CSV or Excel file", "no_file")
+    headers, rows = importer.parse_file(f.read(), f.filename)
     return ok({"headers": headers, "rows": [dict(zip(headers, r)) for r in rows], "suggested_mapping": importer.suggest_mapping(entity, headers),
                "fields": importer.FIELDS[entity], "filename": f.filename})
 
@@ -80,11 +80,13 @@ def import_commit():
     require(ENTITY_PERM[entity])
     if entity == "contacts":
         check_limit(g.workspace, "contacts", len(d.rows))
+    if entity == "projects" and any(k in d.mapping for k in project_import.TOWER_KEYS):
+        require("units.create")
     result = importer.commit(entity, d.mapping, d.rows, skip_duplicates=d.skip_duplicates)
     job = ImportJob(workspace_id=g.workspace.id, entity_type=entity, filename=d.filename, total_rows=result["total"], created_count=result["created"], skipped_count=result["skipped"],
                     error_count=len([e for e in result["errors"] if e.get("severity") != "warning"]), mapping=d.mapping, errors=result["errors"][:200], created_by=g.user.id)
     db.session.add(job)
-    audit.record("data.imported", entity_type=entity, summary=f"Imported {result['created']} {entity} from CSV ({result['skipped']} skipped)")
+    audit.record("data.imported", entity_type=entity, summary=f"Imported {result['created']} {entity} from {'Excel' if (d.filename or '').lower().endswith(('.xlsx', '.xlsm')) else 'CSV'} ({result['skipped']} skipped)")
     db.session.commit()
     return ok({**result, "job_id": str(job.id), "errors": result["errors"][:200]})
 

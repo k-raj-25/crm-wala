@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ArrowUpRight, Building2, ChevronRight, LayoutGrid, List, MapPin, Plus, Search, X } from "lucide-react";
+import { ArrowUpRight, Building2, ChevronRight, FileUp, LayoutGrid, List, MapPin, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -184,7 +184,7 @@ export function ProjectList() {
   return (
     <PageContainer wide>
       <PageHeader title="Projects" description="Pick a project and see every tower, every floor and every flat — what's free, held, sold or rented — at a glance."
-        actions={can("projects.create") ? <Button onClick={() => setOpen(true)}><Plus /> New project</Button> : undefined} />
+        actions={can("projects.create") ? <div className="flex gap-2">{can("data.import") && <Button variant="secondary" asChild><Link href="/app/settings/data?import=projects"><FileUp /> Import</Link></Button>}<Button onClick={() => setOpen(true)}><Plus /> New project</Button></div> : undefined} />
       {(all.length > 0 || narrowed) && (
         <div className="mb-5 space-y-3">
           <div className="flex items-center gap-2">
@@ -215,7 +215,8 @@ export function ProjectList() {
         : list.isError ? <ErrorState kind="unavailable" onRetry={() => list.refetch()} />
         : !items.length ? <Card><EmptyState icon={<Building2 />} title={narrowed ? "No projects match" : "Add your first project"}
             description={narrowed ? "Try a different search, or loosen a filter." : "Create a project, tell us how many floors and flats it has, and we'll draw the building for you."}
-            action={narrowed ? <Button variant="secondary" onClick={clear}><X /> Clear filters</Button> : can("projects.create") ? <Button onClick={() => setOpen(true)}><Plus /> New project</Button> : undefined} /></Card>
+            action={narrowed ? <Button variant="secondary" onClick={clear}><X /> Clear filters</Button> : can("projects.create") ? <Button onClick={() => setOpen(true)}><Plus /> New project</Button> : undefined}
+            secondary={!narrowed && can("projects.create") && can("data.import") ? <Button variant="secondary" asChild><Link href="/app/settings/data?import=projects"><FileUp /> Import from a spreadsheet</Link></Button> : undefined} /></Card>
         : view === "list"
           ? <Card className="overflow-hidden p-0">
               <div className="hidden grid-cols-[minmax(0,2.2fr)_9.5rem_minmax(0,1.4fr)_minmax(0,1.1fr)_6.5rem_1rem] gap-x-4 border-b border-border px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-fg-subtle md:grid">
