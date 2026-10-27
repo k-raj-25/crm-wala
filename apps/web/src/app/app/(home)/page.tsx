@@ -6,6 +6,7 @@ import { AreaTrend, BarsChart, Button, Card, CardBody, CardHeader, FunnelBars, L
 import { ActivityFeed, GettingStarted, Metric, NextBestActions, TodaysFocus, type Focus } from "@/components/dashboard/widgets";
 import { InventorySnapshot } from "@/components/dashboard/inventory";
 import { DoThisNext } from "@/components/leads/next-action";
+import { FirstCallReport } from "@/components/leads/first-call";
 import { MyDayCard } from "@/components/ai/my-day";
 import { PageContainer, PageHeader, Stagger, StaggerItem } from "@/components/shell/page";
 import { useUI } from "@/components/shell/ui-context";
@@ -24,7 +25,8 @@ type Dash = {
   deal_velocity: { period: string; avg_days: number; deals: number }[]; forecast: { period: string; best_case: number; weighted: number; commit: number; deals: number }[];
   activity_feed: Activity[]; focus: Focus;
 };
-const WIDGETS = [["next", "Do this next"], ["focus", "Today's Focus"], ["inventory", "Your inventory"], ["metrics", "Key metrics"], ["revenue", "Sales over time"], ["pipeline", "Deals in progress"], ["lead_funnel", "Lead conversion"], ["sales_funnel", "Deal funnel"], ["velocity", "Deal velocity"], ["forecast", "Sales forecast"], ["activity", "Recent activity"], ["nba", "Next best actions"]] as const;
+const WIDGETS = [["next", "Do this next"], ["first_call", "First-call speed"], ["focus", "Today's Focus"], ["inventory", "Your inventory"], ["metrics", "Key metrics"], ["revenue", "Sales over time"], ["pipeline", "Deals in progress"], ["lead_funnel", "Lead conversion"], ["sales_funnel", "Deal funnel"], ["velocity", "Deal velocity"], ["forecast", "Sales forecast"], ["activity", "Recent activity"], ["nba", "Next best actions"]] as const;
+const LATE = ["next", "first_call"]; // widgets added after people had saved theirs
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const fmtMonth = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
 
@@ -34,13 +36,13 @@ export default function Home() {
   const [days, setDays] = React.useState("30");
   const [scope, setScope] = React.useState<"all" | "mine">("all");
   const saved = me?.user.preferences.dashboard_widgets;
-  // "Do this next" came after people had saved their widgets, so it is on unless hidden ("hide:next") rather than off unless listed.
-  const enabled = new Set([...(saved ?? WIDGETS.map(([k]) => k)).filter((k) => k !== "next"), ...(saved?.includes("hide:next") ? [] : ["next"])]);
+  // "Do this next" and "First-call speed" came after people had saved their widgets, so they are on unless hidden ("hide:next") rather than off unless listed.
+  const enabled = new Set([...(saved ?? WIDGETS.map(([k]) => k)).filter((k) => !LATE.includes(k) && !k.startsWith("hide:")), ...LATE.filter((k) => !saved?.includes(`hide:${k}`))]);
   const canReports = can("reports.read");
   const q = useQuery({ queryKey: ["dashboard", days, scope], enabled: canReports, queryFn: () => api.get<Dash>("/api/v1/dashboard", { days, scope: scope === "mine" ? "mine" : undefined }), refetchInterval: 120_000 });
   const nba = useQuery({ queryKey: ["nba"], enabled: has("ai_insights") && can("ai.use"), queryFn: () => api.get<{ kind: string; title: string; reason: string; url: string; cta: string }[]>("/api/v1/ai/next-best-actions") });
   const counts = useQuery({ queryKey: ["onboard-counts"], enabled: canReports, queryFn: async () => ({ projects: can("projects.read") ? (await api.page("/api/v1/projects", { per_page: 1 })).meta.total : 1, leads: (await api.page("/api/v1/leads", { per_page: 1 })).meta.total, deals: (await api.page("/api/v1/deals", { per_page: 1 })).meta.total, won: (await api.page("/api/v1/deals", { per_page: 1, status: "won" })).meta.total, converted: (await api.page("/api/v1/leads", { per_page: 1, status: "converted" })).meta.total, team: (await api.get<unknown[]>("/api/v1/team/members")).length }), staleTime: 60_000 });
-  const toggle = async (k: string) => { const next = new Set(enabled); next.has(k) ? next.delete(k) : next.add(k); const hideNext = !next.has("next"); next.delete("next"); await api.patch("/api/v1/me/preferences", { dashboard_widgets: [...next, ...(hideNext ? ["hide:next"] : [])] }); inv(keys.me); };
+  const toggle = async (k: string) => { const next = new Set(enabled); next.has(k) ? next.delete(k) : next.add(k); const hidden = LATE.filter((w) => !next.has(w)).map((w) => `hide:${w}`); LATE.forEach((w) => next.delete(w)); await api.patch("/api/v1/me/preferences", { dashboard_widgets: [...next, ...hidden] }); inv(keys.me); };
   const d = q.data; const m = d?.metrics; const cur = me?.workspace?.currency ?? "INR";
   const hour = new Date().getHours();
   const first = me?.user.name.split(" ")[0];
@@ -83,6 +85,7 @@ export default function Home() {
           </div></StaggerItem>)}
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           {dayOn && <StaggerItem><MyDayCard /></StaggerItem>}
+          {show("first_call") && can("leads.read") && <StaggerItem className="xl:col-span-2"><FirstCallReport compact /></StaggerItem>}
           {show("revenue") && <StaggerItem className="xl:col-span-2"><Card className="h-full"><CardHeader title="Sales over time" description="Value of deals closed" /><CardBody>{loading ? <div className="skeleton h-[260px]" /> : <AreaTrend data={d!.revenue_series} xKey="period" series={[{ key: "revenue", label: "Revenue" }]} format={(v) => formatMoneyCompact(v, cur)} xFormat={d!.range.bucket === "month" ? fmtMonth : fmtDay} height={260} />}</CardBody></Card></StaggerItem>}
           {show("pipeline") && <StaggerItem><Card className="h-full"><CardHeader title="Deals in progress" description="Open deals by stage" /><CardBody>{loading ? <div className="skeleton h-[260px]" /> : d!.pipeline_by_stage.every((s) => !s.deals) ? <p className="py-20 text-center text-sm text-fg-muted">No open deals yet</p> : <BarsChart horizontal data={d!.pipeline_by_stage} xKey="stage" series={[{ key: "value", label: "Value" }, { key: "weighted", label: "Weighted" }]} format={(v) => formatMoneyCompact(v, cur)} height={260} />}</CardBody></Card></StaggerItem>}
           {show("lead_funnel") && <StaggerItem><Card className="h-full"><CardHeader title="Lead conversion" description="New leads by status" /><CardBody>{loading ? <div className="skeleton h-[220px]" /> : <FunnelBars steps={d!.lead_funnel.filter((s) => s.status !== "lost" && s.status !== "unqualified").map((s) => ({ label: s.status.replace(/^\w/, (c) => c.toUpperCase()), value: s.count }))} />}</CardBody></Card></StaggerItem>}
