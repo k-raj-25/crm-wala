@@ -1,14 +1,14 @@
 """Rental agreements: who rents which flat until when, so the CRM can remind people before they end.
 
-Revision ID: 0017_rental_agreements
-Revises: 0016_merge_0015_heads
+Revision ID: 0018_rental_agreements
+Revises: 0017_training
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql as pg
 
-revision = "0017_rental_agreements"
-down_revision = "0016_merge_0015_heads"
+revision = "0018_rental_agreements"
+down_revision = "0017_training"  # PR #69 adds the same 0017_training file, so the two PRs merge in either order
 branch_labels = None
 depends_on = None
 
