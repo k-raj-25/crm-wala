@@ -367,3 +367,23 @@ def help_page():
     f.arrow([(770, 151), (805, 151), (805, 108), (838, 108)])
     f.text(10, 226, "The chat never sees or changes your leads, numbers or deals: the AI only gets the question and the guide.", "s")
     return f.render()
+
+
+def training():
+    f = Fig("tr", 1100, 300, "Training: a short tour for anyone new, try-it walkthroughs on the real screens, and tutorials the owner gives the team, with progress the owner can follow.")
+    f.box(10, 20, 200, 70, "Someone new signs in", ["joined after training", "started (28 Oct 2026)"], "intake")
+    f.box(270, 20, 220, 70, "Tour of the basics", ["6 to 8 steps, by role;", "skip, or replay from Help"], "neutral")
+    f.arrow([(210, 45), (268, 45)], "others", 239, 38)
+    f.box(270, 130, 220, 84, "Training first", ["owner's tutorials before", "the rest of the CRM (or", "a reminder on every page)"], "warn")
+    f.arrow([(110, 90), (110, 172), (268, 172)], "rep the owner asked", 120, 165, anchor="start")
+    f.box(550, 130, 240, 84, "Each tutorial", ["read: steps from the Help guide", "try it: press the real buttons", "check: 2 or 3 questions"], "work")
+    f.arrow([(490, 172), (548, 172)])
+    f.box(550, 20, 240, 70, "Try it is practice", ["only the highlighted thing works;", "saving is caught, nothing stored"], "sale")
+    f.arrow([(670, 128), (670, 92)], dashed=True)
+    f.box(850, 130, 240, 84, "Owner: Settings, Training", ["picks tutorials and roles;", "sees status, % done, finish", "date, tries; Remind button"], "owner")
+    f.arrow([(790, 172), (848, 172)], "passed", 819, 165)
+    f.box(850, 20, 240, 70, "Remind", ["in-app and email,", "once an hour at most"], "owner")
+    f.arrow([(970, 128), (970, 92)])
+    f.text(10, 250, "Anyone can take any tutorial from Help or Training. People already on the team are asked only if the owner turns on Existing team too.", "s")
+    f.text(10, 268, "Help, profile and Training stay open while training is pending, and new-lead pop-ups still show. Only the owner can change training or see progress.", "s")
+    return f.render()

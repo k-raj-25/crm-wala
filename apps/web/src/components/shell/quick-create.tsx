@@ -25,10 +25,10 @@ export function QuickCreateMenu() {
     <DropdownMenu>
       <Tooltip content="Quick create" shortcut="C" side="bottom">
         <DropdownTrigger asChild>
-          <Button aria-label="Quick create"><Plus /> <span className="hidden sm:inline">Create</span><ChevronDown className="hidden !size-3.5 opacity-70 sm:block" /></Button>
+          <Button aria-label="Quick create" data-tour="create"><Plus /> <span className="hidden sm:inline">Create</span><ChevronDown className="hidden !size-3.5 opacity-70 sm:block" /></Button>
         </DropdownTrigger>
       </Tooltip>
-      <DropdownContent align="end" className="w-56">{items.map((i) => <DropdownItem key={i.label} icon={<i.icon />} onSelect={() => (PAGES[i.kind] ? navigate(router, PAGES[i.kind]!) : ui.openCreate(i.kind as CreateKind, i.defaults))}>{i.label}</DropdownItem>)}</DropdownContent>
+      <DropdownContent align="end" className="w-56">{items.map((i) => <DropdownItem key={i.label} data-tour={`create-${i.kind}`} icon={<i.icon />} onSelect={() => (PAGES[i.kind] ? navigate(router, PAGES[i.kind]!) : ui.openCreate(i.kind as CreateKind, i.defaults))}>{i.label}</DropdownItem>)}</DropdownContent>
     </DropdownMenu>
   );
 }

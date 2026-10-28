@@ -65,11 +65,11 @@ export function TasksPage() {
           <Segmented size="sm" value={view} onChange={setView} options={[{ value: "list", label: "List", icon: <List /> }, { value: "board", label: "Board", icon: <Columns3 /> }, { value: "calendar", label: "Calendar", icon: <CalendarDays /> }]} />
           {can("tasks.create") && <Button onClick={() => ui.openCreate("task")}><Plus /> New task</Button>}
         </>} />
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div data-tour="tasks-summary" className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[["overdue", "Overdue", "text-danger"], ["today", "Due today", "text-primary"], ["upcoming", "Upcoming", "text-fg"], ["completed", "Completed", "text-success"]].map(([k, l, c]) => <Card key={k} className="p-4"><p className="text-xs font-medium text-fg-muted">{l}</p><p className={cn("tabular mt-1 text-2xl font-semibold", c)}>{summary.data?.[k] ?? "–"}</p></Card>)}
       </div>
       {view === "list" && (
-        <div className="space-y-5">
+        <div data-tour="tasks-list" className="space-y-5">
           {can("tasks.create") && <QuickAdd />}
           {lists.isLoading ? <SkeletonRows rows={6} /> : lists.isError ? <ErrorState compact onRetry={() => lists.refetch()} kind="unavailable" /> : total === 0 ? <EmptyState icon={<CheckCircle2 />} title="No tasks yet" description="Add a task above — or create follow-ups from any lead, contact or deal." /> : (
             <>

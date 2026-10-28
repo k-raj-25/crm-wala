@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { Button, Dialog, DialogContent, ErrorState, Kbd, Logo, Skeleton, cn, humanDuration, useChord, useHotkey, useLocalStorage, useModKey, useTheme, useToast, applyAppearance } from "@crm/ui";
 import { api } from "@/lib/api";
-import { MOBILE_PRIMARY, NAV } from "@/lib/nav";
+import { MOBILE_PRIMARY, NAV, navKey } from "@/lib/nav";
 import { useAccess, useAppearance, useMe } from "@/lib/queries";
 import { ComposeEmail } from "../forms/compose-email";
 import { AiDock } from "../ai/ai-dock";
@@ -25,6 +25,8 @@ import { UIProvider, useUI } from "./ui-context";
 import { NotificationsPopover } from "./notifications";
 import { PendingNavigation, startNavigation, usePendingPath } from "./pending-nav";
 import { RouteSkeleton } from "./route-skeleton";
+import { TourProvider } from "@/components/training/tour";
+import { TrainingGate } from "@/components/training/training";
 
 function TrialBanner() {
   const { data: me } = useMe();
@@ -100,8 +102,8 @@ function MobileNav() {
     <>
       <nav data-refract className="glass-pop fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-full border border-border shadow-lg md:hidden" aria-label="Primary">
         <ul className="grid grid-cols-5">
-          {primary.map((i) => <li key={i.href}><Link href={i.href} aria-current={act(i.href) ? "page" : undefined} className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium", act(i.href) ? "text-primary" : "text-fg-subtle")}><i.icon className="size-5" />{i.label}</Link></li>)}
-          <li><button onClick={() => setMore(true)} className={cn("flex h-16 w-full flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium", more ? "text-primary" : "text-fg-subtle")}><MoreHorizontal className="size-5" />More</button></li>
+          {primary.map((i) => <li key={i.href}><Link href={i.href} aria-current={act(i.href) ? "page" : undefined} data-tour={navKey(i.href)} className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium", act(i.href) ? "text-primary" : "text-fg-subtle")}><i.icon className="size-5" />{i.label}</Link></li>)}
+          <li><button data-tour="nav-more" onClick={() => setMore(true)} className={cn("flex h-16 w-full flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium", more ? "text-primary" : "text-fg-subtle")}><MoreHorizontal className="size-5" />More</button></li>
         </ul>
       </nav>
       <AnimatePresence>
@@ -111,7 +113,7 @@ function MobileNav() {
             <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 420, damping: 38 }} className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto glass-pop rounded-t-2xl border-t border-border p-4 pb-8 shadow-lg md:hidden" role="dialog" aria-label="More">
               <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border-strong" />
               <div className="grid grid-cols-3 gap-2">{rest.map((i) => <Link key={i.href} href={i.href} className="flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-xs font-medium hover:bg-surface-hover"><i.icon className="size-5 text-primary" />{i.label}</Link>)}
-                <Link href="/app/help" className="flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-xs font-medium hover:bg-surface-hover"><HelpCircle className="size-5 text-primary" />Help</Link></div>
+                <Link href="/app/help" data-tour="help" className="flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-xs font-medium hover:bg-surface-hover"><HelpCircle className="size-5 text-primary" />Help</Link></div>
               <div className="mt-4 space-y-1 border-t border-border pt-3"><WorkspaceSwitcher /><UserMenu /></div>
             </motion.div>
           </>
@@ -126,7 +128,7 @@ function Topbar() {
   return (
     <header data-refract className="glass-pop sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-30 mx-3 mt-[calc(0.75rem+env(safe-area-inset-top))] flex h-14 items-center gap-3 rounded-full border border-border px-2.5 pl-4 shadow-sm sm:mx-8 sm:pl-2.5">
       <div className="shrink-0 md:hidden"><Link href="/app"><Logo collapsed /></Link></div>
-      <button onClick={() => ui.openCommand()} className="group flex h-9 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-full border border-transparent bg-bg-subtle px-3.5 text-sm text-fg-subtle transition-colors hover:border-border-strong" aria-label="Search or run a command">
+      <button data-tour="search" onClick={() => ui.openCommand()} className="group flex h-9 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-full border border-transparent bg-bg-subtle px-3.5 text-sm text-fg-subtle transition-colors hover:border-border-strong" aria-label="Search or run a command">
         <Search className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate text-left"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search or jump to…</span></span><span className="hidden gap-1 sm:flex"><Kbd>{mod}</Kbd><Kbd>K</Kbd></span>
       </button>
       <div className="ml-auto flex items-center gap-2"><AttendanceChip /><div className="md:hidden"><NotificationsPopover collapsed /></div><QuickCreateMenu /></div>
@@ -173,7 +175,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <main className="min-w-0 flex-1 overflow-x-clip pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0" id="main">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={pathname.split("/").slice(0, 3).join("/")} hidden={!!pendingPath} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18, ease: "easeOut" }}>
-              {restricted && !allowedWhenRestricted ? <RestrictedScreen /> : children}
+              {restricted && !allowedWhenRestricted ? <RestrictedScreen /> : <TrainingGate>{children}</TrainingGate>}
             </motion.div>
           </AnimatePresence>
           {/* The clicked page's skeleton, shown at once while the route itself is still on its way. */}
@@ -204,6 +206,6 @@ function AppearanceSync({ children }: { children: React.ReactNode }) {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  return <UIProvider><AppearanceSync><Shell>{children}</Shell></AppearanceSync></UIProvider>;
+  return <UIProvider><AppearanceSync><TourProvider><Shell>{children}</Shell></TourProvider></AppearanceSync></UIProvider>;
 }
 export { Menu, AlertTriangle };

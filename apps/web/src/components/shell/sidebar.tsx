@@ -1,17 +1,18 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Bell, BookOpen, Check, ChevronDown, ChevronsUpDown, HelpCircle, Keyboard, LifeBuoy, LogOut, Moon, Palette, PanelLeftClose, PanelLeftOpen, Plus, Settings2, Sun, User } from "lucide-react";
+import { Bell, BookOpen, Check, GraduationCap, PlayCircle, ChevronDown, ChevronsUpDown, HelpCircle, Keyboard, LifeBuoy, LogOut, Moon, Palette, PanelLeftClose, PanelLeftOpen, Plus, Settings2, Sun, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { Avatar, Badge, Button, DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, Logo, LogoMark, Tooltip, cn, humanDuration, useLocalStorage, useModKey, useTheme } from "@crm/ui";
 import { api } from "@/lib/api";
-import { NAV } from "@/lib/nav";
+import { NAV, navKey } from "@/lib/nav";
 import { useAccess, useAppearance, useMe, useSetTheme } from "@/lib/queries";
 import { NotificationsPopover } from "./notifications";
 import { usePendingPath } from "./pending-nav";
 import { useUI } from "./ui-context";
+import { useStartTour } from "@/components/training/training";
 
 export function useNavItems() {
   const { can, has } = useAccess();
@@ -53,14 +54,16 @@ export function WorkspaceSwitcher({ collapsed }: { collapsed?: boolean }) {
 }
 
 export function HelpMenu({ collapsed }: { collapsed?: boolean }) {
-  const ui = useUI(); const mod = useModKey(); const router = useRouter();
+  const ui = useUI(); const mod = useModKey(); const router = useRouter(); const startTour = useStartTour();
   return (
     <DropdownMenu>
       <Tooltip content="Help" side="right">
-        <DropdownTrigger asChild><Button variant="ghost" size={collapsed ? "icon" : "sm"} className={cn(!collapsed && "min-w-0 flex-1 justify-start")} aria-label="Help"><HelpCircle />{!collapsed && "Help"}</Button></DropdownTrigger>
+        <DropdownTrigger asChild><Button data-tour="help" variant="ghost" size={collapsed ? "icon" : "sm"} className={cn(!collapsed && "min-w-0 flex-1 justify-start")} aria-label="Help"><HelpCircle />{!collapsed && "Help"}</Button></DropdownTrigger>
       </Tooltip>
       <DropdownContent align="start" side="top">
         <DropdownItem icon={<BookOpen />} onSelect={() => router.push("/app/help")}>Guide and questions</DropdownItem>
+        <DropdownItem icon={<PlayCircle />} onSelect={() => setTimeout(() => startTour(), 50)}>Take the tour</DropdownItem>
+        <DropdownItem icon={<GraduationCap />} onSelect={() => router.push("/app/training")}>Training</DropdownItem>
         <DropdownItem icon={<Keyboard />} shortcut="?" onSelect={() => ui.openShortcuts()}>Keyboard shortcuts</DropdownItem>
         <DropdownItem icon={<LifeBuoy />} onSelect={() => window.open("mailto:support@crmwala.com")}>Contact support</DropdownItem>
         <DropdownItem icon={<Settings2 />} onSelect={() => ui.openCommand()} shortcut={`${mod} K`}>Open command palette</DropdownItem>
@@ -108,7 +111,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
     const a = active(n.href);
     const b = badge(n.href);
     const link = (
-      <Link key={n.href} href={n.href} aria-current={a ? "page" : undefined}
+      <Link key={n.href} href={n.href} aria-current={a ? "page" : undefined} data-tour={navKey(n.href)}
         className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-3 text-[0.84375rem] font-medium transition-colors", a ? "text-primary" : "text-fg-muted hover:bg-surface-hover hover:text-fg", collapsed && "justify-center px-0")}>
         {a && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-lg bg-primary-soft" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
         <n.icon className="relative size-[18px] shrink-0" />
