@@ -1,10 +1,10 @@
 "use client";
-import { BarChart3, BookOpen, Building2, CalendarDays, ChevronDown, ChevronRight, Clock, CreditCard, ExternalLink, Kanban, LifeBuoy, MessageCircle, MessageSquareText, Phone, Rocket, Search, Settings, Share2, Sparkles, Users, X } from "lucide-react";
+import { BarChart3, BookOpen, Building2, CalendarDays, ChevronDown, ChevronLeft, Clock, CreditCard, ExternalLink, Kanban, LifeBuoy, MessageCircle, MessageSquareText, Phone, Rocket, Search, Settings, Share2, Sparkles, Users, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Badge, Button, Card, EmptyState, ErrorState, Input, NativeSelect, Segmented, Skeleton, Switch, cn, useToast } from "@crm/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Input, Segmented, Skeleton, Switch, cn, useToast } from "@crm/ui";
 import { Composer } from "@/components/ai/chat";
 import { Markdown } from "@/components/markdown";
 import { PageContainer, PageHeader } from "@/components/shell/page";
@@ -51,7 +51,7 @@ export function HelpPage() {
 
   return (
     <PageContainer>
-      <PageHeader title="Help" description="How to use CRM Wala, step by step. Search the guide, or ask a question and get the exact steps." />
+      <PageHeader title="Help" description="Search for what you want to do, or ask a question." />
       <Segmented className="mb-5 lg:hidden" value={tab} onChange={setTab} options={[{ value: "guide", label: "Guide", icon: <BookOpen /> }, { value: "ask", label: "Ask a question", icon: <MessageSquareText /> }]} />
       {error ? <ErrorState onRetry={() => refetch()} /> : (
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
@@ -71,72 +71,77 @@ function GuideSkeleton() {
   return <div className="space-y-3"><Skeleton className="h-11" /><Skeleton className="h-9 w-2/3" />{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div>;
 }
 
+/** Opens calm: a search box and a handful of popular how-tos. Whole topics and full articles appear only when someone searches or picks a topic. */
 function Guide({ g, role, canDo, open, setOpen, onAsk }: { g: HelpGuide; role: string; canDo: (a: HelpArticle) => boolean; open: string | null; setOpen: (id: string | null) => void; onAsk: (q: string) => void }) {
   const [q, setQ] = React.useState(""); const [area, setArea] = React.useState<string | null>(null); const [mine, setMine] = React.useState(false);
+  const [browse, setBrowse] = React.useState(false);
   const byId = React.useMemo(() => new Map(g.articles.map((a) => [a.id, a])), [g.articles]);
-  const visible = (a: HelpArticle) => (!mine || canDo(a)) && (!area || a.area === area);
-  const results = q.trim() ? searchGuide(g.articles, q).map((r) => r.a).filter(visible) : null;
-  const start = (START[role] ?? START.sales_rep).map((id) => byId.get(id)).filter((a): a is HelpArticle => !!a);
+  const popular = (START[role] ?? START.sales_rep).map((id) => byId.get(id)).filter((a): a is HelpArticle => !!a);
+  const results = q.trim() ? searchGuide(g.articles, q).map((r) => r.a).filter((a) => !mine || canDo(a)) : null;
+  const topic = area ? g.areas.find((x) => x.key === area) : null;
   const areaTitle = (k: string) => g.areas.find((x) => x.key === k)?.title ?? "";
-  const row = (a: HelpArticle, showArea?: boolean) => <ArticleRow key={a.id} a={a} open={open === a.id} onToggle={() => setOpen(open === a.id ? null : a.id)} canDo={canDo(a)} area={showArea ? areaTitle(a.area) : undefined} />;
+  const row = (a: HelpArticle, opts: { showArea?: boolean; compact?: boolean } = {}) => <ArticleRow key={a.id} a={a} open={open === a.id} onToggle={() => setOpen(open === a.id ? null : a.id)} canDo={canDo(a)} area={opts.showArea ? areaTitle(a.area) : undefined} compact={opts.compact} />;
+  // An article opened from the chat or a link that isn't on screen: show its topic.
+  React.useEffect(() => { const a = open ? byId.get(open) : null; if (a && !q && !popular.some((p) => p.id === a.id)) setArea(a.area); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Searching for something specific: open the best answer straight away.
+  const top = results?.[0]?.id;
+  React.useEffect(() => { if (top) setOpen(top); }, [top]); // eslint-disable-line react-hooks/exhaustive-deps
+  const roleSwitch = <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[0.8125rem] text-fg-muted"><Switch checked={mine} onCheckedChange={setMine} aria-label="Only show what my role can do" />My role only</label>;
+  const home = () => { setArea(null); setQ(""); };
 
   return (
-    <div className="space-y-5">
-      {/* One tidy toolbar: search, topic, and "my role only". */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 flex-1">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} icon={<Search />} placeholder="Search the guide, e.g. hold a flat" aria-label="Search the guide" className="h-10 pr-10" />
-          {q && <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-fg-subtle hover:text-fg"><X className="size-4" /></button>}
-        </div>
-        <div className="flex items-center gap-3">
-          <NativeSelect value={area ?? ""} onChange={(e) => setArea(e.target.value || null)} aria-label="Topic" className="w-full sm:w-48"><option value="">All topics</option>{g.areas.map((a) => <option key={a.key} value={a.key}>{a.title}</option>)}</NativeSelect>
-          <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[0.8125rem] text-fg-muted"><Switch checked={mine} onCheckedChange={setMine} aria-label="Only show what my role can do" />My role only</label>
-        </div>
+    <div className="space-y-4">
+      <div className="relative">
+        <Input value={q} onChange={(e) => setQ(e.target.value)} icon={<Search />} placeholder="What do you want to do? e.g. hold a flat" aria-label="Search the guide" className="h-11 pr-10" />
+        {q && <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-fg-subtle hover:text-fg"><X className="size-4" /></button>}
       </div>
 
       {results ? (
-        results.length ? <Card className="divide-y divide-border overflow-hidden"><p className="px-4 py-2.5 text-xs font-medium text-fg-subtle sm:px-5">{results.length} {results.length === 1 ? "article" : "articles"} for “{q.trim()}”</p>{results.map((a) => row(a, true))}</Card>
-          : <EmptyState icon={<Search />} title="Nothing in the guide matches" description="Try other words, or ask the question and get an answer from the guide." action={<Button onClick={() => onAsk(q.trim())}><MessageSquareText /> Ask “{q.trim().slice(0, 40)}”</Button>} />
+        <>
+          <div className="flex items-center justify-between gap-3"><p className="text-xs font-medium text-fg-subtle">{results.length} {results.length === 1 ? "answer" : "answers"} for “{q.trim()}”</p>{roleSwitch}</div>
+          {results.length ? <Card className="divide-y divide-border overflow-hidden">{results.map((a) => row(a, { showArea: true }))}</Card>
+            : <EmptyState icon={<Search />} title="Nothing in the guide matches" description="Try other words, or ask the question and get an answer from the guide." action={<Button onClick={() => onAsk(q.trim())}><MessageSquareText /> Ask “{q.trim().slice(0, 40)}”</Button>} />}
+        </>
+      ) : topic ? (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <button type="button" onClick={home} className="flex items-center gap-1 text-[0.8125rem] font-medium text-fg-muted hover:text-primary"><ChevronLeft className="size-4" />All help</button>{roleSwitch}
+          </div>
+          <div><h2 className="text-base font-semibold">{topic.title}</h2><p className="text-[0.8125rem] text-fg-muted">{topic.blurb}</p></div>
+          <Card className="divide-y divide-border overflow-hidden">{g.articles.filter((a) => a.area === topic.key && (!mine || canDo(a))).map((a) => row(a))}</Card>
+        </>
       ) : (
         <>
-          {!area && !mine && start.length > 0 && (
-            <Card className="overflow-hidden">
-              <h2 className="flex items-center gap-2 border-b border-border px-4 py-2.5 text-sm font-semibold sm:px-5"><Rocket className="size-4 text-primary" />Start here{me(role)}</h2>
-              <ul className="grid sm:grid-cols-2">{start.map((a) => (
-                <li key={a.id}><button type="button" onClick={() => { setOpen(a.id); requestAnimationFrame(() => document.getElementById(`help-${a.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })); }}
-                  className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm transition-colors hover:bg-surface-hover hover:text-primary sm:px-5">
-                  <span className="truncate">{a.title}</span><ChevronRight className="size-4 shrink-0 text-fg-subtle" />
-                </button></li>))}</ul>
-            </Card>
-          )}
-          {g.areas.filter((x) => !area || x.key === area).map((x) => {
-            const list = g.articles.filter((a) => a.area === x.key && visible(a));
-            if (!list.length) return null;
-            const I = ICONS[x.icon] ?? BookOpen;
-            return (
-              <section key={x.key} aria-labelledby={`area-${x.key}`}>
-                <h2 id={`area-${x.key}`} className="mb-2 flex min-w-0 items-center gap-2 text-sm font-semibold"><I className="size-4 shrink-0 text-primary" /><span className="shrink-0">{x.title}</span><span className="hidden truncate font-normal text-fg-subtle sm:inline">· {x.blurb}</span></h2>
-                <Card className="divide-y divide-border overflow-hidden">{list.map((a) => row(a))}</Card>
-              </section>
-            );
-          })}
+          <section aria-labelledby="help-popular">
+            <h2 id="help-popular" className="mb-2 text-sm font-semibold">Popular{me(role)}</h2>
+            <Card className="divide-y divide-border overflow-hidden">{popular.map((a) => row(a, { compact: true }))}</Card>
+          </section>
+          <section aria-label="Topics">
+            {!browse ? <button type="button" onClick={() => setBrowse(true)} className="flex items-center gap-1 text-[0.8125rem] font-medium text-primary hover:underline">Browse all {g.areas.length} topics<ChevronDown className="size-4" /></button> : (
+              <>
+                <h2 className="mb-2 text-sm font-semibold">All topics</h2>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{g.areas.map((x) => { const I = ICONS[x.icon] ?? BookOpen; return (
+                  <button key={x.key} type="button" onClick={() => setArea(x.key)} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-left text-[0.8125rem] font-medium text-fg-muted transition-colors hover:border-primary/40 hover:text-primary"><I className="size-4 shrink-0 text-primary" /><span className="truncate">{x.title}</span></button>); })}</div>
+              </>
+            )}
+          </section>
         </>
       )}
-      <p className="flex flex-wrap items-center gap-1.5 text-sm text-fg-muted"><LifeBuoy className="size-4" />Still stuck? Email <a className="text-primary hover:underline" href={`mailto:${g.support}`}>{g.support}</a></p>
+      <p className="flex flex-wrap items-center gap-1.5 text-[0.8125rem] text-fg-subtle"><LifeBuoy className="size-4" />Still stuck? Email <a className="text-primary hover:underline" href={`mailto:${g.support}`}>{g.support}</a></p>
     </div>
   );
 }
 
-const me = (role: string) => <span className="font-normal text-fg-subtle">· for {({ owner: "owners", admin: "admins", manager: "managers", viewer: "viewers" } as Record<string, string>)[role] ?? "sales reps"}</span>;
+const me = (role: string) => <span className="font-normal text-fg-subtle"> · for {({ owner: "owners", admin: "admins", manager: "managers", viewer: "viewers" } as Record<string, string>)[role] ?? "sales reps"}</span>;
 
-function ArticleRow({ a, open, onToggle, canDo, area }: { a: HelpArticle; open: boolean; onToggle: () => void; canDo: boolean; area?: string }) {
+function ArticleRow({ a, open, onToggle, canDo, area, compact }: { a: HelpArticle; open: boolean; onToggle: () => void; canDo: boolean; area?: string; compact?: boolean }) {
   const who = audience(a);
   return (
     <article id={`help-${a.id}`} className="scroll-mt-24">
-      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-hover sm:px-5">
+      <button type="button" onClick={onToggle} aria-expanded={open} className={cn("flex w-full items-start gap-3 px-4 text-left transition-colors hover:bg-surface-hover sm:px-5", compact && !open ? "py-2.5" : "py-3.5")}>
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="text-sm font-medium">{a.title}</span>{who && <Badge tone={canDo ? "outline" : "warning"}>{who}</Badge>}{area && <span className="text-xs text-fg-subtle">{area}</span>}</span>
-          <span className="mt-0.5 block text-[0.8125rem] text-fg-muted">{a.summary}</span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="text-sm font-medium">{a.title}</span>{who && (!compact || !canDo) && <Badge tone={canDo ? "outline" : "warning"}>{who}</Badge>}{area && <span className="text-xs text-fg-subtle">{area}</span>}</span>
+          {(!compact || open) && <span className="mt-0.5 block text-[0.8125rem] text-fg-muted">{a.summary}</span>}
         </span>
         <ChevronDown className={cn("mt-0.5 size-4 shrink-0 text-fg-subtle transition-transform", open && "rotate-180")} />
       </button>
