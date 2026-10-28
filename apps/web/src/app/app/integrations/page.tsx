@@ -55,7 +55,7 @@ export default function IntegrationsPage() {
     <PageContainer>
       <PageHeader title="Integrations" description={`${connected} connected · connect the tools your team already uses.`} />
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="hide-scrollbar flex gap-1 overflow-x-auto">{cats.map((c) => <button key={c} onClick={() => setCat(c)} className={cn("shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-medium", cat === c ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover")}>{c}</button>)}</div>
+        <div className="hide-scrollbar flex gap-1 overflow-x-auto">{cats.map((c) => <button key={c} onClick={() => setCat(c)} className={cn("shrink-0 rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium", cat === c ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover")}>{c}</button>)}</div>
         <div className="ml-auto w-full sm:w-64"><Input icon={<Search />} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search integrations…" aria-label="Search integrations" /></div>
       </div>
       {q.isLoading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-44" />)}</div> : !shown.length ? <EmptyState icon={<Plug />} title="No integrations match" description="Try a different search or category." /> : (
@@ -63,7 +63,7 @@ export default function IntegrationsPage() {
           {shown.map((i) => { const [tone, lbl] = STATUS[i.status]; const locked = !!i.feature && !has(i.feature); return (
             <Card key={i.provider} hover className="flex flex-col p-5">
               <div className="flex items-start justify-between gap-3"><span className="flex size-11 items-center justify-center rounded-xl text-lg font-bold text-white shadow-sm" style={{ background: COLORS[i.provider] ?? "#64748b" }}>{i.name[0]}</span><div className="flex flex-col items-end gap-1"><Badge tone={tone} dot>{lbl}</Badge>{i.mode === "sandbox" && i.status === "connected" && <Badge tone="warning">Sandbox</Badge>}</div></div>
-              <h3 className="mt-4 font-semibold">{i.name}</h3><p className="mt-1 flex-1 text-[13px] text-fg-muted">{i.description}</p>
+              <h3 className="mt-4 font-semibold">{i.name}</h3><p className="mt-1 flex-1 text-[0.8125rem] text-fg-muted">{i.description}</p>
               {(i.status === "error" || i.status === "reconnect") && <p className="mt-3 flex gap-2 rounded-lg bg-warning-soft p-2.5 text-xs text-warning"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" />{i.last_error}</p>}
               {i.status === "connected" && <p className="mt-3 truncate text-xs text-fg-subtle">{i.account_label}{i.last_synced_at && ` · synced ${timeAgo(i.last_synced_at)}`}</p>}
               <div className="mt-4 flex gap-2">
@@ -74,7 +74,7 @@ export default function IntegrationsPage() {
               </div>
             </Card>); })}
         </div>)}
-      {q.data && <Card className="mt-8 p-6"><div className="flex items-start gap-4"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"><WebhookIcon className="size-5" /></span><div className="min-w-0 flex-1"><h3 className="font-semibold">Lead capture form endpoint</h3><p className="mt-1 text-[13px] text-fg-muted">POST JSON from your website form or Zapier to create leads instantly. Include <code className="rounded bg-bg-subtle px-1">first_name</code>, <code className="rounded bg-bg-subtle px-1">email</code>, <code className="rounded bg-bg-subtle px-1">company</code>, <code className="rounded bg-bg-subtle px-1">message</code>.</p>
+      {q.data && <Card className="mt-8 p-6"><div className="flex items-start gap-4"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"><WebhookIcon className="size-5" /></span><div className="min-w-0 flex-1"><h3 className="font-semibold">Lead capture form endpoint</h3><p className="mt-1 text-[0.8125rem] text-fg-muted">POST JSON from your website form or Zapier to create leads instantly. Include <code className="rounded bg-bg-subtle px-1">first_name</code>, <code className="rounded bg-bg-subtle px-1">email</code>, <code className="rounded bg-bg-subtle px-1">company</code>, <code className="rounded bg-bg-subtle px-1">message</code>.</p>
         <div className="mt-3 space-y-2"><Copy label="form endpoint" text={q.data.lead_form.endpoint} /><Copy label="inbound email endpoint" text={q.data.lead_form.endpoint.replace("/public/forms/", "/inbound/email/")} /></div></div></div></Card>}
 
       <Dialog open={!!dlg} onOpenChange={(o) => { if (!o) { setDlg(null); setSecret(null); setHook(null); setTelHooks(null); } }}>

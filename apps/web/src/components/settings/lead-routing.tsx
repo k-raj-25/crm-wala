@@ -41,16 +41,16 @@ export function LeadRoutingSettings() {
   return (
     <SettingsSection title="Lead assignment" description="What happens when a lead arrives on its own: from 99acres and other portals, your website form, or a new WhatsApp chat.">
       {!s || !v ? <Skeleton className="h-72" /> : <>
-        {off && <p className="mb-2 rounded-xl bg-bg-subtle px-3 py-2 text-[13px] text-fg-muted">Only the owner or an admin can change these.</p>}
+        {off && <p className="mb-2 rounded-xl bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted">Only the owner or an admin can change these.</p>}
         <div role="radiogroup" aria-label="New leads" className="grid gap-3 sm:grid-cols-2">
           {MODES.map(({ key, icon: I, title, body }) => (
             <label key={key} className={cn("flex cursor-pointer gap-3 rounded-xl border p-4 transition-colors", s.mode === key ? "border-primary bg-primary-soft" : "border-border hover:bg-surface-hover", off && "cursor-default opacity-80")}>
               <input type="radio" name="lead-routing-mode" checked={s.mode === key} disabled={off} onChange={() => save({ mode: key })} className="mt-1 accent-[var(--toggle)]" />
               <span><span className="flex items-center gap-2 text-sm font-medium"><I className="size-4" />{title}{key === "auto" && <Badge tone="neutral">Default</Badge>}</span>
-                <span className="mt-1 block text-[13px] text-fg-muted">{body}</span></span>
+                <span className="mt-1 block text-[0.8125rem] text-fg-muted">{body}</span></span>
             </label>))}
         </div>
-        {s.mode === "review" && <p className="mt-3 text-[13px] text-fg-muted">Website and WhatsApp leads stay unassigned until someone takes them. <Link href="/app/leads?status=pending_review" className="text-primary hover:underline">Open leads awaiting review</Link></p>}
+        {s.mode === "review" && <p className="mt-3 text-[0.8125rem] text-fg-muted">Website and WhatsApp leads stay unassigned until someone takes them. <Link href="/app/leads?status=pending_review" className="text-primary hover:underline">Open leads awaiting review</Link></p>}
         {s.mode === "auto" && <Divided>
           <FieldRow label="Who gets them" hint="Tick people to choose who gets new leads, managers included. With nobody ticked, all Sales reps get them; managers, then the owner and admins, only when there are no reps.">
             <ul className="space-y-2">{v.people.map((p) => (
@@ -62,7 +62,7 @@ export function LeadRoutingSettings() {
               </label></li>))}</ul>
           </FieldRow>
           <FieldRow label="How we choose" hint="Checked in this order for every new lead.">
-            <ol className="list-decimal space-y-1.5 pl-4 text-[13px] text-fg-muted">
+            <ol className="list-decimal space-y-1.5 pl-4 text-[0.8125rem] text-fg-muted">
               <li>The buyer enquired before: it goes to whoever already handles them.</li>
               <li>The enquiry names one of your projects: it goes to that project's owner, if they get leads.</li>
               <li>Otherwise, the person with the fewest open leads. On a tie, whoever got a new lead longest ago.</li>

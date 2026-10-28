@@ -39,9 +39,9 @@ function state(fc: FirstCall, now: number) {
 /** Leads list: a ticking countdown on fresh leads, red when the first call is late, green with the time when it was quick. */
 export function FirstCallChip({ fc }: { fc?: FirstCall | null }) {
   const now = useNow(fc?.status === "pending" || (fc?.status === "missed" && !fc.called_at));
-  if (!fc || fc.status === "closed") return <span className="text-[13px] text-fg-subtle">—</span>;
+  if (!fc || fc.status === "closed") return <span className="text-[0.8125rem] text-fg-subtle">—</span>;
   const s = state(fc, now);
-  const chip = "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11.5px] font-medium tabular";
+  const chip = "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[0.71875rem] font-medium tabular";
   if (fc.status === "excused") return <span className={cn(chip, "border-border bg-surface-2 text-fg-muted")} title={fc.reason ?? undefined}><UserX className="size-3" /> On leave</span>;
   if (fc.called_at) return <span className={cn(chip, fc.status === "met" ? "border-success/30 bg-success-soft/60 text-success" : "border-warning/30 bg-warning-soft/60 text-warning")}
     title={`First call ${dur(fc.seconds ?? 0)} after the lead came in (limit ${dur(fc.limit)})`}><PhoneCall className="size-3" /> {dur(fc.seconds ?? 0)}</span>;
@@ -59,7 +59,7 @@ export function FirstCallBanner({ fc, call }: { fc?: FirstCall | null; call: Rea
   if (fc.called_at || fc.status === "excused") {
     const quick = fc.status === "met";
     return (
-      <div className={cn("flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[13px]", quick ? "border-success/25 bg-success-soft/40" : "border-warning/25 bg-warning-soft/40")}>
+      <div className={cn("flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[0.8125rem]", quick ? "border-success/25 bg-success-soft/40" : "border-warning/25 bg-warning-soft/40")}>
         {fc.status === "excused" ? <UserX className="size-4 shrink-0 text-fg-muted" /> : <PhoneCall className={cn("size-4 shrink-0", quick ? "text-success" : "text-warning")} />}
         <span>{fc.status === "excused" && !fc.called_at ? "First call excused: the rep was on leave" : <>First call <b className="tabular">{dur(fc.seconds ?? 0)}</b> after it came in{quick ? "" : `, over the ${dur(fc.limit)} limit`}</>}</span>
       </div>
@@ -72,11 +72,11 @@ export function FirstCallBanner({ fc, call }: { fc?: FirstCall | null; call: Rea
         <span className="relative grid size-14 shrink-0 place-items-center">
           <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90"><circle cx="18" cy="18" r="16" fill="none" strokeWidth="3" className="stroke-border" />
             {!s.late && !s.waiting && <circle cx="18" cy="18" r="16" fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-danger transition-[stroke-dasharray] duration-1000" strokeDasharray={`${pct * 100.5} 100.5`} />}</svg>
-          {s.late ? <PhoneMissed className="size-5 text-danger" /> : <span className="tabular text-[13px] font-semibold">{s.waiting ? <Timer className="size-5 text-fg-muted" /> : clock(s.left)}</span>}
+          {s.late ? <PhoneMissed className="size-5 text-danger" /> : <span className="tabular text-[0.8125rem] font-semibold">{s.waiting ? <Timer className="size-5 text-fg-muted" /> : clock(s.left)}</span>}
         </span>
         <div className="min-w-0 flex-1">
           <p className={cn("text-sm font-semibold", s.late && "text-danger")}>{s.late ? `First call late by ${dur(-s.left)}` : s.waiting ? "Fresh lead, came in after hours" : "Fresh lead: call now"}</p>
-          <p className="mt-0.5 text-[12.5px] text-fg-muted">{s.late ? "Your manager has been told. Call now, it still helps." : s.waiting ? `The ${dur(fc.limit)} clock starts at ${formatDate(fc.started_at, "datetime")}.` : `Call within ${dur(fc.limit)} of it coming in. Fast calls win clients.`}</p>
+          <p className="mt-0.5 text-[0.78125rem] text-fg-muted">{s.late ? "Your manager has been told. Call now, it still helps." : s.waiting ? `The ${dur(fc.limit)} clock starts at ${formatDate(fc.started_at, "datetime")}.` : `Call within ${dur(fc.limit)} of it coming in. Fast calls win clients.`}</p>
           <div className="mt-2">{call}</div>
         </div>
       </div>
@@ -158,8 +158,8 @@ export function FirstCallReport({ compact }: { compact?: boolean }) {
             <Stat label="Never called" value={String(t.not_called)} tone={t.not_called ? "text-danger" : "text-success"} sub={`${t.missed} missed in all`} />
           </div>
           <div className="-mx-1 mt-4 overflow-x-auto px-1">
-            <table className="w-full min-w-[460px] text-[13px]">
-              <thead><tr className="text-left text-[11.5px] text-fg-subtle"><th className="pb-2 font-medium">Person</th><th className="pb-2 text-right font-medium">Leads</th><th className="pb-2 text-right font-medium">In time</th><th className="pb-2 text-right font-medium">Missed</th><th className="pb-2 text-right font-medium">Avg first call</th></tr></thead>
+            <table className="w-full min-w-[460px] text-[0.8125rem]">
+              <thead><tr className="text-left text-[0.71875rem] text-fg-subtle"><th className="pb-2 font-medium">Person</th><th className="pb-2 text-right font-medium">Leads</th><th className="pb-2 text-right font-medium">In time</th><th className="pb-2 text-right font-medium">Missed</th><th className="pb-2 text-right font-medium">Avg first call</th></tr></thead>
               <tbody className="divide-y divide-border">{r.people.map((p) => (
                 <tr key={p.user_id ?? p.name}>
                   <td className="py-2"><span className="flex items-center gap-2"><Avatar name={p.name} size={24} /><span className="truncate font-medium">{p.name}</span></span></td>
@@ -173,7 +173,7 @@ export function FirstCallReport({ compact }: { compact?: boolean }) {
           {r.missed.length > 0 && <div className="mt-4">
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-fg-subtle">Latest misses</p>
             <ul className="divide-y divide-border">{r.missed.slice(0, compact ? 4 : 15).map((m) => (
-              <li key={`${m.lead_id}${m.due_at}`} className="flex items-center gap-2 py-2 text-[13px]">
+              <li key={`${m.lead_id}${m.due_at}`} className="flex items-center gap-2 py-2 text-[0.8125rem]">
                 <PhoneMissed className="size-3.5 shrink-0 text-danger" />
                 <Link href={`/app/leads/${m.lead_id}`} className="min-w-0 truncate font-medium hover:text-primary hover:underline">{m.lead_name}</Link>
                 <span className="min-w-0 flex-1 truncate text-fg-muted">· {m.user_name}</span>
@@ -188,7 +188,7 @@ export function FirstCallReport({ compact }: { compact?: boolean }) {
 }
 
 const Stat = ({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) => (
-  <div className="rounded-xl border border-border bg-surface-2/40 p-2.5"><p className="text-[11.5px] text-fg-muted">{label}</p><p className={cn("tabular mt-0.5 text-xl font-semibold", tone)}>{value}</p>{sub && <p className="text-[11px] text-fg-subtle">{sub}</p>}</div>
+  <div className="rounded-xl border border-border bg-surface-2/40 p-2.5"><p className="text-[0.71875rem] text-fg-muted">{label}</p><p className={cn("tabular mt-0.5 text-xl font-semibold", tone)}>{value}</p>{sub && <p className="text-[0.6875rem] text-fg-subtle">{sub}</p>}</div>
 );
 
 /* ---------- Settings → First-call speed ---------- */
@@ -212,7 +212,7 @@ export function FirstCallSettings() {
       <SettingsSection title="First-call speed" description="When a fresh lead reaches someone, a clock starts. They should call within the time below. Late calls are flagged on the lead and in the list, and their manager is told. These settings apply to the whole team."
         actions={s && <Switch checked={s.enabled} disabled={off} onCheckedChange={(x) => save({ enabled: x })} aria-label="First-call clock on" />}>
         {!s ? <Skeleton className="h-64" /> : <>
-          {off && <p className="mb-2 rounded-xl bg-bg-subtle px-3 py-2 text-[13px] text-fg-muted">Only the owner or an admin can change these.</p>}
+          {off && <p className="mb-2 rounded-xl bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted">Only the owner or an admin can change these.</p>}
           <Divided>
             <FieldRow label="Call within" hint="Counted from when the lead reaches its owner: when it comes in already assigned, or when someone assigns it.">
               <NativeSelect value={String(s.seconds)} disabled={off || !s.enabled} onChange={(e) => save({ seconds: Number(e.target.value) })} aria-label="Call within">

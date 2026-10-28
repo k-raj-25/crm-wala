@@ -21,7 +21,7 @@ function Choice({ selected, onClick, icon: Icon, title, description, multi }: { 
     <motion.button type="button" whileTap={{ scale: 0.98 }} onClick={onClick} aria-pressed={selected}
       className={cn("relative flex items-start gap-3.5 rounded-xl border bg-surface p-4 text-left transition-all", selected ? "border-primary bg-primary-soft/50 shadow-sm ring-1 ring-primary" : "border-border hover:border-border-strong hover:shadow-sm")}>
       <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", selected ? "bg-primary text-primary-fg" : "bg-bg-subtle text-fg-muted")}><Icon className="size-5" /></span>
-      <span className="min-w-0"><span className="block font-semibold">{title}</span>{description && <span className="mt-0.5 block text-[13px] text-fg-muted">{description}</span>}</span>
+      <span className="min-w-0"><span className="block font-semibold">{title}</span>{description && <span className="mt-0.5 block text-[0.8125rem] text-fg-muted">{description}</span>}</span>
       {selected && <span className={cn("absolute right-3 top-3 flex size-5 items-center justify-center bg-primary text-primary-fg", multi ? "rounded-md" : "rounded-full")}><Check className="size-3" strokeWidth={3} /></span>}
     </motion.button>
   );

@@ -93,7 +93,7 @@ export function SocietyPage({ data, token }: { data: SocietyPageData; token: str
                 {s.rera_id && <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium"><BadgeCheck className="size-3.5 text-success" />RERA {s.rera_id}</span>}
               </div>
               <h1 className="text-[28px] font-semibold leading-tight tracking-tight sm:text-4xl">{s.name}</h1>
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-fg-muted">
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.9375rem] text-fg-muted">
                 {s.location && <a href={maps} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-fg"><MapPin className="size-4" />{s.location}</a>}
                 {s.developer && <span>by {s.developer}</span>}
               </p>
@@ -111,7 +111,7 @@ export function SocietyPage({ data, token }: { data: SocietyPageData; token: str
             {facts.map((f) => (
               <div key={f.label} className="bg-surface-solid/90 px-4 py-3.5 sm:px-5 sm:py-4">
                 <p className="text-xs font-medium uppercase tracking-wide text-fg-subtle">{f.label}</p>
-                <p className="mt-1 text-[15px] font-semibold leading-snug tabular-nums [overflow-wrap:anywhere] sm:text-base">{f.value}</p>
+                <p className="mt-1 text-[0.9375rem] font-semibold leading-snug tabular-nums [overflow-wrap:anywhere] sm:text-base">{f.value}</p>
               </div>
             ))}
           </section>
@@ -185,7 +185,7 @@ export function SocietyPage({ data, token }: { data: SocietyPageData; token: str
 
             {(s.description || s.address) && (
               <Section title="About the society" icon={<Building2 />}>
-                {s.description && <p className="whitespace-pre-line text-[15px] leading-relaxed text-fg-muted">{s.description}</p>}
+                {s.description && <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed text-fg-muted">{s.description}</p>}
                 {s.address && <p className="mt-3 flex items-start gap-2 text-sm"><MapPin className="mt-0.5 size-4 shrink-0 text-fg-subtle" /><span>{s.address} · <a href={maps} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">Open in Maps</a></span></p>}
               </Section>
             )}

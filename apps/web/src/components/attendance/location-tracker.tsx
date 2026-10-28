@@ -87,7 +87,7 @@ export function LocationTracker() {
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"><MapPin className="size-4" /></span>
         <div className="min-w-0">
           <p className="text-sm font-medium">Share your location</p>
-          <p className="mt-0.5 text-[13px] text-fg-muted">Your company notes where you are every {s?.every_minutes ?? 30} minutes while the CRM is open{s?.when === "checked_in" ? " and you're checked in" : ""}. Only the owner sees it.</p>
+          <p className="mt-0.5 text-[0.8125rem] text-fg-muted">Your company notes where you are every {s?.every_minutes ?? 30} minutes while the CRM is open{s?.when === "checked_in" ? " and you're checked in" : ""}. Only the owner sees it.</p>
         </div>
       </div>
       <div className="mt-3 flex justify-end gap-2">
@@ -103,7 +103,7 @@ export function TrackingNote({ tz }: { tz?: string }) {
   const q = useTrackStatus(); const s = q.data;
   if (!s || s.reason === "owner" || s.reason === "off") return null;
   return (
-    <p className="flex items-center gap-2 text-[13px] text-fg-muted">
+    <p className="flex items-center gap-2 text-[0.8125rem] text-fg-muted">
       {s.on ? <MapPin className="size-3.5 shrink-0" /> : <MapPinOff className="size-3.5 shrink-0" />}
       <span>{s.on ? <>Your location is noted every {s.every_minutes} minutes while the CRM is open{s.when === "checked_in" ? " and you're checked in" : ""}. Only the owner sees it.</>
         : <>Your location is noted every {s.every_minutes} minutes once you check in.</>}

@@ -19,7 +19,7 @@ export function ScorePill({ score }: { score: number }) {
   const tone = score >= 70 ? "var(--success)" : score >= 40 ? "var(--warning)" : "var(--fg-subtle)";
   return (
     <span className="inline-flex items-center gap-2" title={`Lead score ${score}/100`}>
-      <span className="relative flex size-7 items-center justify-center"><svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--border)" strokeWidth="3.5" /><circle cx="18" cy="18" r="15" fill="none" stroke={tone} strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${(score / 100) * 94.2} 94.2`} /></svg><span className="tabular text-[10px] font-semibold">{score}</span></span>
+      <span className="relative flex size-7 items-center justify-center"><svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--border)" strokeWidth="3.5" /><circle cx="18" cy="18" r="15" fill="none" stroke={tone} strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${(score / 100) * 94.2} 94.2`} /></svg><span className="tabular text-[0.625rem] font-semibold">{score}</span></span>
     </span>
   );
 }
@@ -27,7 +27,7 @@ export function ScorePill({ score }: { score: number }) {
 export function InlineOwner({ value, owner, onChange, disabled }: { value: string | null; owner?: { name: string; avatar_url?: string | null } | null; onChange: (id: string | null) => void; disabled?: boolean }) {
   const { data } = useMembers();
   const trigger = (
-    <button disabled={disabled} className={cn("-mx-2 flex items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] transition-colors", !disabled && "hover:bg-bg-subtle")} aria-label="Change owner">
+    <button disabled={disabled} className={cn("-mx-2 flex items-center gap-2 rounded-md px-2 py-1 text-left text-[0.8125rem] transition-colors", !disabled && "hover:bg-bg-subtle")} aria-label="Change owner">
       {owner ? <><Avatar name={owner.name} src={owner.avatar_url} size={22} /><span className="max-w-[110px] truncate">{owner.name}</span></> : <span className="text-fg-subtle">Unassigned</span>}
       {!disabled && <ChevronDown className="size-3 text-fg-subtle opacity-0 group-hover:opacity-100" />}
     </button>
@@ -70,7 +70,7 @@ export const TagList = ({ tags }: { tags: string[] }) => <div className="flex fl
 export function DueCell({ iso, done }: { iso: string | null; done?: boolean }) {
   if (!iso) return <span className="text-fg-subtle">—</span>;
   const d = new Date(iso); const overdue = !done && d.getTime() < Date.now();
-  return <span className={cn("text-[13px]", overdue ? "font-medium text-danger" : "text-fg-muted")}>{formatDate(iso, d.getHours() ? "datetime" : "short")}</span>;
+  return <span className={cn("text-[0.8125rem]", overdue ? "font-medium text-danger" : "text-fg-muted")}>{formatDate(iso, d.getHours() ? "datetime" : "short")}</span>;
 }
-export const Ago = ({ iso }: { iso: string | null }) => <span className="text-[13px] text-fg-muted" title={iso ? formatDate(iso, "datetime") : undefined}>{iso ? timeAgo(iso) : "—"}</span>;
-export const Muted = ({ children }: { children?: React.ReactNode }) => <span className="text-[13px] text-fg-muted">{children || "—"}</span>;
+export const Ago = ({ iso }: { iso: string | null }) => <span className="text-[0.8125rem] text-fg-muted" title={iso ? formatDate(iso, "datetime") : undefined}>{iso ? timeAgo(iso) : "—"}</span>;
+export const Muted = ({ children }: { children?: React.ReactNode }) => <span className="text-[0.8125rem] text-fg-muted">{children || "—"}</span>;

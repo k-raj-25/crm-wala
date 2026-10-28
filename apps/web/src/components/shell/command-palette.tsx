@@ -7,7 +7,7 @@ import * as React from "react";
 import { Dialog as D } from "radix-ui";
 import { Kbd, Spinner, useDebounce, useTheme } from "@crm/ui";
 import { api } from "@/lib/api";
-import { useAccess, useSetTheme } from "@/lib/queries";
+import { useAccess, useAppearance, useSetTheme } from "@/lib/queries";
 import { useNavItems } from "./sidebar";
 import { navigate } from "./pending-nav";
 import { useUI } from "./ui-context";
@@ -16,7 +16,7 @@ type Result = { id: string; title: string; subtitle?: string; url: string };
 const GROUPS: [string, string, React.ElementType][] = [["projects", "Projects", Building2], ["units", "Flats", Home], ["leads", "Leads", Users], ["contacts", "Clients", UserRound], ["companies", "Builders", Landmark], ["deals", "Deals", Handshake], ["tasks", "Tasks", CheckSquare], ["notes", "Notes", StickyNote], ["activities", "Activities", Activity]];
 
 export function CommandPalette() {
-  const ui = useUI(); const router = useRouter(); const { can } = useAccess(); const nav = useNavItems(); const { resolved } = useTheme(); const setTheme = useSetTheme();
+  const ui = useUI(); const router = useRouter(); const { can } = useAccess(); const nav = useNavItems(); const { resolved } = useTheme(); const setTheme = useSetTheme(); const personal = !!useAppearance()?.can_personalise;
   const [q, setQ] = React.useState("");
   const dq = useDebounce(q, 120);
   React.useEffect(() => { setQ(ui.command ? ui.commandInitial : ""); }, [ui.command, ui.commandInitial]);
@@ -35,7 +35,8 @@ export function CommandPalette() {
     { label: "Import clients", icon: FileUp, perm: "data.import", on: run(() => navigate(router, "/app/settings/data?import=contacts")), kw: "csv upload" },
     { label: "Import projects", icon: FileUp, perm: "data.import", on: run(() => navigate(router, "/app/settings/data?import=projects")), kw: "bulk upload csv excel spreadsheet societies" },
     { label: "Open settings", icon: Settings, perm: "", on: run(() => navigate(router, "/app/settings")), kw: "preferences" },
-    { label: resolved === "dark" ? "Switch to light mode" : "Switch to dark mode", icon: resolved === "dark" ? Sun : Moon, perm: "", on: run(() => setTheme(resolved === "dark" ? "light" : "dark")), kw: "theme" },
+    { label: "Appearance", icon: Settings, perm: "", on: run(() => navigate(router, "/app/settings/appearance")), kw: "theme text size font bigger contrast sunlight simple glass colour" },
+    ...(personal ? [{ label: resolved === "dark" ? "Switch to light mode" : "Switch to dark mode", icon: resolved === "dark" ? Sun : Moon, perm: "", on: run(() => setTheme(resolved === "dark" ? "light" : "dark")), kw: "theme" }] : []),
   ].filter((c) => !c.perm || can(c.perm));
   const match = (label: string, kw = "") => !q.trim() || (label + " " + kw).toLowerCase().includes(q.trim().toLowerCase());
   const hasResults = GROUPS.some(([k]) => search.data?.[k]?.length);
@@ -48,24 +49,24 @@ export function CommandPalette() {
           <Command shouldFilter={false} loop>
             <div className="flex items-center gap-3 border-b border-border px-4">
               <Search className="size-4 text-fg-subtle" />
-              <Command.Input autoFocus value={q} onValueChange={setQ} placeholder="Search flats, projects, clients, deals… or type a command" className="h-14 flex-1 bg-transparent text-[15px] outline-none placeholder:text-fg-subtle" />
+              <Command.Input autoFocus value={q} onValueChange={setQ} placeholder="Search flats, projects, clients, deals… or type a command" className="h-14 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-fg-subtle" />
               {search.isFetching ? <Spinner className="text-fg-subtle" /> : <Kbd>esc</Kbd>}
             </div>
             <Command.List className="max-h-[min(60vh,440px)] overflow-y-auto p-2">
               <Command.Empty className="py-10 text-center text-sm text-fg-muted">{search.isFetching ? "Searching…" : q ? `No results for “${q}”` : "Start typing to search"}</Command.Empty>
               {q.trim() && GROUPS.map(([k, label, Icon]) => search.data?.[k]?.length ? (
-                <Command.Group key={k} heading={label} className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-fg-subtle">
+                <Command.Group key={k} heading={label} className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-[0.6875rem] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-fg-subtle">
                   {search.data[k].map((r) => (
                     <Command.Item key={r.id} value={`${k}-${r.id}`} onSelect={run(() => navigate(router, r.url))} className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm aria-selected:bg-primary-soft">
                       <Icon className="size-4 shrink-0 text-fg-subtle" /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.title}</span>{r.subtitle && <span className="block truncate text-xs text-fg-muted">{r.subtitle}</span>}</span><ArrowRight className="size-3.5 text-fg-subtle opacity-0 aria-selected:opacity-100" />
                     </Command.Item>))}
                 </Command.Group>) : null)}
               {cmds.some((c) => match(c.label, c.kw)) && (
-                <Command.Group heading="Commands" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-fg-subtle">
+                <Command.Group heading="Commands" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-[0.6875rem] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-fg-subtle">
                   {cmds.filter((c) => match(c.label, c.kw)).map((c) => <Command.Item key={c.label} value={c.label} onSelect={c.on} className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm aria-selected:bg-primary-soft"><c.icon className="size-4 text-fg-subtle" />{c.label}</Command.Item>)}
                 </Command.Group>)}
               {nav.some((n) => match(`go to ${n.label}`)) && (
-                <Command.Group heading="Go to" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-fg-subtle">
+                <Command.Group heading="Go to" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-[0.6875rem] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-fg-subtle">
                   {nav.filter((n) => match(`go to ${n.label}`)).map((n) => <Command.Item key={n.href} value={`go-${n.href}`} onSelect={run(() => navigate(router, n.href))} className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm aria-selected:bg-primary-soft"><n.icon className="size-4 text-fg-subtle" /><span className="flex-1">{n.label}</span>{n.chord && <span className="flex gap-1"><Kbd>G</Kbd><Kbd>{n.chord.toUpperCase()}</Kbd></span>}</Command.Item>)}
                 </Command.Group>)}
               {!hasResults && null}

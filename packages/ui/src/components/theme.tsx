@@ -22,8 +22,28 @@ type ThemeCtx = { pref: Pref; resolved: "light" | "dark"; setPref: (p: Pref) => 
 const Ctx = React.createContext<ThemeCtx>({ pref: "system", resolved: "light", setPref: () => {}, accent: "blue", setAccent: () => {} });
 export const useTheme = () => React.useContext(Ctx);
 
-/** Runs before hydration to avoid a flash of the wrong theme or colour. */
-export const themeScript = `(function(){try{var p=localStorage.getItem('theme')||'system';var d=p==='dark'||(p==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';var a=localStorage.getItem('accent');if(a&&a!=='blue')document.documentElement.dataset.accent=a}catch(e){}})()`;
+/** How the app looks, set by the owner for everyone (Settings → Appearance). Light/dark and the colour go through the
+    provider below; the rest are `data-*` attributes on <html>, styled in styles.css, and only apply inside the app. */
+export type Appearance = {
+  look: "glass" | "simple"; mode: Pref; accent: Accent; text: "normal" | "large" | "xl";
+  density: "normal" | "compact" | "roomy"; contrast: "normal" | "high"; bold: boolean; motion: "full" | "reduced";
+};
+export const APPEARANCE_DEFAULTS: Appearance = { look: "glass", mode: "system", accent: "blue", text: "normal", density: "normal", contrast: "normal", bold: false, motion: "full" };
+const ATTRS = ["look", "text", "density", "contrast", "bold", "motion"] as const;
+
+/** Puts the look on <html> (null takes it off, e.g. on the landing page) and remembers it for the next page load. */
+export function applyAppearance(a: Partial<Appearance> | null, remember = true) {
+  const root = document.documentElement; const saved: Record<string, string> = {};
+  ATTRS.forEach((k) => {
+    const v = a?.[k];
+    if (v === undefined || v === APPEARANCE_DEFAULTS[k]) root.removeAttribute(`data-${k}`);
+    else { const s = v === true ? "" : String(v); root.setAttribute(`data-${k}`, s); saved[k] = s; }
+  });
+  if (a && remember) try { localStorage.setItem("appearance", JSON.stringify(saved)); } catch { /* private mode */ }
+}
+
+/** Runs before hydration to avoid a flash of the wrong theme, colour or look. */
+export const themeScript = `(function(){try{var p=localStorage.getItem('theme')||'system';var d=p==='dark'||(p==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',d);r.style.colorScheme=d?'dark':'light';var a=localStorage.getItem('accent');if(a&&a!=='blue')r.dataset.accent=a;if(location.pathname.indexOf('/app')===0){var s=JSON.parse(localStorage.getItem('appearance')||'{}');${JSON.stringify(ATTRS)}.forEach(function(k){if(typeof s[k]==='string')r.setAttribute('data-'+k,s[k])})}}catch(e){}})()`;
 
 function applyAccent(a: Accent) {
   if (a === "blue") delete document.documentElement.dataset.accent; else document.documentElement.dataset.accent = a;

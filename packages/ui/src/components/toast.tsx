@@ -47,8 +47,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{t.title}</p>
-                {t.description && <p className="mt-0.5 text-[13px] text-fg-muted">{t.description}</p>}
-                {t.action && <button className="mt-1.5 text-[13px] font-medium text-primary hover:underline" onClick={() => { t.action!.onClick(); dismiss(t.id); }}>{t.action.label}</button>}
+                {t.description && <p className="mt-0.5 text-[0.8125rem] text-fg-muted">{t.description}</p>}
+                {t.action && <button className="mt-1.5 text-[0.8125rem] font-medium text-primary hover:underline" onClick={() => { t.action!.onClick(); dismiss(t.id); }}>{t.action.label}</button>}
               </div>
               <button aria-label="Dismiss" onClick={() => dismiss(t.id)} className="-mr-1 rounded p-1 text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-4" /></button>
             </motion.div>

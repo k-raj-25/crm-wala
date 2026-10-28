@@ -18,7 +18,7 @@ export const buttonVariants = cva(
         "danger-soft": "bg-danger-soft text-danger hover:brightness-95",
         link: "h-auto p-0 text-primary underline-offset-4 hover:underline active:scale-100",
       },
-      size: { xs: "h-7 px-2.5 text-xs", sm: "h-8 px-3 text-[13px]", md: "h-9 px-4 text-sm", lg: "h-11 px-6 text-[15px]", icon: "size-9", "icon-sm": "size-8", "icon-xs": "size-7" },
+      size: { xs: "h-7 px-2.5 text-xs", sm: "h-8 px-3 text-[0.8125rem]", md: "h-9 px-4 text-sm", lg: "h-11 px-6 text-[0.9375rem]", icon: "size-9", "icon-sm": "size-8", "icon-xs": "size-7" },
     },
     defaultVariants: { variant: "primary", size: "md" },
   },

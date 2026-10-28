@@ -60,12 +60,12 @@ export function ProposalCard({ p, onDone, compact }: { p: AiProposal; onDone?: (
         {state === "done" && <Badge tone="success">Done</Badge>}{state === "undone" && <Badge>Undone</Badge>}
       </div>
       {p.changes.length > 0 && <dl className="divide-y divide-border px-4">{p.changes.map((c) => (
-        <div key={c.key} className="grid gap-1 py-2.5 text-[13px] sm:grid-cols-[130px_1fr] sm:items-center">
+        <div key={c.key} className="grid gap-1 py-2.5 text-[0.8125rem] sm:grid-cols-[130px_1fr] sm:items-center">
           <dt className="text-fg-muted"><label htmlFor={`ai-${c.key}`}>{c.label}</label></dt>
           <dd className="min-w-0">{state === "editing" && c.input !== "readonly" ? <Editor c={c} value={vals[c.key]} onChange={(v) => setVals((s) => ({ ...s, [c.key]: v }))} /> : (
             <span className="flex flex-wrap items-center gap-1.5">{c.from !== null && c.from !== undefined && c.from !== "" && c.input !== "readonly" && <><span className="text-fg-subtle line-through">{show(c.display_from)}</span><ArrowRight className="size-3 text-fg-subtle" /></>}<span className={cn("font-medium", c.input === "textarea" && "whitespace-pre-wrap font-normal")}>{display(c)}</span></span>)}</dd>
         </div>))}</dl>}
-      {!!p.items?.length && <ul className={cn("mx-4 my-2 overflow-y-auto rounded-lg border border-border text-[13px]", compact ? "max-h-32" : "max-h-48")}>{p.items.map((it) => <li key={it.id} className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5 last:border-0">{it.url ? <Link href={it.url} className="truncate hover:text-primary">{it.name}</Link> : <span className="truncate">{it.name}</span>}{it.hint && <span className="shrink-0 text-xs text-fg-subtle">{it.hint}</span>}</li>)}</ul>}
+      {!!p.items?.length && <ul className={cn("mx-4 my-2 overflow-y-auto rounded-lg border border-border text-[0.8125rem]", compact ? "max-h-32" : "max-h-48")}>{p.items.map((it) => <li key={it.id} className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5 last:border-0">{it.url ? <Link href={it.url} className="truncate hover:text-primary">{it.name}</Link> : <span className="truncate">{it.name}</span>}{it.hint && <span className="shrink-0 text-xs text-fg-subtle">{it.hint}</span>}</li>)}</ul>}
       {!!p.duplicates?.length && state !== "done" && <div className="mx-4 my-2 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">Already in your CRM: {p.duplicates.map((d, i) => <React.Fragment key={d.id}>{i > 0 && ", "}<Link href={d.url} className="font-medium underline">{d.name}</Link></React.Fragment>)}</div>}
       {p.warning && state !== "done" && <p className="mx-4 my-2 flex items-start gap-1.5 text-xs text-warning"><AlertTriangle className="mt-px size-3.5 shrink-0" />{p.warning}</p>}
       {err && <p role="alert" className="mx-4 my-2 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{err}</p>}

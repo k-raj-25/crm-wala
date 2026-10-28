@@ -125,10 +125,10 @@ const UnitTile = React.memo(function UnitTile({ u, dark, dim, hit, delay, animat
       {shaping && !locked && <span aria-hidden className="absolute bottom-0 right-0 z-10 grid size-5 place-items-center rounded-tl-[7px] bg-danger text-white"><Minus className="size-3.5" strokeWidth={3} /></span>}
       {picked && <span aria-hidden className="pick-badge absolute bottom-0 right-0 z-10 grid size-5 place-items-center rounded-tl-[7px] bg-primary text-primary-fg"><Check className="size-3.5" strokeWidth={3} /></span>}
       <span className="flex items-start justify-between gap-1">
-        <span className="text-[13px] font-semibold tabular-nums leading-none">{u.number}</span>
+        <span className="text-[0.8125rem] font-semibold tabular-nums leading-none">{u.number}</span>
         <Icon className={cn("size-3.5 shrink-0 opacity-90", `ico-${u.status}`)} aria-hidden />
       </span>
-      <span className={cn("flex items-end justify-between gap-1 text-[10.5px] font-medium leading-none opacity-90", (picked || (shaping && !locked)) && "pr-4")}>
+      <span className={cn("flex items-end justify-between gap-1 text-[0.65625rem] font-medium leading-none opacity-90", (picked || (shaping && !locked)) && "pr-4")}>
         <span className="truncate">{left ? <>{left.replace(" left", "")}<span className="@max-[100px]/tile:hidden"> left</span></> : u.bhk?.replace(" BHK", "BHK") ?? ""}</span>
         <span className="truncate @max-[80px]/tile:hidden">{u.status === "vacant" ? "" : priceLine(u).replace("/mo", "")}</span>
       </span>
@@ -150,7 +150,7 @@ function Roof({ name, building }: { name: string; building: boolean }) {
       </svg>
       <div className="relative -mt-px flex h-7 items-center rounded-t-lg border border-b-0 border-[var(--frame-edge)] bg-[var(--slab)]">
         {/* as wide as the visible part of the scrolling tower (100cqw), so the name stays centred in view */}
-        <div className="sticky left-0 flex w-[100cqw] justify-center"><span className="rounded-full bg-[var(--frame)] px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[color:var(--facade-ink)]">{name}</span></div>
+        <div className="sticky left-0 flex w-[100cqw] justify-center"><span className="rounded-full bg-[var(--frame)] px-3 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-[0.18em] text-[color:var(--facade-ink)]">{name}</span></div>
       </div>
     </div>
   );
@@ -272,7 +272,7 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
               <div key={f.floor} ref={(el) => registerFloor?.(f.floor, el)} role="listitem" data-floor={f.floor}
                 className={cn("grid grid-cols-[26px_1fr] items-center gap-2 rounded-md border-b-[5px] border-[var(--slab)] sm:grid-cols-[62px_1fr] sm:gap-3", "py-2.5 sm:py-3", flashFloor === f.floor && "floor-flash", !anyHit && "opacity-60")}>
                 <div className="sticky left-0 z-[5] flex items-center justify-end self-stretch bg-[var(--frame)] pr-1 text-right leading-tight text-[color:var(--facade-ink)]">
-                  <div className="text-[11px] font-semibold sm:text-xs"><span className="sm:hidden">{f.floor === 0 ? "G" : String(f.floor).padStart(2, "0")}</span><span className="hidden sm:inline">{floorLabel(f.floor)}</span></div>
+                  <div className="text-[0.6875rem] font-semibold sm:text-xs"><span className="sm:hidden">{f.floor === 0 ? "G" : String(f.floor).padStart(2, "0")}</span><span className="hidden sm:inline">{floorLabel(f.floor)}</span></div>
                 </div>
                 <div className="grid gap-2 @2xl:gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
                   {f.units.map((u) => {
@@ -318,12 +318,12 @@ function HoverCard({ u, hint }: { u: UnitMini; hint: string }) {
         <span className="text-base font-semibold tracking-tight">Unit {u.number}</span>
         <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: s.bg, color: s.ink }}><Icon className="size-3" />{s.label}</span>
       </div>
-      <p className="mt-1 text-[13px] text-fg-muted">{[u.bhk, u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : null, u.facing ? `${u.facing} facing` : null].filter(Boolean).join(" · ") || "No details yet"}</p>
-      <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-[13px]">
+      <p className="mt-1 text-[0.8125rem] text-fg-muted">{[u.bhk, u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : null, u.facing ? `${u.facing} facing` : null].filter(Boolean).join(" · ") || "No details yet"}</p>
+      <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-[0.8125rem]">
         <span className="text-fg-muted">{u.status === "for_rent" || u.status === "rented" ? "Rent" : "Price"}</span><span className="font-semibold tabular-nums">{priceLine(u)}</span>
       </div>
       {left && <p className="mt-1 text-xs font-medium text-[#7c3aed] dark:text-[#a78bfa]">Hold · {left}</p>}
-      <p className="mt-1.5 text-[11px] text-fg-subtle">{hint}</p>
+      <p className="mt-1.5 text-[0.6875rem] text-fg-subtle">{hint}</p>
     </div>
   );
 }

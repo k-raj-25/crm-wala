@@ -67,7 +67,7 @@ export function MyDay() {
       <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary-soft/70 via-surface to-surface">
         <div className="flex flex-wrap items-start gap-4 p-5 sm:p-6">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"><Sun className="size-5" /></span>
-          <div className="min-w-0 flex-1">{intro.isLoading ? <div className="space-y-2"><Skeleton className="h-4 w-full max-w-lg" /><Skeleton className="h-4 w-2/3 max-w-md" /></div> : <p className="text-[15px] leading-relaxed">{intro.data?.text ?? "Here's what needs you today."}</p>}
+          <div className="min-w-0 flex-1">{intro.isLoading ? <div className="space-y-2"><Skeleton className="h-4 w-full max-w-lg" /><Skeleton className="h-4 w-2/3 max-w-md" /></div> : <p className="text-[0.9375rem] leading-relaxed">{intro.data?.text ?? "Here's what needs you today."}</p>}
             {day.data && <div className="mt-3 flex flex-wrap gap-1.5">{day.data.sections.map((s) => <span key={s.key} className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", s.items.length ? TONE[s.key] ?? "bg-bg-subtle text-fg-muted" : "bg-bg-subtle text-fg-subtle")}>{s.title}: {day.data!.counts[s.key] ?? s.items.length}</span>)}</div>}</div>
           <div className="flex items-center gap-2">
             {canTeam && <Segmented size="sm" value={team ? "team" : "me"} onChange={setTeam} options={[{ value: "me", label: "Me" }, { value: "team", label: "Team" }]} />}

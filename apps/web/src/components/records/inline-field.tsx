@@ -19,7 +19,7 @@ export function InlineField({ label, value, display, onSave, type = "text", opti
   const key = (e: React.KeyboardEvent) => { if (e.key === "Escape") { setEditing(false); setV(String(value ?? "")); } if (e.key === "Enter" && !multiline) { e.preventDefault(); commit(); } };
   return (
     <div className="group grid grid-cols-[110px_1fr] items-start gap-3 py-2 text-sm">
-      <dt className="pt-1.5 text-[13px] text-fg-muted">{label}</dt>
+      <dt className="pt-1.5 text-[0.8125rem] text-fg-muted">{label}</dt>
       <dd className="min-w-0">
         {editing ? (
           <div className="flex items-start gap-1.5">

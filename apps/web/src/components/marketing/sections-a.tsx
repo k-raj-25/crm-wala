@@ -13,7 +13,7 @@ export function TrustedBy() {
       <Container>
         <p className="mb-6 text-center text-sm font-medium text-fg-subtle">Made for people who sell and rent property</p>
         <div className="grid grid-cols-2 items-center gap-x-8 gap-y-4 text-center sm:grid-cols-3 lg:grid-cols-6">
-          {names.map((n, i) => <Reveal key={n} delay={i * 0.04}><span className="text-[15px] font-semibold tracking-tight text-fg-muted">{n}</span></Reveal>)}
+          {names.map((n, i) => <Reveal key={n} delay={i * 0.04}><span className="text-[0.9375rem] font-semibold tracking-tight text-fg-muted">{n}</span></Reveal>)}
         </div>
       </Container>
     </section>
@@ -43,14 +43,14 @@ export function Benefits() {
                 style={{ flexGrow: on ? 6 : 1 }}>
                 <div className={cn("absolute inset-0 transition-[opacity,filter,transform] duration-700", on ? "scale-100 opacity-100" : "scale-[1.04] opacity-50 saturate-[0.7] group-hover:opacity-70")}><b.art /></div>
                 <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[#060a16] via-[#060a16]/80 to-transparent" />
-                <span className={cn("absolute left-4 top-[21px] text-[11px] font-semibold tabular tracking-wide transition-colors duration-500 md:top-4", on ? "text-white" : "text-white/55")}>{String(i + 1).padStart(2, "0")}</span>
+                <span className={cn("absolute left-4 top-[21px] text-[0.6875rem] font-semibold tabular tracking-wide transition-colors duration-500 md:top-4", on ? "text-white" : "text-white/55")}>{String(i + 1).padStart(2, "0")}</span>
                 {/* folded: a slim strip shows just the number and the icon (rows on phones also show the title) */}
-                <span className={cn("absolute left-12 top-[18px] text-[13px] font-medium text-white/70 transition-opacity duration-300 md:hidden", on && "opacity-0")}>{b.title}</span>
+                <span className={cn("absolute left-12 top-[18px] text-[0.8125rem] font-medium text-white/70 transition-opacity duration-300 md:hidden", on && "opacity-0")}>{b.title}</span>
                 <b.icon className={cn("absolute right-4 top-5 size-4 text-white/60 transition-opacity duration-300 md:bottom-5 md:left-1/2 md:right-auto md:top-auto md:-translate-x-1/2", on && "opacity-0")} strokeWidth={1.6} />
                 {/* opened: caption and label fade in once the panel has room */}
                 <div className={cn("absolute inset-x-0 bottom-0 p-5 transition-all", on ? "translate-y-0 opacity-100 delay-300 duration-500" : "pointer-events-none translate-y-2 opacity-0 duration-200")}>
-                  <p className="mx-auto max-w-sm text-pretty text-center text-[13px] leading-relaxed text-[#9a9aa6] md:min-w-[300px]">{b.body}</p>
-                  <p className="mt-4 flex items-center gap-2.5 whitespace-nowrap text-[13px] font-medium text-[#c9c9d1]"><b.icon className="size-4 text-white/70" strokeWidth={1.6} />{b.title}</p>
+                  <p className="mx-auto max-w-sm text-pretty text-center text-[0.8125rem] leading-relaxed text-[#9a9aa6] md:min-w-[300px]">{b.body}</p>
+                  <p className="mt-4 flex items-center gap-2.5 whitespace-nowrap text-[0.8125rem] font-medium text-[#c9c9d1]"><b.icon className="size-4 text-white/70" strokeWidth={1.6} />{b.title}</p>
                 </div>
               </button>
             );
@@ -69,8 +69,8 @@ function PreviewBuilding() {
     <div className="grid gap-4 p-4 sm:grid-cols-[1.2fr_1fr]">
       <div className="rounded-xl border border-border bg-[var(--frame)] p-2">
         {rows.map((r, ri) => (
-          <div key={ri} className="grid grid-cols-[28px_1fr] items-center gap-2 border-b-4 border-[var(--slab)] py-[3px] last:border-0"><span className="text-right text-[10px] font-semibold text-fg-muted">{String(rows.length - ri).padStart(2, "0")}</span>
-            <div className="grid grid-cols-4 gap-1.5">{r.split("").map((c, i) => <span key={i} className="flex h-8 items-center rounded-md px-1.5 text-[10.5px] font-semibold" style={{ background: C[c], color: ink[c] ?? "#fff", boxShadow: "inset 0 -3px 0 rgba(0,0,0,.18)" }}>{rows.length - ri}0{i + 1}</span>)}</div></div>
+          <div key={ri} className="grid grid-cols-[28px_1fr] items-center gap-2 border-b-4 border-[var(--slab)] py-[3px] last:border-0"><span className="text-right text-[0.625rem] font-semibold text-fg-muted">{String(rows.length - ri).padStart(2, "0")}</span>
+            <div className="grid grid-cols-4 gap-1.5">{r.split("").map((c, i) => <span key={i} className="flex h-8 items-center rounded-md px-1.5 text-[0.65625rem] font-semibold" style={{ background: C[c], color: ink[c] ?? "#fff", boxShadow: "inset 0 -3px 0 rgba(0,0,0,.18)" }}>{rows.length - ri}0{i + 1}</span>)}</div></div>
         ))}
       </div>
       <div className="space-y-3">
@@ -157,7 +157,7 @@ export function Features() {
         {FEATURES.map(([I, t, b], i) => (
           <Reveal key={t} delay={(i % 3) * 0.06} className="flex gap-4">
             <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-primary shadow-xs"><I className="size-5" /></span>
-            <div><h3 className="font-semibold tracking-tight">{t}</h3><p className="mt-1 text-[15px] text-fg-muted">{b}</p></div>
+            <div><h3 className="font-semibold tracking-tight">{t}</h3><p className="mt-1 text-[0.9375rem] text-fg-muted">{b}</p></div>
           </Reveal>
         ))}
       </div>

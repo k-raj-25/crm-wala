@@ -129,9 +129,9 @@ export function SocietyComparePage({ openPicker }: { openPicker?: boolean }) {
                         <React.Fragment key={r.key}>
                           {head && <GroupRow n={list.length} title={GROUPS[r.group]} hint={r.group === "layouts" ? "Untick a layout at the bottom to leave it out" : undefined} />}
                           <tr className={cn(ri % 2 === 1 && "[&>td]:bg-surface-2")}>
-                            <th scope="row" className="sticky left-0 z-10 border-t border-border bg-surface-solid px-3 py-2.5 text-left text-[13px] font-normal text-fg-muted sm:px-4">{r.label}</th>
+                            <th scope="row" className="sticky left-0 z-10 border-t border-border bg-surface-solid px-3 py-2.5 text-left text-[0.8125rem] font-normal text-fg-muted sm:px-4">{r.label}</th>
                             {r.cells.map((c, i) => (
-                              <td key={list[i].id} className={cn("border-l border-t border-border px-3 py-2.5 align-top sm:px-4", c?.best && "font-semibold text-success", r.key === "price" && "text-[15px] font-semibold")}>
+                              <td key={list[i].id} className={cn("border-l border-t border-border px-3 py-2.5 align-top sm:px-4", c?.best && "font-semibold text-success", r.key === "price" && "text-[0.9375rem] font-semibold")}>
                                 {!c ? <Skeleton className="h-4 w-20" />
                                   : yesNo ? (c.v === "Yes" ? <Check className="size-4 text-success" aria-label="Yes" /> : <Minus className="size-4 text-fg-subtle" aria-label="No" />)
                                   : <span className="inline-flex max-w-full items-start gap-1"><span className="min-w-0 [overflow-wrap:anywhere]">{c.v}</span>{c.best && <Check className="mt-0.5 size-3.5 shrink-0" aria-label="best" />}</span>}
@@ -146,11 +146,11 @@ export function SocietyComparePage({ openPicker }: { openPicker?: boolean }) {
                   {d && <>
                     <GroupRow n={list.length} title="What to send" hint={`One PDF: the table above, then each society's ticked floor plans and photos${attached ? ` (${attached} photos so far)` : ""}`} primary />
                     <tr>
-                      <th scope="row" className="sticky left-0 z-10 border-t border-border bg-surface-solid px-3 py-3 text-left align-top text-[13px] font-normal text-fg-muted sm:px-4">Layouts</th>
+                      <th scope="row" className="sticky left-0 z-10 border-t border-border bg-surface-solid px-3 py-3 text-left align-top text-[0.8125rem] font-normal text-fg-muted sm:px-4">Layouts</th>
                       {list.map((s) => <td key={s.id} className="border-l border-t border-border p-3 align-top"><LayoutPicker s={s} meta={d.societies.find((x) => x.id === s.id)} /></td>)}
                     </tr>
                     <tr>
-                      <th scope="row" className="sticky left-0 z-10 border-t border-border bg-surface-solid px-3 py-3 text-left align-top text-[13px] font-normal text-fg-muted sm:px-4">Photos</th>
+                      <th scope="row" className="sticky left-0 z-10 border-t border-border bg-surface-solid px-3 py-3 text-left align-top text-[0.8125rem] font-normal text-fg-muted sm:px-4">Photos</th>
                       {list.map((s, i) => <td key={s.id} className="border-l border-t border-border p-3 align-top"><PhotoPicker s={s} m={mediaOf(i)} loading={!!media[i]?.isLoading} /></td>)}
                     </tr>
                   </>}
@@ -262,7 +262,7 @@ export function SocietyPicker({ open, onOpenChange }: { open: boolean; onOpenCha
                     </span>
                     <span className="hidden shrink-0 text-right sm:block">
                       {p.starting_price != null && <span className="block text-sm font-semibold tabular-nums">from {formatMoneyCompact(p.starting_price)}</span>}
-                      <span className="text-[11px] font-medium text-success">{p.summary.available} available</span>
+                      <span className="text-[0.6875rem] font-medium text-success">{p.summary.available} available</span>
                     </span>
                   </button>
                 </li>

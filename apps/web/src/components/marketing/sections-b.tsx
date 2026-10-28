@@ -24,7 +24,7 @@ export function AISection() {
   return (
     <Section display="Ask AI" id="ai" index="04" eyebrow="AI assistant" title="Ask your CRM anything" subtitle="The assistant answers from your own inventory and pipeline — respecting your permissions and never touching another brokerage's data.">
       <div ref={ref} className="grid items-center gap-10 lg:grid-cols-2">
-        <Reveal><ul className="space-y-5">{items.map(([I, t, b]) => <li key={t} className="flex gap-4"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"><I className="size-5" /></span><div><p className="font-semibold">{t}</p><p className="text-[15px] text-fg-muted">{b}</p></div></li>)}</ul></Reveal>
+        <Reveal><ul className="space-y-5">{items.map(([I, t, b]) => <li key={t} className="flex gap-4"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"><I className="size-5" /></span><div><p className="font-semibold">{t}</p><p className="text-[0.9375rem] text-fg-muted">{b}</p></div></li>)}</ul></Reveal>
         <Reveal delay={0.1}>
           <Window title="AI Assistant">
             <div className="min-h-[300px] space-y-4 bg-bg p-5" aria-live="polite">
@@ -61,7 +61,7 @@ export function FlowDiagram() {
         <li key={n.title} className="flex flex-col items-center md:flex-1 md:flex-row">
           <motion.div animate={{ scale: active === i ? 1.04 : 1, boxShadow: active === i ? "0 8px 24px rgba(79,70,229,.2)" : "0 1px 2px rgba(0,0,0,.05)" }} className={cn("w-full rounded-xl border bg-surface p-3.5 text-left transition-colors md:w-auto md:min-w-[118px]", active === i ? "border-primary" : "border-border")}>
             <span className="mb-2 flex size-8 items-center justify-center rounded-lg" style={{ background: `color-mix(in srgb, ${n.tone} 15%, transparent)`, color: n.tone }}><n.icon className="size-4" /></span>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-fg-subtle">{n.label}</p><p className="text-[13px] font-semibold leading-tight">{n.title}</p>
+            <p className="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-subtle">{n.label}</p><p className="text-[0.8125rem] font-semibold leading-tight">{n.title}</p>
           </motion.div>
           {i < FLOW.length - 1 && (
             <div className="relative my-1 h-6 w-px bg-border md:mx-1 md:my-0 md:h-px md:w-5 md:flex-1">

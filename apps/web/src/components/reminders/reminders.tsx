@@ -107,7 +107,7 @@ function LockRing({ left, total }: { left: number; total: number }) {
       {/* !size-full: buttons shrink every svg inside them to 16px */}
       <svg viewBox="0 0 24 24" className="absolute inset-0 !size-full -rotate-90"><circle cx="12" cy="12" r={r} fill="none" stroke="currentColor" strokeOpacity={0.25} strokeWidth="2" />
         <circle cx="12" cy="12" r={r} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} className="transition-[stroke-dashoffset] duration-200 ease-linear" /></svg>
-      <span className="tabular text-[11px] font-semibold leading-none">{left}</span>
+      <span className="tabular text-[0.6875rem] font-semibold leading-none">{left}</span>
     </span>
   );
 }
@@ -129,7 +129,7 @@ export function ReminderDialog({ r, settings, index, count, onAction, busy }: {
           <div className="flex items-center gap-3">
             <span className={cn("grid size-11 shrink-0 place-items-center rounded-2xl", k.tone)}><BellRing className="reminder-bell size-5" /></span>
             <div className="min-w-0 flex-1">
-              <p id="reminder-when" className={cn("text-[13px] font-semibold", r.missed ? "text-danger" : "text-fg-muted")}>
+              <p id="reminder-when" className={cn("text-[0.8125rem] font-semibold", r.missed ? "text-danger" : "text-fg-muted")}>
                 <Icon className="mr-1 inline size-3.5 -translate-y-px" />{k.label} {when(r, now)}
               </p>
               <p className="tabular text-xs text-fg-subtle">{formatDate(r.at, "datetime")}</p>
@@ -140,7 +140,7 @@ export function ReminderDialog({ r, settings, index, count, onAction, busy }: {
           <div className="mt-2 space-y-1.5 text-sm text-fg-muted">
             {r.record && <p>With <span className="font-medium text-fg">{r.record.label}</span> <span className="text-fg-subtle">({RECORD[r.record.type] ?? r.record.type})</span></p>}
             {r.where && <p className="flex items-start gap-1.5"><MapPin className="mt-0.5 size-3.5 shrink-0" />{r.where}</p>}
-            {r.notes && <p className="line-clamp-3 whitespace-pre-line rounded-xl bg-bg-subtle px-3 py-2 text-[13px]">{r.notes}</p>}
+            {r.notes && <p className="line-clamp-3 whitespace-pre-line rounded-xl bg-bg-subtle px-3 py-2 text-[0.8125rem]">{r.notes}</p>}
           </div>
           <div className="mt-6 grid grid-cols-2 gap-2">
             <Button onClick={() => onAction("opened")} loading={busy === "opened"} className="col-span-2 sm:col-span-1"><ExternalLink /> Open {r.record ? RECORD[r.record.type] ?? "record" : isTask ? "tasks" : "calendar"}</Button>

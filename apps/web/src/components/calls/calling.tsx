@@ -80,13 +80,13 @@ function LiveCallCard({ c, onHide }: { c: LiveCall; onHide: () => void }) {
         </span>
         <div className="min-w-0 flex-1">
           {c.record ? <Link href={`/app/${c.record.type === "contact" ? "contacts" : "leads"}/${c.record.id}`} className="block truncate font-semibold hover:text-primary">{c.record.name}</Link> : <p className="truncate font-semibold">{c.phone ?? "Unknown caller"}</p>}
-          <p className="tabular text-[13px] text-fg-muted">{what}</p>
+          <p className="tabular text-[0.8125rem] text-fg-muted">{what}</p>
           {c.transferred_from && <p className="mt-0.5 text-xs text-fg-subtle">Handed over by {c.transferred_from}</p>}
         </div>
         <button onClick={onHide} aria-label="Hide" title="Hide this card (the call isn't affected)" className="rounded p-1 text-fg-subtle hover:text-fg"><X className="size-4" /></button>
       </div>
       {c.pending_transfer ? (
-        <div className="mt-3 rounded-xl bg-warning-soft p-3 text-[13px] text-warning">
+        <div className="mt-3 rounded-xl bg-warning-soft p-3 text-[0.8125rem] text-warning">
           <p><b>Hang up your phone now.</b> {c.pending_transfer.name} will be rung and the client stays on the line.</p>
           <Button size="xs" variant="ghost" className="mt-2" loading={busy} onClick={cancel}>Keep the call</Button>
         </div>

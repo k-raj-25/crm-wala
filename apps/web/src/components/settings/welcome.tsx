@@ -52,7 +52,7 @@ export function WelcomeSettings() {
         actions={s && <Switch checked={s.enabled} onCheckedChange={(x) => save({ enabled: x })} aria-label="Welcome messages on" />}>
         {!s || !v ? <Skeleton className="h-72" /> : <Divided>
           <FieldRow label="Placeholders" hint="Use these in the email and in the WhatsApp variables. Blank values are filled in so a message never looks broken.">
-            <ul className="grid gap-1 text-[13px] sm:grid-cols-2">{Object.entries(v.placeholders).map(([k, l]) => <li key={k}><code className="rounded bg-bg-subtle px-1 py-0.5 text-[12px]">{`{{${k}}}`}</code> <span className="text-fg-muted">{l}{v.fallbacks[k] ? ` (or “${v.fallbacks[k]}”)` : ""}</span></li>)}</ul>
+            <ul className="grid gap-1 text-[0.8125rem] sm:grid-cols-2">{Object.entries(v.placeholders).map(([k, l]) => <li key={k}><code className="rounded bg-bg-subtle px-1 py-0.5 text-[0.75rem]">{`{{${k}}}`}</code> <span className="text-fg-muted">{l}{v.fallbacks[k] ? ` (or “${v.fallbacks[k]}”)` : ""}</span></li>)}</ul>
           </FieldRow>
           <FieldRow label="Daily limit" hint="Most welcome messages sent in any 24 hours. Leads over the limit are skipped and listed below.">
             <NativeSelect value={String(s.daily_limit)} onChange={(e) => save({ daily_limit: Number(e.target.value) })} aria-label="Daily limit">{[...new Set([...LIMITS, s.daily_limit])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n} a day</option>)}</NativeSelect>
@@ -85,7 +85,7 @@ function WhatsAppCard({ s, save }: { s: Cfg; save: (c: Change) => void }) {
       <Divided>
         <FieldRow label="Approved template" hint="Templates with a document or image header can't be used here.">
           {templates.isLoading ? <Skeleton className="h-10" /> : templates.isError
-            ? <p className="text-[13px] text-fg-muted"><MessageCircle className="mr-1 inline size-4" />{(templates.error as Error).message} <Link href="/app/integrations" className="text-primary hover:underline">Open Integrations</Link></p>
+            ? <p className="text-[0.8125rem] text-fg-muted"><MessageCircle className="mr-1 inline size-4" />{(templates.error as Error).message} <Link href="/app/integrations" className="text-primary hover:underline">Open Integrations</Link></p>
             : <NativeSelect value={wa.template ? tplKey(wa.template) : ""} onChange={(e) => pick(e.target.value)} aria-label="Approved template">
               <option value="">Choose a template…</option>
               {wa.template && !usable.some((t) => tplKey(t) === tplKey(wa.template!)) && <option value={tplKey(wa.template)}>{wa.template.name} ({wa.template.language}) · no longer approved</option>}
@@ -97,7 +97,7 @@ function WhatsAppCard({ s, save }: { s: Cfg; save: (c: Change) => void }) {
             <Draft value={wa.params[i] ?? ""} placeholder="e.g. {{first_name}}" aria-label={`Value for {{${n}}}`}
               onSave={(x) => { const p = [...wa.params]; while (p.length < wa.template!.param_names.length) p.push(""); p[i] = x; save({ whatsapp: { params: p } }); }} />
           </FieldRow>))}
-        {wa.template && <FieldRow label="How it reads"><p className="whitespace-pre-wrap rounded-xl bg-bg-subtle px-3 py-2 text-[13px]">{preview || "—"}</p></FieldRow>}
+        {wa.template && <FieldRow label="How it reads"><p className="whitespace-pre-wrap rounded-xl bg-bg-subtle px-3 py-2 text-[0.8125rem]">{preview || "—"}</p></FieldRow>}
       </Divided>
     </SettingsSection>
   );
@@ -109,7 +109,7 @@ function EmailCard({ s, save }: { s: Cfg; save: (c: Change) => void }) {
   return (
     <SettingsSection title="Email" description="Goes out through your company email in the assigned rep's name, so replies reach them. Leads nobody is assigned to get it from you."
       actions={<Switch checked={s.email.enabled} disabled={!s.enabled} onCheckedChange={(x) => save({ email: { enabled: x } })} aria-label="Welcome by email" />}>
-      {company.data && !ready && <p className="mb-2 rounded-xl bg-bg-subtle px-3 py-2 text-[13px] text-fg-muted"><Mail className="mr-1 inline size-4" />Company email isn't set up yet, so welcome emails will fail. <Link href="/app/settings/email" className="text-primary hover:underline">Set it up</Link></p>}
+      {company.data && !ready && <p className="mb-2 rounded-xl bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted"><Mail className="mr-1 inline size-4" />Company email isn't set up yet, so welcome emails will fail. <Link href="/app/settings/email" className="text-primary hover:underline">Set it up</Link></p>}
       <Divided>
         <FieldRow label="Subject"><Draft value={s.email.subject} onSave={(x) => save({ email: { subject: x } })} aria-label="Email subject" maxLength={300} /></FieldRow>
         <FieldRow label="Message"><Draft area value={s.email.body} onSave={(x) => save({ email: { body: x } })} aria-label="Email message" /></FieldRow>
@@ -128,7 +128,7 @@ function RulesCard({ v, s, save }: { v: View; s: Cfg; save: (c: Change) => void 
           <div className="grid gap-2 sm:grid-cols-2">{[...new Set([...v.sources, ...r.sources].map((x) => x.toLowerCase()))].map((src) => <label key={src} className="flex items-center gap-2.5 text-sm"><Checkbox checked={r.sources.includes(src)} onCheckedChange={(x) => save({ rules: { sources: toggle(r.sources, src, !!x) } })} />{sourceLabel(src)}</label>)}</div>
         </FieldRow>
         <FieldRow label="Projects" hint="None ticked means any project, or none.">
-          {!v.projects.length ? <p className="text-[13px] text-fg-muted">No projects yet.</p>
+          {!v.projects.length ? <p className="text-[0.8125rem] text-fg-muted">No projects yet.</p>
             : <div className="grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">{v.projects.map((p) => <label key={p.id} className="flex items-center gap-2.5 text-sm"><Checkbox checked={r.project_ids.includes(p.id)} onCheckedChange={(x) => save({ rules: { project_ids: toggle(r.project_ids, p.id, !!x) } })} /><span className="truncate">{p.name}</span></label>)}</div>}
         </FieldRow>
         <FieldRow label="Minimum budget" hint="In rupees. Leave blank for any budget.">
@@ -162,7 +162,7 @@ function WelcomeLog() {
             {w.channel === "whatsapp" ? <MessageCircle className="mt-0.5 size-4 shrink-0 text-fg-muted" /> : <Mail className="mt-0.5 size-4 shrink-0 text-fg-muted" />}
             <div className="min-w-0 flex-1">
               <p className="text-sm"><Link href={`/app/leads/${w.lead_id}`} className="font-medium hover:text-primary hover:underline">{w.lead_name}</Link> <Badge tone={STATUS[w.status].tone}>{STATUS[w.status].label}</Badge></p>
-              {w.detail && <p className="text-[13px] text-fg-muted">{w.detail}</p>}
+              {w.detail && <p className="text-[0.8125rem] text-fg-muted">{w.detail}</p>}
             </div>
             <time className="tabular shrink-0 text-xs text-fg-subtle">{formatDate(w.created_at, "datetime")}</time>
           </li>))}</ul>}

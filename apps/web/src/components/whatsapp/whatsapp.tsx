@@ -43,7 +43,7 @@ function TemplateComposer({ templates, defaults, onSend, busy }: { templates: Wa
       <Field label="Template"><NativeSelect value={key} onChange={(e) => setKey(e.target.value)}><option value="">Choose an approved template…</option>{usable.map((x) => <option key={templateKey(x)} value={templateKey(x)}>{x.name.replace(/_/g, " ")} ({x.language})</option>)}</NativeSelect></Field>
       {t && <>
         {params.map((p, i) => <Field key={i} label={/^\d+$/.test(t.param_names[i] ?? "") ? `Placeholder {{${t.param_names[i]}}}` : (t.param_names[i] ?? "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}><Input value={p} onChange={(e) => setParams(params.map((x, j) => (j === i ? e.target.value : x)))} maxLength={200} /></Field>)}
-        <p className="whitespace-pre-line rounded-lg bg-bg-subtle px-3 py-2 text-[13px] text-fg-muted">{fill(t.body, t.param_names, params)}</p>
+        <p className="whitespace-pre-line rounded-lg bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted">{fill(t.body, t.param_names, params)}</p>
         <div className="flex justify-end"><Button size="sm" loading={busy} disabled={params.some((p) => !p.trim())} onClick={() => onSend(t, params)}><Send /> Send template</Button></div>
       </>}
     </div>
@@ -83,10 +83,10 @@ export function WhatsAppTab({ entity, id, firstName }: { entity: "lead" | "conta
             <div className={cn("max-w-[85%] rounded-2xl px-3 py-2 text-sm shadow-xs", m.direction === "outbound" ? "rounded-br-sm bg-[#dcf8c6] text-[#111b21] dark:bg-[#005c4b] dark:text-[#e9edef]" : "rounded-bl-sm bg-white text-[#111b21] dark:bg-[#202c33] dark:text-[#e9edef]")}>
               {m.direction === "outbound" && <p className="mb-0.5 text-xs font-semibold text-[#027eb5] dark:text-[#53bdeb]">{!m.sender ? "Automation" : m.sender.id === me?.user.id ? "You" : m.sender.name}</p>}
               {m.data?.filename && <p className="mb-1 flex items-center gap-1.5 font-medium"><FileText className="size-4 shrink-0" />{m.data.filename}</p>}
-              {m.template_name && <p className="mb-0.5 text-[11px] uppercase tracking-wide opacity-60">Template · {m.template_name.replace(/_/g, " ")}</p>}
+              {m.template_name && <p className="mb-0.5 text-[0.6875rem] uppercase tracking-wide opacity-60">Template · {m.template_name.replace(/_/g, " ")}</p>}
               {m.body && <p className="whitespace-pre-line">{m.body}</p>}
               {m.error && <p className="mt-1 text-xs text-danger">{m.error}</p>}
-              <p className="mt-1 flex items-center justify-end gap-1 text-[11px] opacity-60" title={formatDate(m.created_at, "datetime")}>{timeAgo(m.created_at)}<Ticks m={m} /></p>
+              <p className="mt-1 flex items-center justify-end gap-1 text-[0.6875rem] opacity-60" title={formatDate(m.created_at, "datetime")}>{timeAgo(m.created_at)}<Ticks m={m} /></p>
             </div>
           </div>
         ))}
@@ -94,7 +94,7 @@ export function WhatsAppTab({ entity, id, firstName }: { entity: "lead" | "conta
       </div>
       {can("emails.create") && (
         <div className="space-y-3 rounded-xl border border-border p-4">
-          {windowOpen && <div className="flex gap-1">{(["text", "template"] as const).map((k) => <button key={k} type="button" onClick={() => setMode(k)} aria-pressed={tab === k} className={cn("h-8 rounded-full border px-3 text-[13px] font-medium", tab === k ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{k === "text" ? "Message" : "Template"}</button>)}</div>}
+          {windowOpen && <div className="flex gap-1">{(["text", "template"] as const).map((k) => <button key={k} type="button" onClick={() => setMode(k)} aria-pressed={tab === k} className={cn("h-8 rounded-full border px-3 text-[0.8125rem] font-medium", tab === k ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{k === "text" ? "Message" : "Template"}</button>)}</div>}
           {tab === "text" ? (
             <div className="flex items-end gap-2"><Textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${firstName}…`} maxLength={4096} className="flex-1" /><Button loading={busy} disabled={!text.trim()} onClick={() => send({ text })} aria-label="Send"><Send /></Button></div>
           ) : templates.isLoading ? <Skeleton className="h-10 w-full" /> : templates.isError ? <p className="text-sm text-danger">{errText(templates.error)}</p> : (
@@ -143,8 +143,8 @@ export function UnitDocuments({ unit, canEdit, defaultLead }: { unit: { id: stri
       {sending && <SendDocForm doc={sending} unitId={unit.id} defaultLead={defaultLead} onDone={() => setSending(null)} />}
       {canEdit && can("files.create") && (
         <div className="flex flex-wrap items-center gap-2">
-          <NativeSelect value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Document type" className="h-8 w-auto text-[13px]">{DOC_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NativeSelect>
-          <NativeSelect value={scope} onChange={(e) => setScope(e.target.value as "unit" | "project")} aria-label="Applies to" className="h-8 w-auto text-[13px]"><option value="unit">This flat</option><option value="project">Whole project</option></NativeSelect>
+          <NativeSelect value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Document type" className="h-8 w-auto text-[0.8125rem]">{DOC_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NativeSelect>
+          <NativeSelect value={scope} onChange={(e) => setScope(e.target.value as "unit" | "project")} aria-label="Applies to" className="h-8 w-auto text-[0.8125rem]"><option value="unit">This flat</option><option value="project">Whole project</option></NativeSelect>
           <Button variant="secondary" size="sm" loading={uploading} onClick={() => input.current?.click()}><UploadCloud /> Upload PDF</Button>
           <input ref={input} type="file" accept="application/pdf,image/jpeg,image/png" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
         </div>
@@ -170,7 +170,7 @@ function SendDocForm({ doc, unitId, defaultLead, onDone }: { doc: UnitDoc; unitI
   return (
     <div className="mb-3 space-y-3 rounded-xl border border-border bg-surface p-4">
       <p className="text-sm">Send <b>{doc.filename}</b> on WhatsApp</p>
-      <div className="flex gap-1">{(["lead", "contact"] as const).map((k) => <button key={k} type="button" onClick={() => { setTo(k); setRid(null); }} aria-pressed={to === k} className={cn("h-8 rounded-full border px-3 text-[13px] font-medium", to === k ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{k === "lead" ? "Lead" : "Client"}</button>)}</div>
+      <div className="flex gap-1">{(["lead", "contact"] as const).map((k) => <button key={k} type="button" onClick={() => { setTo(k); setRid(null); }} aria-pressed={to === k} className={cn("h-8 rounded-full border px-3 text-[0.8125rem] font-medium", to === k ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{k === "lead" ? "Lead" : "Client"}</button>)}</div>
       <Field label="To"><AsyncSelect value={rid} onChange={setRid} endpoint={`/api/v1/${to}s`} initialLabel={to === "lead" && rid === defaultLead?.id ? defaultLead?.name : undefined} placeholder={to === "lead" ? "Search your leads…" : "Search your clients…"} /></Field>
       <Field label="Message (optional)" hint="Sent with the file when they've written to you in the last 24 hours."><Input value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={1000} placeholder="Here's the floor plan we discussed" /></Field>
       <div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={onDone}>Cancel</Button><Button size="sm" loading={busy} disabled={!rid} onClick={send}><Send /> Send</Button></div>

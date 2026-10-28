@@ -1,0 +1,54 @@
+from tests.conftest import signup
+from tests.test_phone_privacy import _member
+
+
+def _me(cl):
+    return cl.get("/api/v1/auth/me").get_json()["data"]["workspace"]["appearance"]
+
+
+def test_owner_sets_the_company_look_for_everyone(app):
+    owner, _ = signup(app)
+    rep = _member(app, owner, "sales_rep", "ravi@acme.io")
+    admin = _member(app, owner, "admin", "meera@acme.io")
+    d = owner.get("/api/v1/appearance").get_json()["data"]
+    assert d["company"]["look"] == "glass" and d["company"]["allow_personal"] is True and d["can_edit"] is True
+
+    r = owner.put("/api/v1/appearance", json={"look": "simple", "text": "large", "contrast": "high", "bold": True, "motion": "reduced"})
+    assert r.status_code == 200, r.get_json()
+    eff = _me(rep)["effective"]
+    assert eff == {**eff, "look": "simple", "text": "large", "contrast": "high", "bold": True, "motion": "reduced"}
+    assert _me(rep)["can_edit"] is False
+
+    # only the owner, not even an admin, can change it
+    assert rep.put("/api/v1/appearance", json={"look": "glass"}).status_code == 403
+    assert admin.put("/api/v1/appearance", json={"look": "glass"}).status_code == 403
+    assert owner.put("/api/v1/appearance", json={"text": "huge"}).status_code == 422
+
+
+def test_employee_changes_count_only_while_allowed(app):
+    owner, _ = signup(app)
+    rep = _member(app, owner, "sales_rep", "ravi@acme.io")
+    r = rep.put("/api/v1/appearance/me", json={"mode": "dark", "text": "xl"})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["data"]["effective"]["text"] == "xl"
+    # null goes back to the company's choice
+    d = rep.put("/api/v1/appearance/me", json={"text": None}).get_json()["data"]
+    assert d["mine"] == {"mode": "dark"} and d["effective"]["text"] == "normal"
+
+    owner.put("/api/v1/appearance", json={"allow_personal": False, "mode": "light"})
+    d = _me(rep)
+    assert d["can_personalise"] is False and d["mine"] == {} and d["effective"]["mode"] == "light"
+    assert rep.put("/api/v1/appearance/me", json={"mode": "dark"}).status_code == 403
+    # the owner can still change their own view
+    assert owner.put("/api/v1/appearance/me", json={"mode": "dark"}).get_json()["data"]["effective"]["mode"] == "dark"
+
+    # allowed again: the rep's earlier choice comes back
+    owner.put("/api/v1/appearance", json={"allow_personal": True})
+    assert _me(rep)["effective"]["mode"] == "dark"
+    assert rep.delete("/api/v1/appearance/me").get_json()["data"]["mine"] == {}
+
+
+def test_company_colour_starts_from_the_owners_old_pick(app):
+    owner, _ = signup(app)
+    owner.patch("/api/v1/me/preferences", json={"accent": "teal"})
+    assert owner.get("/api/v1/appearance").get_json()["data"]["company"]["accent"] == "teal"

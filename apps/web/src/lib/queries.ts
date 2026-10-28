@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useTheme } from "@crm/ui";
 import { api } from "./api";
-import type { CustomFieldDef, Me, Member, NotificationItem, Pipeline, Role, Tag } from "./types";
+import type { AppearanceView, CustomFieldDef, Me, Member, NotificationItem, Pipeline, Role, Tag } from "./types";
 
 export const keys = {
   me: ["me"] as const,
@@ -14,14 +14,23 @@ export const keys = {
   roles: ["roles"] as const,
 };
 
-/** Switches light/dark/system everywhere it can be changed (Settings, the account menu, the command palette), and saves it to the
-    account so Settings always shows what is actually on screen. */
+/** The light/dark switch in the account menu and command palette. It is a personal change, so it shows only when the owner
+    lets people change their own view (`useAppearance().can_personalise`); it saves to the account so every device follows. */
 export function useSetTheme() {
   const { setPref } = useTheme(); const qc = useQueryClient();
   return useCallback((p: "light" | "dark" | "system") => {
     setPref(p);
-    api.patch<Me>("/api/v1/me/preferences", { theme: p }).then((m) => qc.setQueryData(keys.me, m)).catch(() => {});
+    api.put<AppearanceView>("/api/v1/appearance/me", { mode: p }).then((v) => setAppearanceView(qc, v)).catch(() => {});
   }, [setPref, qc]);
+}
+
+/** Puts a fresh appearance answer into /me, which the app shell applies at once. */
+export function setAppearanceView(qc: ReturnType<typeof useQueryClient>, v: AppearanceView) {
+  qc.setQueryData<Me>(keys.me, (m) => (m?.workspace ? { ...m, workspace: { ...m.workspace, appearance: v } } : m));
+}
+
+export function useAppearance(): AppearanceView | undefined {
+  return useMe().data?.workspace?.appearance;
 }
 
 export function useMe() {
