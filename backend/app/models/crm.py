@@ -630,3 +630,17 @@ class FirstCall(Base, UUIDPk, Tenant, Serializable):
 
 Index("ix_first_calls_ws_status_due", FirstCall.workspace_id, FirstCall.status, FirstCall.due_at)
 Index("ix_first_calls_ws_user_started", FirstCall.workspace_id, FirstCall.user_id, FirstCall.started_at)
+
+
+class TrainingProgress(Base, UUIDPk, Timestamps, Tenant, Serializable):
+    """How far one person is with one training tutorial. The tutorials themselves live in services/training.py."""
+
+    __tablename__ = "training_progress"
+    __table_args__ = (UniqueConstraint("workspace_id", "user_id", "tutorial_id", name="uq_training_progress_user_tutorial"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    tutorial_id: Mapped[str] = mapped_column(String(40))
+    started_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # tries at the questions
+    score: Mapped[int | None] = mapped_column(Integer)  # 100 when every answer was right first time

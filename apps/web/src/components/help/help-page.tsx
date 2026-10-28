@@ -10,6 +10,7 @@ import { Markdown } from "@/components/markdown";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
+import { TourAndTraining } from "@/components/training/training";
 import { type HelpAnswer, type HelpArticle, type HelpGuide, audience, searchGuide, useHelpGuide, whoCan } from "./guide";
 
 const ICONS: Record<string, LucideIcon> = { rocket: Rocket, users: Users, phone: Phone, message: MessageCircle, building: Building2, share: Share2, kanban: Kanban,
@@ -17,7 +18,7 @@ const ICONS: Record<string, LucideIcon> = { rocket: Rocket, users: Users, phone:
 
 /** A few articles to start with, by role. Custom roles get the sales rep's list. */
 const START: Record<string, string[]> = {
-  owner: ["owner-setup", "invite-team", "lead-assignment", "connect-calling", "appearance", "reports"],
+  owner: ["owner-setup", "invite-team", "lead-assignment", "assign-training", "appearance", "reports"],
   admin: ["invite-team", "lead-assignment", "connect-whatsapp", "connect-email", "import-leads", "reports"],
   manager: ["team-attendance", "do-this-next", "hand-over-call", "reports", "pipeline", "phone-privacy"],
   sales_rep: ["add-lead", "do-this-next", "call-client", "send-whatsapp", "flat-status", "check-in"],
@@ -112,6 +113,7 @@ function Guide({ g, role, canDo, open, setOpen, onAsk }: { g: HelpGuide; role: s
         </>
       ) : (
         <>
+          <TourAndTraining />
           <section aria-labelledby="help-popular">
             <h2 id="help-popular" className="mb-2 text-sm font-semibold">Popular{me(role)}</h2>
             <Card className="divide-y divide-border overflow-hidden">{popular.map((a) => row(a, { compact: true }))}</Card>

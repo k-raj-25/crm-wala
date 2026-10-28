@@ -101,7 +101,7 @@ export function DoThisNext({ scope = "mine" }: { scope?: "mine" | "team" }) {
   const page = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth, behavior: "smooth" });
   const tile = "w-[85%] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-1.5rem)/3)]";
   return (
-    <Card>
+    <Card data-tour="do-this-next">
       <CardHeader title={<span className="flex items-center gap-2"><Zap className="size-4 text-primary" /> Do this next</span>}
         description={q.isLoading ? "Working out the next steps…" : items.length ? `${items.length} ${team ? "team " : ""}lead${items.length === 1 ? "" : "s"} need${items.length === 1 ? "s" : ""} something${urgent ? `, ${urgent} right now` : ""}` : "One clear step for each lead, most urgent first"}
         actions={!edge.start || !edge.end ? <div className="hidden items-center gap-1 sm:flex">
