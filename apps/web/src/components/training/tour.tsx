@@ -14,7 +14,7 @@ const TourCtx = React.createContext<Ctx>({ running: false, start: () => false })
 export const useTour = () => React.useContext(TourCtx);
 
 const PAD = 6;
-const WAIT_MS = 4000; // how long a step looks for its thing (the next page may still be loading)
+const WAIT_MS = 8000; // how long a step looks for its thing (the next page may still be loading)
 
 function visible(el: Element) {
   const r = el.getBoundingClientRect();
@@ -143,9 +143,14 @@ function Spotlight({ run, onNext, onBack, onClose }: { run: Running; onNext: () 
   // A click step moves on when the person presses the highlighted thing (the click itself still goes through).
   React.useEffect(() => {
     if (!step.click || !el) return;
-    // pointerdown too: menus open on it and then switch pointer events off, so their click never reaches the button
+    // Move on at the click, so a link still gets it and opens its page. A menu button is the exception: menus open on
+    // pointerdown and then switch pointer events off, so their click never arrives.
     let moved = false;
-    const onPress = (e: Event) => { if (!moved && el.contains(e.target as Node)) { moved = true; window.setTimeout(onNext, 60); } };
+    const menu = !!el.closest("[aria-haspopup]");
+    const onPress = (e: Event) => {
+      if (moved || !el.contains(e.target as Node) || (e.type === "pointerdown" && !menu)) return;
+      moved = true; window.setTimeout(onNext, 60);
+    };
     document.addEventListener("pointerdown", onPress, true);
     document.addEventListener("click", onPress, true);
     return () => { document.removeEventListener("pointerdown", onPress, true); document.removeEventListener("click", onPress, true); };
