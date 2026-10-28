@@ -60,22 +60,24 @@ function ProjectCard({ p, i }: { p: Project; i: number }) {
   const s = p.summary;
   const held = s.counts.on_hold ?? 0;
   const c = CARD[CARD_BY_STAGE[p.stage] ?? (["indigo", "rose", "steel"] as const)[i % 3]];
+  const types = bhksOf(p).sort(byBhk).slice(0, 3);
+  // The card is as tall as what it holds: photo, then the panel tucked 30px up under it. The panel's text starts below
+  // the folder-tab step (22px down on the right) so a long name is never clipped by it.
   return (
     <Link href={`/app/projects/${p.id}`} style={{ background: c.art }} title={`${s.available} of ${s.total} flats free`}
-      className="group relative block h-[350px] overflow-hidden rounded-[22px] shadow-md ring-1 ring-black/5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)] dark:ring-white/10">
-      <div aria-hidden className="absolute inset-x-0 top-0 h-[170px] overflow-hidden">
+      className="group relative flex flex-col overflow-hidden rounded-[22px] shadow-md ring-1 ring-black/5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)] dark:ring-white/10">
+      <div aria-hidden className="h-[170px] shrink-0 overflow-hidden">
         {p.cover_url ? <img src={p.cover_url} alt="" loading="lazy" className="size-full object-cover" /> : <ProjectSkyline wide towers={p.towers} counts={s.counts} className="h-full" />}
       </div>
       <div className="absolute left-3 top-3 z-10"><StagePill stage={p.stage} /></div>
-      <div style={{ ...TAB_MASK, background: c.body }} className={`absolute inset-x-0 bottom-0 top-[140px] flex flex-col px-4 pb-4 pt-3.5 ${c.ink}`}>
+      <div style={{ ...TAB_MASK, background: c.body }} className={`relative -mt-[30px] flex flex-1 flex-col gap-3 px-4 pb-4 pt-7 ${c.ink}`}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="line-clamp-2 text-[24px] font-semibold leading-tight tracking-tight">{p.name}</h2>
+            <h2 className="line-clamp-2 text-[22px] font-semibold leading-tight tracking-tight">{p.name}</h2>
             <p className={`mt-1 flex items-center gap-1 truncate text-xs ${c.muted}`}><MapPin className="size-3 shrink-0" /><span className="truncate">{where(p) || "No address yet"}{p.developer ? ` · ${p.developer}` : ""}</span></p>
           </div>
-          <ArrowUpRight className={`mt-6 size-4 shrink-0 ${c.muted}`} />
+          <ArrowUpRight className={`mt-1.5 size-4 shrink-0 ${c.muted}`} />
         </div>
-        <div className="min-h-2 flex-1" />
         <div className="space-y-2.5">
           <StatusBar still counts={s.counts} height={5} />
           <span className="sr-only">{s.available} of {s.total} flats free</span>
@@ -83,10 +85,10 @@ function ProjectCard({ p, i }: { p: Project; i: number }) {
             <span className="font-semibold tabular-nums">{p.starting_price ? `from ${money(p.starting_price)}` : "No price yet"}</span>
             <span className={`text-xs ${c.muted}`}>{p.towers.length} tower{p.towers.length === 1 ? "" : "s"}</span>
           </div>
-          <div className="flex h-5 gap-1 overflow-hidden">
-            {bhksOf(p).sort(byBhk).slice(0, 3).map((b) => <span key={b} className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${c.chip}`}>{b}</span>)}
+          {(types.length > 0 || held > 0) && <div className="flex h-5 gap-1 overflow-hidden">
+            {types.map((b) => <span key={b} className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${c.chip}`}>{b}</span>)}
             {held > 0 && <span className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: STATUS.on_hold.bg, color: STATUS.on_hold.ink }}>{held} on hold</span>}
-          </div>
+          </div>}
         </div>
       </div>
     </Link>
@@ -203,7 +205,7 @@ export function ProjectList() {
           </div>
         </div>
       )}
-      {list.isLoading ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[350px] rounded-[22px]" />)}</div>
+      {list.isLoading ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[300px] rounded-[22px]" />)}</div>
         : list.isError ? <ErrorState kind="unavailable" onRetry={() => list.refetch()} />
         : !items.length ? <Card><EmptyState icon={<Building2 />} title={narrowed ? "No projects match" : "Add your first project"}
             description={narrowed ? "Try a different search, or loosen a filter." : "Create a project, tell us how many floors and flats it has, and we'll draw the building for you."}
@@ -216,7 +218,7 @@ export function ProjectList() {
               </div>
               <div className="divide-y divide-border">{items.map((p) => <ProjectRow key={p.id} p={p} />)}</div>
             </Card>
-          : <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-5">{items.map((p, i) => <ProjectCard key={p.id} p={p} i={i} />)}</div>}
+          : <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-5">{items.map((p, i) => <ProjectCard key={p.id} p={p} i={i} />)}</div>}
       <NewProjectDialog open={open} onOpenChange={setOpen} />
     </PageContainer>
   );
