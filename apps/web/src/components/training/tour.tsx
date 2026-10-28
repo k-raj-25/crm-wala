@@ -82,7 +82,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   return (
     <TourCtx.Provider value={value}>
       {children}
-      {run && <Spotlight key={`${run.flow.key}-${run.i}`} run={run} onNext={() => go(1)} onBack={() => go(-1)} onClose={() => end(false)} />}
+      {run && <Spotlight key={run.flow.key} run={run} onNext={() => go(1)} onBack={() => go(-1)} onClose={() => end(false)} />}
     </TourCtx.Provider>
   );
 }
@@ -92,7 +92,10 @@ type Box = { top: number; left: number; width: number; height: number };
 function Spotlight({ run, onNext, onBack, onClose }: { run: Running; onNext: () => void; onBack: () => void; onClose: () => void }) {
   const step = run.flow.steps[run.i]; const n = run.flow.steps.length;
   const isTour = run.flow.key === "tour";
-  const [el, setEl] = React.useState<HTMLElement | null>(null);
+  // The card and the highlight stay mounted from step to step and glide from the last thing to the next one.
+  // `found` is the last thing found, and for which step; it stays highlighted until the next step's thing turns up.
+  const [found, setFound] = React.useState<{ el: HTMLElement; i: number } | null>(null);
+  const el = found?.i === run.i ? found.el : null;
   const [missing, setMissing] = React.useState(false);
   const [box, setBox] = React.useState<Box | null>(null);
   const [vw, setVw] = React.useState({ w: 1024, h: 768 });
@@ -104,28 +107,30 @@ function Spotlight({ run, onNext, onBack, onClose }: { run: Running; onNext: () 
 
   // Look for the step's thing until it shows up; an optional step that never shows is skipped.
   React.useEffect(() => {
-    if (!step.target) return;
+    setMissing(false);
+    if (!step.target) { setFound(null); return; }
     const t0 = Date.now(); let scrolled = false;
     const id = window.setInterval(() => {
       const found = find(step.target);
       if (found) {
         if (!scrolled) { scrolled = true; const r = found.getBoundingClientRect(); if (r.top < 80 || r.bottom > window.innerHeight - 120) found.scrollIntoView({ block: "center", behavior: "smooth" }); }
-        setEl((cur) => (cur === found ? cur : found)); setMissing(false);
+        setFound((cur) => (cur?.el === found && cur.i === run.i ? cur : { el: found, i: run.i }));
       } else if (Date.now() - t0 > WAIT_MS) {
         window.clearInterval(id);
-        if (step.optional) onNext(); else { setEl(null); setMissing(true); }
+        if (step.optional) onNext(); else { setFound(null); setMissing(true); }
       }
     }, 120);
     return () => window.clearInterval(id);
-  }, [step.target]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [run.i]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Follow the thing as the page scrolls, resizes or animates.
   React.useEffect(() => {
     let raf = 0;
     const tick = () => {
       setVw((v) => (v.w === window.innerWidth && v.h === window.innerHeight ? v : { w: window.innerWidth, h: window.innerHeight }));
-      if (el && el.isConnected) {
-        const r = el.getBoundingClientRect();
+      const t = found?.el;
+      if (t && t.isConnected) {
+        const r = t.getBoundingClientRect();
         setBox((b) => (b && b.top === r.top && b.left === r.left && b.width === r.width && b.height === r.height ? b : { top: r.top, left: r.left, width: r.width, height: r.height }));
       } else setBox(null);
       if (card.current) setCardH(card.current.offsetHeight);
@@ -133,7 +138,7 @@ function Spotlight({ run, onNext, onBack, onClose }: { run: Running; onNext: () 
     };
     tick();
     return () => cancelAnimationFrame(raf);
-  }, [el]);
+  }, [found?.el]);
 
   // A click step moves on when the person presses the highlighted thing (the click itself still goes through).
   React.useEffect(() => {
@@ -156,15 +161,19 @@ function Spotlight({ run, onNext, onBack, onClose }: { run: Running; onNext: () 
     return () => window.removeEventListener("keydown", onKey, true);
   }, [step, run.i, onNext, onBack, onClose]);
 
-  const waiting = !!step.target && !box && !missing;
+  const waiting = !!step.target && !el && !missing;
   const hole = box && { top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 };
+  // nothing to point at: the hole shrinks to the middle of the screen, so the dimming still moves smoothly
+  const gap = hole ?? { top: vw.h / 2, left: vw.w / 2, width: 0, height: 0 };
   const open = !!hole && (step.click || step.practice); // only these let the highlighted thing be pressed
 
   // Where the card goes: beside the thing on a computer; on a phone, at the bottom (or the top, when the thing is low down).
   const W = Math.min(360, vw.w - 32); const phone = vw.w < 640;
   let pos: React.CSSProperties;
-  if (!hole || step.practice && phone) pos = phone ? { left: 16, right: 16, bottom: `calc(16px + env(safe-area-inset-bottom))` } : { left: (vw.w - W) / 2, top: Math.max(24, (vw.h - cardH) / 2), width: W };
-  else if (phone) pos = hole.top + hole.height / 2 > vw.h / 2 ? { left: 16, right: 16, top: `calc(16px + env(safe-area-inset-top))` } : { left: 16, right: 16, bottom: `calc(16px + env(safe-area-inset-bottom))` };
+  // always top and left (never bottom or right), so the card can glide between any two places
+  const top = 24; const bottom = Math.max(top, vw.h - cardH - 24);
+  if (phone) pos = { left: 16, width: vw.w - 32, top: hole && !step.practice && hole.top + hole.height / 2 > vw.h / 2 ? top : bottom };
+  else if (!hole) pos = { left: (vw.w - W) / 2, top: Math.max(24, (vw.h - cardH) / 2), width: W };
   else {
     const below = hole.top + hole.height + 12; const above = hole.top - 12 - cardH;
     const right = hole.left + hole.width + 12;
@@ -176,23 +185,19 @@ function Spotlight({ run, onNext, onBack, onClose }: { run: Running; onNext: () 
     else pos = { left: Math.min(right, vw.w - W - 16), top: Math.max(16, Math.min(hole.top, vw.h - cardH - 16)), width: W };
   }
 
-  const dim = "fixed bg-black/55 dark:bg-black/65";
+  const dim = "fixed bg-black/55 transition-[top,left,width,height] duration-300 ease-out motion-reduce:transition-none dark:bg-black/65";
   // The overlay must stay clickable even while a menu or a panel has switched pointer events off for the rest of the page.
   return createPortal(
     <div className="fixed inset-0 z-[150]" style={{ pointerEvents: "none" }} data-tour-overlay>
-      {hole ? (
-        <>
-          <div className={dim} style={{ pointerEvents: "auto", top: 0, left: 0, right: 0, height: Math.max(0, hole.top) }} onClick={(e) => e.stopPropagation()} />
-          <div className={dim} style={{ pointerEvents: "auto", top: hole.top + hole.height, left: 0, right: 0, bottom: 0 }} />
-          <div className={dim} style={{ pointerEvents: "auto", top: hole.top, left: 0, width: Math.max(0, hole.left), height: hole.height }} />
-          <div className={dim} style={{ pointerEvents: "auto", top: hole.top, left: hole.left + hole.width, right: 0, height: hole.height }} />
-          <div aria-hidden className={cn("fixed rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-transparent transition-all duration-200", step.click && "animate-[pulse_1.6s_ease-in-out_infinite] motion-reduce:animate-none")}
-            style={{ ...hole, pointerEvents: open ? "none" : "auto" }} />
-        </>
-      ) : <div className={dim} style={{ pointerEvents: "auto", inset: 0 }} />}
+      <div className={dim} style={{ pointerEvents: "auto", top: 0, left: 0, width: vw.w, height: Math.max(0, gap.top) }} />
+      <div className={dim} style={{ pointerEvents: "auto", top: gap.top + gap.height, left: 0, width: vw.w, height: Math.max(0, vw.h - gap.top - gap.height) }} />
+      <div className={dim} style={{ pointerEvents: "auto", top: gap.top, left: 0, width: Math.max(0, gap.left), height: gap.height }} />
+      <div className={dim} style={{ pointerEvents: "auto", top: gap.top, left: gap.left + gap.width, width: Math.max(0, vw.w - gap.left - gap.width), height: gap.height }} />
+      <div aria-hidden className={cn("fixed rounded-xl ring-2 ring-primary ring-offset-2 ring-offset-transparent transition-all duration-300 ease-out motion-reduce:transition-none", !hole && "opacity-0", el && step.click && "animate-[pulse_1.6s_ease-in-out_infinite] motion-reduce:animate-none")}
+        style={{ ...gap, pointerEvents: open && el ? "none" : "auto" }} />
 
       <div ref={card} role="dialog" aria-modal="false" aria-labelledby="tour-title" aria-describedby="tour-body"
-        className="glass-pop fixed rounded-2xl border border-border p-4 shadow-lg transition-[top,left] duration-200" style={{ ...pos, pointerEvents: "auto", maxWidth: phone ? undefined : W }}>
+        className="glass-pop fixed rounded-2xl border border-border p-4 shadow-lg transition-[top,left,width] duration-300 ease-out motion-reduce:transition-none" style={{ ...pos, pointerEvents: "auto", maxWidth: phone ? undefined : W }}>
         <div className="flex items-start justify-between gap-3">
           <p className="text-xs font-medium text-fg-subtle tabular">{run.flow.title} · {run.i + 1} of {n}</p>
           <button type="button" onClick={onClose} aria-label={isTour ? "Skip tour" : "Stop"} className="-m-1 rounded-full p-1 text-fg-subtle hover:text-fg"><X className="size-4" /></button>
