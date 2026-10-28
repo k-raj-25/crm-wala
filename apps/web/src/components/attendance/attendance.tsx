@@ -135,7 +135,7 @@ export function AttendanceChip() {
   const inNow = !!d.check_in_at && !d.check_out_at;
   return (
     <>
-      <button onClick={() => setOpen(true)} aria-label={inNow ? "Checked in. Check out" : "Check in"}
+      <button data-tour="check-in" onClick={() => setOpen(true)} aria-label={inNow ? "Checked in. Check out" : "Check in"}
         className={cn("flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-[0.8125rem] font-medium transition-colors",
           inNow ? "border-border bg-bg-subtle text-fg hover:border-border-strong" : "border-transparent bg-primary-soft text-primary hover:brightness-105")}>
         {inNow ? <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:animate-none" /><span className="relative inline-flex size-2 rounded-full bg-success" /></span> : <LogIn className="size-4" />}

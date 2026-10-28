@@ -134,7 +134,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-tour="record-actions" className="flex flex-wrap items-center gap-2">
           {entity === "lead" && lead.status !== "converted" && can("leads.convert") && <Button onClick={() => setConvert(true)}><UserCheck /> Convert to client</Button>}
           {entity === "lead" && <><LeadVoiceLog leadId={id} phone={lead.phone} /><LeadWhatsApp leadId={id} phone={lead.phone} /></>}
           {entity === "lead" && lead.converted_contact_id && <Button variant="secondary" asChild><Link href={`/app/contacts/${lead.converted_contact_id}`}>View contact <ChevronRight /></Link></Button>}
@@ -158,7 +158,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
       {entity === "deal" && <div className="mb-6"><StageStepper deal={deal} onMove={(s) => move(s)} /></div>}
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-w-0 order-2 lg:order-1">
+        <div data-tour="record-timeline" className="min-w-0 order-2 lg:order-1">
           <Tabs value={tab} onValueChange={setTab}>
             <TabsList>{tabs.map(([k, l]) => <TabsTrigger key={k} value={k}>{l}</TabsTrigger>)}</TabsList>
             <div className="pt-6">
@@ -176,7 +176,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
           </Tabs>
         </div>
 
-        <aside className="order-1 space-y-4 lg:sticky lg:top-20 lg:order-2">
+        <aside data-tour="record-side" className="order-1 space-y-4 lg:sticky lg:top-20 lg:order-2">
           {entity === "lead" && <FirstCallBanner fc={rec.first_call as FirstCall | null | undefined}
             call={companyCall ? <CallButton entity="lead" id={id} name={name} size="sm" variant="primary" /> : <Button size="sm" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call</Button>} />}
           {entity === "lead" && <NextActionCard leadId={id} version={`${rec.updated_at}|${rec.last_activity_at ?? ""}`} h={{

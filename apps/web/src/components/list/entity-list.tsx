@@ -133,7 +133,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-          {!embedded && <div className="min-w-[200px] flex-1 sm:max-w-sm"><Input icon={<Search />} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={cfg.searchPlaceholder} aria-label={`Search ${cfg.title}`} /></div>}
+          {!embedded && <div data-tour="list-search" className="min-w-[200px] flex-1 sm:max-w-sm"><Input icon={<Search />} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={cfg.searchPlaceholder} aria-label={`Search ${cfg.title}`} /></div>}
           {!embedded && cfg.key === "leads" && <AskAiSearch onApply={applyAi} />}
           <Popover>
             <PopoverTrigger asChild><Button variant="secondary" size="md"><Filter /> Filters{activeFilters.length > 0 && <Badge tone="primary">{activeFilters.length}</Badge>}</Button></PopoverTrigger>
@@ -169,14 +169,14 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
             : list.isError ? <ErrorState compact kind={(list.error as { status?: number }).status === 0 ? "network" : (list.error as { status?: number }).status === 403 ? "permission" : "unavailable"} onRetry={() => list.refetch()} />
             : rows.length === 0 ? (hasFilters ? <EmptyState compact title={`No ${cfg.title.toLowerCase()} match`} description="Try changing or clearing your filters." action={<Button variant="secondary" onClick={() => { setSearch(""); push(new URLSearchParams()); }}>Clear filters</Button>} /> : <EmptyState icon={<Plus />} title={cfg.empty.title} description={cfg.empty.description} action={can(`${cfg.key}.create`) ? <Button onClick={() => ui.openCreate(cfg.createKind)}><Plus /> Create {cfg.singular}</Button> : undefined} secondary={can("data.import") ? <Button variant="secondary" asChild><Link href={`/app/settings/data?import=${cfg.importAs}`}><FileUp /> Import CSV</Link></Button> : undefined} />)
             : isMobile ? (
-              <ul className="divide-y divide-border">{rows.map((r) => { const m = cfg.mobile(r); return <li key={r.id}><Link href={cfg.href(r)} className="flex items-center gap-3 px-4 py-3.5 active:bg-surface-hover"><div className="min-w-0 flex-1"><div className="truncate font-medium">{m.title}</div>{m.subtitle && <div className="truncate text-[0.8125rem] text-fg-muted">{m.subtitle}</div>}</div>{m.meta}<ChevronRight className="size-4 shrink-0 text-fg-subtle" /></Link></li>; })}</ul>
+              <ul className="divide-y divide-border">{rows.map((r, i) => { const m = cfg.mobile(r); return <li key={r.id} data-tour={i === 0 ? "list-row" : undefined}><Link href={cfg.href(r)} className="flex items-center gap-3 px-4 py-3.5 active:bg-surface-hover"><div className="min-w-0 flex-1"><div className="truncate font-medium">{m.title}</div>{m.subtitle && <div className="truncate text-[0.8125rem] text-fg-muted">{m.subtitle}</div>}</div>{m.meta}<ChevronRight className="size-4 shrink-0 text-fg-subtle" /></Link></li>; })}</ul>
             ) : (
               <div className={cn("overflow-x-auto transition-opacity", list.isFetching && "opacity-60")}>
                 <Table>
                   <THead><TR className="border-b-0"><TH className="w-10 pl-4"><Checkbox checked={allOn ? true : selected.size ? "indeterminate" : false} onCheckedChange={toggleAll} aria-label="Select all" /></TH>
                     {visible.map((c) => <TH key={c.key} sortable={!!c.sort} sortDir={sortDir(c.sort)} onSort={() => toggleSort(c.sort!)} className={c.align === "right" ? "text-right" : undefined}>{c.label}</TH>)}</TR></THead>
-                  <tbody>{rows.map((r) => (
-                    <TR key={r.id} className={cn("group cursor-pointer hover:bg-surface-hover", selected.has(r.id) && "bg-primary-soft/40")} onMouseEnter={() => router.prefetch(cfg.href(r))} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a,input,[role=checkbox],[role=combobox],[role=menuitem]")) return; navigate(router, cfg.href(r)); }}>
+                  <tbody>{rows.map((r, i) => (
+                    <TR key={r.id} data-tour={i === 0 ? "list-row" : undefined} className={cn("group cursor-pointer hover:bg-surface-hover", selected.has(r.id) && "bg-primary-soft/40")} onMouseEnter={() => router.prefetch(cfg.href(r))} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a,input,[role=checkbox],[role=combobox],[role=menuitem]")) return; navigate(router, cfg.href(r)); }}>
                       <TD className="pl-4"><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label="Select row" /></TD>
                       {visible.map((c) => <TD key={c.key} className={cn(c.align === "right" && "text-right", c.className)}>{c.render(r, ctx)}</TD>)}
                     </TR>))}</tbody>

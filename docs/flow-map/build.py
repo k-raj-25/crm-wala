@@ -248,8 +248,8 @@ MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My D
         ("Builders", "Companies: developers and firms linked to clients and deals."), ("Activities", "The full timeline of everything that happened."),
         ("Automations", "When X happens, do Y."), ("AI Assistant", "Chat that reads your data and proposes changes."),
         ("Integrations", "WhatsApp, Exotel, 99acres, Google, Slack, webhooks and more."),
-        ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide and a chat that answers how-to questions."),
-        ("Settings", "Profile, appearance (theme, text size, sunlight mode), security, team, roles, lead assignment, welcome messages, first-call speed, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
+        ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide, a chat that answers how-to questions, the tour, try-its and Training."),
+        ("Settings", "Profile, appearance (theme, text size, sunlight mode), security, team, roles, lead assignment, welcome messages, first-call speed, training (owner), rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
 
 PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parking, discount); a manager approves; they print on the booking form PDF. Plugs into step 3 and Deals.", "PR #19"),
            ("Lead leakage radar", "Owner page that spots leads leaving with a rep (lost leads that came back, unusual number reveals) and a Monday report. Plugs into the owner band.", "PR #20"),
@@ -262,6 +262,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
 CHANGES = [
     ("28 Oct 2026", "Rent agreements: keep each rented flat's agreement and end date; the person looking after it gets reminders (60, 30, 15 and 7 days before, "
                     "on the day and the day after) with a renewal task, their manager hears if it is still undecided, and renewing starts the next agreement."),
+    ("28 Oct 2026", "Tour and training: a role-aware tour for new people, try-it walkthroughs on the real screens where nothing is saved, and tutorials the owner "
+                    "picks from a library built from the Help guide. People the owner asks must finish them after first signing in; Settings, Training shows each person's progress."),
     ("28 Oct 2026", "Help page: a searchable how-to guide for every part of the CRM, marked by role, and a chat that answers questions from the guide "
                     "(written by AI when the company has a key, the best matching article otherwise). It never sees or changes CRM data."),
     ("28 Oct 2026", "Appearance: the owner picks one look for the whole team (liquid glass or simple, text size, sunlight mode, bold text, spacing, "
@@ -303,7 +305,7 @@ def page():
 <a href="#statuses">Lead statuses</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
 <a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#rentals">Rentals</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a>
 <a href="#privacy">Phone privacy</a><a href="#attendance">Attendance</a><a href="#oversight">Owner's view</a><a href="#automations">Automations</a>
-<a href="#ai">AI assistant</a><a href="#help">Help</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
+<a href="#ai">AI assistant</a><a href="#help">Help</a><a href="#training">Tour and training</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
 <a href="#coming">Coming next</a><a href="#unverified">Not verified</a><a href="#changes">Change log</a></nav>
 </header>''')
 
@@ -390,6 +392,12 @@ def page():
                   "Anyone can search it or ask a question in their own words. With the company's AI key the answer is written by AI from the guide; without one, "
                   "or for people whose role doesn't use AI, the best matching article is shown. Either way it only explains how to use the CRM.",
                   fig(D.help_page(), "From a question to an answer that comes only from the guide.")))
+    S.append(area("training", "Tour and training",
+                  "Someone new gets a one-minute tour of the basics the first time they sign in (different for reps and for owners and managers), and can replay it from Help. "
+                  "Try-it walkthroughs dim the screen and let them press only the highlighted button on the real pages; any save is caught, so nothing changes. "
+                  "The owner picks tutorials from a library built from the Help guide (Find your way, Leads, Calls and Follow-ups to start with) and the roles that must finish them. "
+                  "Each tutorial is a few steps to read, a try-it, and two or three questions that must all be right. Settings, Training shows every person's progress.",
+                  fig(D.training(), "From a first sign-in to finished training, and what the owner sees.")))
     S.append(area("clock", "Jobs that run on their own",
                   "These run on a timer in the background, so reminders, holds and portal leads keep moving even when nobody is signed in.",
                   fig(D.clock(), "Background jobs by how often they run.")))

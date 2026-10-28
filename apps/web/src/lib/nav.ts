@@ -22,4 +22,6 @@ export const NAV: NavItem[] = [
   { href: "/app/integrations", label: "Integrations", icon: Plug, chord: "n", more: true },
   { href: "/app/settings", label: "Settings", icon: Settings, chord: "s" },
 ];
+/** What a guided tour step points at for each menu item: `nav-leads`, `nav-home`… (see components/training). */
+export const navKey = (href: string) => `nav-${href === "/app" ? "home" : href.slice(5)}`;
 export const MOBILE_PRIMARY = ["/app", "/app/projects", "/app/leads", "/app/tasks"];
