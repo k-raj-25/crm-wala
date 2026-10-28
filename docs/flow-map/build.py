@@ -205,6 +205,7 @@ ROLES = [
     ("See clients' full phone numbers", "y", "y", "n:reveal one, logged", "n:masked", "n:masked"),
     ("Call clients", "y", "y", "y", "y", "n"),
     ("Hand over a live call", "y:to anyone", "y:to anyone", "y:to their manager", "y:to their manager", "n"),
+    ("Add and renew rent agreements", "y", "y", "y:their team's", "y:their own", "n"),
     ("Use the AI assistant", "y", "y", "y", "y", "n"),
     ("Change how the CRM looks for everyone", "y", "n:own view, if the owner allows", "n:own view, if the owner allows", "n:own view, if the owner allows", "n:own view, if the owner allows"),
     ("Billing and deleting the company", "y", "n", "n", "n", "n"),
@@ -243,12 +244,12 @@ MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My D
         ("Leads", "Every enquiry; filters, Do next column, Awaiting review."), ("Clients", "People who became clients, with full history."),
         ("Pipeline", "Deals as cards on a board; drag between stages."), ("Calendar", "Site visits, meetings and follow-ups."),
         ("Daily Plan", "Today's tasks and follow-ups for the person signed in."), ("Attendance", "Check in and out, leave, register, team locations."),
-        ("Inbox", "Emails sent and received through the CRM."), ("Reports", "13 reports, CSV and PDF export, scheduled emails."),
+        ("Inbox", "Emails sent and received through the CRM."), ("Rentals", "Rent agreements, those ending soon first; renew or mark not renewing."), ("Reports", "13 reports, CSV and PDF export, scheduled emails."),
         ("Builders", "Companies: developers and firms linked to clients and deals."), ("Activities", "The full timeline of everything that happened."),
         ("Automations", "When X happens, do Y."), ("AI Assistant", "Chat that reads your data and proposes changes."),
         ("Integrations", "WhatsApp, Exotel, 99acres, Google, Slack, webhooks and more."),
         ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide, a chat that answers how-to questions, the tour, try-its and Training."),
-        ("Settings", "Profile, appearance (theme, text size, sunlight mode), security, team, roles, lead assignment, welcome messages, first-call speed, training (owner), statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
+        ("Settings", "Profile, appearance (theme, text size, sunlight mode), security, team, roles, lead assignment, welcome messages, first-call speed, training (owner), rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
 
 PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parking, discount); a manager approves; they print on the booking form PDF. Plugs into step 3 and Deals.", "PR #19"),
            ("Lead leakage radar", "Owner page that spots leads leaving with a rep (lost leads that came back, unusual number reveals) and a Monday report. Plugs into the owner band.", "PR #20"),
@@ -259,6 +260,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("28 Oct 2026", "Rent agreements: keep each rented flat's agreement and end date; the person looking after it gets reminders (60, 30, 15 and 7 days before, "
+                    "on the day and the day after) with a renewal task, their manager hears if it is still undecided, and renewing starts the next agreement."),
     ("28 Oct 2026", "Tour and training: a role-aware tour for new people, try-it walkthroughs on the real screens where nothing is saved, and tutorials the owner "
                     "picks from a library built from the Help guide. People the owner asks must finish them after first signing in; Settings, Training shows each person's progress."),
     ("28 Oct 2026", "Help page: a searchable how-to guide for every part of the CRM, marked by role, and a chat that answers questions from the guide "
@@ -300,7 +303,7 @@ def page():
 <a href="#overview">Big picture</a><a href="#roles">Who does what</a><a href="#setup">Getting set up</a><a href="#intake">Leads coming in</a>
 <a href="#routing">Who gets the lead</a><a href="#welcome">Welcome messages</a>
 <a href="#statuses">Lead statuses</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
-<a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a>
+<a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#rentals">Rentals</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a>
 <a href="#privacy">Phone privacy</a><a href="#attendance">Attendance</a><a href="#oversight">Owner's view</a><a href="#automations">Automations</a>
 <a href="#ai">AI assistant</a><a href="#help">Help</a><a href="#training">Tour and training</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
 <a href="#coming">Coming next</a><a href="#unverified">Not verified</a><a href="#changes">Change log</a></nav>
@@ -357,6 +360,10 @@ def page():
     S.append(area("inventory", "Projects, towers and flats",
                   "Each project (society) holds its brochure, photos, RERA number, amenities, sizes and floor plans. Flats are drawn as a building, coloured by status.",
                   fig(D.inventory(), "Top: how stock is organised. Bottom: the life of one flat. Green arrows are changes the CRM makes on its own.")))
+    S.append(area("rentals", "Rent agreements and renewals",
+                  "For rented flats, the CRM keeps the rent agreement and its end date, and makes sure somebody acts before it runs out: the person looking after it is reminded "
+                  "ahead of time with a renewal task, and their manager is told if it is still undecided close to the end.",
+                  fig(D.rentals(), "From adding an agreement to renewing it or letting it go. Green arrows are changes the CRM makes on its own.")))
     S.append(area("sharing", "Suggesting and sharing flats with buyers",
                   "From a lead, the CRM suggests flats and societies that fit. The rep can send a side-by-side PDF or a link to a no-login society page.",
                   fig(D.sharing(), "From a lead's needs to something the buyer can open on their phone.")))

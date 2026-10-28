@@ -1,5 +1,5 @@
 "use client";
-import { Bell, BellRing, Building2, GraduationCap, UserCheck, Clock, ClipboardList, CreditCard, Database, GitBranch, KeyRound, ListChecks, Mail, Palette, Send, Shield, Sparkles, Tags, Timer, User, Users, Wand2 } from "lucide-react";
+import { Bell, BellRing, Building2, GraduationCap, UserCheck, Clock, ClipboardList, CreditCard, Database, FileClock, GitBranch, KeyRound, ListChecks, Mail, Palette, Send, Shield, Sparkles, Tags, Timer, User, Users, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@crm/ui";
@@ -8,7 +8,7 @@ import { useAccess } from "@/lib/queries";
 
 const GROUPS = [
   { title: "Personal", items: [["profile", "Profile & preferences", User], ["appearance", "Appearance", Palette], ["notifications", "Notifications", Bell], ["security", "Security", Shield]] },
-  { title: "Workspace", items: [["workspace", "Workspace & branding", Building2, "settings.manage"], ["ai", "AI assistant", Sparkles, "settings.manage"], ["lead-assignment", "Lead assignment", UserCheck, "settings.manage"], ["reminders", "Reminders", BellRing], ["welcome", "Welcome messages", Send, "settings.manage"], ["first-call", "First-call speed", Timer], ["training", "Training", GraduationCap, "owner"], ["attendance", "Attendance", Clock], ["team", "Team", Users, "team.read"], ["roles", "Roles & permissions", KeyRound, "team.read"], ["pipelines", "Pipelines & stages", GitBranch, "pipelines.read"], ["lead-statuses", "Lead statuses", ListChecks, "settings.manage"], ["custom-fields", "Custom fields", Wand2, "settings.manage"], ["tags", "Tags", Tags, "settings.manage"], ["email", "Email & templates", Mail, "emails.read"], ["data", "Import & export", Database, "data.export"], ["audit", "Audit log", ClipboardList, "audit.read"]] },
+  { title: "Workspace", items: [["workspace", "Workspace & branding", Building2, "settings.manage"], ["ai", "AI assistant", Sparkles, "settings.manage"], ["lead-assignment", "Lead assignment", UserCheck, "settings.manage"], ["reminders", "Reminders", BellRing], ["welcome", "Welcome messages", Send, "settings.manage"], ["first-call", "First-call speed", Timer], ["training", "Training", GraduationCap, "owner"], ["attendance", "Attendance", Clock], ["rentals", "Rentals", FileClock, "units.read"], ["team", "Team", Users, "team.read"], ["roles", "Roles & permissions", KeyRound, "team.read"], ["pipelines", "Pipelines & stages", GitBranch, "pipelines.read"], ["lead-statuses", "Lead statuses", ListChecks, "settings.manage"], ["custom-fields", "Custom fields", Wand2, "settings.manage"], ["tags", "Tags", Tags, "settings.manage"], ["email", "Email & templates", Mail, "emails.read"], ["data", "Import & export", Database, "data.export"], ["audit", "Audit log", ClipboardList, "audit.read"]] },
 ] as const;
 /** Sections that also need a plan feature. */
 const FEATURE: Record<string, string> = { ai: "ai_assistant" };
