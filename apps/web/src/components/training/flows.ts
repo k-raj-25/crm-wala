@@ -29,7 +29,7 @@ function tour(w: Who): Step[] {
   const welcome: Step = { route: "/app", title: "Welcome to CRM Wala", body: lead(w)
     ? "A one-minute look at the few places you'll use most. Everything else can wait until you need it."
     : "A one-minute look at the few places you'll use every day. You can skip it and see it again from Help." };
-  const end: Step = { target: "help", title: "Help is always here", body: "Search the guide, ask a question, see this tour again, or take a short tutorial. Find it in the menu (More, on a phone)." };
+  const end: Step = { target: "help, nav-more", title: "Help is always here", body: "Search the guide, ask a question, see this tour again, or take a short tutorial. Find it in the menu (More, on a phone)." };
   if (!lead(w)) return [
     welcome,
     { target: "do-this-next", optional: true, perm: "leads.read", title: "Do this next", body: "Your most urgent leads, with one clear next step for each. Start your day here." },
@@ -62,7 +62,7 @@ const FLOWS: Record<string, (w: Who) => Omit<Flow, "key">> = {
       { target: "list-search", title: "Search", body: "Type part of a name or phone number here to find a buyer fast." },
       { target: "list-row", click: true, optional: true, title: "Open a lead", body: "Press the first lead to open it." },
       { target: "record-actions", optional: true, title: "Everything for this buyer", body: "Call, WhatsApp, Email, and more under ⋯ (Log a call, Schedule meeting, Create task). Don't press them now." },
-      { target: "record-side", optional: true, title: "The next step", body: "Do this next tells you what to do with this buyer, and the details below hold their budget, areas and follow-up date." },
+      { target: "lead-next, record-side", optional: true, title: "The next step", body: "Do this next tells you what to do with this buyer. Their budget, areas and follow-up date are just below it." },
       { target: "create", click: true, perm: "leads.create", title: "Now add a lead", body: "Press + to open the create menu." },
       { target: "create-lead", click: true, perm: "leads.create", title: "Choose Lead", body: "Press Lead." },
       { target: "dialog", practice: true, perm: "leads.create", title: "Practise", body: "Fill it in as if a buyer just called, then press Create lead. This is practice: nothing will be saved." },

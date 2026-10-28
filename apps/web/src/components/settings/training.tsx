@@ -59,7 +59,7 @@ export function TrainingSettings() {
     <div className="space-y-6">
       <SettingsSection title="Training for your team" description="Short tutorials on the basics, built from the Help guide. People you ask must finish them after they first sign in.">
         <Divided>
-          <FieldRow label="Ask for training" hint="Off: nobody is asked, but anyone can still take the tutorials from Help.">
+          <FieldRow label="Ask for training" hint={s.enabled ? "The roles below must finish the tutorials you pick." : "Nobody is asked, but anyone can still take the tutorials from Help."}>
             <label className="flex items-center gap-3 text-sm"><Switch checked={s.enabled} onCheckedChange={(v) => save({ enabled: v })} aria-label="Ask for training" />{s.enabled ? "On" : "Off"}</label>
           </FieldRow>
           {s.enabled && <>
@@ -73,7 +73,7 @@ export function TrainingSettings() {
               <Segmented value={s.mode} onChange={(v) => save({ mode: v })} options={[{ value: "gate", label: "Training first" }, { value: "remind", label: "Just remind" }]} />
               <p className="mt-2 text-xs text-fg-muted">{s.mode === "gate" ? "The CRM opens on Training, and other pages wait until every tutorial is done." : "They can use the CRM, with a reminder at the top of every page."}</p>
             </FieldRow>
-            <FieldRow label="Existing team too" hint="Off: only people who join from now on are asked.">
+            <FieldRow label="Existing team too" hint={s.everyone ? "Everyone in those roles is asked, including people already working here." : "Only people who join from now on are asked."}>
               <label className="flex items-center gap-3 text-sm"><Switch checked={s.everyone} onCheckedChange={(v) => save({ everyone: v })} aria-label="Ask the existing team too" />{s.everyone ? "Everyone in those roles" : "New people only"}</label>
             </FieldRow>
           </>}
@@ -146,6 +146,6 @@ function Dots({ p, library, tutorials }: { p: Person; library: Tutorial[]; tutor
 }
 
 function RemindButton({ p, can, busy, onClick }: { p: Person; can: boolean; busy: boolean; onClick: () => void }) {
-  const b = <Button size="sm" variant="secondary" onClick={onClick} loading={busy} disabled={!can}><BellRing />Remind</Button>;
+  const b = <Button size="sm" variant="secondary" onClick={onClick} loading={busy} disabled={!can}>{can ? <><BellRing />Remind</> : <><Check />Reminded</>}</Button>;
   return can ? b : <Tooltip content={`Reminded at ${new Date(p.nudged_at!).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}. You can remind again after an hour.`}><span>{b}</span></Tooltip>;
 }

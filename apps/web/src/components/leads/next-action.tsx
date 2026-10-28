@@ -53,7 +53,7 @@ export function NextActionCard({ leadId, version, h }: { leadId: string; version
   const t = TONE[a.urgency]; const Icon = ICON[a.cta];
   const plan = a.cta === "follow_up" || a.kind === "follow_up" || a.kind === "re_engage" || a.kind === "retry";
   return (
-    <Card className={cn("overflow-hidden", a.urgency === "now" || a.urgency === "overdue" ? "border-danger/25" : a.urgency === "today" ? "border-warning/25" : "border-primary/20")}>
+    <Card data-tour="lead-next" className={cn("overflow-hidden", a.urgency === "now" || a.urgency === "overdue" ? "border-danger/25" : a.urgency === "today" ? "border-warning/25" : "border-primary/20")}>
       <div className="p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="flex items-center gap-2 text-sm font-semibold"><Zap className="size-4 text-primary" /> Do this next</p>

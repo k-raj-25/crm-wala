@@ -169,6 +169,8 @@ function TutorialView({ t, lib, me }: { t: Tutorial; lib: Tutorial[]; me: MyTrai
   const want = params.get("step") as Part | null;
   React.useEffect(() => { if (want && parts.includes(want)) setPart(want); }, [want]); // eslint-disable-line react-hooks/exhaustive-deps
   const [answers, setAnswers] = React.useState<(number | null)[]>(() => t.quiz.map(() => null));
+  // Options show in a shuffled order, so the right answer isn't always in the same place.
+  const [order] = React.useState(() => t.quiz.map((q) => q.options.map((_, i) => i).sort(() => Math.random() - 0.5)));
   const [result, setResult] = React.useState<CheckResult | null>(null);
   const [busy, setBusy] = React.useState(false);
   const done = !!me.progress[t.id]?.completed_at;
@@ -255,8 +257,8 @@ function TutorialView({ t, lib, me }: { t: Tutorial; lib: Tutorial[]; me: MyTrai
                 <Card key={qi} className="p-4 sm:p-5">
                   <p id={`q-${qi}`} className="text-sm font-semibold"><span className="text-fg-subtle tabular">{qi + 1}. </span>{q.q}</p>
                   <div role="radiogroup" aria-labelledby={`q-${qi}`} className="mt-3 grid gap-2">
-                    {q.options.map((o, oi) => {
-                      const on = answers[qi] === oi;
+                    {order[qi].map((oi) => {
+                      const o = q.options[oi]; const on = answers[qi] === oi;
                       return (
                         <button key={oi} type="button" role="radio" aria-checked={on} disabled={passed}
                           onClick={() => { setAnswers((a) => a.map((x, i) => (i === qi ? oi : x))); if (result && !passed) setResult(null); }}
