@@ -11,7 +11,7 @@ from app.core.tenant import bypass_scope, tenant_scope
 from app.extensions import db
 from app.models import (
     Activity, AttendanceDay, Automation, Call, Company, Contact, CustomFieldDef, Deal, Email, FirstCall, Lead, LeaveRequest, LocationPing, Meeting, Note, Notification, Pipeline, PipelineStage,
-    Project, Tag, Task, Tower, Unit, UnitEvent, User, Workspace, WorkspaceMember,
+    Project, RentalAgreement, Tag, Task, Tower, Unit, UnitEvent, User, Workspace, WorkspaceMember,
 )
 from app.models.base import utcnow
 from app.services import first_call, inventory, scoring
@@ -171,6 +171,36 @@ def _demo_locations(ws: Workspace, users: list[User], rnd: random.Random, now: d
             step += 1
     # someone who blocked location in their browser today
     db.session.add(LocationPing(workspace_id=ws.id, user_id=users[-1].id, at=now - dt.timedelta(minutes=12), status="denied", source="auto"))
+
+
+def _demo_rentals(ws: Workspace, users: list[User], units: list, rnd: random.Random, now: dt.datetime) -> None:
+    """Rent agreements on the rented flats, ending at different times, so Rentals and its reminders have something to show."""
+    rented = [u for u in units if u.status == "rented" and u.occupant_contact_id]
+    towers = {t.id: t.name for t in db.session.query(Tower).filter(Tower.workspace_id == ws.id)}
+    projects = {p.id: p.name for p in db.session.query(Project).filter(Project.workspace_id == ws.id)}
+    today = now.date()
+    plan = [(-3, "pending"), (4, "pending"), (12, "pending"), (26, "pending"), (45, "pending"), (80, "pending"), (150, "pending"), (240, "pending"),
+            (-40, "not_renewing"), (-20, "renewed")]
+    for (left, status), u in zip(plan, rnd.sample(rented, min(len(rented), len(plan)))):
+        tenant = db.session.get(Contact, u.occupant_contact_id)
+        end = today + dt.timedelta(days=left)
+        ag = RentalAgreement(workspace_id=ws.id, unit_id=u.id, project_id=u.project_id, tenant_name=tenant.name, tenant_contact_id=tenant.id,
+                             landlord_contact_id=u.owner_contact_id, property_label=f"{'Office' if u.kind == 'office' else 'Flat'} {u.number} · {towers.get(u.tower_id)} · {projects.get(u.project_id)}",
+                             monthly_rent=u.monthly_rent, deposit=(u.monthly_rent or 0) * 2 or None, start_date=end - dt.timedelta(days=334), end_date=end,
+                             owner_id=users[rnd.randint(1, 3)].id, created_by=users[0].id, renewal_status=status)
+        if status != "pending":
+            ag.decided_at, ag.decided_by = now - dt.timedelta(days=rnd.randint(25, 50)), ag.owner_id
+            ag.renewal_note = "Tenant moving to Bengaluru" if status == "not_renewing" else "Renewed with a 5% increase"
+        db.session.add(ag)
+        if status == "renewed":
+            db.session.flush()
+            nxt = RentalAgreement(workspace_id=ws.id, unit_id=u.id, project_id=u.project_id, tenant_name=ag.tenant_name, tenant_contact_id=ag.tenant_contact_id,
+                                  landlord_contact_id=ag.landlord_contact_id, property_label=ag.property_label, monthly_rent=round(float(u.monthly_rent or 0) * 1.05, -2) or None,
+                                  start_date=end + dt.timedelta(days=1), end_date=end + dt.timedelta(days=335), owner_id=ag.owner_id, created_by=ag.owner_id,
+                                  renewed_from_id=ag.id)
+            db.session.add(nxt)
+            db.session.flush()
+            ag.renewed_to_id = nxt.id
 
 
 def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
@@ -414,6 +444,7 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
             db.session.flush()
             _demo_locations(ws, users, rnd, now)
             _demo_first_calls(ws, users, leads, rnd, now)
+            _demo_rentals(ws, users, all_units, rnd, now)
             ws.last_activity_at = now
             db.session.commit()
             counts = {"projects": len(projects), "units": len(all_units), "leads": len(leads), "contacts": len(contacts), "deals": db.session.query(Deal).count()}

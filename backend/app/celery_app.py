@@ -17,6 +17,7 @@ celery.conf.update(
         "send-scheduled-emails": {"task": "jobs.send_scheduled_emails", "schedule": crontab(minute="*")},
         "first-call-clocks": {"task": "jobs.check_first_calls", "schedule": crontab(minute="*")},
         "first-call-summaries": {"task": "jobs.send_first_call_summaries", "schedule": crontab(minute="*/15")},
+        "rental-expiry": {"task": "jobs.check_rentals", "schedule": crontab(minute=20, hour="*")},
         "reminders": {"task": "jobs.send_reminders", "schedule": crontab(minute="*/5")},
         "scheduled-reports": {"task": "jobs.send_scheduled_reports", "schedule": crontab(minute=5, hour="*")},
         "release-expired-holds": {"task": "jobs.release_expired_holds", "schedule": crontab(minute="*/10")},

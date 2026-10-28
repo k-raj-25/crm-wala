@@ -630,3 +630,39 @@ class FirstCall(Base, UUIDPk, Tenant, Serializable):
 
 Index("ix_first_calls_ws_status_due", FirstCall.workspace_id, FirstCall.status, FirstCall.due_at)
 Index("ix_first_calls_ws_user_started", FirstCall.workspace_id, FirstCall.user_id, FirstCall.started_at)
+
+
+class RentalAgreement(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
+    """A rent agreement on a flat (or any property typed in): who rents it, the rent, and the day it ends.
+    Before it ends, the person responsible gets reminders and a follow-up task, and their manager hears if nothing is
+    decided in time. See services/rentals.py."""
+
+    __tablename__ = "rental_agreements"
+
+    unit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("units.id", ondelete="SET NULL"), index=True)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True)
+    property_label: Mapped[str | None] = mapped_column(String(200))  # "1204 · Tower B · Green Valley", or typed in
+    tenant_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    tenant_contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"), index=True)
+    tenant_lead_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"), index=True)
+    landlord_name: Mapped[str | None] = mapped_column(String(160))
+    landlord_contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"))
+    monthly_rent: Mapped[decimal.Decimal | None] = mapped_column(Numeric(16, 2))
+    deposit: Mapped[decimal.Decimal | None] = mapped_column(Numeric(16, 2))
+    start_date: Mapped[dt.date | None] = mapped_column(Date)
+    end_date: Mapped[dt.date] = mapped_column(Date, nullable=False, index=True)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)  # who looks after the renewal
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    renewal_status: Mapped[str] = mapped_column(String(15), default="pending", server_default="pending", index=True)  # pending|renewed|not_renewing
+    renewal_note: Mapped[str | None] = mapped_column(String(300))
+    decided_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    renewed_from_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the agreement this one renews
+    renewed_to_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the agreement that replaced this one
+    task_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the latest renewal follow-up task made for it
+    alerts: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))  # {"60": iso, "30": iso, ...} reminders already sent
+    escalated_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))  # their manager was told it is still undecided
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
+Index("ix_rental_agreements_ws_status_end", RentalAgreement.workspace_id, RentalAgreement.renewal_status, RentalAgreement.end_date)

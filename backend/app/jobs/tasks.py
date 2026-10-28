@@ -153,6 +153,13 @@ def send_first_call_summaries():
     return first_call.send_summaries()
 
 
+@job("check_rentals")
+def check_rentals():
+    from app.services import rentals
+
+    return rentals.process_all()
+
+
 @job("send_scheduled_reports")
 def send_scheduled_reports():
     from flask import current_app, g

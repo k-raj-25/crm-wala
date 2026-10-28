@@ -9,6 +9,7 @@ import { ApiError, Button, Drawer, Field, Input, NativeSelect, Skeleton, Textare
 import { ListingWriter } from "@/components/ai/listing-writer";
 import { AsyncSelect, toLocalInput } from "@/components/forms/fields";
 import { isMasked } from "@/components/records/phone-field";
+import { UnitRental } from "@/components/rentals/rentals";
 import { UnitDocuments } from "@/components/whatsapp/whatsapp";
 import { useAiFeature, waLink } from "@/lib/ai";
 import { api } from "@/lib/api";
@@ -148,6 +149,8 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
               )}
             </section>
           )}
+
+          {u.status === "rented" && <UnitRental unitId={u.id} label={`Flat ${u.number} · ${u.tower_name ?? ""} · ${u.project_name ?? ""}`} tenant={u.occupant_contact ? { id: u.occupant_contact.id, name: u.occupant_contact.name } : null} rent={u.monthly_rent} canEdit={canEdit} />}
 
           <section aria-label="Details">
             <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Details</h3>{canEdit && !editing && <Button variant="ghost" size="sm" onClick={() => setEditing(true)}><Pencil /> Edit</Button>}</div>

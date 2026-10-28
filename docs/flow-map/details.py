@@ -131,6 +131,27 @@ def inventory():
     return f.render()
 
 
+def rentals():
+    f = Fig("rn", 1100, 300, "Rent agreements: before one ends, the person looking after it is reminded with a notification and a renewal task, and their manager hears if nothing is decided.")
+    f.box(10, 20, 190, 70, "Rent agreement", ["flat or address, tenant,", "rent, start and end date"], "stock", align="center")
+    f.box(250, 20, 200, 70, "Reminders before the end", ["60, 30, 15 and 7 days,", "on the day, the day after"], "warn", align="center")
+    f.box(500, 20, 210, 70, "Person looking after it", ["notification and a renewal", "task in the Daily Plan"], "work", align="center")
+    f.box(760, 20, 150, 70, "Renewed", ["next agreement", "starts on its own"], "sale", align="center")
+    f.box(940, 20, 150, 70, "Not renewing", ["reminders stop,", "task closes"], "neutral", align="center")
+    f.arrow([(200, 55), (248, 55)])
+    f.arrow([(450, 55), (498, 55)])
+    f.arrow([(710, 45), (758, 45)], "decided", 734, 38)
+    f.arrow([(835, 90), (835, 120), (110, 120), (110, 92)], "the new agreement gets its own reminders", 470, 138, cls="a2", dashed=True)
+    f.box(500, 170, 210, 70, "Still undecided", ["15 days before the end,", "or it ended undecided"], "lost", align="center")
+    f.arrow([(605, 90), (605, 168)])
+    f.box(760, 170, 330, 70, "Their manager is told", ["the person they report to, else the owner and admins"], "owner")
+    f.arrow([(710, 205), (758, 205)])
+    f.text(10, 190, "Add one from Rentals, or from a flat marked Rented.", "s")
+    f.text(10, 208, "Reps see their own; managers their team; the owner all.", "s")
+    f.text(10, 270, "Checked every hour, once the office has opened on a working day. Each reminder goes once; moving the end date starts them over. The owner sets the days and who is told in Settings, Rentals.", "s")
+    return f.render()
+
+
 def sharing():
     f = Fig("sh", 1100, 260, "From a lead, the CRM suggests flats and societies; the rep sends a comparison PDF or a society page link by WhatsApp or email and hears when it is opened.")
     f.box(10, 90, 150, 64, "Lead", ["budget, size,", "areas, project"], "intake", align="center")
@@ -251,7 +272,7 @@ def clock():
     f = Fig("ck", 1100, 120, "Jobs the CRM runs on its own, by how often.")
     items = [("Every minute", ["emails, automation waits,", "welcomes, first-call clocks"]), ("Every 5 min", ["meeting reminders"]),
              ("Every 10 min", ["expired holds,", "billing checks"]), ("Every 15 min", ["99acres enquiries,", "first-call summaries"]),
-             ("Every hour", ["scheduled reports", "by email"]), ("3:30 at night", ["clean-up"])]
+             ("Every hour", ["scheduled reports,", "rent agreement reminders"]), ("3:30 at night", ["clean-up"])]
     for i, (t, s) in enumerate(items):
         x = 10 + i * 182
         f.box(x, 20, 168, 76, t, s, "neutral", align="center")
