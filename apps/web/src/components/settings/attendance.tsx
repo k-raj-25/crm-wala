@@ -11,7 +11,7 @@ type Day = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 type Cfg = {
   enabled: boolean; start_time: string; end_time: string; grace_minutes: number; half_day_hours: number; weekly_off: Day[];
   location: "off" | "ask" | "require"; allowances: Record<"casual" | "sick" | "earned" | "comp_off", number>; holidays: { date: string; name: string }[];
-  track_every: 0 | 15 | 30 | 60; track_when: "always" | "checked_in";
+  track_every: 0 | 15 | 30 | 60; track_when: "always" | "checked_in"; portal_minutes: 0 | 5 | 10 | 15; portal_url: string;
 };
 type View = { settings: Cfg; leave_kinds: Record<string, string>; can_edit: boolean; can_view_team: boolean; timezone: string };
 
@@ -66,6 +66,16 @@ export function AttendanceSettings() {
                 <option value="0">Don&apos;t track</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option>
               </NativeSelect>
               {(s.track_every ?? 30) > 0 && <Segmented value={s.track_when ?? "always"} onChange={(x) => !off && save({ track_when: x })} options={[{ value: "always", label: "Whenever it's open" }, { value: "checked_in", label: "Only while checked in" }]} />}
+            </div>
+          </FieldRow>
+          <FieldRow label="99acres time" hint="After their first check-in of the day, sales reps see only a countdown and an Open 99acres button for this long, then the CRM opens. Managers, admins and you skip it.">
+            <div className="space-y-2">
+              <NativeSelect value={String(s.portal_minutes ?? 0)} disabled={dis} onChange={(e) => save({ portal_minutes: Number(e.target.value) as Cfg["portal_minutes"] })} aria-label="99acres time">
+                <option value="0">Off</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option>
+              </NativeSelect>
+              {(s.portal_minutes ?? 0) > 0 && <Input type="url" disabled={dis} defaultValue={s.portal_url} key={s.portal_url} aria-label="99acres page to open" placeholder="https://www.99acres.com/"
+                onBlur={(e) => { const u = e.target.value.trim(); if (u !== s.portal_url) save({ portal_url: u }); }} />}
+              {(s.portal_minutes ?? 0) > 0 && <p className="text-xs text-fg-subtle">The CRM can only time it and note when they pressed Open 99acres; it can&apos;t see what they do on 99acres.</p>}
             </div>
           </FieldRow>
           <FieldRow label="Leave each year" hint="Paid days per person per year. Set 0 for a kind you don't give. Unpaid leave has no limit.">

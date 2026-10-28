@@ -19,6 +19,7 @@ import { ReminderPopups } from "@/components/reminders/reminders";
 import { CallNowPopup } from "@/components/leads/first-call";
 import { AttendanceChip } from "@/components/attendance/attendance";
 import { LocationTracker } from "@/components/attendance/location-tracker";
+import { PortalTime } from "@/components/attendance/portal-time";
 import { Sidebar, UserMenu, WorkspaceSwitcher, useNavItems } from "./sidebar";
 import { UIProvider, useUI } from "./ui-context";
 import { NotificationsPopover } from "./notifications";
@@ -187,6 +188,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <ReminderPopups />
       <CallNowPopup />
       <LocationTracker />
+      <PortalTime />
       <PendingNavigation /><CommandPalette /><AiDock /><QuickCreateDrawer /><ShortcutsDialog />
       <ComposeEmail open={!!ui.compose} onOpenChange={(o) => !o && ui.closeCompose()} defaults={ui.compose?.defaults} />
     </div>

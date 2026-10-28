@@ -13,8 +13,11 @@ export type Day = {
   date: string; status: DayStatus; code: string; late: boolean; holiday: string | null; check_in_at: string | null; check_out_at: string | null;
   check_in_loc: Loc | null; check_out_loc: Loc | null; mode: Mode | null; note: string | null; hours: number | null; missed_check_out: boolean;
   corrected: boolean; edits: Edit[]; leave: { id: string; kind: string; label: string; half_day: boolean } | null; site_visits: number;
+  portal_opened_at: string | null;
 };
-export type Today = { enabled: boolean; timezone: string; location: "off" | "ask" | "require"; start_time: string; end_time: string; today: Day; can_view_team: boolean };
+/** 99acres time: the CRM stays closed for a few minutes after the day's first check-in while a rep works 99acres. */
+export type Portal = { minutes: number; url: string; until: string; locked: boolean; seconds_left: number; opened_at: string | null };
+export type Today = { enabled: boolean; timezone: string; location: "off" | "ask" | "require"; start_time: string; end_time: string; today: Day; can_view_team: boolean; portal: Portal | null };
 
 type Tone = "neutral" | "success" | "warning" | "danger" | "info";
 export const STATUS: Record<DayStatus, { label: string; tone: Tone }> = {
@@ -95,6 +98,7 @@ export function CheckDialog({ open, onOpenChange, today }: { open: boolean; onOp
       const day = await api.post<Day>(`/api/v1/attendance/${out ? "check-out" : "check-in"}`, body);
       qc.setQueryData<Today>(TODAY_KEY, (p) => p && { ...p, today: day });
       qc.invalidateQueries({ queryKey: ["attendance"] });
+      if (!out) qc.invalidateQueries({ queryKey: TODAY_KEY });  // picks up 99acres time, when the company has it on
       toast.success(out ? `Checked out at ${formatDate(day.check_out_at, "time", today.timezone)}` : `Checked in at ${formatDate(day.check_in_at, "time", today.timezone)}`,
         out ? `${hoursLabel(day.hours)} today` : day.late ? "That's after office time, so it counts as late." : undefined);
       onOpenChange(false);

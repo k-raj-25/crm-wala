@@ -260,6 +260,9 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("28 Oct 2026", "99acres time: the owner can make sales reps spend 5, 10 or 15 minutes on 99acres after their first check-in of the day. "
+                    "Until then the CRM shows only a countdown and an Open 99acres button, then opens by itself. Managers and the owner skip it; "
+                    "the team board shows when each rep pressed Open 99acres. Off by default."),
     ("28 Oct 2026", "Rent agreements: keep each rented flat's agreement and end date; the person looking after it gets reminders (60, 30, 15 and 7 days before, "
                     "on the day and the day after) with a renewal task, their manager hears if it is still undecided, and renewing starts the next agreement."),
     ("28 Oct 2026", "Tour and training: a role-aware tour for new people, try-it walkthroughs on the real screens where nothing is saved, and tutorials the owner "
@@ -375,7 +378,7 @@ def page():
                   fig(D.privacy(), "Who sees what. Reps still call and message clients through the CRM.")))
     S.append(area("attendance", "Attendance and location",
                   "Everyone checks in and out from the CRM, on their phone at a site or at the office. Location is only taken while the CRM is open and the person has allowed it.",
-                  fig(D.attendance(), "Top: the day. Middle: leave. Bottom: location pings for the owner.")))
+                  fig(D.attendance(), "Top: the day. Middle: leave. Then location pings for the owner. Bottom: 99acres time before a rep's CRM opens.")))
     S.append(area("oversight", "What the owner sees",
                   "The home dashboard switches between the whole team and just me. Reports cover revenue, sales, leads, conversion, pipeline, team performance, deal speed, activity, forecast, "
                   "where customers came from, inventory, site visits and projects. Any report can be exported as CSV or PDF or emailed daily, weekly or monthly. "
