@@ -10,6 +10,7 @@ import { ReminderSettings } from "@/components/settings/reminders";
 import { WelcomeSettings } from "@/components/settings/welcome";
 import { AttendanceSettings } from "@/components/settings/attendance";
 import { FirstCallSettings } from "@/components/leads/first-call";
+import { RentalSettings } from "@/components/rentals/rentals";
 import { AuditSettings, DataSettings } from "@/components/settings/data";
 import { NotificationSettings, ProfileSettings, SecuritySettings } from "@/components/settings/personal";
 import { RolesSettings, TeamSettings, WorkspaceSettings } from "@/components/settings/workspace";
@@ -18,7 +19,7 @@ import { useAccess } from "@/lib/queries";
 const SECTIONS: Record<string, () => React.ReactNode> = {
   profile: () => <ProfileSettings />, notifications: () => <NotificationSettings />, security: () => <SecuritySettings />, workspace: () => <WorkspaceSettings />,
   team: () => <TeamSettings />, roles: () => <RolesSettings />, pipelines: () => <PipelineSettings />, "lead-statuses": () => <LeadStatusSettings />, "custom-fields": () => <CustomFieldSettings />,
-  tags: () => <TagSettings />, email: () => <EmailSettings />, data: () => <DataSettings />, audit: () => <AuditSettings />, ai: () => <AiSettings />, reminders: () => <ReminderSettings />, welcome: () => <WelcomeSettings />, attendance: () => <AttendanceSettings />, "first-call": () => <FirstCallSettings />,
+  tags: () => <TagSettings />, email: () => <EmailSettings />, data: () => <DataSettings />, audit: () => <AuditSettings />, ai: () => <AiSettings />, reminders: () => <ReminderSettings />, welcome: () => <WelcomeSettings />, attendance: () => <AttendanceSettings />, "first-call": () => <FirstCallSettings />, rentals: () => <RentalSettings />,
   "lead-assignment": () => <LeadRoutingSettings />, appearance: () => <AppearanceSettings />,
 };
 export default function Page() {
