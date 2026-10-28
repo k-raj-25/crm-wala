@@ -54,7 +54,7 @@ export function FlatPicker({ open, onOpenChange }: { open: boolean; onOpenChange
                       <span className="block truncate text-xs text-fg-subtle">{[u.bhk, u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : null, floorLabel(u.floor), u.facing].filter(Boolean).join(" · ")}</span>
                     </span>
                     <span className="hidden shrink-0 text-right sm:block"><span className="block text-sm font-semibold tabular-nums">{priceLine(u)}</span>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium" style={{ color: resolved === "dark" ? s.bgDark : s.bg === "#dfe5ee" ? "#64748b" : s.bg }}><Icon className="size-3" />{s.label}</span></span>
+                      <span className="inline-flex items-center gap-1 text-[0.6875rem] font-medium" style={{ color: resolved === "dark" ? s.bgDark : s.bg === "#dfe5ee" ? "#64748b" : s.bg }}><Icon className="size-3" />{s.label}</span></span>
                   </button>
                 </li>
               );

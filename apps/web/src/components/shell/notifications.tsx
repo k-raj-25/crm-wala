@@ -19,7 +19,7 @@ export function NotificationRow({ n, onOpen }: { n: NotificationItem; onOpen: (n
   return (
     <motion.button layout initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} onClick={() => onOpen(n)} className={cn("flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-hover", !n.read_at && "bg-primary-soft/30")}>
       <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full", TONES[n.type] ?? "bg-bg-subtle text-fg-muted")}><I className="size-4" /></span>
-      <span className="min-w-0 flex-1"><span className={cn("block text-[13px] leading-snug", !n.read_at && "font-semibold")}>{n.title}</span>{n.body && <span className="mt-0.5 block truncate text-xs text-fg-muted">{n.body}</span>}<span className="mt-1 block text-[11px] text-fg-subtle">{timeAgo(n.created_at)}</span></span>
+      <span className="min-w-0 flex-1"><span className={cn("block text-[0.8125rem] leading-snug", !n.read_at && "font-semibold")}>{n.title}</span>{n.body && <span className="mt-0.5 block truncate text-xs text-fg-muted">{n.body}</span>}<span className="mt-1 block text-[0.6875rem] text-fg-subtle">{timeAgo(n.created_at)}</span></span>
       {!n.read_at && <span className="mt-2 size-2 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
     </motion.button>
   );
@@ -45,7 +45,7 @@ export function NotificationsPopover({ collapsed }: { collapsed?: boolean }) {
       <Tooltip content="Notifications" side="right">
         <PopoverTrigger asChild>
           <Button variant="ghost" size={collapsed ? "icon" : "sm"} className={cn("relative", !collapsed && "flex-1 justify-start")} aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}>
-            <span className="relative"><Bell />{unread > 0 && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-danger text-[9px] font-bold text-white">{unread > 9 ? "9+" : unread}</motion.span>}</span>
+            <span className="relative"><Bell />{unread > 0 && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-danger text-[0.5625rem] font-bold text-white">{unread > 9 ? "9+" : unread}</motion.span>}</span>
             {!collapsed && "Alerts"}
           </Button>
         </PopoverTrigger>
@@ -57,7 +57,7 @@ export function NotificationsPopover({ collapsed }: { collapsed?: boolean }) {
             : !q.data?.data.length ? <EmptyState compact icon={<Bell />} title="You're all caught up" description="New leads, mentions and reminders will show up here." />
             : <AnimatePresence initial={false}>{q.data.data.map((n) => <NotificationRow key={n.id} n={n} onOpen={(x) => { setOpen(false); openN(x); }} />)}</AnimatePresence>}
         </div>
-        <Link href="/app/notifications" onClick={() => setOpen(false)} className="block border-t border-border px-4 py-2.5 text-center text-[13px] font-medium text-primary hover:bg-surface-hover">View all notifications</Link>
+        <Link href="/app/notifications" onClick={() => setOpen(false)} className="block border-t border-border px-4 py-2.5 text-center text-[0.8125rem] font-medium text-primary hover:bg-surface-hover">View all notifications</Link>
       </PopoverContent>
     </Popover>
   );

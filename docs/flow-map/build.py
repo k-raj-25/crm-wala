@@ -206,6 +206,7 @@ ROLES = [
     ("Call clients", "y", "y", "y", "y", "n"),
     ("Hand over a live call", "y:to anyone", "y:to anyone", "y:to their manager", "y:to their manager", "n"),
     ("Use the AI assistant", "y", "y", "y", "y", "n"),
+    ("Change how the CRM looks for everyone", "y", "n:own view, if the owner allows", "n:own view, if the owner allows", "n:own view, if the owner allows", "n:own view, if the owner allows"),
     ("Billing and deleting the company", "y", "n", "n", "n", "n"),
 ]
 
@@ -246,7 +247,7 @@ MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My D
         ("Builders", "Companies: developers and firms linked to clients and deals."), ("Activities", "The full timeline of everything that happened."),
         ("Automations", "When X happens, do Y."), ("AI Assistant", "Chat that reads your data and proposes changes."),
         ("Integrations", "WhatsApp, Exotel, 99acres, Google, Slack, webhooks and more."),
-        ("Settings", "Profile, security, team, roles, lead assignment, welcome messages, first-call speed, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
+        ("Settings", "Profile, appearance (theme, text size, sunlight mode), security, team, roles, lead assignment, welcome messages, first-call speed, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
 
 PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parking, discount); a manager approves; they print on the booking form PDF. Plugs into step 3 and Deals.", "PR #19"),
            ("Lead leakage radar", "Owner page that spots leads leaving with a rep (lost leads that came back, unusual number reveals) and a Monday report. Plugs into the owner band.", "PR #20"),
@@ -257,6 +258,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("28 Oct 2026", "Appearance: the owner picks one look for the whole team (liquid glass or simple, text size, sunlight mode, bold text, spacing, "
+                    "light or dark, colour, less motion) and decides whether employees may change their own view."),
     ("28 Oct 2026", "Automatic lead assignment (now the default) and review mode, welcome WhatsApp and email for new leads, "
                     "first-call speed (60-second clock, alerts, report), bulk project upload from CSV or Excel, towers with a different number of flats per floor, "
                     "project details in a popup."),
@@ -294,7 +297,7 @@ def page():
 <a href="#statuses">Lead statuses</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
 <a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a>
 <a href="#privacy">Phone privacy</a><a href="#attendance">Attendance</a><a href="#oversight">Owner's view</a><a href="#automations">Automations</a>
-<a href="#ai">AI assistant</a><a href="#clock">Background jobs</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
+<a href="#ai">AI assistant</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
 <a href="#coming">Coming next</a><a href="#unverified">Not verified</a><a href="#changes">Change log</a></nav>
 </header>''')
 
@@ -375,6 +378,12 @@ def page():
     S.append(area("clock", "Jobs that run on their own",
                   "These run on a timer in the background, so reminders, holds and portal leads keep moving even when nobody is signed in.",
                   fig(D.clock(), "Background jobs by how often they run.")))
+    S.append(area("appearance", "How the CRM looks",
+                  "The owner sets one look in Settings, Appearance, and every employee's phone and computer follows it: liquid glass or a simple solid style, "
+                  "normal, large or extra large text, sunlight mode (darker text, solid cards), bold text, compact or roomy spacing, light or dark, the colour and less motion. "
+                  "One button sets everything up for site visits in bright sun. The owner also decides whether employees may change their own view; "
+                  "when that is off, everyone sees exactly what the owner chose, and a person's earlier changes come back if it is turned on again.",
+                  ""))
     S.append(area("billing", "Account and billing",
                   "Each company starts on a free trial with everything on. Customer data is never deleted, even when an account is restricted for non-payment.",
                   fig(D.billing(), "The account's states. Only the Owner can manage billing.")

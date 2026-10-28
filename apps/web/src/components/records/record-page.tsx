@@ -71,7 +71,7 @@ function StageStepper({ deal, onMove }: { deal: Deal; onMove: (stageId: string, 
     <ol className="flex w-full overflow-x-auto" aria-label="Deal stage">
       {open.map((s, i) => {
         const state = deal.status !== "open" ? (deal.status === "won" ? "past" : "future") : i < idx ? "past" : i === idx ? "current" : "future";
-        return <li key={s.id} className="min-w-[110px] flex-1"><button onClick={() => s.id !== deal.stage.id && onMove(s.id)} disabled={deal.status !== "open"} aria-current={state === "current" ? "step" : undefined} className={cn("relative flex h-9 w-full items-center justify-center px-4 text-[13px] font-medium transition-colors [clip-path:polygon(0_0,calc(100%-12px)_0,100%_50%,calc(100%-12px)_100%,0_100%,12px_50%)] first:[clip-path:polygon(0_0,calc(100%-12px)_0,100%_50%,calc(100%-12px)_100%,0_100%)]", state === "current" ? "bg-primary text-primary-fg" : state === "past" ? "bg-primary-soft text-primary" : "bg-bg-subtle text-fg-muted hover:bg-surface-hover disabled:hover:bg-bg-subtle")}>{s.name}</button></li>;
+        return <li key={s.id} className="min-w-[110px] flex-1"><button onClick={() => s.id !== deal.stage.id && onMove(s.id)} disabled={deal.status !== "open"} aria-current={state === "current" ? "step" : undefined} className={cn("relative flex h-9 w-full items-center justify-center px-4 text-[0.8125rem] font-medium transition-colors [clip-path:polygon(0_0,calc(100%-12px)_0,100%_50%,calc(100%-12px)_100%,0_100%,12px_50%)] first:[clip-path:polygon(0_0,calc(100%-12px)_0,100%_50%,calc(100%-12px)_100%,0_100%)]", state === "current" ? "bg-primary text-primary-fg" : state === "past" ? "bg-primary-soft text-primary" : "bg-bg-subtle text-fg-muted hover:bg-surface-hover disabled:hover:bg-bg-subtle")}>{s.name}</button></li>;
       })}
     </ol>
   );
@@ -119,7 +119,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
 
   return (
     <PageContainer wide>
-      <Link href={`/app/${plural}`} className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> {label(plural)}</Link>
+      <Link href={`/app/${plural}`} className="mb-4 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> {label(plural)}</Link>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
           <Avatar name={name} src={(rec as Contact).avatar_url} size={56} square={entity === "company" || entity === "deal"} />
@@ -189,9 +189,9 @@ export function RecordPage({ entity }: { entity: Entity }) {
             <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary-soft/60 to-surface">
               <div className="p-4">
                 <div className="flex items-center justify-between"><p className="flex items-center gap-2 text-sm font-semibold">{ai?.ai ? <Sparkles className="size-4 text-primary" /> : <StickyNote className="size-4 text-primary" />}{ai?.ai ? "AI summary" : `${entity[0].toUpperCase()}${entity.slice(1)} summary`}</p>{!ai && <Button size="xs" variant="soft" onClick={runAi} loading={aiBusy}>Summarize</Button>}</div>
-                {ai ? <div className="mt-3 animate-fade-in"><Markdown>{ai.summary}</Markdown>{!ai.ai && <p className="mt-2 text-xs text-fg-subtle">Put together from this record&apos;s details by fixed rules, since no AI provider is connected.</p>}<Button size="xs" variant="ghost" className="mt-2" onClick={runAi} loading={aiBusy}>Refresh</Button></div> : <p className="mt-1.5 text-[13px] text-fg-muted">Get the story so far and a suggested next step.</p>}
-                {entity === "deal" && aiSug && <div className="mt-3 rounded-lg bg-surface/80 p-3 text-[13px]"><p className="font-medium">Suggested probability: <span className="tabular text-primary">{aiSug.suggested}%</span>{aiSug.suggested !== deal.probability && <button onClick={() => save({ probability: aiSug.suggested })} className="ml-2 text-xs font-medium text-primary hover:underline">Apply</button>}</p><ul className="mt-1 list-disc pl-4 text-xs text-fg-muted">{aiSug.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>}
-                {entity === "lead" && lead.score_reasons?.length > 0 && <details className="mt-3 text-[13px]"><summary className="cursor-pointer font-medium text-fg-muted">Why score {lead.score}?</summary><ul className="mt-2 space-y-1">{lead.score_reasons.map((r) => <li key={r.label} className="flex justify-between"><span className="text-fg-muted">{r.label}</span><span className={cn("tabular font-medium", r.points < 0 ? "text-danger" : "text-success")}>{r.points > 0 ? "+" : ""}{r.points}</span></li>)}</ul></details>}
+                {ai ? <div className="mt-3 animate-fade-in"><Markdown>{ai.summary}</Markdown>{!ai.ai && <p className="mt-2 text-xs text-fg-subtle">Put together from this record&apos;s details by fixed rules, since no AI provider is connected.</p>}<Button size="xs" variant="ghost" className="mt-2" onClick={runAi} loading={aiBusy}>Refresh</Button></div> : <p className="mt-1.5 text-[0.8125rem] text-fg-muted">Get the story so far and a suggested next step.</p>}
+                {entity === "deal" && aiSug && <div className="mt-3 rounded-lg bg-surface/80 p-3 text-[0.8125rem]"><p className="font-medium">Suggested probability: <span className="tabular text-primary">{aiSug.suggested}%</span>{aiSug.suggested !== deal.probability && <button onClick={() => save({ probability: aiSug.suggested })} className="ml-2 text-xs font-medium text-primary hover:underline">Apply</button>}</p><ul className="mt-1 list-disc pl-4 text-xs text-fg-muted">{aiSug.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>}
+                {entity === "lead" && lead.score_reasons?.length > 0 && <details className="mt-3 text-[0.8125rem]"><summary className="cursor-pointer font-medium text-fg-muted">Why score {lead.score}?</summary><ul className="mt-2 space-y-1">{lead.score_reasons.map((r) => <li key={r.label} className="flex justify-between"><span className="text-fg-muted">{r.label}</span><span className={cn("tabular font-medium", r.points < 0 ? "text-danger" : "text-success")}>{r.points > 0 ? "+" : ""}{r.points}</span></li>)}</ul></details>}
               </div>
             </Card>
           )}
@@ -210,7 +210,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
               <InlineField label="Status" value={lead.status} display={<ColorChip color={statuses.find((s) => s.key === lead.status)?.color}>{statuses.find((s) => s.key === lead.status)?.label ?? lead.status}</ColorChip>} options={statuses.filter((s) => s.key !== "converted").map((s) => [s.key, s.label])} onSave={(v) => v && save({ status: v })} editable={canEdit && lead.status !== "converted"} />
               <InlineField label="Source" value={lead.source} display={lead.source && label(lead.source)} options={SOURCES.map((s) => [s, label(s)])} onSave={(v) => save({ source: v })} editable={canEdit} />
               <InlineField label="Follow-up" type="datetime-local" value={toLocalInput(lead.next_follow_up_at)} display={lead.next_follow_up_at && formatDate(lead.next_follow_up_at, "datetime")} onSave={(v) => save({ next_follow_up_at: fromLocalInput(v ?? "") })} editable={canEdit} placeholder="Schedule…" />
-              <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2 text-sm"><dt className="pt-1.5 text-[13px] text-fg-muted">Preferred areas</dt><dd className="min-w-0">{canEdit
+              <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2 text-sm"><dt className="pt-1.5 text-[0.8125rem] text-fg-muted">Preferred areas</dt><dd className="min-w-0">{canEdit
                 ? <AreaInput value={lead.locations ?? []} onChange={(a) => save({ locations: a })} placeholder="Add areas…" />
                 : lead.locations?.length ? <div className="flex flex-wrap gap-1.5 pt-1">{lead.locations.map((a) => <span key={a} className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium">{a}</span>)}</div> : <span className="text-fg-subtle">—</span>}</dd></div>
               <Row label="Last contacted">{lead.last_contacted_at ? timeAgo(lead.last_contacted_at) : "Never"}</Row>
@@ -247,7 +247,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
               {deal.status === "lost" && deal.lost_reason && <Row label="Lost reason">{deal.lost_reason}</Row>}
             </>}
             <Row label="Owner"><MemberSelect size="sm" value={rec.owner_id} onChange={(v) => save({ owner_id: v })} /></Row>
-            <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2 text-sm"><dt className="pt-1.5 text-[13px] text-fg-muted">Tags</dt><dd><TagInput value={rec.tags ?? []} onChange={(t) => save({ tags: t })} /></dd></div>
+            <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2 text-sm"><dt className="pt-1.5 text-[0.8125rem] text-fg-muted">Tags</dt><dd><TagInput value={rec.tags ?? []} onChange={(t) => save({ tags: t })} /></dd></div>
             {entity !== "deal" || true ? <InlineField label="Notes" multiline value={rec.description} onSave={(v) => save({ description: v })} editable={canEdit} placeholder="Add a description…" /> : null}
           </Section>
           {(customDefs.data?.length ?? 0) > 0 && has("custom_fields") && (
@@ -273,7 +273,7 @@ function InlineTitle({ value, onSave }: { value: string; onSave: (v: string | nu
   if (!edit) return <button onClick={() => setEdit(true)} className="-mx-2 max-w-full rounded-lg px-2 text-left transition-colors hover:bg-bg-subtle" aria-label="Edit name">{value}</button>;
   return <Input autoFocus value={v} onChange={(e) => setV(e.target.value)} onBlur={async () => { setEdit(false); if (v.trim() && v !== value) await onSave(v.trim()).catch(() => setV(value)); else setV(value); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setV(value); setEdit(false); } }} className="h-11 text-2xl font-semibold" />;
 }
-const Row = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="grid grid-cols-[110px_1fr] items-center gap-3 py-2 text-sm"><dt className="text-[13px] text-fg-muted">{label}</dt><dd className="min-w-0">{children}</dd></div>;
+const Row = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="grid grid-cols-[110px_1fr] items-center gap-3 py-2 text-sm"><dt className="text-[0.8125rem] text-fg-muted">{label}</dt><dd className="min-w-0">{children}</dd></div>;
 
 function CustomRow({ def, value, canEdit, onSave }: { def: { label: string; field_type: string; options: string[]; key: string }; value: unknown; canEdit: boolean; onSave: (v: unknown) => Promise<unknown> }) {
   const t = def.field_type;

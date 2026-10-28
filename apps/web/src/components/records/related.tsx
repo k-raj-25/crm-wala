@@ -30,7 +30,7 @@ export function NotesTab({ scope }: { scope: Scope }) {
       {q.isLoading ? <Loading /> : !notes.length ? <EmptyState compact icon={<FileText />} title="No notes yet" description="Capture context, decisions and next steps." /> : (
         <ul className="space-y-3">{notes.map((n) => (
           <li key={n.id} className={cn("group rounded-xl border bg-surface p-4", n.pinned ? "border-warning/40 bg-warning-soft/30" : "border-border")}>
-            <div className="mb-2 flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-[13px]"><Avatar name={n.author?.name} size={22} /><span className="font-medium">{n.author?.name ?? "Unknown"}</span><span className="text-fg-subtle">· {timeAgo(n.created_at)}</span>{n.pinned && <Pin className="size-3.5 text-warning" />}</span>
+            <div className="mb-2 flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-[0.8125rem]"><Avatar name={n.author?.name} size={22} /><span className="font-medium">{n.author?.name ?? "Unknown"}</span><span className="text-fg-subtle">· {timeAgo(n.created_at)}</span>{n.pinned && <Pin className="size-3.5 text-warning" />}</span>
               <span className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">{can("notes.update") && <Button variant="ghost" size="icon-xs" aria-label={n.pinned ? "Unpin" : "Pin"} onClick={() => pin.mutate(n)}><Pin /></Button>}{can("notes.delete") && <Button variant="ghost" size="icon-xs" aria-label="Delete note" onClick={() => setDel(n.id)}><Trash2 /></Button>}</span></div>
             <p className="whitespace-pre-line text-sm leading-relaxed">{n.body}</p>
           </li>))}</ul>)}
@@ -81,7 +81,7 @@ export function EmailsTab({ scope, defaults }: { scope: Scope; defaults: Record<
             <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full", e.direction === "inbound" ? "bg-success-soft text-success" : "bg-info-soft text-info")}><Mail className="size-4" /></span>
             <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-3"><span className="truncate text-sm font-medium">{e.subject}</span><span className="shrink-0 text-xs text-fg-subtle">{timeAgo(e.sent_at ?? e.created_at)}</span></span>
               <span className="mt-0.5 flex items-center gap-2 text-xs text-fg-muted">{e.direction === "inbound" ? `From ${e.from_address}` : `To ${e.to_addresses.join(", ")}`}{e.status === "scheduled" && <Badge tone="warning">Scheduled {formatDate(e.scheduled_at, "datetime")}</Badge>}{e.status === "failed" && <Badge tone="danger">Failed</Badge>}{e.opens > 0 && <Badge tone="success">Opened {e.opens}×</Badge>}</span>
-              {open === e.id && <span className="mt-3 block whitespace-pre-line rounded-lg bg-bg-subtle p-3 text-[13px] text-fg-muted">{e.body}</span>}</span></button></li>))}</ul>)}
+              {open === e.id && <span className="mt-3 block whitespace-pre-line rounded-lg bg-bg-subtle p-3 text-[0.8125rem] text-fg-muted">{e.body}</span>}</span></button></li>))}</ul>)}
     </div>
   );
 }
@@ -96,7 +96,7 @@ export function CallsTab({ scope }: { scope: Scope }) {
         <ul className="divide-y divide-border rounded-xl border border-border bg-surface">{q.data.data.map((c) => (
           <li key={c.id} className="flex gap-3 px-4 py-3.5"><span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-success-soft text-success"><Phone className="size-4" /></span>
             <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-2 text-sm font-medium">{label(c.direction)} call{c.status === "scheduled" ? <Badge tone="warning">Scheduled {formatDate(c.scheduled_at, "datetime")}</Badge> : c.outcome && <ColorChip color={c.outcome === "not_interested" ? "#ef4444" : c.outcome === "no_answer" ? "#94a3b8" : "#10b981"}>{out(c.outcome)}</ColorChip>}</p>
-              {c.notes && <p className="mt-1 text-[13px] text-fg-muted">{c.notes}</p>}<p className="mt-1 text-xs text-fg-subtle">{c.owner?.name} · {formatDate(c.occurred_at ?? c.scheduled_at, "datetime")}{c.duration_seconds ? ` · ${Math.round(c.duration_seconds / 60)} min` : ""}</p></div></li>))}</ul>)}
+              {c.notes && <p className="mt-1 text-[0.8125rem] text-fg-muted">{c.notes}</p>}<p className="mt-1 text-xs text-fg-subtle">{c.owner?.name} · {formatDate(c.occurred_at ?? c.scheduled_at, "datetime")}{c.duration_seconds ? ` · ${Math.round(c.duration_seconds / 60)} min` : ""}</p></div></li>))}</ul>)}
     </div>
   );
 }
@@ -113,7 +113,7 @@ export function MeetingsTab({ scope }: { scope: Scope }) {
         <ul className="divide-y divide-border rounded-xl border border-border bg-surface">{q.data.data.map((m) => (
           <li key={m.id} className="px-4 py-3.5"><div className="flex items-start gap-3"><span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary"><Calendar className="size-4" /></span>
             <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-2 text-sm font-medium">{m.title}<Badge tone={m.status === "completed" ? "success" : m.status === "canceled" ? "neutral" : "primary"}>{label(m.status)}</Badge></p><p className="mt-0.5 text-xs text-fg-muted">{formatDate(m.starts_at, "datetime")} – {formatDate(m.ends_at, "time")}{m.meeting_url && <> · <a className="text-primary hover:underline" href={m.meeting_url} target="_blank" rel="noreferrer">Join link</a></>}</p>
-              {(summaries[m.id] ?? m.summary) && <p className="mt-2 whitespace-pre-line rounded-lg bg-bg-subtle p-3 text-[13px] text-fg-muted">{summaries[m.id] ?? m.summary}</p>}</div>
+              {(summaries[m.id] ?? m.summary) && <p className="mt-2 whitespace-pre-line rounded-lg bg-bg-subtle p-3 text-[0.8125rem] text-fg-muted">{summaries[m.id] ?? m.summary}</p>}</div>
             <div className="flex shrink-0 gap-1">{m.status === "scheduled" && can("meetings.update") && <Button variant="ghost" size="xs" onClick={() => done.mutate(m)}>Mark done</Button>}{has("ai_assistant") && m.summary && <Button variant="ghost" size="xs" loading={sum.isPending} onClick={async () => { const r = await sum.mutateAsync(m); setSummaries((s) => ({ ...s, [m.id]: r.summary })); }}>Summarize</Button>}</div></div></li>))}</ul>)}
     </div>
   );

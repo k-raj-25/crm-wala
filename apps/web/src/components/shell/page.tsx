@@ -9,7 +9,7 @@ export function PageHeader({ title, description, actions, tabs, className, back 
       {typeof title === "string" && <span aria-hidden className="display-word absolute -left-1 -top-12 -z-10 hidden max-w-full overflow-hidden text-[104px] [mask-image:linear-gradient(180deg,#000_35%,transparent_92%)] sm:block">{title}</span>}
       {back}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0"><h1 className="truncate text-2xl font-semibold tracking-tight sm:text-[28px]">{title}</h1>{description && <p className="mt-1 text-[15px] text-fg-muted">{description}</p>}</div>
+        <div className="min-w-0"><h1 className="truncate text-2xl font-semibold tracking-tight sm:text-[28px]">{title}</h1>{description && <p className="mt-1 text-[0.9375rem] text-fg-muted">{description}</p>}</div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
       {tabs && <div className="mt-5">{tabs}</div>}

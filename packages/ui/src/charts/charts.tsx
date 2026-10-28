@@ -8,7 +8,7 @@ export type Series = { key: string; label: string; color?: string };
 const SERIES_VARS = Array.from({ length: 8 }, (_, i) => `var(--series-${i + 1})`);
 export const seriesColor = (i: number, s?: Series) => s?.color ?? SERIES_VARS[i % SERIES_VARS.length];
 
-const axisTick = { fontSize: 12, fill: "var(--fg-subtle)" } as const;
+const axisTick = { fontSize: "0.75rem", fill: "var(--fg-subtle)" } as const;
 
 type TipProps = { active?: boolean; payload?: { dataKey: string; value: number; color?: string; payload: Record<string, unknown> }[]; label?: string | number };
 
@@ -23,7 +23,7 @@ function makeTooltip(series: Series[], format: (v: number) => string, xFormat?: 
             const idx = series.findIndex((s) => s.key === p.dataKey);
             const s = series[idx] ?? series[i];
             return (
-              <li key={p.dataKey} className="flex items-center justify-between gap-4 text-[13px]">
+              <li key={p.dataKey} className="flex items-center justify-between gap-4 text-[0.8125rem]">
                 <span className="flex items-center gap-2 text-fg-muted"><span className="size-2.5 rounded-sm" style={{ background: seriesColor(Math.max(idx, 0), s) }} />{s?.label ?? p.dataKey}</span>
                 <span className="tabular font-semibold text-fg">{format(p.value)}</span>
               </li>
@@ -132,7 +132,7 @@ export function DonutChart({ data, format = (v) => v.toLocaleString(), height = 
               {data.map((d, i) => <Cell key={d.name} fill={d.color ?? seriesColor(i)} />)}
             </Pie>
             <Tooltip content={({ active, payload }) => active && payload?.[0] ? (
-              <div className="rounded-lg border border-border bg-surface px-3 py-2 text-[13px] shadow-lg"><span className="text-fg-muted">{payload[0].name}</span> <span className="ml-2 font-semibold tabular">{format(Number(payload[0].value))}</span></div>
+              <div className="rounded-lg border border-border bg-surface px-3 py-2 text-[0.8125rem] shadow-lg"><span className="text-fg-muted">{payload[0].name}</span> <span className="ml-2 font-semibold tabular">{format(Number(payload[0].value))}</span></div>
             ) : null} />
           </PieChart>
         </ResponsiveContainer>
@@ -140,7 +140,7 @@ export function DonutChart({ data, format = (v) => v.toLocaleString(), height = 
       </div>
       <ul className="min-w-[140px] flex-1 space-y-2">
         {data.map((d, i) => (
-          <li key={d.name} className="flex items-center justify-between gap-3 text-[13px]">
+          <li key={d.name} className="flex items-center justify-between gap-3 text-[0.8125rem]">
             <span className="flex items-center gap-2 text-fg-muted"><span className="size-2.5 rounded-sm" style={{ background: d.color ?? seriesColor(i) }} />{d.name}</span>
             <span className="tabular font-medium">{format(d.value)} <span className="text-fg-subtle">· {total ? Math.round((d.value / total) * 100) : 0}%</span></span>
           </li>
@@ -172,7 +172,7 @@ export function FunnelBars({ steps, format = (v) => v.toLocaleString() }: { step
         const prev = i > 0 ? steps[i - 1].value : null;
         return (
           <li key={s.label} className="group">
-            <div className="mb-1 flex items-center justify-between text-[13px]">
+            <div className="mb-1 flex items-center justify-between text-[0.8125rem]">
               <span className="font-medium text-fg">{s.label}</span>
               <span className="tabular text-fg-muted"><span className="font-semibold text-fg">{format(s.value)}</span>{prev ? <span className="ml-2 text-fg-subtle">{prev ? Math.round((s.value / prev) * 100) : 0}%</span> : null}</span>
             </div>
@@ -190,7 +190,7 @@ export function FunnelBars({ steps, format = (v) => v.toLocaleString() }: { step
 export function ChartTable({ data, columns }: { data: Record<string, unknown>[]; columns: { key: string; label: string; format?: (v: unknown) => string }[] }) {
   return (
     <div className="max-h-64 overflow-auto rounded-md border border-border">
-      <table className="w-full text-[13px]">
+      <table className="w-full text-[0.8125rem]">
         <thead className="sticky top-0 bg-surface-solid text-left text-xs text-fg-subtle"><tr>{columns.map((c) => <th key={c.key} className="px-3 py-2 font-medium">{c.label}</th>)}</tr></thead>
         <tbody>{data.map((r, i) => <tr key={i} className="border-t border-border">{columns.map((c) => <td key={c.key} className="tabular px-3 py-1.5">{c.format ? c.format(r[c.key]) : String(r[c.key] ?? "")}</td>)}</tr>)}</tbody>
       </table>

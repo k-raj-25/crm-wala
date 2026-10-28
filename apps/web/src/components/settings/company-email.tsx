@@ -46,8 +46,8 @@ export function CompanyEmailSettings() {
       {!form && (connected
         ? <div className="space-y-2 text-sm">
             <p className="flex flex-wrap items-center gap-2">{d!.status === "error" ? <Badge tone="danger" dot>Not sending</Badge> : <Badge tone="success" dot>Connected</Badge>}<span className="font-medium">{d!.from_address}</span></p>
-            {d!.status === "error" && d!.last_error && <p className="text-[13px] text-danger">{d!.last_error}</p>}
-            <p className="text-[13px] text-fg-muted">{d!.own_address ? "Employees whose address is on this domain send from their own address. Everyone else sends from this one." : "Emails show the employee's name, come from this address, and replies go to the employee."}</p>
+            {d!.status === "error" && d!.last_error && <p className="text-[0.8125rem] text-danger">{d!.last_error}</p>}
+            <p className="text-[0.8125rem] text-fg-muted">{d!.own_address ? "Employees whose address is on this domain send from their own address. Everyone else sends from this one." : "Emails show the employee's name, come from this address, and replies go to the employee."}</p>
             {owner && <Button variant="ghost" size="xs" className="text-danger" onClick={() => setOff(true)}>Disconnect</Button>}
           </div>
         : <p className="flex items-center gap-2 text-sm text-fg-muted"><Mail className="size-4" />Not set up yet. Ask the workspace owner to connect the company email.</p>)}

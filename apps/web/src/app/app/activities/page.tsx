@@ -12,8 +12,8 @@ export default function ActivitiesPage() {
     <PageContainer>
       <PageHeader title="Activities" description="Everything that's happened across your workspace, newest first." />
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        <button onClick={() => setTypes(null)} className={cn("rounded-full px-3.5 py-1.5 text-[13px] font-medium", !types ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover")}>All</button>
-        {TYPES.map(([k, l]) => <button key={k} onClick={() => setTypes(types === k ? null : k)} className={cn("rounded-full px-3.5 py-1.5 text-[13px] font-medium", types === k ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover")}>{l}</button>)}
+        <button onClick={() => setTypes(null)} className={cn("rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium", !types ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover")}>All</button>
+        {TYPES.map(([k, l]) => <button key={k} onClick={() => setTypes(types === k ? null : k)} className={cn("rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium", types === k ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover")}>{l}</button>)}
         <div className="ml-auto w-48"><MemberSelect value={user} onChange={setUser} noneLabel="Everyone" size="sm" /></div>
       </div>
       <Card><CardBody><Timeline types={types ?? undefined} userId={user ?? undefined} showRelated /></CardBody></Card>

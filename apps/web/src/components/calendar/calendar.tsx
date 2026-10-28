@@ -51,7 +51,7 @@ function TimeGrid({ days, events, onEvent, onSlot }: { days: Date[]; events: Cal
       </div>
       <div ref={ref} className="min-h-0 flex-1 overflow-y-auto" style={{ maxHeight: "calc(100dvh - 330px)" }}>
         <div className="relative grid" style={{ gridTemplateColumns: `56px repeat(${days.length}, 1fr)`, height: HOUR * 24 }}>
-          <div>{Array.from({ length: 24 }).map((_, h) => <div key={h} className="relative" style={{ height: HOUR }}><span className="absolute -top-2 right-2 text-[11px] text-fg-subtle">{h === 0 ? "" : format(new Date(2020, 0, 1, h), "h a")}</span></div>)}</div>
+          <div>{Array.from({ length: 24 }).map((_, h) => <div key={h} className="relative" style={{ height: HOUR }}><span className="absolute -top-2 right-2 text-[0.6875rem] text-fg-subtle">{h === 0 ? "" : format(new Date(2020, 0, 1, h), "h a")}</span></div>)}</div>
           {days.map((d) => {
             const evs = layout(events.filter((e) => isSameDay(new Date(e.start), d)));
             return (
@@ -83,7 +83,7 @@ function MonthGrid({ date, events, onEvent, onDay }: { date: Date; events: Calen
           return (
             <div key={d.toISOString()} onClick={() => onDay(d)} className={cn("min-h-[104px] cursor-pointer border-b border-r border-border p-1.5 transition-colors hover:bg-surface-hover/60 [&:nth-child(7n)]:border-r-0", !isSameMonth(d, date) && "bg-bg-subtle/40")}>
               <p className={cn("mb-1 flex size-6 items-center justify-center rounded-full text-xs font-medium", isToday(d) ? "bg-primary text-primary-fg" : isSameMonth(d, date) ? "text-fg" : "text-fg-subtle")}>{format(d, "d")}</p>
-              <div className="space-y-0.5">{evs.slice(0, 3).map((x) => <Chip key={x.id} e={x} onClick={() => onEvent(x)} compact />)}{evs.length > 3 && <p className="px-1.5 text-[11px] font-medium text-fg-muted">+{evs.length - 3} more</p>}</div>
+              <div className="space-y-0.5">{evs.slice(0, 3).map((x) => <Chip key={x.id} e={x} onClick={() => onEvent(x)} compact />)}{evs.length > 3 && <p className="px-1.5 text-[0.6875rem] font-medium text-fg-muted">+{evs.length - 3} more</p>}</div>
             </div>
           );
         })}

@@ -122,7 +122,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
                   const m = STATUS[s]; const Icon = m.icon; const cur = u.status === s;
                   return (
                     <button key={s} type="button" disabled={busy} onClick={() => pick(s)} aria-pressed={cur} title={m.hint}
-                      className={cn("flex h-11 items-center gap-2 rounded-lg border px-2 text-left text-[12.5px] font-medium transition-all", cur ? "border-transparent shadow-sm" : "border-border bg-surface hover:-translate-y-px hover:border-border-strong hover:shadow-xs", pending === s && "ring-2 ring-primary")}
+                      className={cn("flex h-11 items-center gap-2 rounded-lg border px-2 text-left text-[0.78125rem] font-medium transition-all", cur ? "border-transparent shadow-sm" : "border-border bg-surface hover:-translate-y-px hover:border-border-strong hover:shadow-xs", pending === s && "ring-2 ring-primary")}
                       style={cur ? { background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink } : undefined}>
                       <span className="grid size-6 shrink-0 place-items-center rounded-md" style={{ background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink }}><Icon className="size-3.5" /></span>
                       <span className="line-clamp-2 leading-tight">{m.label}</span>
@@ -135,7 +135,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
                   <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
                     {pending === "on_hold" ? (
                       <>
-                        <Field label="Hold for how long?"><div className="flex flex-wrap gap-1.5">{HOLDS.map(([h, l]) => <button key={h} type="button" onClick={() => setHours(h)} aria-pressed={hours === h} className={cn("h-8 rounded-full border px-3 text-[13px] font-medium", hours === h ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{l}</button>)}</div></Field>
+                        <Field label="Hold for how long?"><div className="flex flex-wrap gap-1.5">{HOLDS.map(([h, l]) => <button key={h} type="button" onClick={() => setHours(h)} aria-pressed={hours === h} className={cn("h-8 rounded-full border px-3 text-[0.8125rem] font-medium", hours === h ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{l}</button>)}</div></Field>
                         <Field label="For which client? (optional)"><AsyncSelect value={leadId} onChange={setLeadId} endpoint="/api/v1/leads" placeholder="Search your leads…" /></Field>
                       </>
                     ) : (
@@ -234,7 +234,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
                   <li key={e.id} className="relative text-sm">
                     <span className="absolute -left-[21px] top-1.5 size-2.5 rounded-full border-2 border-surface" style={{ background: e.to_status ? STATUS[e.to_status].bg : "var(--fg-subtle)" }} />
                     <p>{e.type === "status" && e.to_status ? <>Marked <b>{STATUS[e.to_status].label.toLowerCase()}</b>{e.from_status ? <span className="text-fg-muted"> (was {STATUS[e.from_status].label.toLowerCase()})</span> : null}</> : e.type === "visit" ? "Site visit" : e.type === "created" ? "Added to inventory" : e.note}</p>
-                    {e.note && e.type !== "note" && <p className="text-[13px] text-fg-muted">{e.note}</p>}
+                    {e.note && e.type !== "note" && <p className="text-[0.8125rem] text-fg-muted">{e.note}</p>}
                     <p className="text-xs text-fg-subtle" title={formatDate(e.created_at, "datetime")}>{e.user_name ? `${e.user_name} · ` : ""}{timeAgo(e.created_at)}</p>
                   </li>
                 ))}

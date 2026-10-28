@@ -21,7 +21,7 @@ export function AvatarStack({ people, max = 4, size = 28 }: { people: { name?: s
   return (
     <div className="flex -space-x-2">
       {shown.map((p, i) => <Avatar key={i} name={p.name} src={p.avatar_url} size={size} className="ring-2 ring-surface" />)}
-      {people.length > max && <span className="inline-flex items-center justify-center rounded-full bg-bg-subtle text-[11px] font-medium text-fg-muted ring-2 ring-surface" style={{ width: size, height: size }}>+{people.length - max}</span>}
+      {people.length > max && <span className="inline-flex items-center justify-center rounded-full bg-bg-subtle text-[0.6875rem] font-medium text-fg-muted ring-2 ring-surface" style={{ width: size, height: size }}>+{people.length - max}</span>}
     </div>
   );
 }

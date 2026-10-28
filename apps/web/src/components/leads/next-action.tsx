@@ -27,12 +27,12 @@ const ICON: Record<NextAction["cta"], React.ComponentType<{ className?: string }
 
 /** Small coloured chip for the leads list. */
 export function NextActionChip({ a }: { a?: NextAction | null }) {
-  if (!a) return <span className="text-[13px] text-fg-subtle">—</span>;
+  if (!a) return <span className="text-[0.8125rem] text-fg-subtle">—</span>;
   const t = TONE[a.urgency];
   return (
     <span className="flex min-w-[170px] max-w-[260px] items-center gap-2" title={a.reason}>
       <span className={cn("size-2 shrink-0 rounded-full", t.dot)} />
-      <span className="truncate text-[13px]">{a.kind === "on_track" ? <span className="text-fg-muted">On track</span> : a.title}</span>
+      <span className="truncate text-[0.8125rem]">{a.kind === "on_track" ? <span className="text-fg-muted">On track</span> : a.title}</span>
     </span>
   );
 }
@@ -57,13 +57,13 @@ export function NextActionCard({ leadId, version, h }: { leadId: string; version
       <div className="p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="flex items-center gap-2 text-sm font-semibold"><Zap className="size-4 text-primary" /> Do this next</p>
-          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium", t.chip)}><span className={cn("size-1.5 rounded-full", t.dot)} />{t.label}</span>
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium", t.chip)}><span className={cn("size-1.5 rounded-full", t.dot)} />{t.label}</span>
         </div>
         <div className="mt-3 flex gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"><Icon className="size-4" /></span>
           <div className="min-w-0">
-            <p className="text-[15px] font-semibold leading-snug">{a.title}</p>
-            <p className="mt-1 text-[13px] text-fg-muted">{a.reason}</p>
+            <p className="text-[0.9375rem] font-semibold leading-snug">{a.title}</p>
+            <p className="mt-1 text-[0.8125rem] text-fg-muted">{a.reason}</p>
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -80,7 +80,7 @@ export function NextActionCard({ leadId, version, h }: { leadId: string; version
             <Button size="xs" variant="secondary" onClick={() => h.followUp(inDays(3))}>In 3 days</Button>
           </>}
         </div>
-        <p className="mt-3 text-[11px] text-fg-subtle">Picked by fixed rules from calls, WhatsApp, visits, to-dos and follow-ups.</p>
+        <p className="mt-3 text-[0.6875rem] text-fg-subtle">Picked by fixed rules from calls, WhatsApp, visits, to-dos and follow-ups.</p>
       </div>
     </Card>
   );
@@ -119,11 +119,11 @@ export function DoThisNext({ scope = "mine" }: { scope?: "mine" | "team" }) {
                 <span className="relative mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"><Icon className="size-3.5" /><span className={cn("absolute -right-0.5 -top-0.5 size-2.5 rounded-full ring-2 ring-surface", t.dot)} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 truncate text-[13.5px] font-medium">{a.title}</span>
-                    <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium", t.chip)}>{t.label}</span>
+                    <span className="min-w-0 truncate text-[0.84375rem] font-medium">{a.title}</span>
+                    <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium", t.chip)}>{t.label}</span>
                   </span>
                   <span className="mt-0.5 line-clamp-2 block text-xs text-fg-muted">{a.reason}</span>
-                  <span className="mt-1 block truncate text-[11px] text-fg-subtle">{[a.lead.name, a.lead.hint, team ? a.lead.owner_name : null].filter(Boolean).join(" · ")}</span>
+                  <span className="mt-1 block truncate text-[0.6875rem] text-fg-subtle">{[a.lead.name, a.lead.hint, team ? a.lead.owner_name : null].filter(Boolean).join(" · ")}</span>
                 </span>
               </Link></li>
             );
@@ -153,10 +153,10 @@ export function MatchingSocieties({ leadId, version, currency = "INR" }: { leadI
               <Link href={p.best_unit ? `/app/projects/${p.id}?tower=${p.best_unit.tower_id}&unit=${p.best_unit.id}` : `/app/projects/${p.id}`} className="flex gap-3 rounded-lg border border-border p-2.5 transition-colors hover:border-primary/40 hover:bg-primary-soft/40">
                 {p.cover_url ? <img src={p.cover_url} alt="" className="size-12 shrink-0 rounded-md object-cover" /> : <span className="grid size-12 shrink-0 place-items-center rounded-md bg-surface-2 text-fg-subtle"><Building2 className="size-5" /></span>}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium">{p.name}</span>
+                  <span className="block truncate text-[0.8125rem] font-medium">{p.name}</span>
                   <span className="block truncate text-xs text-fg-muted">{[p.where, p.fits ? `${p.fits} of ${p.available} flats fit` : `${p.available} flats free`].filter(Boolean).join(" · ")}</span>
                   {price(p) && <span className="block truncate text-xs font-medium tabular">{price(p)}</span>}
-                  {p.reasons.length > 0 && <span className="mt-1 flex flex-wrap gap-1">{p.reasons.filter((r) => !/flats? fits?/.test(r)).slice(0, 3).map((r) => <span key={r} className="rounded-full border border-border bg-surface-2 px-1.5 py-px text-[10.5px] text-fg-muted">{r}</span>)}</span>}
+                  {p.reasons.length > 0 && <span className="mt-1 flex flex-wrap gap-1">{p.reasons.filter((r) => !/flats? fits?/.test(r)).slice(0, 3).map((r) => <span key={r} className="rounded-full border border-border bg-surface-2 px-1.5 py-px text-[0.65625rem] text-fg-muted">{r}</span>)}</span>}
                 </span>
               </Link>
             </li>

@@ -48,7 +48,7 @@ export function AiDock() {
               {chat.msgs.length === 0 ? (
                 <div className="flex h-full flex-col justify-end gap-2">
                   <p className="mb-1 text-sm text-fg-muted">Ask anything or tell me what to do. I show every change before it happens.</p>
-                  {chips(path).map((c) => <button key={c} onClick={() => send(c)} className="rounded-xl border border-border bg-surface px-3 py-2 text-left text-[13px] hover:border-primary/40 hover:bg-primary-soft/40">{c}</button>)}
+                  {chips(path).map((c) => <button key={c} onClick={() => send(c)} className="rounded-xl border border-border bg-surface px-3 py-2 text-left text-[0.8125rem] hover:border-primary/40 hover:bg-primary-soft/40">{c}</button>)}
                 </div>
               ) : <Messages msgs={chat.msgs} busy={chat.busy} compact />}
             </div>

@@ -92,7 +92,7 @@ function TileMap({ pins, trail, height = 380, selected, onSelect }: { pins: Pin[
             className={cn("absolute -translate-x-1/2 -translate-y-1/2 transition-transform hover:z-20 hover:scale-110", on && "z-10 scale-110")} style={{ left: p.x - left, top: p.y - top }}>
             {p.ring != null && p.ring > 0 && <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 ring-1 ring-primary/25"
               style={{ width: Math.min(400, (p.ring / (156543 * Math.cos((p.lat * Math.PI) / 180) / 2 ** z)) * 2), height: Math.min(400, (p.ring / (156543 * Math.cos((p.lat * Math.PI) / 180) / 2 ** z)) * 2) }} />}
-            <span className={cn("relative grid min-w-7 place-items-center rounded-full border-2 border-white px-1 text-[11px] font-semibold shadow-md h-7 dark:border-[oklch(0.25_0.01_260)]",
+            <span className={cn("relative grid min-w-7 place-items-center rounded-full border-2 border-white px-1 text-[0.6875rem] font-semibold shadow-md h-7 dark:border-[oklch(0.25_0.01_260)]",
               p.tone === "muted" ? "bg-fg-subtle text-white" : p.tone === "success" ? "bg-success text-white" : "bg-primary text-primary-fg", on && "ring-4 ring-primary/30")}>{p.label}</span>
           </button>
         );
@@ -101,7 +101,7 @@ function TileMap({ pins, trail, height = 380, selected, onSelect }: { pins: Pin[
         <button type="button" aria-label="Zoom in" className="grid size-8 place-items-center hover:bg-bg-subtle" onClick={() => zoom(1)}><Plus className="size-4" /></button>
         <button type="button" aria-label="Zoom out" className="grid size-8 place-items-center border-t border-border hover:bg-bg-subtle" onClick={() => zoom(-1)}><Minus className="size-4" /></button>
       </div>
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="absolute bottom-1 right-1.5 rounded bg-surface-solid/80 px-1.5 py-0.5 text-[10px] text-fg-muted">© OpenStreetMap</a>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="absolute bottom-1 right-1.5 rounded bg-surface-solid/80 px-1.5 py-0.5 text-[0.625rem] text-fg-muted">© OpenStreetMap</a>
     </div>
   );
 }
@@ -131,7 +131,7 @@ export function LocationsView() {
         <Stat icon={<MapPin />} n={t.counts.away} label="CRM closed" tone="bg-bg-subtle text-fg-muted" />
         <Stat icon={<Users />} n={t.counts.never} label="Not shared yet" tone="bg-info-soft text-info" />
       </div> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[66px] rounded-2xl" />)}</div>}
-      {t && <p className="text-[13px] text-fg-muted">{t.every_minutes ? <>A location is noted every {t.every_minutes} minutes while each person has the CRM open{t.when === "checked_in" ? " and is checked in" : ""}. Browsers can&apos;t share it once the CRM is closed.</> : <>Location tracking is off. Turn it on in Settings → Attendance.</>}</p>}
+      {t && <p className="text-[0.8125rem] text-fg-muted">{t.every_minutes ? <>A location is noted every {t.every_minutes} minutes while each person has the CRM open{t.when === "checked_in" ? " and is checked in" : ""}. Browsers can&apos;t share it once the CRM is closed.</> : <>Location tracking is off. Turn it on in Settings → Attendance.</>}</p>}
       <div className="grid gap-4 lg:grid-cols-[1fr_440px]">
         <Card className="min-w-0 p-3">{t ? pins.length ? <TileMap pins={pins} selected={sel} onSelect={(id) => setSel(id)} height={440} />
           : <EmptyState compact icon={<MapPin />} title="No locations yet" description="They show up here once people open the CRM and allow location." /> : <Skeleton className="h-[440px] rounded-xl" />}</Card>
@@ -209,7 +209,7 @@ function PersonHistory({ userId, tz }: { userId: string; tz?: string }) {
           ) : (
             <li key={x.id}>
               <button onClick={() => setSel(x.id)} className={cn("relative flex w-full items-start gap-3 rounded-xl px-1 py-2 text-left transition-colors hover:bg-bg-subtle", sel === x.id && "bg-primary-soft/60")}>
-                <span className="relative z-[1] grid size-[30px] shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-fg">{x.n}</span>
+                <span className="relative z-[1] grid size-[30px] shrink-0 place-items-center rounded-full bg-primary text-[0.6875rem] font-semibold text-primary-fg">{x.n}</span>
                 <span className="min-w-0 flex-1 pt-0.5">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"><span className="font-medium tabular">{time(x.from)}{x.to !== x.from && ` – ${time(x.to)}`}</span>
                     {x.sources.includes("check_in") && <Badge tone="success"><LogIn className="size-3" /> Checked in</Badge>}

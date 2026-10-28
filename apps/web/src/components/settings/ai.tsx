@@ -71,7 +71,7 @@ export function AiSettings() {
           {s.connected ? <><p className="font-semibold">Connected to {saved?.label ?? s.provider}</p><p className="mt-0.5 text-fg-muted">Key ending ••••{s.key_last4} · connected {formatDate(s.connected_at)}{s.active_model ? ` · chat uses ${s.active_model}` : ""}</p></>
             : s.source === "platform" ? <><p className="font-semibold">Using CRM Wala AI</p><p className="mt-0.5 text-fg-muted">The assistant runs on CRM Wala&apos;s own AI{s.active_model ? ` (${s.active_model})` : ""}. Connect your own key to use your provider and your own limits.</p></>
             : <><p className="font-semibold">Basic mode</p><p className="mt-0.5 text-fg-muted">{BASIC}</p></>}
-          {s.last_error && <p role="alert" className="mt-2 flex items-start gap-1.5 text-[13px] text-danger"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" />{s.last_error}</p>}
+          {s.last_error && <p role="alert" className="mt-2 flex items-start gap-1.5 text-[0.8125rem] text-danger"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" />{s.last_error}</p>}
         </div>
         <Badge tone={s.connected ? "success" : s.source === "platform" ? "primary" : "neutral"}>{s.connected ? "Your AI key" : s.source === "platform" ? "CRM Wala AI" : "Basic mode"}</Badge>
       </div>
@@ -81,7 +81,7 @@ export function AiSettings() {
         <div className="space-y-4">
           <div className="grid gap-2 sm:grid-cols-2">{s.providers.map((p) => <button key={p.key} type="button" onClick={() => { setProvider(p.key); setKeyErr(null); const same = p.key === s.provider; setFast(same ? s.fast_model : ""); setSmart(same ? s.smart_model : ""); }} aria-pressed={provider === p.key} className={cn("rounded-lg border p-3 text-left transition-colors", provider === p.key ? "border-primary bg-primary-soft/50 ring-1 ring-primary/30" : "border-border hover:border-border-strong")}>
             <p className="flex items-center gap-2 text-sm font-medium">{p.label}{s.connected && s.provider === p.key && <Badge tone="success">Connected</Badge>}</p><p className="mt-0.5 text-xs text-fg-muted">{p.key_hint}{p.audio ? " · understands voice notes" : ""}</p></button>)}</div>
-          {switching && <p className="rounded-lg bg-warning-soft px-3 py-2 text-[13px] text-warning">Switching provider needs a new key. Your {saved?.label ?? "current"} key is replaced when you save.</p>}
+          {switching && <p className="rounded-lg bg-warning-soft px-3 py-2 text-[0.8125rem] text-warning">Switching provider needs a new key. Your {saved?.label ?? "current"} key is replaced when you save.</p>}
           <div className="max-w-md space-y-2">
             <label className="text-sm font-medium" htmlFor="ai-key">{pick.label} API key</label>
             <Input id="ai-key" type="password" autoComplete="off" value={key} onChange={(e) => { setKey(e.target.value); setKeyErr(null); }} placeholder={s.connected && !switching ? `••••${s.key_last4} (paste a new key to replace it)` : pick.key_hint} />
@@ -120,8 +120,8 @@ export function AiSettings() {
           <div className="rounded-lg bg-surface-2 p-3"><p className="text-xs text-fg-muted">Words sent (tokens)</p><p className="tabular text-xl font-semibold">{fmt(s.usage?.input_tokens ?? 0)}</p></div>
           <div className="rounded-lg bg-surface-2 p-3"><p className="text-xs text-fg-muted">Words received (tokens)</p><p className="tabular text-xl font-semibold">{fmt(s.usage?.output_tokens ?? 0)}</p></div>
         </div>
-        {byFeature.length > 0 && <div className="mt-5"><p className="mb-2 text-sm font-medium">By feature</p><ul className="space-y-2">{byFeature.map(([k, v]) => <li key={k} className="grid grid-cols-[140px_1fr_48px] items-center gap-3 text-[13px] sm:grid-cols-[200px_1fr_56px]"><span className="truncate">{featureLabel(k)}</span><span className="h-2 overflow-hidden rounded-full bg-bg-subtle"><span className="block h-full rounded-full bg-primary" style={{ width: `${(v / maxF) * 100}%` }} /></span><span className="tabular text-right text-fg-muted">{fmt(v)}</span></li>)}</ul></div>}
-        {byUser.length > 0 && <div className="mt-5"><p className="mb-2 text-sm font-medium">By person</p><ul className="divide-y divide-border">{byUser.map(([n, v]) => <li key={n} className="flex justify-between py-1.5 text-[13px]"><span>{n}</span><span className="tabular text-fg-muted">{fmt(Number(v))}</span></li>)}</ul></div>}
+        {byFeature.length > 0 && <div className="mt-5"><p className="mb-2 text-sm font-medium">By feature</p><ul className="space-y-2">{byFeature.map(([k, v]) => <li key={k} className="grid grid-cols-[140px_1fr_48px] items-center gap-3 text-[0.8125rem] sm:grid-cols-[200px_1fr_56px]"><span className="truncate">{featureLabel(k)}</span><span className="h-2 overflow-hidden rounded-full bg-bg-subtle"><span className="block h-full rounded-full bg-primary" style={{ width: `${(v / maxF) * 100}%` }} /></span><span className="tabular text-right text-fg-muted">{fmt(v)}</span></li>)}</ul></div>}
+        {byUser.length > 0 && <div className="mt-5"><p className="mb-2 text-sm font-medium">By person</p><ul className="divide-y divide-border">{byUser.map(([n, v]) => <li key={n} className="flex justify-between py-1.5 text-[0.8125rem]"><span>{n}</span><span className="tabular text-fg-muted">{fmt(Number(v))}</span></li>)}</ul></div>}
         {!s.usage?.actions && <p className="mt-3 text-xs text-fg-subtle">No AI actions yet this month.</p>}
       </SettingsSection>
 

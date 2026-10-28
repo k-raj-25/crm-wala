@@ -44,13 +44,13 @@ export function DescribeAutomation() {
         </div>
       ) : (
         <div className="mt-4 space-y-4">
-          <div><p className="font-semibold">{draft.name}</p>{draft.description && <p className="text-[13px] text-fg-muted">{draft.description}</p>}</div>
+          <div><p className="font-semibold">{draft.name}</p>{draft.description && <p className="text-[0.8125rem] text-fg-muted">{draft.description}</p>}</div>
           <ol className="space-y-2">
-            <li className="flex items-start gap-3 rounded-lg border border-border p-3"><span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"><T className="size-4" /></span><div><p className="text-[10px] font-semibold uppercase tracking-wider text-fg-subtle">When</p><p className="text-sm font-medium">{trigLabel(draft.trigger_type)}</p>
+            <li className="flex items-start gap-3 rounded-lg border border-border p-3"><span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"><T className="size-4" /></span><div><p className="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-subtle">When</p><p className="text-sm font-medium">{trigLabel(draft.trigger_type)}</p>
               {Object.entries(draft.trigger_config ?? {}).filter(([, v]) => v !== "" && v != null).map(([k, v]) => <p key={k} className="text-xs text-fg-muted">{k.replace(/_/g, " ")}: {show(v)}</p>)}</div></li>
             {draft.steps.map((s, i) => { const I = ACTION_ICONS[s.action_type] ?? TRIGGER_ICON; const c = ACTION_COLORS[s.action_type] ?? "var(--fg-muted)"; const cfg = Object.entries(s.config ?? {}).filter(([, v]) => v !== "" && v != null); return (
               <li key={s.id} className="flex items-start gap-3 rounded-lg border border-border p-3"><span className="flex size-8 shrink-0 items-center justify-center rounded-lg" style={{ background: `color-mix(in srgb, ${c} 15%, transparent)`, color: c }}><I className="size-4" /></span>
-                <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-wider text-fg-subtle">Step {i + 1}</p><p className="text-sm font-medium">{s.label}</p>
+                <div className="min-w-0"><p className="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-subtle">Step {i + 1}</p><p className="text-sm font-medium">{s.label}</p>
                   {cfg.map(([k, v]) => <p key={k} className="line-clamp-2 whitespace-pre-line text-xs text-fg-muted">{fieldLabel(s.action_type, k)}: {show(v)}</p>)}</div></li>); })}
           </ol>
           <p className="text-xs text-fg-subtle">It's created paused. You can change any step in the builder, then switch it on.</p>

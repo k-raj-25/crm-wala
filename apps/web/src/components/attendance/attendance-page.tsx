@@ -63,12 +63,12 @@ function TodayCard({ t }: { t: Today }) {
       <div aria-hidden className={cn("pointer-events-none absolute -right-20 -top-24 size-72 rounded-full opacity-60 blur-3xl", inNow ? "bg-success-soft" : "bg-primary-soft")} />
       <CardBody className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <p className="text-[13px] text-fg-muted">{dayTitle(d.date)} · office {t.start_time} – {t.end_time}</p>
+          <p className="text-[0.8125rem] text-fg-muted">{dayTitle(d.date)} · office {t.start_time} – {t.end_time}</p>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <p className="text-3xl font-semibold tracking-tight tabular sm:text-4xl">{d.check_in_at ? hoursLabel(hours) : s.label || "—"}</p>
             {d.check_in_at && <Badge tone={s.tone} dot>{inNow ? (d.late ? "In · late" : "In") : s.label}</Badge>}
           </div>
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-fg-muted">
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-fg-muted">
             {d.check_in_at && <span className="inline-flex items-center gap-1.5"><LogIn className="size-3.5" />In {formatDate(d.check_in_at, "time", tz)}</span>}
             {d.check_out_at && <span className="inline-flex items-center gap-1.5"><LogOut className="size-3.5" />Out {formatDate(d.check_out_at, "time", tz)}</span>}
             {d.mode && <span>{MODE_LABEL[d.mode]}</span>}
@@ -77,7 +77,7 @@ function TodayCard({ t }: { t: Today }) {
             {d.leave && <span>{d.leave.label}</span>}
             {d.holiday && <span>{d.holiday}</span>}
           </div>
-          {d.note && <p className="mt-2 max-w-lg text-[13px] text-fg-subtle">“{d.note}”</p>}
+          {d.note && <p className="mt-2 max-w-lg text-[0.8125rem] text-fg-subtle">“{d.note}”</p>}
         </div>
         {!fixed && <Button size="lg" variant={inNow ? "secondary" : "primary"} onClick={() => setOpen(true)} className="shrink-0">
           {inNow ? <><LogOut /> Check out</> : <><LogIn /> {done ? "Check in again" : "Check in"}</>}</Button>}
@@ -105,7 +105,7 @@ function Tiles({ s }: { s: Summary }) {
 function DayDetail({ d }: { d: Day }) {
   const s = STATUS[d.status]; const tz = useTz();
   return (
-    <div className="space-y-2 text-[13px]">
+    <div className="space-y-2 text-[0.8125rem]">
       <div className="flex items-center justify-between gap-3"><p className="font-medium">{dayTitle(d.date)}</p>{s.label && <Badge tone={s.tone}>{s.label}</Badge>}</div>
       {d.check_in_at && <p className="text-fg-muted">In {formatDate(d.check_in_at, "time", tz)}{d.check_out_at ? ` · out ${formatDate(d.check_out_at, "time", tz)}` : ""} · {hoursLabel(d.hours)}{d.late ? " · late" : ""}</p>}
       {d.missed_check_out && <p className="flex items-center gap-1.5 text-warning"><TriangleAlert className="size-3.5" />Didn't check out</p>}
@@ -125,7 +125,7 @@ function Calendar({ m, onEdit }: { m: Month; onEdit?: (d: Day) => void }) {
   const first = parse(m.from); const lead = (first.getDay() + 6) % 7; const today = iso(new Date());
   return (
     <div>
-      <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium uppercase tracking-wider text-fg-subtle">{WEEK.map((w) => <span key={w} className="py-1">{w}</span>)}</div>
+      <div className="grid grid-cols-7 gap-1.5 text-center text-[0.6875rem] font-medium uppercase tracking-wider text-fg-subtle">{WEEK.map((w) => <span key={w} className="py-1">{w}</span>)}</div>
       <div className="mt-1 grid grid-cols-7 gap-1.5">
         {Array.from({ length: lead }).map((_, i) => <span key={`x${i}`} />)}
         {m.days.map((d) => {
@@ -136,7 +136,7 @@ function Calendar({ m, onEdit }: { m: Month; onEdit?: (d: Day) => void }) {
                 <button aria-label={`${dayTitle(d.date)}: ${s.label || "no record"}`} className={cn("relative flex aspect-square min-h-11 flex-col items-center justify-center rounded-xl text-sm font-medium transition-[transform,box-shadow] hover:scale-[1.04] hover:shadow-sm sm:aspect-[4/3]",
                   blank ? "border border-dashed border-border text-fg-subtle" : CELL[s.tone], d.date === today && "ring-2 ring-primary ring-offset-2 ring-offset-[var(--bg)]")}>
                   <span className="tabular">{parse(d.date).getDate()}</span>
-                  {!blank && <span className="hidden text-[10px] font-normal opacity-80 sm:block">{d.check_in_at ? hoursLabel(d.hours) : s.label}</span>}
+                  {!blank && <span className="hidden text-[0.625rem] font-normal opacity-80 sm:block">{d.check_in_at ? hoursLabel(d.hours) : s.label}</span>}
                   {(d.missed_check_out || d.corrected) && <span className={cn("absolute right-1.5 top-1.5 size-1.5 rounded-full", d.missed_check_out ? "bg-warning" : "bg-fg-subtle")} aria-hidden />}
                 </button>
               </PopoverTrigger>
@@ -245,9 +245,9 @@ function LeaveRow({ l, onChange, showName }: { l: Leave; onChange: () => void; s
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">{showName && <span className="font-medium">{l.user_name}</span>}<span className={cn(!showName && "font-medium")}>{l.label}</span>
           <span className="text-fg-muted">· {range(l.start_date, l.end_date, l.half_day)} · {days(l.days)}</span><Badge tone={LEAVE_TONE[l.status]}>{LEAVE_WORD[l.status]}</Badge></p>
-        {l.reason && <p className="mt-0.5 text-[13px] text-fg-muted">“{l.reason}”</p>}
+        {l.reason && <p className="mt-0.5 text-[0.8125rem] text-fg-muted">“{l.reason}”</p>}
         {l.decided_by && <p className="mt-0.5 text-xs text-fg-subtle">{LEAVE_WORD[l.status]} by {l.decided_by} on {formatDate(l.decided_at)}{l.decision_note ? `: ${l.decision_note}` : ""}</p>}
-        {l.can_decide && <Input className="mt-2 h-8 max-w-sm text-[13px]" placeholder="Note for them (optional)" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} aria-label="Note" />}
+        {l.can_decide && <Input className="mt-2 h-8 max-w-sm text-[0.8125rem]" placeholder="Note for them (optional)" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} aria-label="Note" />}
       </div>
       <div className="flex shrink-0 gap-2">
         {l.can_decide && <><Button size="sm" variant="secondary" loading={busy === "reject"} onClick={() => act("reject")}><X /> Turn down</Button><Button size="sm" loading={busy === "approve"} onClick={() => act("approve")}><Check /> Approve</Button></>}
@@ -268,7 +268,7 @@ function MyLeave({ onApply }: { onApply: () => void }) {
         {!q.data ? <Skeleton className="h-40" /> : <>
           <Balances list={meta?.balances ?? []} />
           {q.data.data.length ? <ul className="divide-y divide-border border-t border-border">{q.data.data.map((l) => <LeaveRow key={l.id} l={l} onChange={() => qc.invalidateQueries({ queryKey: ["attendance"] })} />)}</ul>
-            : <p className="border-t border-border pt-4 text-[13px] text-fg-muted">No leave requested yet.</p>}
+            : <p className="border-t border-border pt-4 text-[0.8125rem] text-fg-muted">No leave requested yet.</p>}
         </>}
       </CardBody>
     </Card>
@@ -359,7 +359,7 @@ function TeamToday({ onOpenPerson, onEdit, canEdit }: { onOpenPerson: (p: { id: 
                     <Avatar name={p.name} src={p.avatar_url} size={36} />
                     <span className="min-w-0"><span className="block truncate text-sm font-medium hover:text-primary">{p.name}</span><span className="block truncate text-xs text-fg-muted">{p.role}{p.mode ? ` · ${MODE_LABEL[p.mode]}` : ""}{p.leave ? ` · ${p.leave.label}` : ""}</span></span>
                   </button>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-fg-muted">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] text-fg-muted">
                     {p.check_in_at && <span className="tabular">{formatDate(p.check_in_at, "time", tz)} – {p.check_out_at ? formatDate(p.check_out_at, "time", tz) : <span className="text-success">now</span>}</span>}
                     {p.check_in_at && <span className="tabular">{hoursLabel(p.hours)}</span>}
                     {p.site_visits > 0 && <Tooltip content="Site visits on their calendar"><span>{p.site_visits} visit{p.site_visits === 1 ? "" : "s"}</span></Tooltip>}
@@ -402,16 +402,16 @@ function RegisterView({ onOpenPerson }: { onOpenPerson: (p: { id: string; name: 
             <thead><tr>
               <th className="sticky left-0 z-[1] min-w-44 bg-[var(--surface)] px-4 py-2 text-left font-medium text-fg-muted">Person</th>
               {q.data.dates.map((d) => <th key={d.date} title={d.holiday ?? undefined} className={cn("min-w-8 px-0.5 py-2 text-center font-medium tabular", d.working ? "text-fg-muted" : "text-fg-subtle", d.date === today && "text-primary")}>
-                <span className="block text-[10px] font-normal">{WEEK[(parse(d.date).getDay() + 6) % 7][0]}</span>{parse(d.date).getDate()}</th>)}
+                <span className="block text-[0.625rem] font-normal">{WEEK[(parse(d.date).getDay() + 6) % 7][0]}</span>{parse(d.date).getDate()}</th>)}
               {["Present", "Late", "Absent", "Leave", "Hours"].map((h) => <th key={h} className="px-2.5 py-2 text-right font-medium text-fg-muted">{h}</th>)}
             </tr></thead>
             <tbody>{q.data.people.map((p) => (
               <tr key={p.user_id} className="group">
-                <td className="sticky left-0 z-[1] border-t border-border bg-[var(--surface)] px-4 py-2"><button className="flex items-center gap-2 text-left hover:text-primary" onClick={() => onOpenPerson({ id: p.user_id, name: p.name })}><Avatar name={p.name} src={p.avatar_url} size={24} /><span className="truncate text-[13px] font-medium">{p.name}</span></button></td>
+                <td className="sticky left-0 z-[1] border-t border-border bg-[var(--surface)] px-4 py-2"><button className="flex items-center gap-2 text-left hover:text-primary" onClick={() => onOpenPerson({ id: p.user_id, name: p.name })}><Avatar name={p.name} src={p.avatar_url} size={24} /><span className="truncate text-[0.8125rem] font-medium">{p.name}</span></button></td>
                 {p.days.map((d) => {
                   const s = STATUS[d.status]; const blank = !d.code || d.status === "not_in";
                   const tip = [dayTitle(d.date), s.label, d.leave, d.check_in_at && `${formatDate(d.check_in_at, "time", tz)}–${d.check_out_at ? formatDate(d.check_out_at, "time", tz) : "?"} (${hoursLabel(d.hours)})`, d.site_visits ? `${d.site_visits} site visit(s)` : null, d.corrected ? "changed by a manager" : null].filter(Boolean).join(" · ");
-                  return <td key={d.date} className="border-t border-border p-0.5 text-center" title={tip}><span className={cn("relative grid h-7 place-items-center rounded-md text-[10.5px] font-semibold", blank ? "text-fg-subtle" : CELL[s.tone])}>{d.code}{d.missed_check_out && <span className="absolute right-0.5 top-0.5 size-1 rounded-full bg-warning" />}</span></td>;
+                  return <td key={d.date} className="border-t border-border p-0.5 text-center" title={tip}><span className={cn("relative grid h-7 place-items-center rounded-md text-[0.65625rem] font-semibold", blank ? "text-fg-subtle" : CELL[s.tone])}>{d.code}{d.missed_check_out && <span className="absolute right-0.5 top-0.5 size-1 rounded-full bg-warning" />}</span></td>;
                 })}
                 <td className="border-t border-border px-2.5 text-right font-semibold tabular">{p.summary.present % 1 ? p.summary.present.toFixed(1) : p.summary.present}</td>
                 <td className="border-t border-border px-2.5 text-right tabular text-warning">{p.summary.late || "–"}</td>
@@ -460,7 +460,7 @@ export function AttendancePage() {
     <PageContainer wide>
       <PageHeader title="Attendance" description={team ? "Check in and out, and see who's in today." : "Check in and out, and ask for leave."}
         actions={<><Button variant="secondary" onClick={() => setApply(true)}><Plane /> Apply for leave</Button>{t.data?.can_view_team && <Button variant="secondary" asChild><Link href="/app/settings/attendance">Office hours & leave rules</Link></Button>}</>} />
-      {t.data && !t.data.enabled && <p className="mb-4 rounded-xl bg-bg-subtle px-4 py-2.5 text-[13px] text-fg-muted">Attendance is turned off for this workspace. The owner can turn it on in Settings → Attendance.</p>}
+      {t.data && !t.data.enabled && <p className="mb-4 rounded-xl bg-bg-subtle px-4 py-2.5 text-[0.8125rem] text-fg-muted">Attendance is turned off for this workspace. The owner can turn it on in Settings → Attendance.</p>}
       {team ? (
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="mb-5">

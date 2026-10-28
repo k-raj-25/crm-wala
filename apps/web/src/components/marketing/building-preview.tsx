@@ -49,13 +49,13 @@ export function BuildingHero() {
             <div className="rounded-sm border border-[var(--frame-edge)] bg-[var(--frame)] p-2">
               {Array.from({ length: FLOORS }).map((_, r) => (
                 <div key={r} className="grid grid-cols-[34px_1fr] items-center gap-2 border-b-4 border-[var(--slab)] py-[3px] last:border-b-0">
-                  <span className="text-right text-[10px] font-semibold text-fg-muted">{String(FLOORS - r).padStart(2, "0")}</span>
+                  <span className="text-right text-[0.625rem] font-semibold text-fg-muted">{String(FLOORS - r).padStart(2, "0")}</span>
                   <div className="grid grid-cols-4 gap-1.5">
                     {Array.from({ length: PER }).map((__, c) => {
                       const i = r * PER + c; const s = st[i]; const m = STATUS[s]; const Icon = m.icon;
                       return (
                         <motion.div key={`${i}-${s}`} initial={pulse === i ? { scale: 1.18 } : false} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 380, damping: 16 }}
-                          className="relative flex h-9 items-center justify-between rounded-md px-1.5 text-[11px] font-semibold sm:h-10"
+                          className="relative flex h-9 items-center justify-between rounded-md px-1.5 text-[0.6875rem] font-semibold sm:h-10"
                           style={{ background: dark ? m.bgDark : m.bg, color: dark ? m.inkDark : m.ink, boxShadow: "inset 0 -4px 0 rgba(0,0,0,.18)", backgroundImage: "linear-gradient(160deg, rgba(255,255,255,.28), rgba(255,255,255,0) 55%)" }}>
                           {num(i)}<Icon className="size-3 opacity-90" aria-hidden />
                         </motion.div>
@@ -84,13 +84,13 @@ export function BuildingHero() {
                 {feed.map((f) => {
                   const m = STATUS[f.status]; const Icon = m.icon;
                   return (
-                    <motion.li key={f.id} layout initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-[13px]">
+                    <motion.li key={f.id} layout initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-[0.8125rem]">
                       <span className="grid size-6 shrink-0 place-items-center rounded-md" style={{ background: dark ? m.bgDark : m.bg, color: dark ? m.inkDark : m.ink }}><Icon className="size-3.5" /></span>{f.text}
                     </motion.li>
                   );
                 })}
               </AnimatePresence>
-              {!feed.length && <li className="text-[13px] text-fg-subtle">Watching the tower…</li>}
+              {!feed.length && <li className="text-[0.8125rem] text-fg-subtle">Watching the tower…</li>}
             </ul>
           </div>
         </div>

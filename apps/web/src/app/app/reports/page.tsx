@@ -116,7 +116,7 @@ export default function ReportsPage() {
           const m = META[k]; const on = type === k; const Icon = m.icon; const lockedTile = ADVANCED.has(k) && !has("advanced_reports");
           return (
             <button key={k} onClick={() => setType(k)} aria-pressed={on} title={m.ask} data-key={k}
-              className={cn("inline-flex shrink-0 items-center whitespace-nowrap gap-2 rounded-full border py-1.5 pl-1.5 pr-3.5 text-[13.5px] font-medium transition-all", on ? "border-transparent text-fg shadow-md" : "border-border bg-surface text-fg-muted hover:-translate-y-px hover:border-border-strong hover:text-fg hover:shadow-sm")}
+              className={cn("inline-flex shrink-0 items-center whitespace-nowrap gap-2 rounded-full border py-1.5 pl-1.5 pr-3.5 text-[0.84375rem] font-medium transition-all", on ? "border-transparent text-fg shadow-md" : "border-border bg-surface text-fg-muted hover:-translate-y-px hover:border-border-strong hover:text-fg hover:shadow-sm")}
               style={on ? { background: tint(m.tone, 16), boxShadow: `inset 0 0 0 1.5px var(--series-${m.tone})` } : undefined}>
               <span className="grid size-7 place-items-center rounded-full" style={{ background: on ? "var(--surface)" : tint(m.tone, 14), color: `var(--series-${m.tone})` }}><Icon className="size-4" /></span>
               {m.label}{lockedTile && <Lock className="size-3 opacity-60" />}
@@ -128,7 +128,7 @@ export default function ReportsPage() {
         <section aria-label="Saved reports" className="mt-3 flex flex-wrap items-center gap-2">
           <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-fg-subtle"><Bookmark className="size-3.5" /> Saved</span>
           {saved.data!.map((s) => (
-            <span key={s.id} className="group inline-flex items-center rounded-full border border-dashed border-border-strong bg-surface pl-3 text-[13px] text-fg-muted transition-colors hover:text-fg">
+            <span key={s.id} className="group inline-flex items-center rounded-full border border-dashed border-border-strong bg-surface pl-3 text-[0.8125rem] text-fg-muted transition-colors hover:text-fg">
               <button onClick={() => { setType(s.report_type); const p = s.params; setDays(p.days ?? "30"); setOwner(p.owner_id ?? null); }} className="py-1 pr-1">{s.name}{s.schedule && <CalendarClock className="ml-1.5 inline size-3 text-primary" />}</button>
               <button aria-label={`Delete ${s.name}`} onClick={() => del.mutate(s.id)} className="rounded-full p-1.5 text-fg-subtle opacity-0 hover:text-danger focus:opacity-100 group-hover:opacity-100"><Trash2 className="size-3" /></button>
             </span>
@@ -147,13 +147,13 @@ export default function ReportsPage() {
             <Segmented size="sm" value={days} onChange={setDays} options={RANGES} />
             {days === "custom" && <><Input type="date" className="h-8 w-36" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" /><span className="text-fg-subtle">→</span><Input type="date" className="h-8 w-36" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" /></>}
             <div className="w-40"><MemberSelect value={owner} onChange={setOwner} noneLabel="Whole team" size="sm" /></div>
-            {type === "pipeline" && (pipelines.data?.length ?? 0) > 1 && <NativeSelect className="h-8 w-40 text-[13px]" value={pipeline} onChange={(e) => setPipeline(e.target.value)} aria-label="Pipeline"><option value="">Default pipeline</option>{pipelines.data!.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</NativeSelect>}
+            {type === "pipeline" && (pipelines.data?.length ?? 0) > 1 && <NativeSelect className="h-8 w-40 text-[0.8125rem]" value={pipeline} onChange={(e) => setPipeline(e.target.value)} aria-label="Pipeline"><option value="">Default pipeline</option>{pipelines.data!.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</NativeSelect>}
           </div>
         </div>
         {!locked && insight && (
           <div className="flex items-start gap-2.5 border-t border-border px-4 py-3 sm:px-5">
             <Sparkles className="mt-0.5 size-4 shrink-0" style={{ color: `var(--series-${meta.tone})` }} />
-            <p className="text-[14.5px] leading-snug text-fg"><span className="font-semibold">In short: </span>{insight}</p>
+            <p className="text-[0.90625rem] leading-snug text-fg"><span className="font-semibold">In short: </span>{insight}</p>
           </div>
         )}
       </motion.section>
@@ -173,7 +173,7 @@ export default function ReportsPage() {
                     <motion.div key={s.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
                       <Card className="relative h-full overflow-hidden p-4 transition-shadow hover:shadow-md">
                         <span className="absolute inset-y-0 left-0 w-1" style={{ background: `var(--series-${c})` }} />
-                        <div className="flex items-start justify-between gap-2"><p className="text-[13px] font-medium text-fg-muted">{s.label}</p><Trend s={s} compare={r.compare} /></div>
+                        <div className="flex items-start justify-between gap-2"><p className="text-[0.8125rem] font-medium text-fg-muted">{s.label}</p><Trend s={s} compare={r.compare} /></div>
                         <div className="mt-2 flex items-end justify-between gap-2">
                           <p className="tabular text-[28px] font-semibold leading-none tracking-tight"><CountUp to={s.value} fmt={summaryFmt(s)} /></p>
                           {pts.length > 1 && <Sparkline data={pts} color={`var(--series-${c})`} width={84} height={30} />}
@@ -238,7 +238,7 @@ function Leaderboard({ rows, cur, full }: { rows: Row[]; cur: string; full: bool
       {rows.map((r, i) => (
         <motion.li key={String(r.rep)} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} className="rounded-xl border border-border p-3 transition-colors hover:bg-bg-subtle/50">
           <div className="flex items-center gap-3">
-            <span className="grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white" style={{ background: Number(r.revenue) > 0 ? MEDAL[i] ?? "var(--fg-subtle)" : "var(--fg-subtle)" }}>{i + 1}</span>
+            <span className="grid size-6 shrink-0 place-items-center rounded-full text-[0.6875rem] font-bold text-white" style={{ background: Number(r.revenue) > 0 ? MEDAL[i] ?? "var(--fg-subtle)" : "var(--fg-subtle)" }}>{i + 1}</span>
             <Avatar name={String(r.rep)} size={32} />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-3"><span className="truncate text-sm font-semibold">{String(r.rep)}</span><span className="tabular text-sm font-semibold">{formatMoneyCompact(Number(r.revenue), cur)}</span></div>

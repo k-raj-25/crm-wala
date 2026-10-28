@@ -86,8 +86,8 @@ export function DetailsFields({ v, onChange }: { v: DetailsDraft; onChange: (v: 
           {v.photos.map((p, i) => (
             <div key={p.key} className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-bg-subtle">
               {p.preview && <img src={p.preview} alt={nameOf(p)} className="size-full object-cover" />}
-              {i === 0 ? <span className="absolute bottom-1 left-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur">Cover</span>
-                : <button type="button" onClick={() => set("photos", [p, ...v.photos.filter((x) => x.key !== p.key)])} className="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur transition-opacity hover:bg-black/75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"><Star className="size-2.5" />Make cover</button>}
+              {i === 0 ? <span className="absolute bottom-1 left-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[0.625rem] font-medium text-white backdrop-blur">Cover</span>
+                : <button type="button" onClick={() => set("photos", [p, ...v.photos.filter((x) => x.key !== p.key)])} className="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[0.625rem] font-medium text-white backdrop-blur transition-opacity hover:bg-black/75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"><Star className="size-2.5" />Make cover</button>}
               <button type="button" aria-label={`Remove ${nameOf(p)}`} onClick={() => set("photos", v.photos.filter((x) => x.key !== p.key))} className="absolute right-1 top-1 rounded-full bg-black/55 p-1 text-white backdrop-blur transition-opacity hover:bg-black/75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"><X className="size-3" /></button>
             </div>
           ))}
@@ -143,7 +143,7 @@ function SizeRow({ z, onChange, onRemove }: { z: SizeDraft; onChange: (patch: Pa
         {z.plan ? (
           <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-sm shadow-xs">
             {z.plan.preview ? <img src={z.plan.preview} alt="" className="size-6 rounded object-cover" /> : <LayoutTemplate className="size-4 shrink-0 text-primary" />}
-            <span className="min-w-0 flex-1 truncate text-[13px]">{nameOf(z.plan)}</span>
+            <span className="min-w-0 flex-1 truncate text-[0.8125rem]">{nameOf(z.plan)}</span>
             <button type="button" aria-label="Remove floor plan" onClick={() => onChange({ plan: null })} className="rounded p-0.5 text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-3.5" /></button>
           </div>
         ) : <Button type="button" variant="ghost" className="w-full justify-start border border-dashed border-border" onClick={() => input.current?.click()}><Upload /> Floor plan</Button>}

@@ -98,7 +98,7 @@ export function ComparePage() {
                             <div className="min-w-0">
                               <Link href={meta ? `/app/projects/${meta.project_id}?tower=${meta.tower_id}&unit=${meta.id}` : "#"} className="block text-base font-semibold tracking-tight hover:text-primary">Flat {f.number}</Link>
                               <p className="truncate text-xs text-fg-muted">{meta?.subtitle ?? f.where}</p>
-                              {s && <span className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: resolved === "dark" ? s.bgDark : s.bg, color: resolved === "dark" ? s.inkDark : s.ink }}><s.icon className="size-3" />{s.label}</span>}
+                              {s && <span className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold" style={{ background: resolved === "dark" ? s.bgDark : s.bg, color: resolved === "dark" ? s.inkDark : s.ink }}><s.icon className="size-3" />{s.label}</span>}
                             </div>
                             <button type="button" onClick={() => compare.remove(f.id)} aria-label={`Remove flat ${f.number}`} className="-mr-1 grid size-7 shrink-0 place-items-center rounded-md text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-4" /></button>
                           </motion.div>
@@ -111,9 +111,9 @@ export function ComparePage() {
                   {!d ? Array.from({ length: 7 }).map((_, i) => <tr key={i}><td className="sticky left-0 bg-surface-solid px-4 py-3"><Skeleton className="h-4 w-20" /></td>{list.map((f) => <td key={f.id} className="border-l border-border px-4 py-3"><Skeleton className="h-4 w-24" /></td>)}</tr>)
                     : visible.map((r, ri) => (
                       <tr key={r.key} className={cn(ri % 2 === 1 && "[&>td]:bg-surface-2")}>
-                        <th scope="row" className="sticky left-0 z-10 border-t border-border bg-surface-solid px-3 py-2.5 sm:px-4 text-left text-[13px] font-normal text-fg-muted">{r.label}</th>
+                        <th scope="row" className="sticky left-0 z-10 border-t border-border bg-surface-solid px-3 py-2.5 sm:px-4 text-left text-[0.8125rem] font-normal text-fg-muted">{r.label}</th>
                         {r.cells.map((c, i) => (
-                          <td key={list[i].id} className={cn("border-l border-t border-border px-3 py-2.5 sm:px-4 align-top", c?.best && "font-semibold text-success", r.key === "price" && "text-[15px] font-semibold")}>
+                          <td key={list[i].id} className={cn("border-l border-t border-border px-3 py-2.5 sm:px-4 align-top", c?.best && "font-semibold text-success", r.key === "price" && "text-[0.9375rem] font-semibold")}>
                             {c ? <span className="inline-flex max-w-full items-start gap-1"><span className="min-w-0 [overflow-wrap:anywhere]">{c.v}</span>{c.best && <Check className="mt-0.5 size-3.5 shrink-0" aria-label="best" />}</span> : <Skeleton className="h-4 w-20" />}</td>
                         ))}
                       </tr>

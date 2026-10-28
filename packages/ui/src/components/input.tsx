@@ -84,7 +84,7 @@ export const NativeSelect = React.forwardRef<HTMLInputElement, NativeSelectProps
 NativeSelect.displayName = "NativeSelect";
 
 export function Label({ className, children, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn("mb-1.5 block text-[13px] font-medium text-fg", className)} {...props}>{children}</label>;
+  return <label className={cn("mb-1.5 block text-[0.8125rem] font-medium text-fg", className)} {...props}>{children}</label>;
 }
 
 /** Label + control + hint/error, wired for a11y via aria-describedby. */

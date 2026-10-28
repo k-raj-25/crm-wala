@@ -36,7 +36,7 @@ export function CaptureDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       <DialogContent size="lg" title={<span className="flex items-center gap-2"><Sparkles className="size-4 text-primary" /> Capture with AI</span>} description="Paste an enquiry, add a photo or speak. You check everything before it's saved.">
         {out ? (
           <div className="space-y-3">
-            {out.proposals.length ? <ProposalList items={out.proposals} /> : <p className="rounded-lg bg-surface-2 px-3 py-3 text-[13px] text-fg-muted">I couldn't find a name or phone number in that. Add a little more and try again.</p>}
+            {out.proposals.length ? <ProposalList items={out.proposals} /> : <p className="rounded-lg bg-surface-2 px-3 py-3 text-[0.8125rem] text-fg-muted">I couldn't find a name or phone number in that. Add a little more and try again.</p>}
             <DialogFooter><Button variant="secondary" onClick={reset}><RotateCcw /> Start over</Button><Button variant="ghost" onClick={close}>Close</Button></DialogFooter>
           </div>
         ) : (
@@ -50,7 +50,7 @@ export function CaptureDialog({ open, onOpenChange }: { open: boolean; onOpenCha
               {photos && !images.length && <span className="text-xs text-fg-subtle">Visiting card, screenshot or a filled form</span>}
               {images.map((im, i) => <span key={i} className="relative"><img src={`data:${im.media_type};base64,${im.data}`} alt={im.name} className="size-12 rounded-md border border-border object-cover" /><button type="button" aria-label="Remove photo" onClick={() => setImages((s) => s.filter((_, j) => j !== i))} className="absolute -right-1.5 -top-1.5 rounded-full border border-border bg-surface p-0.5 shadow-xs"><X className="size-3" /></button></span>)}
             </div>
-            <div className="flex items-center gap-2"><label htmlFor="cap-src" className="text-xs font-medium text-fg-muted">Came from</label><NativeSelect id="cap-src" className="h-8 w-44 text-[13px]" value={source} onChange={(e) => setSource(e.target.value)}><option value="">Not sure</option>{CAPTURE_SOURCES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</NativeSelect></div>
+            <div className="flex items-center gap-2"><label htmlFor="cap-src" className="text-xs font-medium text-fg-muted">Came from</label><NativeSelect id="cap-src" className="h-8 w-44 text-[0.8125rem]" value={source} onChange={(e) => setSource(e.target.value)}><option value="">Not sure</option>{CAPTURE_SOURCES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</NativeSelect></div>
             {err && <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{err}</p>}
             <DialogFooter><Button variant="secondary" onClick={close}>Cancel</Button><Button onClick={read} loading={busy} disabled={!text.trim() && !images.length}><Sparkles /> Read it</Button></DialogFooter>
           </div>

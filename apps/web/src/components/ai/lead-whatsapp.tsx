@@ -32,7 +32,7 @@ export function LeadWhatsApp({ leadId, phone }: { leadId: string; phone?: string
             <div className="space-y-3">
               <div className="rounded-xl border border-border bg-surface-2 p-3">
                 <div className="mb-1 flex flex-wrap items-center gap-2"><span className="text-xs font-medium text-fg-muted">Summary</span>{out.hot && <Badge tone="danger"><Flame className="size-3" /> Hot lead</Badge>}</div>
-                <p className="whitespace-pre-wrap text-[13px]">{out.summary}</p>
+                <p className="whitespace-pre-wrap text-[0.8125rem]">{out.summary}</p>
                 {out.hot && out.signals?.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{out.signals.map((s) => <Badge key={s} tone="warning">{s}</Badge>)}</div>}
               </div>
               <WaMessage value={reply} onChange={setReply} phone={out.phone ?? phone} label="Suggested reply" rows={5} />

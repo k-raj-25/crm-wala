@@ -37,7 +37,7 @@ const byBhk = (a: string, b: string) => (parseFloat(a) || 99) - (parseFloat(b) |
 function StagePill({ stage }: { stage: string }) {
   const label = PROJECT_STAGES.find((x) => x[0] === stage)?.[1];
   if (!label) return null;
-  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] font-semibold text-fg shadow-xs"><span className={`size-1.5 rounded-full ${stageDot(stage)}`} />{label}</span>;
+  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-surface px-2 py-0.5 text-[0.6875rem] font-semibold text-fg shadow-xs"><span className={`size-1.5 rounded-full ${stageDot(stage)}`} />{label}</span>;
 }
 
 /** Card colours, picked by stage. They stay the same in light and dark, like printed cards. */
@@ -82,16 +82,16 @@ function ProjectCard({ p, i }: { p: Project; i: number }) {
           <div className="min-h-2 flex-1" />
           <div className="space-y-2.5">
             <StatusBar counts={s.counts} height={5} />
-            <div className="flex items-baseline justify-between gap-3 text-[13px]">
+            <div className="flex items-baseline justify-between gap-3 text-[0.8125rem]">
               <span className="font-semibold tabular-nums">{p.starting_price ? `from ${money(p.starting_price)}` : "No price yet"}</span>
               <span className={`text-xs ${c.muted}`}>{p.towers.length} tower{p.towers.length === 1 ? "" : "s"}</span>
             </div>
             <div className="flex h-5 gap-1 overflow-hidden">
-              {bhksOf(p).sort(byBhk).slice(0, 3).map((b) => <span key={b} className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${c.chip}`}>{b}</span>)}
-              {held > 0 && <span className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: STATUS.on_hold.bg, color: STATUS.on_hold.ink }}>{held} on hold</span>}
+              {bhksOf(p).sort(byBhk).slice(0, 3).map((b) => <span key={b} className={`shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium ${c.chip}`}>{b}</span>)}
+              {held > 0 && <span className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold" style={{ background: STATUS.on_hold.bg, color: STATUS.on_hold.ink }}>{held} on hold</span>}
             </div>
             <div className="min-w-0 pt-0.5">
-              <h2 className="truncate text-[15px] font-semibold tracking-tight">{p.name}</h2>
+              <h2 className="truncate text-[0.9375rem] font-semibold tracking-tight">{p.name}</h2>
               <p className={`mt-0.5 flex items-center gap-1 truncate text-xs ${c.muted}`}><MapPin className="size-3 shrink-0" /><span className="truncate">{where(p) || "No address yet"}{p.developer ? ` · ${p.developer}` : ""}</span></p>
             </div>
           </div>
@@ -114,12 +114,12 @@ function ProjectRow({ p }: { p: Project }) {
       <div className="hidden md:block"><StagePill stage={p.stage} /></div>
       <div className="col-span-2 flex items-center gap-3 md:col-span-1">
         <StatusBar counts={s.counts} height={6} className="min-w-0 flex-1" />
-        <span className="shrink-0 text-xs tabular-nums text-fg-muted"><b className="text-[13px] text-success">{s.available}</b> / {s.total} free</span>
+        <span className="shrink-0 text-xs tabular-nums text-fg-muted"><b className="text-[0.8125rem] text-success">{s.available}</b> / {s.total} free</span>
       </div>
       <div className="hidden min-w-0 truncate text-xs text-fg-muted md:block">{bhks.length ? bhks.join(", ") : "—"}</div>
       <div className="col-start-2 row-start-1 text-right md:col-start-auto md:row-start-auto">
-        <div className="text-[13px] font-semibold tabular-nums">{p.starting_price ? money(p.starting_price) : "—"}</div>
-        <div className="text-[11px] text-fg-muted">{p.towers.length} tower{p.towers.length === 1 ? "" : "s"}</div>
+        <div className="text-[0.8125rem] font-semibold tabular-nums">{p.starting_price ? money(p.starting_price) : "—"}</div>
+        <div className="text-[0.6875rem] text-fg-muted">{p.towers.length} tower{p.towers.length === 1 ? "" : "s"}</div>
       </div>
       <ChevronRight className="hidden size-4 text-fg-subtle transition-transform group-hover:translate-x-0.5 md:block" />
     </Link>
@@ -202,12 +202,12 @@ export function ProjectList() {
             {bhks.length > 0 && <FilterSelect label="Flat type" value={f.bhk} onChange={set("bhk")} all="Any BHK" options={bhks.map((b) => ({ value: b, label: b }))} />}
             <FilterSelect label="Budget" value={f.budget} onChange={set("budget")} all="Any budget" options={BUDGETS.map((b) => ({ value: String(b), label: `Up to ${money(b)}` }))} />
             <button type="button" aria-pressed={!!f.free} onClick={() => set("free")(f.free ? "" : "1")}
-              className={cn("h-8 shrink-0 whitespace-nowrap rounded-full border px-3 text-[13px] shadow-xs transition-colors", f.free ? "border-primary/40 bg-primary-soft font-medium text-primary" : "border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg")}>
+              className={cn("h-8 shrink-0 whitespace-nowrap rounded-full border px-3 text-[0.8125rem] shadow-xs transition-colors", f.free ? "border-primary/40 bg-primary-soft font-medium text-primary" : "border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg")}>
               Has flats free
             </button>
             <FilterSelect label="Sort projects" value={f.sort === "name" ? "" : f.sort} onChange={(v) => set("sort")(v || "name")} all="Name A–Z" options={SORTS.slice(1)} className="sm:hidden" />
             {narrowed && <Button size="sm" variant="ghost" className="shrink-0" onClick={clear}><X /> Clear</Button>}
-            {items.length > 0 && <p className="ml-auto hidden shrink-0 text-[13px] text-fg-muted lg:block"><b className="text-fg">{items.length}</b>{narrowed ? ` of ${all.length}` : ""} projects · <b className="text-fg">{totals.units}</b> flats · <b className="text-success">{totals.avail}</b> free</p>}
+            {items.length > 0 && <p className="ml-auto hidden shrink-0 text-[0.8125rem] text-fg-muted lg:block"><b className="text-fg">{items.length}</b>{narrowed ? ` of ${all.length}` : ""} projects · <b className="text-fg">{totals.units}</b> flats · <b className="text-success">{totals.avail}</b> free</p>}
           </div>
         </div>
       )}
@@ -219,7 +219,7 @@ export function ProjectList() {
             secondary={!narrowed && can("projects.create") && can("data.import") ? <Button variant="secondary" asChild><Link href="/app/settings/data?import=projects"><FileUp /> Import from a spreadsheet</Link></Button> : undefined} /></Card>
         : view === "list"
           ? <Card className="overflow-hidden p-0">
-              <div className="hidden grid-cols-[minmax(0,2.2fr)_9.5rem_minmax(0,1.4fr)_minmax(0,1.1fr)_6.5rem_1rem] gap-x-4 border-b border-border px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-fg-subtle md:grid">
+              <div className="hidden grid-cols-[minmax(0,2.2fr)_9.5rem_minmax(0,1.4fr)_minmax(0,1.1fr)_6.5rem_1rem] gap-x-4 border-b border-border px-4 py-2 text-[0.6875rem] font-medium uppercase tracking-wide text-fg-subtle md:grid">
                 <span>Project</span><span>Stage</span><span>Flats</span><span>Types free</span><span className="text-right">From</span><span />
               </div>
               <div className="divide-y divide-border">{items.map((p) => <ProjectRow key={p.id} p={p} />)}</div>

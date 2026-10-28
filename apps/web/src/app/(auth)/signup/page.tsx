@@ -56,7 +56,7 @@ export default function SignupPage() {
         {formError && <p role="alert" className="flex items-center gap-2 text-sm text-danger sm:col-span-2"><AlertCircle className="size-4 shrink-0" />{formError}</p>}
         <div className="sm:col-span-2">
           <Button type="submit" size="lg" className="w-full" loading={isSubmitting} disabled={cfg.data?.signups_enabled === false}>Create workspace & start trial</Button>
-          <ul className="mt-4 grid gap-1.5 text-[13px] text-fg-muted sm:grid-cols-2">{[`${days} days of full access`, "Cancel or upgrade any time", "Import your leads in minutes", "Your data is never deleted"].map((t) => <li key={t} className="flex items-center gap-2"><Check className="size-3.5 text-success" />{t}</li>)}</ul>
+          <ul className="mt-4 grid gap-1.5 text-[0.8125rem] text-fg-muted sm:grid-cols-2">{[`${days} days of full access`, "Cancel or upgrade any time", "Import your leads in minutes", "Your data is never deleted"].map((t) => <li key={t} className="flex items-center gap-2"><Check className="size-3.5 text-success" />{t}</li>)}</ul>
         </div>
       </form>
     </AuthShell>

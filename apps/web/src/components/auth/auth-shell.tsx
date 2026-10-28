@@ -14,7 +14,7 @@ export function AuthShell({ title, subtitle, children, footer, wide }: { title: 
         <div className="mx-auto flex w-full flex-1 flex-col justify-center py-10" style={{ maxWidth: wide ? 520 : 400 }}>
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
             <h1 className="text-[28px] font-semibold tracking-tight">{title}</h1>
-            {subtitle && <p className="mt-2 text-[15px] text-fg-muted">{subtitle}</p>}
+            {subtitle && <p className="mt-2 text-[0.9375rem] text-fg-muted">{subtitle}</p>}
             <div className="mt-8">{children}</div>
             {footer && <div className="mt-6 text-center text-sm text-fg-muted">{footer}</div>}
           </motion.div>

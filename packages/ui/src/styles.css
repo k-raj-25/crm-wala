@@ -176,6 +176,64 @@
     linear-gradient(180deg, #0a0603 0%, #140c06 100%);
 }
 
+/* ------------------------------------------------------------------------------------------------
+   Appearance, set by the owner for everyone in Settings → Appearance (and by each person when the owner allows it).
+   Each choice is a `data-*` attribute on <html>, only inside the app (see applyAppearance in theme.tsx); defaults set nothing.
+   ------------------------------------------------------------------------------------------------ */
+/* Simple: solid surfaces, no see-through glass, no blur, no glowing backdrop. `:root` lifts these above the accent blocks. */
+:root[data-look="simple"] {
+  --bg: #f1f3f7; --bg-subtle: #eceef3;
+  --surface: #ffffff; --surface-2: #f7f8fa; --surface-solid: #ffffff; --surface-pop: #ffffff; --surface-hover: #eef0f5;
+  --border: #dde1ea; --border-strong: #c5cbd8;
+  --glass-edge: 0 0 0 transparent; --glass-btn: #ffffff; --glass-btn-hover: #f3f5f9;
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05); --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.08);
+  --shadow-md: 0 6px 16px -4px rgba(16, 24, 40, 0.12); --shadow-lg: 0 16px 36px -8px rgba(16, 24, 40, 0.2);
+  --glow: var(--bg); --display: transparent;
+}
+:root.dark[data-look="simple"] {
+  --bg: #0b0f19; --bg-subtle: #121826;
+  --surface: #141a28; --surface-2: #10151f; --surface-solid: #141a28; --surface-pop: #182031; --surface-hover: #1d2536;
+  --border: #252d3f; --border-strong: #353f55;
+  --glass-btn: #1a2131; --glass-btn-hover: #222b3e;
+  --shadow-xs: none; --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4); --shadow-md: 0 8px 20px -6px rgba(0, 0, 0, 0.6); --shadow-lg: 0 18px 40px -10px rgba(0, 0, 0, 0.7);
+}
+:root[data-look="simple"] .glass, :root[data-look="simple"] .glass-pop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-look="simple"] .lg-glass { --surface: inherit; --surface-2: inherit; --surface-pop: inherit; --glass-btn: inherit; }
+:root[data-look="simple"] .lg-on::before, :root[data-look="simple"] body::after, :root[data-look="simple"] .display-word { display: none; }
+
+/* Sunlight (high contrast): near-black text, firmer edges and cards you can't see through, so pages stay readable outdoors. */
+:root[data-contrast="high"] {
+  --fg: #000000; --fg-muted: #1f2433; --fg-subtle: #3a4052;
+  --border: rgba(10, 16, 40, 0.3); --border-strong: rgba(10, 16, 40, 0.5);
+  --surface: rgba(255, 255, 255, 0.92); --surface-2: rgba(255, 255, 255, 0.85); --surface-pop: #ffffff;
+  --success: #0a7a43; --warning: #8f4e00; --danger: #b51f1f; --info: #075f8f;
+}
+:root.dark[data-contrast="high"] {
+  --fg: #ffffff; --fg-muted: #dfe3ef; --fg-subtle: #bcc3d6;
+  --border: rgba(255, 255, 255, 0.28); --border-strong: rgba(255, 255, 255, 0.45);
+  --surface: rgba(20, 27, 44, 0.94); --surface-2: rgba(20, 27, 44, 0.88); --surface-pop: #121a2c;
+  --success: #4be3a0; --warning: #ffbf4d; --danger: #ff8a8a; --info: #7ccfff;
+}
+:root[data-look="simple"][data-contrast="high"] { --surface: #ffffff; --surface-2: #ffffff; }
+:root.dark[data-look="simple"][data-contrast="high"] { --surface: #121827; --surface-2: #121827; }
+
+/* Text size. Every font size is in rem, so it follows <html>; spacing is in px (`--spacing` below), so layouts hold their shape. */
+:root[data-text="large"] { font-size: 112.5%; }
+:root[data-text="xl"] { font-size: 125%; }
+/* Spacing: tighter for long lists on a desktop, roomier for bigger buttons and tap targets on a phone */
+:root[data-density="compact"] { --spacing: 3.5px; }
+:root[data-density="roomy"] { --spacing: 4.6px; }
+/* Bold text: every weight one step heavier */
+:root[data-bold] { --font-weight-normal: 500; --font-weight-medium: 600; --font-weight-semibold: 700; --font-weight-bold: 800; }
+:root[data-bold] body { font-weight: 500; }
+/* Less motion: the same as the device's own "reduce motion" setting */
+:root[data-motion="reduced"] body::after { animation: none; }
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+}
+
+/* in px, not rem, so a bigger text size doesn't stretch every gap; not `inline`, so Appearance → Spacing can change it */
+@theme { --spacing: 4px; }
 @theme inline {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-bg: var(--bg); --color-bg-subtle: var(--bg-subtle); --color-surface: var(--surface); --color-surface-2: var(--surface-2);
@@ -218,7 +276,7 @@
 @layer base {
   * { border-color: var(--border); }
   html { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; font-feature-settings: "cv11", "ss01"; }
-  body { background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.5; }
+  body { background: var(--bg); color: var(--fg); font-size: 0.875rem; line-height: 1.5; }
   /* the glowing backdrop the glass floats over; a fixed layer, so it stays put while pages scroll (and works on iOS) */
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--glow); pointer-events: none; }
   /* two soft accent lights that drift slowly over the glow, so the backdrop feels alive. Only `transform` moves, so the
