@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { AlertTriangle, Ban, CreditCard, Download, LifeBuoy, MailWarning, Menu, MoreHorizontal, Search, ShieldAlert, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Ban, CreditCard, Download, HelpCircle, LifeBuoy, MailWarning, Menu, MoreHorizontal, Search, ShieldAlert, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
@@ -109,7 +109,8 @@ function MobileNav() {
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-[var(--overlay)] md:hidden" onClick={() => setMore(false)} />
             <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 420, damping: 38 }} className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto glass-pop rounded-t-2xl border-t border-border p-4 pb-8 shadow-lg md:hidden" role="dialog" aria-label="More">
               <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border-strong" />
-              <div className="grid grid-cols-3 gap-2">{rest.map((i) => <Link key={i.href} href={i.href} className="flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-xs font-medium hover:bg-surface-hover"><i.icon className="size-5 text-primary" />{i.label}</Link>)}</div>
+              <div className="grid grid-cols-3 gap-2">{rest.map((i) => <Link key={i.href} href={i.href} className="flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-xs font-medium hover:bg-surface-hover"><i.icon className="size-5 text-primary" />{i.label}</Link>)}
+                <Link href="/app/help" className="flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-xs font-medium hover:bg-surface-hover"><HelpCircle className="size-5 text-primary" />Help</Link></div>
               <div className="mt-4 space-y-1 border-t border-border pt-3"><WorkspaceSwitcher /><UserMenu /></div>
             </motion.div>
           </>
@@ -161,7 +162,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   }
   if (isLoading || !me?.workspace) return <div className="flex min-h-dvh"><div className="glass my-3 ml-3 hidden w-[248px] rounded-2xl border border-border bg-surface p-4 md:block"><Skeleton className="h-8 w-32" /><div className="mt-8 space-y-3">{Array.from({ length: 9 }).map((_, i) => <Skeleton key={i} className="h-8" />)}</div></div><div className="flex-1 p-8"><Skeleton className="h-9 w-64" /><Skeleton className="mt-6 h-40" /><Skeleton className="mt-4 h-72" /></div></div>;
 
-  const allowedWhenRestricted = pathname.startsWith("/app/billing") || pathname.startsWith("/app/settings/profile") || pathname.startsWith("/app/settings/appearance") || pathname.startsWith("/app/settings/security");
+  const allowedWhenRestricted = pathname.startsWith("/app/billing") || pathname.startsWith("/app/settings/profile") || pathname.startsWith("/app/settings/appearance") || pathname.startsWith("/app/settings/security") || pathname.startsWith("/app/help");
   return (
     <div className="flex min-h-dvh">
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />

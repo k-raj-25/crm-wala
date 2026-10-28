@@ -247,6 +247,7 @@ MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My D
         ("Builders", "Companies: developers and firms linked to clients and deals."), ("Activities", "The full timeline of everything that happened."),
         ("Automations", "When X happens, do Y."), ("AI Assistant", "Chat that reads your data and proposes changes."),
         ("Integrations", "WhatsApp, Exotel, 99acres, Google, Slack, webhooks and more."),
+        ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide and a chat that answers how-to questions."),
         ("Settings", "Profile, appearance (theme, text size, sunlight mode), security, team, roles, lead assignment, welcome messages, first-call speed, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
 
 PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parking, discount); a manager approves; they print on the booking form PDF. Plugs into step 3 and Deals.", "PR #19"),
@@ -258,6 +259,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("28 Oct 2026", "Help page: a searchable how-to guide for every part of the CRM, marked by role, and a chat that answers questions from the guide "
+                    "(written by AI when the company has a key, the best matching article otherwise). It never sees or changes CRM data."),
     ("28 Oct 2026", "Appearance: the owner picks one look for the whole team (liquid glass or simple, text size, sunlight mode, bold text, spacing, "
                     "light or dark, colour, less motion) and decides whether employees may change their own view."),
     ("28 Oct 2026", "Automatic lead assignment (now the default) and review mode, welcome WhatsApp and email for new leads, "
@@ -297,7 +300,7 @@ def page():
 <a href="#statuses">Lead statuses</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
 <a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a>
 <a href="#privacy">Phone privacy</a><a href="#attendance">Attendance</a><a href="#oversight">Owner's view</a><a href="#automations">Automations</a>
-<a href="#ai">AI assistant</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
+<a href="#ai">AI assistant</a><a href="#help">Help</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
 <a href="#coming">Coming next</a><a href="#unverified">Not verified</a><a href="#changes">Change log</a></nav>
 </header>''')
 
@@ -375,6 +378,11 @@ def page():
     S.append(area("ai", "AI assistant",
                   "Ask in plain words. The assistant never changes anything on its own: it shows a card with the change, and you approve it. Without an AI key it runs in basic mode on simple rules.",
                   fig(D.ai(), "Where the AI comes from, and what happens to a question.")))
+    S.append(area("help", "Help: guide and questions",
+                  "Help, at the bottom of the menu (More on a phone), opens a step-by-step guide to the whole CRM, organised by area and marked by who can do each thing. "
+                  "Anyone can search it or ask a question in their own words. With the company's AI key the answer is written by AI from the guide; without one, "
+                  "or for people whose role doesn't use AI, the best matching article is shown. Either way it only explains how to use the CRM.",
+                  fig(D.help_page(), "From a question to an answer that comes only from the guide.")))
     S.append(area("clock", "Jobs that run on their own",
                   "These run on a timer in the background, so reminders, holds and portal leads keep moving even when nobody is signed in.",
                   fig(D.clock(), "Background jobs by how often they run.")))

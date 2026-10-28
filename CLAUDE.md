@@ -9,3 +9,7 @@
 - rebuild with `python3 docs/flow-map/build.py` and commit the regenerated HTML.
 
 See `docs/flow-map/README.md` for details.
+
+## Keep the Help guide current
+
+The in-app Help page (`/app/help`) and its chat answer only from `backend/app/services/help_guide.py`. When a PR adds a feature or changes a screen, button name or who can do something, update or add the matching article there in the same PR, so Help never describes the CRM wrongly.

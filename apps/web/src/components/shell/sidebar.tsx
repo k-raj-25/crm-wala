@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Bell, Check, ChevronDown, ChevronsUpDown, HelpCircle, Keyboard, LifeBuoy, LogOut, Moon, Palette, PanelLeftClose, PanelLeftOpen, Plus, Settings2, Sun, User } from "lucide-react";
+import { Bell, BookOpen, Check, ChevronDown, ChevronsUpDown, HelpCircle, Keyboard, LifeBuoy, LogOut, Moon, Palette, PanelLeftClose, PanelLeftOpen, Plus, Settings2, Sun, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
@@ -53,13 +53,14 @@ export function WorkspaceSwitcher({ collapsed }: { collapsed?: boolean }) {
 }
 
 export function HelpMenu({ collapsed }: { collapsed?: boolean }) {
-  const ui = useUI(); const mod = useModKey();
+  const ui = useUI(); const mod = useModKey(); const router = useRouter();
   return (
     <DropdownMenu>
       <Tooltip content="Help" side="right">
         <DropdownTrigger asChild><Button variant="ghost" size={collapsed ? "icon" : "sm"} className={cn(!collapsed && "min-w-0 flex-1 justify-start")} aria-label="Help"><HelpCircle />{!collapsed && "Help"}</Button></DropdownTrigger>
       </Tooltip>
       <DropdownContent align="start" side="top">
+        <DropdownItem icon={<BookOpen />} onSelect={() => router.push("/app/help")}>Guide and questions</DropdownItem>
         <DropdownItem icon={<Keyboard />} shortcut="?" onSelect={() => ui.openShortcuts()}>Keyboard shortcuts</DropdownItem>
         <DropdownItem icon={<LifeBuoy />} onSelect={() => window.open("mailto:support@crmwala.com")}>Contact support</DropdownItem>
         <DropdownItem icon={<Settings2 />} onSelect={() => ui.openCommand()} shortcut={`${mod} K`}>Open command palette</DropdownItem>
