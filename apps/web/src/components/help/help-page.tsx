@@ -1,10 +1,10 @@
 "use client";
-import { BarChart3, BookOpen, Building2, CalendarDays, ChevronDown, Clock, CreditCard, ExternalLink, Kanban, LifeBuoy, MessageCircle, MessageSquareText, Phone, Rocket, Search, Settings, Share2, Sparkles, Users, X } from "lucide-react";
+import { BarChart3, BookOpen, Building2, CalendarDays, ChevronDown, ChevronRight, Clock, CreditCard, ExternalLink, Kanban, LifeBuoy, MessageCircle, MessageSquareText, Phone, Rocket, Search, Settings, Share2, Sparkles, Users, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Badge, Button, Card, EmptyState, ErrorState, Input, Segmented, Skeleton, Switch, cn, useToast } from "@crm/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Input, NativeSelect, Segmented, Skeleton, Switch, cn, useToast } from "@crm/ui";
 import { Composer } from "@/components/ai/chat";
 import { Markdown } from "@/components/markdown";
 import { PageContainer, PageHeader } from "@/components/shell/page";
@@ -82,16 +82,16 @@ function Guide({ g, role, canDo, open, setOpen, onAsk }: { g: HelpGuide; role: s
 
   return (
     <div className="space-y-5">
-      <div className="space-y-3">
-        <div className="relative">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} icon={<Search />} placeholder="Search the guide, e.g. hold a flat, apply for leave" aria-label="Search the guide" className="h-11 pr-10" />
+      {/* One tidy toolbar: search, topic, and "my role only". */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Input value={q} onChange={(e) => setQ(e.target.value)} icon={<Search />} placeholder="Search the guide, e.g. hold a flat" aria-label="Search the guide" className="h-10 pr-10" />
           {q && <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-fg-subtle hover:text-fg"><X className="size-4" /></button>}
         </div>
-        <div className="hide-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Areas">
-          <Chip on={!area} onClick={() => setArea(null)}>All</Chip>
-          {g.areas.map((a) => { const I = ICONS[a.icon] ?? BookOpen; return <Chip key={a.key} on={area === a.key} onClick={() => setArea(area === a.key ? null : a.key)}><I className="size-3.5" />{a.title}</Chip>; })}
+        <div className="flex items-center gap-3">
+          <NativeSelect value={area ?? ""} onChange={(e) => setArea(e.target.value || null)} aria-label="Topic" className="w-full sm:w-48"><option value="">All topics</option>{g.areas.map((a) => <option key={a.key} value={a.key}>{a.title}</option>)}</NativeSelect>
+          <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[0.8125rem] text-fg-muted"><Switch checked={mine} onCheckedChange={setMine} aria-label="Only show what my role can do" />My role only</label>
         </div>
-        <label className="flex w-fit items-center gap-2.5 text-sm text-fg-muted"><Switch checked={mine} onCheckedChange={setMine} aria-label="Only show what my role can do" />Only show what my role can do</label>
       </div>
 
       {results ? (
@@ -100,14 +100,14 @@ function Guide({ g, role, canDo, open, setOpen, onAsk }: { g: HelpGuide; role: s
       ) : (
         <>
           {!area && !mine && start.length > 0 && (
-            <section aria-labelledby="help-start">
-              <h2 id="help-start" className="mb-2 flex items-center gap-2 text-sm font-semibold"><Rocket className="size-4 text-primary" />Start here{me(role)}</h2>
-              <div className="grid gap-2 sm:grid-cols-2">{start.map((a) => (
-                <button key={a.id} type="button" onClick={() => { setOpen(a.id); requestAnimationFrame(() => document.getElementById(`help-${a.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })); }}
-                  className="glass rounded-xl border border-border bg-surface p-3.5 text-left transition-colors hover:border-primary/40">
-                  <p className="text-sm font-medium">{a.title}</p><p className="mt-0.5 line-clamp-2 text-xs text-fg-muted">{a.summary}</p>
-                </button>))}</div>
-            </section>
+            <Card className="overflow-hidden">
+              <h2 className="flex items-center gap-2 border-b border-border px-4 py-2.5 text-sm font-semibold sm:px-5"><Rocket className="size-4 text-primary" />Start here{me(role)}</h2>
+              <ul className="grid sm:grid-cols-2">{start.map((a) => (
+                <li key={a.id}><button type="button" onClick={() => { setOpen(a.id); requestAnimationFrame(() => document.getElementById(`help-${a.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })); }}
+                  className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm transition-colors hover:bg-surface-hover hover:text-primary sm:px-5">
+                  <span className="truncate">{a.title}</span><ChevronRight className="size-4 shrink-0 text-fg-subtle" />
+                </button></li>))}</ul>
+            </Card>
           )}
           {g.areas.filter((x) => !area || x.key === area).map((x) => {
             const list = g.articles.filter((a) => a.area === x.key && visible(a));
@@ -115,8 +115,7 @@ function Guide({ g, role, canDo, open, setOpen, onAsk }: { g: HelpGuide; role: s
             const I = ICONS[x.icon] ?? BookOpen;
             return (
               <section key={x.key} aria-labelledby={`area-${x.key}`}>
-                <div className="mb-2 flex items-start gap-2.5"><span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"><I className="size-4" /></span>
-                  <div className="min-w-0"><h2 id={`area-${x.key}`} className="text-base font-semibold">{x.title}</h2><p className="text-xs text-fg-muted">{x.blurb}</p></div></div>
+                <h2 id={`area-${x.key}`} className="mb-2 flex min-w-0 items-center gap-2 text-sm font-semibold"><I className="size-4 shrink-0 text-primary" /><span className="shrink-0">{x.title}</span><span className="hidden truncate font-normal text-fg-subtle sm:inline">· {x.blurb}</span></h2>
                 <Card className="divide-y divide-border overflow-hidden">{list.map((a) => row(a))}</Card>
               </section>
             );
@@ -129,10 +128,6 @@ function Guide({ g, role, canDo, open, setOpen, onAsk }: { g: HelpGuide; role: s
 }
 
 const me = (role: string) => <span className="font-normal text-fg-subtle">· for {({ owner: "owners", admin: "admins", manager: "managers", viewer: "viewers" } as Record<string, string>)[role] ?? "sales reps"}</span>;
-
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" onClick={onClick} aria-pressed={on} className={cn("flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors", on ? "border-primary/40 bg-primary-soft text-primary" : "border-border text-fg-muted hover:border-border-strong hover:text-fg")}>{children}</button>;
-}
 
 function ArticleRow({ a, open, onToggle, canDo, area }: { a: HelpArticle; open: boolean; onToggle: () => void; canDo: boolean; area?: string }) {
   const who = audience(a);

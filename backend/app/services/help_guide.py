@@ -52,7 +52,7 @@ ARTICLES: list[dict] = [
         "Press G and then a letter to jump: G L for Leads, G B for Projects, G P for Pipeline, G T for Daily Plan, G K for Calendar.",
         "Press [ to collapse or expand the left menu, and Esc to close any dialog."],
        "/app", keywords="shortcut keyboard hotkey keys command palette search ctrl cmd"),
-    _a("owner-setup", "start", "Set up your company (owner)",
+    _a("owner-setup", "start", "Set up your company",
        "The order that gets a new company working in a day.",
        ["Sign up, verify your email and answer the short onboarding questions. Lead statuses, a pipeline and the roles are created for you.",
         "Add your projects: Projects, New project, or upload many at once from a spreadsheet.",
