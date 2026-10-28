@@ -38,11 +38,11 @@ function DealCard({ deal, overlay }: { deal: Deal; overlay?: boolean }) {
     <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} {...attributes} {...listeners}
       className={cn("group touch-manipulation cursor-grab rounded-xl border border-border bg-surface p-3.5 shadow-xs transition-shadow active:cursor-grabbing", isDragging && !overlay && "opacity-30", overlay && "rotate-2 cursor-grabbing shadow-lg ring-2 ring-primary/40", !isDragging && "hover:border-border-strong hover:shadow-md")}>
       <div className="flex items-start justify-between gap-2">
-        <Link href={`/app/deals/${deal.id}`} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} className="line-clamp-2 text-[13.5px] font-semibold leading-snug hover:text-primary">{deal.name}</Link>
+        <Link href={`/app/deals/${deal.id}`} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} className="line-clamp-2 text-[0.84375rem] font-semibold leading-snug hover:text-primary">{deal.name}</Link>
         <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", PRIO_DOT[deal.priority])} title={`${deal.priority} priority`} />
       </div>
       <p className="mt-0.5 truncate text-xs text-fg-muted">{deal.company?.name ?? "No company"}</p>
-      <p className="tabular mt-2.5 text-[15px] font-semibold tracking-tight">{formatMoney(deal.value, deal.currency)}</p>
+      <p className="tabular mt-2.5 text-[0.9375rem] font-semibold tracking-tight">{formatMoney(deal.value, deal.currency)}</p>
       <div className="mt-3 flex items-center justify-between gap-2">
         <span className={cn("flex items-center gap-1 text-xs", overdue ? "font-medium text-danger" : "text-fg-subtle")}>{deal.expected_close_date ? <><CalendarDays className="size-3.5" />{new Date(deal.expected_close_date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</> : <span>No close date</span>}</span>
         <span className="flex items-center gap-2">{deal.lead_score > 0 && <Tooltip content={`Lead score ${deal.lead_score}`}><span><ScorePill score={deal.lead_score} /></span></Tooltip>}<Avatar name={deal.owner?.name} size={22} /></span>
@@ -57,7 +57,7 @@ function ColumnView({ col, ids, deals, onAdd, canCreate }: { col: Column; ids: s
   return (
     <section ref={setNodeRef} aria-label={col.stage.name} className="flex w-[256px] shrink-0 snap-start flex-col rounded-2xl bg-bg-subtle/70 sm:w-[260px]">
       <header className="flex items-center justify-between gap-2 px-4 pb-2 pt-3.5">
-        <div className="min-w-0"><h2 className="flex items-center gap-2 text-[13px] font-semibold"><span className="size-2.5 rounded-full" style={{ background: col.stage.color ?? "var(--fg-subtle)" }} /><span className={cn("truncate", tone)}>{col.stage.name}</span><span className="rounded-full bg-surface px-1.5 text-xs font-medium text-fg-muted">{deals.length}{col.has_more ? "+" : ""}</span></h2>
+        <div className="min-w-0"><h2 className="flex items-center gap-2 text-[0.8125rem] font-semibold"><span className="size-2.5 rounded-full" style={{ background: col.stage.color ?? "var(--fg-subtle)" }} /><span className={cn("truncate", tone)}>{col.stage.name}</span><span className="rounded-full bg-surface px-1.5 text-xs font-medium text-fg-muted">{deals.length}{col.has_more ? "+" : ""}</span></h2>
           <p className="tabular mt-0.5 text-xs text-fg-muted"><Tooltip content={`${formatMoney(col.weighted_value)} weighted`}><span>{formatMoneyCompact(col.total_value)}</span></Tooltip></p></div>
         {canCreate && col.stage.kind === "open" && <Tooltip content="Add deal"><Button variant="ghost" size="icon-sm" onClick={onAdd} aria-label={`Add deal to ${col.stage.name}`}><Plus /></Button></Tooltip>}
       </header>
@@ -134,7 +134,7 @@ export function PipelineBoard() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="w-full sm:w-64"><Input icon={<Search />} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search deals…" aria-label="Search deals" /></div>
         <div className="w-48"><MemberSelect value={owner} onChange={setOwner} noneLabel="All owners" size="sm" /></div>
-        <NativeSelect className="h-8 w-36 text-[13px]" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Priority"><option value="">All priorities</option>{["urgent", "high", "medium", "low"].map((p) => <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>)}</NativeSelect>
+        <NativeSelect className="h-8 w-36 text-[0.8125rem]" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Priority"><option value="">All priorities</option>{["urgent", "high", "medium", "low"].map((p) => <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>)}</NativeSelect>
       </div>
       {mode === "list" ? <EntityList cfg={DEALS} embedded={{ q: dsearch, owner_id: owner, priority }} />
         : board.isError ? <ErrorState kind="unavailable" onRetry={() => board.refetch()} />

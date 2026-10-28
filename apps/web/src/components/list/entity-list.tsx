@@ -113,7 +113,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
           <div className="hide-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1">
             {[...defaultViews.map((v) => ({ ...v, saved: false, sort: null as string | null })), ...saved.map((v) => ({ id: v.id, name: v.name, params: v.filters as Record<string, string>, saved: true, sort: v.sort }))].map((v) => {
               const active = activeViewId ? activeViewId === v.id : v.id === "all" && !hasFilters;
-              return <button key={v.id} onClick={() => applyView(v.id, v.params, v.sort)} className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors", active ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover hover:text-fg")}>{v.saved && <Bookmark className="size-3" />}{v.name}</button>;
+              return <button key={v.id} onClick={() => applyView(v.id, v.params, v.sort)} className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors", active ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover hover:text-fg")}>{v.saved && <Bookmark className="size-3" />}{v.name}</button>;
             })}
           </div>
   );
@@ -169,7 +169,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
             : list.isError ? <ErrorState compact kind={(list.error as { status?: number }).status === 0 ? "network" : (list.error as { status?: number }).status === 403 ? "permission" : "unavailable"} onRetry={() => list.refetch()} />
             : rows.length === 0 ? (hasFilters ? <EmptyState compact title={`No ${cfg.title.toLowerCase()} match`} description="Try changing or clearing your filters." action={<Button variant="secondary" onClick={() => { setSearch(""); push(new URLSearchParams()); }}>Clear filters</Button>} /> : <EmptyState icon={<Plus />} title={cfg.empty.title} description={cfg.empty.description} action={can(`${cfg.key}.create`) ? <Button onClick={() => ui.openCreate(cfg.createKind)}><Plus /> Create {cfg.singular}</Button> : undefined} secondary={can("data.import") ? <Button variant="secondary" asChild><Link href={`/app/settings/data?import=${cfg.importAs}`}><FileUp /> Import CSV</Link></Button> : undefined} />)
             : isMobile ? (
-              <ul className="divide-y divide-border">{rows.map((r) => { const m = cfg.mobile(r); return <li key={r.id}><Link href={cfg.href(r)} className="flex items-center gap-3 px-4 py-3.5 active:bg-surface-hover"><div className="min-w-0 flex-1"><div className="truncate font-medium">{m.title}</div>{m.subtitle && <div className="truncate text-[13px] text-fg-muted">{m.subtitle}</div>}</div>{m.meta}<ChevronRight className="size-4 shrink-0 text-fg-subtle" /></Link></li>; })}</ul>
+              <ul className="divide-y divide-border">{rows.map((r) => { const m = cfg.mobile(r); return <li key={r.id}><Link href={cfg.href(r)} className="flex items-center gap-3 px-4 py-3.5 active:bg-surface-hover"><div className="min-w-0 flex-1"><div className="truncate font-medium">{m.title}</div>{m.subtitle && <div className="truncate text-[0.8125rem] text-fg-muted">{m.subtitle}</div>}</div>{m.meta}<ChevronRight className="size-4 shrink-0 text-fg-subtle" /></Link></li>; })}</ul>
             ) : (
               <div className={cn("overflow-x-auto transition-opacity", list.isFetching && "opacity-60")}>
                 <Table>
@@ -186,8 +186,8 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
         </div>
 
         {meta && meta.total > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-[13px] text-fg-muted">
-            <div className="flex items-center gap-2">Rows<NativeSelect className="h-8 w-[72px] text-[13px]" value={perPage} onChange={(e) => setParam("per_page", e.target.value === "25" ? null : e.target.value)} aria-label="Rows per page">{PER_PAGE.map((n) => <option key={n}>{n}</option>)}</NativeSelect></div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-[0.8125rem] text-fg-muted">
+            <div className="flex items-center gap-2">Rows<NativeSelect className="h-8 w-[72px] text-[0.8125rem]" value={perPage} onChange={(e) => setParam("per_page", e.target.value === "25" ? null : e.target.value)} aria-label="Rows per page">{PER_PAGE.map((n) => <option key={n}>{n}</option>)}</NativeSelect></div>
             <span className="tabular">{(page - 1) * perPage + 1}–{Math.min(page * perPage, meta.total)} of {meta.total.toLocaleString("en-IN")}</span>
             <div className="flex gap-1"><Button variant="secondary" size="icon-sm" disabled={page <= 1} onClick={() => setParam("page", String(page - 1))} aria-label="Previous page"><ChevronLeft /></Button><Button variant="secondary" size="icon-sm" disabled={page >= meta.pages} onClick={() => setParam("page", String(page + 1))} aria-label="Next page"><ChevronRight /></Button></div>
           </div>

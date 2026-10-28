@@ -37,7 +37,7 @@ export function TodaysFocus({ focus, loading, name }: { focus?: Focus; loading?:
             <button key={t.key} onClick={() => setOpen(open === t.key ? null : t.key)} aria-expanded={open === t.key} disabled={!t.n}
               className={cn("group rounded-xl border bg-surface p-4 text-left shadow-xs transition-all disabled:opacity-60", open === t.key ? "border-primary ring-2 ring-primary/20" : "border-border enabled:hover:-translate-y-0.5 enabled:hover:shadow-md")}>
               <span className={cn("mb-3 flex size-8 items-center justify-center rounded-lg", t.tone)}><t.icon className="size-4" /></span>
-              <p className="tabular text-3xl font-semibold leading-none tracking-tight">{t.n}</p><p className="mt-1.5 text-[13px] text-fg-muted">{t.label}</p>
+              <p className="tabular text-3xl font-semibold leading-none tracking-tight">{t.n}</p><p className="mt-1.5 text-[0.8125rem] text-fg-muted">{t.label}</p>
             </button>
           ))}
         </div>
@@ -56,7 +56,7 @@ export function Metric({ label, value, delta, deltaSuffix = "%", sub, invert, lo
   const good = delta == null ? null : invert ? delta <= 0 : delta >= 0;
   const body = (
     <Card hover={!!href} className="h-full p-4 sm:p-5">
-      <div className="flex items-center justify-between"><p className="text-[13px] font-medium text-fg-muted">{label}</p>{Icon && <Icon className="size-4 text-fg-subtle" />}</div>
+      <div className="flex items-center justify-between"><p className="text-[0.8125rem] font-medium text-fg-muted">{label}</p>{Icon && <Icon className="size-4 text-fg-subtle" />}</div>
       {loading ? <div className="skeleton mt-3 h-8 w-24" /> : <p className="tabular mt-2 text-[28px] font-semibold leading-none tracking-tight">{value}</p>}
       <div className="mt-2.5 flex items-center gap-2 text-xs">
         {delta != null && !loading && <span className={cn("inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-medium", good ? "bg-success-soft text-success" : "bg-danger-soft text-danger")}>{delta >= 0 ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}{Math.abs(delta)}{deltaSuffix}</span>}
@@ -70,7 +70,7 @@ export function Metric({ label, value, delta, deltaSuffix = "%", sub, invert, lo
 export function ActivityFeed({ items, loading }: { items?: Activity[]; loading?: boolean }) {
   return (
     <Card className="h-full">
-      <CardHeader title="Recent activity" description="What your team has been up to" actions={<Link href="/app/activities" className="text-[13px] font-medium text-primary hover:underline">View all</Link>} />
+      <CardHeader title="Recent activity" description="What your team has been up to" actions={<Link href="/app/activities" className="text-[0.8125rem] font-medium text-primary hover:underline">View all</Link>} />
       <CardBody className="pt-3">
         {loading ? <div className="space-y-4">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton h-10" />)}</div> : !items?.length ? <EmptyState compact icon={<Sparkles />} title="No activity yet" description="Create a lead or log a call and it'll show up here." /> : (
           <ul className="space-y-1">
@@ -80,7 +80,7 @@ export function ActivityFeed({ items, loading }: { items?: Activity[]; loading?:
               return (
                 <li key={a.id} className="group flex gap-3 rounded-lg p-2 transition-colors hover:bg-surface-hover">
                   <ActivityIcon type={a.type} small />
-                  <div className="min-w-0 flex-1"><p className="text-[13.5px] leading-snug"><span className="font-medium">{a.user?.name ?? "System"}</span> <span className="text-fg-muted">·</span> {href ? <Link href={href} className="hover:text-primary">{a.title}</Link> : a.title}</p>
+                  <div className="min-w-0 flex-1"><p className="text-[0.84375rem] leading-snug"><span className="font-medium">{a.user?.name ?? "System"}</span> <span className="text-fg-muted">·</span> {href ? <Link href={href} className="hover:text-primary">{a.title}</Link> : a.title}</p>
                     <p className="mt-0.5 truncate text-xs text-fg-subtle">{rel?.label ? `${rel.label} · ` : ""}{timeAgo(a.occurred_at)}</p></div>
                 </li>
               );
@@ -100,7 +100,7 @@ export function NextBestActions({ items, loading }: { items?: { kind: string; ti
         {loading ? <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-14" />)}</div> : !items?.length ? <p className="py-6 text-center text-sm text-fg-muted">Nothing urgent — your pipeline is in good shape. 🎉</p> : (
           <ul className="space-y-2">{items.slice(0, 5).map((a, i) => (
             <li key={i}><Link href={a.url} className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:border-primary/40 hover:bg-primary-soft/40">
-              <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-medium">{a.title}</span><span className="mt-0.5 line-clamp-2 block text-xs text-fg-muted">{a.reason}</span></span><span className="shrink-0 text-xs font-medium text-primary">{a.cta} →</span></Link></li>
+              <span className="min-w-0 flex-1"><span className="block truncate text-[0.84375rem] font-medium">{a.title}</span><span className="mt-0.5 line-clamp-2 block text-xs text-fg-muted">{a.reason}</span></span><span className="shrink-0 text-xs font-medium text-primary">{a.cta} →</span></Link></li>
           ))}</ul>
         )}
       </CardBody>
@@ -121,7 +121,7 @@ export function GettingStarted({ steps }: { steps: { done: boolean; title: strin
           {steps.map((s, i) => (
             <li key={s.title}><Link href={s.href} className={cn("flex h-full gap-3 rounded-lg border p-3.5 transition-colors", s.done ? "border-success/30 bg-success-soft/40" : "border-border hover:border-primary/40 hover:bg-primary-soft/40")}>
               <span className={cn("mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold", s.done ? "bg-success text-white" : "bg-bg-subtle text-fg-muted")}>{s.done ? <CheckCircle2 className="size-4" /> : i + 1}</span>
-              <span><span className="block text-[13.5px] font-semibold">{s.title}</span><span className="mt-0.5 block text-xs text-fg-muted">{s.description}</span>{!s.done && <span className="mt-1.5 block text-xs font-medium text-primary">{s.cta} →</span>}</span></Link></li>
+              <span><span className="block text-[0.84375rem] font-semibold">{s.title}</span><span className="mt-0.5 block text-xs text-fg-muted">{s.description}</span>{!s.done && <span className="mt-1.5 block text-xs font-medium text-primary">{s.cta} →</span>}</span></Link></li>
           ))}
         </ol>
       </CardBody>

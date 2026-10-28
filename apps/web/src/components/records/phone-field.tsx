@@ -30,7 +30,7 @@ export function PhoneField({ plural, id, value, editable, onSave }: { plural: "l
   };
   return (
     <div className="grid grid-cols-[110px_1fr] items-center gap-3 py-2 text-sm">
-      <dt className="text-[13px] text-fg-muted">Phone</dt>
+      <dt className="text-[0.8125rem] text-fg-muted">Phone</dt>
       <dd className="flex min-w-0 items-center gap-2">
         {shown ? <a href={`tel:${shown}`} className="tabular hover:text-primary">{shown}</a>
           : <span className="tabular text-fg-muted" title="Phone numbers are hidden by your workspace owner. Call or WhatsApp the client from here: they see the company number."><Lock className="mr-1 inline size-3 align-[-1px]" />{value}</span>}

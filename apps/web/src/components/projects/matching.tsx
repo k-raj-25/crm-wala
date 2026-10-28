@@ -25,7 +25,7 @@ export function MatchingFlats({ leadId, hasRequirement, firstName, phone }: { le
         actions={aiOn && hasRequirement ? <Segmented size="sm" value={mode} onChange={setMode} options={[{ value: "all", label: "All" }, { value: "ai", label: "Best 3", icon: <Sparkles /> }]} /> : undefined} />
       <CardBody className="pt-2">
         {mode === "ai" && aiOn ? <SmartMatches leadId={leadId} firstName={firstName} phone={phone} /> : q.isLoading ? <Skeleton className="h-24" /> : !q.data?.length ? (
-          <p className="py-3 text-[13px] text-fg-muted">{hasRequirement ? "Nothing in your inventory fits right now. Try widening the budget." : "Add what they're looking for (size and budget) and matching flats will show up here."}</p>
+          <p className="py-3 text-[0.8125rem] text-fg-muted">{hasRequirement ? "Nothing in your inventory fits right now. Try widening the budget." : "Add what they're looking for (size and budget) and matching flats will show up here."}</p>
         ) : (
           <ul className="space-y-2">
             {q.data.slice(0, 5).map((u) => {
@@ -33,8 +33,8 @@ export function MatchingFlats({ leadId, hasRequirement, firstName, phone }: { le
               return (
                 <li key={u.id}>
                   <Link href={`/app/projects/${u.project_id}?tower=${u.tower_id}&unit=${u.id}`} className="flex items-center gap-3 rounded-lg border border-border p-2.5 transition-colors hover:border-primary/40 hover:bg-primary-soft/40">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-md text-[13px] font-semibold" style={{ background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink }}>{u.number}</span>
-                    <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{[u.bhk, u.tower_name, u.project_name].filter(Boolean).join(" · ")}</span><span className="block truncate text-xs text-fg-muted">{m.label} · {priceLine(u)}{u.match?.reasons.length ? ` · ${u.match.reasons.join(", ")}` : ""}</span></span>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-md text-[0.8125rem] font-semibold" style={{ background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink }}>{u.number}</span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-[0.8125rem] font-medium">{[u.bhk, u.tower_name, u.project_name].filter(Boolean).join(" · ")}</span><span className="block truncate text-xs text-fg-muted">{m.label} · {priceLine(u)}{u.match?.reasons.length ? ` · ${u.match.reasons.join(", ")}` : ""}</span></span>
                   </Link>
                 </li>
               );
@@ -57,17 +57,17 @@ function SmartMatches({ leadId, firstName, phone }: { leadId: string; firstName?
   const load = React.useCallback(async () => { setBusy(true); setErr(null); try { const r = await api.get<Smart>(`/api/v1/ai/leads/${leadId}/smart-matches`); setD(r); setMsg(r.message ?? ""); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } }, [leadId]);
   React.useEffect(() => { load(); }, [load]);
   if (busy && !d) return <div className="space-y-2"><Skeleton className="h-16" /><Skeleton className="h-16" /><Skeleton className="h-16" /></div>;
-  if (err || !d) return <div className="py-3 text-[13px]"><p className="text-danger">{err ?? "Couldn't load the picks."}</p><Button size="xs" variant="ghost" className="mt-1" onClick={load} loading={busy}>Try again</Button></div>;
+  if (err || !d) return <div className="py-3 text-[0.8125rem]"><p className="text-danger">{err ?? "Couldn't load the picks."}</p><Button size="xs" variant="ghost" className="mt-1" onClick={load} loading={busy}>Try again</Button></div>;
   return (
     <div className="space-y-3">
       {d.preferences?.length > 0 && <div className="flex flex-wrap gap-1.5">{d.preferences.map((p) => <span key={p} className="rounded-full border border-border bg-surface-2 px-2.5 py-0.5 text-xs text-fg-muted">{p}</span>)}</div>}
-      {!d.picks.length ? <p className="py-2 text-[13px] text-fg-muted">{d.explanation || `Nothing in your inventory fits ${firstName || "this lead"} right now.`}</p> : (
+      {!d.picks.length ? <p className="py-2 text-[0.8125rem] text-fg-muted">{d.explanation || `Nothing in your inventory fits ${firstName || "this lead"} right now.`}</p> : (
         <ol className="space-y-2.5">{d.picks.map((p, i) => (
           <li key={`${p.unit.id}-${p.hold?.id ?? ""}`} className="rounded-lg border border-border p-2.5">
             <div className="flex items-start gap-2.5">
               <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-semibold text-primary">{i + 1}</span>
               <div className="min-w-0 flex-1">
-                <Link href={`/app/projects/${p.unit.project_id}?tower=${p.unit.tower_id}&unit=${p.unit.id}`} className="inline-flex items-center gap-1 text-[13px] font-medium hover:text-primary">{p.label}<ExternalLink className="size-3 shrink-0" /></Link>
+                <Link href={`/app/projects/${p.unit.project_id}?tower=${p.unit.tower_id}&unit=${p.unit.id}`} className="inline-flex items-center gap-1 text-[0.8125rem] font-medium hover:text-primary">{p.label}<ExternalLink className="size-3 shrink-0" /></Link>
                 <p className="mt-0.5 text-xs text-fg-muted">{p.reason}</p>
               </div>
             </div>

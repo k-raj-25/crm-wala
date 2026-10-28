@@ -54,7 +54,7 @@ export function ComposeEmail({ open, onOpenChange, defaults }: { open: boolean; 
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               <div className="flex-1">
                 <p className="font-medium">Verify your email to start sending</p>
-                <p className="mt-0.5 text-[13px] opacity-90">Emails are sent in your name, so we first need to confirm {sender.data?.address} is yours. Open the link we emailed you.</p>
+                <p className="mt-0.5 text-[0.8125rem] opacity-90">Emails are sent in your name, so we first need to confirm {sender.data?.address} is yours. Open the link we emailed you.</p>
                 <Button type="button" variant="secondary" size="xs" className="mt-2" onClick={resend} loading={resending} disabled={resent}><MailCheck /> {resent ? "Link sent - check your inbox" : "Resend verification email"}</Button>
               </div>
             </div>
@@ -64,12 +64,12 @@ export function ComposeEmail({ open, onOpenChange, defaults }: { open: boolean; 
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               <div className="flex-1">
                 <p className="font-medium">Company email isn&apos;t connected yet</p>
-                <p className="mt-0.5 text-[13px] opacity-90">Emails won&apos;t reach anyone until the workspace owner connects the company email in <Link href="/app/settings/email" className="underline" onClick={() => onOpenChange(false)}>Settings → Email</Link>.</p>
+                <p className="mt-0.5 text-[0.8125rem] opacity-90">Emails won&apos;t reach anyone until the workspace owner connects the company email in <Link href="/app/settings/email" className="underline" onClick={() => onOpenChange(false)}>Settings → Email</Link>.</p>
               </div>
             </div>
           )}
           {sender.data && !unverified && !notSetUp && (
-            <p className="flex items-start gap-2 rounded-lg bg-bg-subtle px-3.5 py-2.5 text-[13px] text-fg-muted">
+            <p className="flex items-start gap-2 rounded-lg bg-bg-subtle px-3.5 py-2.5 text-[0.8125rem] text-fg-muted">
               <MailCheck className="mt-0.5 size-4 shrink-0 text-success" />
               {sender.data.mode === "company"
                 ? <span>Sent from the company email as <b className="font-medium text-fg">{sender.data.from}</b>{sender.data.status === "error" ? <>. <span className="text-danger">Last send failed: {sender.data.last_error}</span></> : <>; replies go to <b className="font-medium text-fg">{sender.data.address}</b>.</>}</span>
@@ -81,7 +81,7 @@ export function ComposeEmail({ open, onOpenChange, defaults }: { open: boolean; 
           <Field label="To" error={err && /to/i.test(err) ? err : undefined}><Input value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@company.com" autoFocus={!to} /></Field>
           <Field label="Subject"><Input value={subject} onChange={(e) => setSubject(e.target.value)} /></Field>
           <div>
-            <div className="mb-1.5 flex items-center justify-between"><label htmlFor="mail-body" className="text-[13px] font-medium">Message</label>
+            <div className="mb-1.5 flex items-center justify-between"><label htmlFor="mail-body" className="text-[0.8125rem] font-medium">Message</label>
               <div className="flex items-center gap-1">
                 <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="xs"><FileText /> Templates</Button></PopoverTrigger>
                   <PopoverContent align="end" className="w-72 p-1.5">{tpls.data?.length ? tpls.data.map((t) => <button key={t.id} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-surface-hover" onClick={() => { setSubject(t.subject); setBody(t.body); }}><span className="font-medium">{t.name}</span><span className="block truncate text-xs text-fg-subtle">{t.subject}</span></button>) : <p className="px-3 py-4 text-center text-sm text-fg-subtle">No templates yet. Save one from Settings → Email.</p>}</PopoverContent></Popover>

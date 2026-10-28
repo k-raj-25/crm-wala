@@ -33,7 +33,7 @@ export function Testimonials() {
         {QUOTES.map((t, i) => (
           <Reveal key={t.n} delay={i * 0.08}>
             <Card className="flex h-full flex-col p-6"><div className="mb-3 flex gap-0.5 text-warning" aria-label="5 out of 5 stars">{Array.from({ length: 5 }).map((_, k) => <Star key={k} className="size-4 fill-current" />)}</div>
-              <p className="flex-1 text-[15px] leading-relaxed">“{t.q}”</p>
+              <p className="flex-1 text-[0.9375rem] leading-relaxed">“{t.q}”</p>
               <div className="mt-5 flex items-center gap-3"><Avatar name={t.n} size={36} /><div><p className="text-sm font-semibold">{t.n}</p><p className="text-xs text-fg-muted">{t.r}</p></div></div></Card>
           </Reveal>
         ))}
@@ -106,7 +106,7 @@ export function FAQ() {
         {FAQS.map(([q, a], i) => (
           <div key={q}>
             <h3><button className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-medium hover:bg-surface-hover" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{q}{open === i ? <Minus className="size-4 shrink-0 text-fg-subtle" /> : <Plus className="size-4 shrink-0 text-fg-subtle" />}</button></h3>
-            <AnimatePresence initial={false}>{open === i && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden"><p className="px-5 pb-5 text-[15px] text-fg-muted">{a}</p></motion.div>}</AnimatePresence>
+            <AnimatePresence initial={false}>{open === i && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden"><p className="px-5 pb-5 text-[0.9375rem] text-fg-muted">{a}</p></motion.div>}</AnimatePresence>
           </div>
         ))}
       </div>

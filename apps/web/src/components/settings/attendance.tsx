@@ -35,7 +35,7 @@ export function AttendanceSettings() {
     <SettingsSection title="Attendance" description="Office hours, weekly offs, holidays and leave for the whole team. Everyone checks in and out from the button at the top of the CRM."
       actions={s && <Switch checked={s.enabled} disabled={off} onCheckedChange={(x) => save({ enabled: x })} aria-label="Attendance on" />}>
       {!s ? <Skeleton className="h-96" /> : <>
-        {off && <p className="mb-2 rounded-xl bg-bg-subtle px-3 py-2 text-[13px] text-fg-muted">Only the owner or an admin can change these.</p>}
+        {off && <p className="mb-2 rounded-xl bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted">Only the owner or an admin can change these.</p>}
         <Divided>
           <FieldRow label="Office hours" hint={`In ${v.timezone.replace("_", " ")}, the workspace's time zone.`}>
             <div className="flex items-center gap-2">
@@ -54,7 +54,7 @@ export function AttendanceSettings() {
             <div className="flex flex-wrap gap-1.5">{DAYS.map(([k, l]) => {
               const on = s.weekly_off.includes(k);
               return <button key={k} disabled={dis} aria-pressed={on} onClick={() => save({ weekly_off: on ? s.weekly_off.filter((d) => d !== k) : [...s.weekly_off, k] })}
-                className={cn("h-8 min-w-11 rounded-full border px-3 text-[13px] font-medium transition-colors disabled:opacity-50", on ? "border-transparent bg-primary text-primary-fg" : "border-border text-fg-muted hover:border-border-strong hover:text-fg")}>{l}</button>;
+                className={cn("h-8 min-w-11 rounded-full border px-3 text-[0.8125rem] font-medium transition-colors disabled:opacity-50", on ? "border-transparent bg-primary text-primary-fg" : "border-border text-fg-muted hover:border-border-strong hover:text-fg")}>{l}</button>;
             })}</div>
           </FieldRow>
           <FieldRow label="Location at check-in" hint="Saved from the phone or browser, so you can see a field rep really was at the site.">
@@ -70,7 +70,7 @@ export function AttendanceSettings() {
           </FieldRow>
           <FieldRow label="Leave each year" hint="Paid days per person per year. Set 0 for a kind you don't give. Unpaid leave has no limit.">
             <div className="grid grid-cols-2 gap-3">{(["casual", "sick", "earned", "comp_off"] as const).map((k) => (
-              <label key={k} className="text-[13px] text-fg-muted">{v.leave_kinds[k]}
+              <label key={k} className="text-[0.8125rem] text-fg-muted">{v.leave_kinds[k]}
                 <Input type="number" min={0} max={60} className="mt-1" disabled={dis} defaultValue={s.allowances[k]} key={`${k}-${s.allowances[k]}`}
                   onBlur={(e) => { const n = Math.max(0, Math.min(60, Number(e.target.value) || 0)); if (n !== s.allowances[k]) save({ allowances: { ...s.allowances, [k]: n } }); }} /></label>))}
             </div>
@@ -80,7 +80,7 @@ export function AttendanceSettings() {
               {s.holidays.length ? <ul className="divide-y divide-border rounded-xl border border-border">{s.holidays.map((h) => (
                 <li key={h.date} className="flex items-center gap-3 px-3 py-2 text-sm"><span className="tabular w-24 text-fg-muted">{new Date(`${h.date}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span><span className="flex-1 truncate">{h.name}</span>
                   {!dis && <Button variant="ghost" size="icon-xs" aria-label={`Remove ${h.name}`} onClick={() => save({ holidays: s.holidays.filter((x) => x.date !== h.date) })}><Trash2 /></Button>}</li>))}</ul>
-                : <p className="text-[13px] text-fg-muted">No holidays added yet.</p>}
+                : <p className="text-[0.8125rem] text-fg-muted">No holidays added yet.</p>}
               {!dis && <div className="flex gap-2">
                 <Input type="date" className="w-40" value={hol.date} onChange={(e) => setHol({ ...hol, date: e.target.value })} aria-label="Holiday date" />
                 <Input className="flex-1" placeholder="e.g. Diwali" value={hol.name} maxLength={60} onChange={(e) => setHol({ ...hol, name: e.target.value })} aria-label="Holiday name" />
@@ -90,7 +90,7 @@ export function AttendanceSettings() {
             </div>
           </FieldRow>
         </Divided>
-        {v.can_view_team && <p className="mt-4 text-[13px] text-fg-muted">See who&apos;s in, the monthly register and leave requests on the <Link href="/app/attendance?tab=team" className="text-primary hover:underline">Attendance page</Link>.</p>}
+        {v.can_view_team && <p className="mt-4 text-[0.8125rem] text-fg-muted">See who&apos;s in, the monthly register and leave requests on the <Link href="/app/attendance?tab=team" className="text-primary hover:underline">Attendance page</Link>.</p>}
       </>}
     </SettingsSection>
   );

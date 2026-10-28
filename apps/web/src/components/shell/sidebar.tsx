@@ -1,14 +1,14 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Bell, Check, ChevronDown, ChevronsUpDown, HelpCircle, Keyboard, LifeBuoy, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Plus, Settings2, Sun, User } from "lucide-react";
+import { Bell, Check, ChevronDown, ChevronsUpDown, HelpCircle, Keyboard, LifeBuoy, LogOut, Moon, Palette, PanelLeftClose, PanelLeftOpen, Plus, Settings2, Sun, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { Avatar, Badge, Button, DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, Logo, LogoMark, Tooltip, cn, humanDuration, useLocalStorage, useModKey, useTheme } from "@crm/ui";
 import { api } from "@/lib/api";
 import { NAV } from "@/lib/nav";
-import { useAccess, useMe, useSetTheme } from "@/lib/queries";
+import { useAccess, useAppearance, useMe, useSetTheme } from "@/lib/queries";
 import { NotificationsPopover } from "./notifications";
 import { usePendingPath } from "./pending-nav";
 import { useUI } from "./ui-context";
@@ -35,7 +35,7 @@ export function WorkspaceSwitcher({ collapsed }: { collapsed?: boolean }) {
       <DropdownTrigger asChild>
         <button className={cn("flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-surface-hover", collapsed && "justify-center")} aria-label="Switch workspace">
           <Avatar name={ws?.name} src={ws?.logo_url} size={28} square />
-          {!collapsed && <><span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold leading-tight">{ws?.name}</span><span className="block truncate text-xs text-fg-subtle">{me?.subscription?.plan_name}</span></span><ChevronsUpDown className="size-3.5 text-fg-subtle" /></>}
+          {!collapsed && <><span className="min-w-0 flex-1"><span className="block truncate text-[0.8125rem] font-semibold leading-tight">{ws?.name}</span><span className="block truncate text-xs text-fg-subtle">{me?.subscription?.plan_name}</span></span><ChevronsUpDown className="size-3.5 text-fg-subtle" /></>}
         </button>
       </DropdownTrigger>
       <DropdownContent align="start" side="top" className="w-64">
@@ -71,7 +71,7 @@ export function HelpMenu({ collapsed }: { collapsed?: boolean }) {
 export function UserMenu({ collapsed }: { collapsed?: boolean }) {
   const { data: me } = useMe();
   const router = useRouter();
-  const { resolved } = useTheme(); const setTheme = useSetTheme();
+  const { resolved } = useTheme(); const setTheme = useSetTheme(); const personal = !!useAppearance()?.can_personalise;
   const logout = async () => { try { await api.post("/api/v1/auth/logout"); } finally { window.location.href = "/login"; } };
   const u = me?.user;
   return (
@@ -79,14 +79,15 @@ export function UserMenu({ collapsed }: { collapsed?: boolean }) {
       <DropdownTrigger asChild>
         <button className={cn("flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-surface-hover", collapsed && "justify-center")} aria-label="Account menu">
           <Avatar name={u?.name} src={u?.avatar_url} size={28} />
-          {!collapsed && <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium leading-tight">{u?.name}</span><span className="block truncate text-xs text-fg-subtle">{me?.role?.name}</span></span>}
+          {!collapsed && <span className="min-w-0 flex-1"><span className="block truncate text-[0.8125rem] font-medium leading-tight">{u?.name}</span><span className="block truncate text-xs text-fg-subtle">{me?.role?.name}</span></span>}
         </button>
       </DropdownTrigger>
       <DropdownContent align="start" side="top" className="w-60">
         <div className="px-2.5 py-2"><p className="truncate text-sm font-medium">{u?.name}</p><p className="truncate text-xs text-fg-muted">{u?.email}</p></div>
         <DropdownSeparator />
         <DropdownItem icon={<User />} onSelect={() => router.push("/app/settings/profile")}>Profile & preferences</DropdownItem>
-        <DropdownItem icon={resolved === "dark" ? <Sun /> : <Moon />} onSelect={() => { setTheme(resolved === "dark" ? "light" : "dark"); }}>{resolved === "dark" ? "Light mode" : "Dark mode"}</DropdownItem>
+        <DropdownItem icon={<Palette />} onSelect={() => router.push("/app/settings/appearance")}>Appearance</DropdownItem>
+        {personal && <DropdownItem icon={resolved === "dark" ? <Sun /> : <Moon />} onSelect={() => { setTheme(resolved === "dark" ? "light" : "dark"); }}>{resolved === "dark" ? "Light mode" : "Dark mode"}</DropdownItem>}
         <DropdownSeparator />
         <DropdownItem icon={<LogOut />} danger onSelect={logout}>Sign out</DropdownItem>
       </DropdownContent>
@@ -107,7 +108,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
     const b = badge(n.href);
     const link = (
       <Link key={n.href} href={n.href} aria-current={a ? "page" : undefined}
-        className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-3 text-[13.5px] font-medium transition-colors", a ? "text-primary" : "text-fg-muted hover:bg-surface-hover hover:text-fg", collapsed && "justify-center px-0")}>
+        className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-3 text-[0.84375rem] font-medium transition-colors", a ? "text-primary" : "text-fg-muted hover:bg-surface-hover hover:text-fg", collapsed && "justify-center px-0")}>
         {a && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-lg bg-primary-soft" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
         <n.icon className="relative size-[18px] shrink-0" />
         {!collapsed && <span className="relative flex-1 truncate">{n.label}</span>}
@@ -142,7 +143,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       </nav>
       {!collapsed && trialLeft != null && (
         <Link href="/app/billing" className="mx-3 mb-2 block rounded-lg border border-primary/20 bg-primary-soft/60 p-3 transition-colors hover:bg-primary-soft">
-          <p className="text-xs font-semibold text-primary">Free trial</p><p className="mt-0.5 text-[13px] text-fg">{trialLeft > 0 ? `${humanDuration(trialLeft)} left` : "Ended"}</p>
+          <p className="text-xs font-semibold text-primary">Free trial</p><p className="mt-0.5 text-[0.8125rem] text-fg">{trialLeft > 0 ? `${humanDuration(trialLeft)} left` : "Ended"}</p>
           <p className="mt-1 text-xs font-medium text-primary">Choose a plan →</p>
         </Link>
       )}

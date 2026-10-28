@@ -20,7 +20,7 @@ export default function CalendarPage() {
       <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-3">
         <div className="flex flex-wrap gap-2">{Object.entries(KINDS).map(([k, v]) => <button key={k} aria-pressed={kinds.has(k)} onClick={() => toggle(k)} className={cn("flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition-colors", kinds.has(k) ? "border-transparent" : "border-border text-fg-subtle")} style={kinds.has(k) ? { background: `color-mix(in srgb, ${v.color} 14%, transparent)`, color: `color-mix(in srgb, ${v.color} 70%, var(--fg))` } : undefined}><span className="size-2 rounded-full" style={{ background: v.color }} />{v.label}</button>)}</div>
         <label className="ml-auto flex items-center gap-2 text-sm text-fg-muted"><Switch checked={mine} onCheckedChange={setMine} aria-label="Only my events" />Only mine</label>
-        <Link href="/app/integrations" className="text-[13px] font-medium text-primary hover:underline">Sync with Google Calendar →</Link>
+        <Link href="/app/integrations" className="text-[0.8125rem] font-medium text-primary hover:underline">Sync with Google Calendar →</Link>
       </div>
       <CalendarView mine={mine} kinds={kinds} />
     </PageContainer>

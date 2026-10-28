@@ -118,7 +118,7 @@ export function ProjectView() {
   return (
     <PageContainer wide>
       {/* breadcrumb + title */}
-      <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-1 text-[13px] text-fg-muted">
+      <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-1 text-[0.8125rem] text-fg-muted">
         <Link href="/app/projects" className="hover:text-fg">Projects</Link>
         {p?.city && <><ChevronRight className="size-3.5" /><span>{p.city}</span></>}
         {p?.sector && <><ChevronRight className="size-3.5" /><span>{p.sector}</span></>}
@@ -130,7 +130,7 @@ export function ProjectView() {
           {p && <ProjectCover thumb project={p} canEdit={canEditProject} onOpen={() => setDialog("info")} onEdit={() => setDialog("details")} className="lg:hidden" />}
           <div className="min-w-0">
           {p ? <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight sm:text-[28px]">{p.name}<Badge tone={p.stage === "ready" ? "success" : p.stage === "under_construction" ? "warning" : "info"}>{PROJECT_STAGES.find((s) => s[0] === p.stage)?.[1]}</Badge></h1> : <Skeleton className="h-9 w-72" />}
-          {p && <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-fg-muted"><span className="inline-flex items-center gap-1"><MapPin className="size-4" />{where(p) || "No address yet"}</span>{p.developer && <span>by {p.developer}</span>}<span>{PROJECT_KINDS.find((k) => k[0] === p.kind)?.[1]}</span></p>}
+          {p && <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.9375rem] text-fg-muted"><span className="inline-flex items-center gap-1"><MapPin className="size-4" />{where(p) || "No address yet"}</span>{p.developer && <span>by {p.developer}</span>}<span>{PROJECT_KINDS.find((k) => k[0] === p.kind)?.[1]}</span></p>}
           </div>
         </div>
         {p && !canEdit && <div className="flex items-center gap-2"><Button variant="secondary" onClick={() => setDialog("info")}><Info /> Details</Button><ShareSocietyButton p={p} /><SocietyCompareButton p={p} />{writer && <Button variant="secondary" onClick={() => setWriting(true)}><Wand2 /> Write listing</Button>}</div>}
@@ -258,7 +258,7 @@ export function ProjectView() {
 function SpotBar({ b, spot, onClear }: { b: Building; spot: Spot; onClear: () => void }) {
   const n = b.floors.reduce((a, f) => a + f.units.filter((u) => fitsSpot(u, spot)).length, 0);
   return (
-    <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-between gap-3 rounded-lg bg-primary-soft px-3 py-2 text-[13px]" role="status">
+    <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-between gap-3 rounded-lg bg-primary-soft px-3 py-2 text-[0.8125rem]" role="status">
       <span><b>{n}</b> {n === 1 ? "flat matches" : "flats match"} — they're lit up on the building{n === 0 && ". Try removing a filter."}</span>
       <button type="button" onClick={onClear} className="font-medium text-primary hover:underline">Clear</button>
     </motion.div>
@@ -276,7 +276,7 @@ const perFloor = (b: Building) => {
 
 function ShapeBar() {
   return (
-    <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="rounded-lg bg-primary-soft px-3 py-2 text-[13px]" role="status">
+    <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="rounded-lg bg-primary-soft px-3 py-2 text-[0.8125rem]" role="status">
       <Pencil className="mr-1.5 inline size-4 align-[-3px] text-primary" />Tap <b>+ Flat</b> to add a flat to that floor, or tap a flat to remove it. Other flats keep their numbers.
     </motion.div>
   );
@@ -284,7 +284,7 @@ function ShapeBar() {
 
 function PickBar({ n, onCompare }: { n: number; onCompare: () => void }) {
   return (
-    <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-primary-soft px-3 py-2 text-[13px]" role="status">
+    <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-primary-soft px-3 py-2 text-[0.8125rem]" role="status">
       <span><Scale className="mr-1.5 inline size-4 align-[-3px] text-primary" />{n === 0 ? "Tap flats to add them to your comparison." : <><b>{n}</b> of {MAX_COMPARE} picked. Tap more flats, here or in other towers.</>}</span>
       {n > 0 && <button type="button" onClick={onCompare} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">Compare now <ArrowRight className="size-3.5" /></button>}
     </motion.div>

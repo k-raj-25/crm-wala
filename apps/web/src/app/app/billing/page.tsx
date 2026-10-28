@@ -69,7 +69,7 @@ export default function BillingPage() {
                 {o.subscription.status === "active" && !o.subscription.cancel_at_period_end && <Button variant="ghost" className="text-danger" onClick={() => setCancel(true)}>Cancel subscription</Button>}</div>
             </div>)}</CardBody></Card>
         <Card><CardHeader title="Usage" description="Against your plan's limits" />
-          <CardBody className="space-y-4">{!o ? <Skeleton className="h-40" /> : o.usage.map((u) => { const pct = u.limit ? (u.used / u.limit) * 100 : 0; return <div key={u.key}><div className="mb-1.5 flex items-center justify-between text-[13px]"><span>{u.label.replace(/^\w/, (c) => c.toUpperCase())}</span><span className="tabular text-fg-muted">{u.used.toLocaleString("en-IN")} {u.limit ? `/ ${u.limit.toLocaleString("en-IN")}` : "· unlimited"}</span></div>{u.limit ? <Progress value={u.used} max={u.limit} tone={pct >= 100 ? "danger" : pct >= 80 ? "warning" : "primary"} label={u.label} /> : <div className="h-1.5 rounded-full bg-gradient-to-r from-primary/30 to-primary/10" />}</div>; })}</CardBody></Card>
+          <CardBody className="space-y-4">{!o ? <Skeleton className="h-40" /> : o.usage.map((u) => { const pct = u.limit ? (u.used / u.limit) * 100 : 0; return <div key={u.key}><div className="mb-1.5 flex items-center justify-between text-[0.8125rem]"><span>{u.label.replace(/^\w/, (c) => c.toUpperCase())}</span><span className="tabular text-fg-muted">{u.used.toLocaleString("en-IN")} {u.limit ? `/ ${u.limit.toLocaleString("en-IN")}` : "· unlimited"}</span></div>{u.limit ? <Progress value={u.used} max={u.limit} tone={pct >= 100 ? "danger" : pct >= 80 ? "warning" : "primary"} label={u.label} /> : <div className="h-1.5 rounded-full bg-gradient-to-r from-primary/30 to-primary/10" />}</div>; })}</CardBody></Card>
       </div>
 
       <section id="plans" className="mt-10 scroll-mt-20">
@@ -79,10 +79,10 @@ export default function BillingPage() {
         {!plans.data ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-80" />)}</div> : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{plans.data.map((p) => { const k = kind(p); const pr = price(p); return (
             <Card key={p.key} className={cn("flex flex-col p-6", k === "current" && "border-primary ring-1 ring-primary/30", p.key === "growth" && k !== "current" && "shadow-md")}>
-              <div className="flex items-center justify-between"><h3 className="text-lg font-semibold">{p.name}</h3>{k === "current" && <Badge tone="primary">Current</Badge>}{p.key === "growth" && k !== "current" && <Badge tone="primary">Popular</Badge>}</div><p className="mt-1 min-h-10 text-[13px] text-fg-muted">{p.tagline}</p>
+              <div className="flex items-center justify-between"><h3 className="text-lg font-semibold">{p.name}</h3>{k === "current" && <Badge tone="primary">Current</Badge>}{p.key === "growth" && k !== "current" && <Badge tone="primary">Popular</Badge>}</div><p className="mt-1 min-h-10 text-[0.8125rem] text-fg-muted">{p.tagline}</p>
               <p className="my-4 text-3xl font-semibold tracking-tight tabular">{p.is_custom || pr == null ? "Custom" : <>{formatMoney(fromMinor(pr), p.currency)}<span className="text-sm font-normal text-fg-muted"> /{interval === "annual" ? "yr" : "mo"}</span></>}</p>
               <Button variant={k === "upgrade" || k === "choose" ? "primary" : "secondary"} disabled={k === "current"} onClick={() => (p.is_custom ? setSales(true) : select(p))}>{{ current: "Current plan", sales: "Talk to sales", downgrade: "Downgrade", upgrade: "Upgrade", choose: "Choose plan" }[k]}</Button>
-              <ul className="mt-5 space-y-2 text-[13px]">{p.highlights.map((h) => <li key={h} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-success" />{h}</li>)}</ul></Card>); })}</div>)}
+              <ul className="mt-5 space-y-2 text-[0.8125rem]">{p.highlights.map((h) => <li key={h} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-success" />{h}</li>)}</ul></Card>); })}</div>)}
       </section>
 
       <div className="mt-10 grid gap-5 xl:grid-cols-2">
@@ -101,7 +101,7 @@ export default function BillingPage() {
               <div className="flex justify-between"><dt className="text-fg-muted">{quote.tax_name} ({quote.tax_percent}%)</dt><dd className="tabular">{formatMoney(fromMinor(quote.tax), quote.currency, { decimals: 2 })}</dd></div>
               <div className="flex justify-between border-t border-border pt-3 text-base font-semibold"><dt>Due today</dt><dd className="tabular">{formatMoney(fromMinor(quote.total), quote.currency, { decimals: 2 })}</dd></div></dl>
               {qerr && <p role="alert" className="text-sm text-danger">{qerr}</p>}
-              {kind(target!) === "downgrade" && <p className="rounded-lg bg-info-soft p-3 text-[13px] text-info">Downgrades take effect at the end of your current period — you keep today's features until then.</p>}
+              {kind(target!) === "downgrade" && <p className="rounded-lg bg-info-soft p-3 text-[0.8125rem] text-info">Downgrades take effect at the end of your current period — you keep today's features until then.</p>}
               <p className="text-xs text-fg-subtle">You'll pay on a secure hosted page. Card details never touch our servers.</p></div>)}
           <DialogFooter><Button variant="secondary" onClick={() => setTarget(null)}>Cancel</Button><Button onClick={go} loading={busy} disabled={!quote}>{kind(target ?? ({} as Plan)) === "downgrade" ? "Schedule downgrade" : "Continue to payment"}<ArrowRight /></Button></DialogFooter>
         </DialogContent>

@@ -11,7 +11,7 @@ from app.core import crypto
 from app.extensions import db
 from app.models import AuthEvent, Plan, User, Workspace, WorkspaceMember
 from app.models.base import utcnow
-from app.services import features as feature_service
+from app.services import appearance, features as feature_service
 from app.services.access import compute_access
 
 
@@ -82,6 +82,7 @@ def build_me() -> dict:
             "branding": (ws.settings or {}).get("branding", {}),
             "hide_phones": (ws.settings or {}).get("hide_phones", True),
         }
+        out["workspace"]["appearance"] = appearance.view(ws, user, g.member)
         out["role"] = {"key": g.member.role.key, "name": g.member.role.name}
         out["permissions"] = sorted(g.permissions)
         out["features"] = sorted(g.features) if g.features else sorted(feature_service.workspace_features(ws))

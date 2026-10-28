@@ -1,14 +1,14 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { AlertTriangle, Ban, CreditCard, Download, LifeBuoy, MailWarning, Menu, MoreHorizontal, Search, ShieldAlert, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
-import { Button, Dialog, DialogContent, ErrorState, Kbd, Logo, Skeleton, cn, humanDuration, useChord, useHotkey, useLocalStorage, useModKey, useTheme, useToast } from "@crm/ui";
+import { Button, Dialog, DialogContent, ErrorState, Kbd, Logo, Skeleton, cn, humanDuration, useChord, useHotkey, useLocalStorage, useModKey, useTheme, useToast, applyAppearance } from "@crm/ui";
 import { api } from "@/lib/api";
 import { MOBILE_PRIMARY, NAV } from "@/lib/nav";
-import { useAccess, useMe } from "@/lib/queries";
+import { useAccess, useAppearance, useMe } from "@/lib/queries";
 import { ComposeEmail } from "../forms/compose-email";
 import { AiDock } from "../ai/ai-dock";
 import { CommandPalette } from "./command-palette";
@@ -42,7 +42,7 @@ function TrialBanner() {
   else if (sub.cancel_at_period_end && sub.current_period_end) { key = `cp-${sub.current_period_end}`; msg = <>Your plan is set to cancel on <strong>{new Date(sub.current_period_end).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</strong>.</>; cta = "Resume"; }
   if (!msg || dismissed[key]) return null;
   return (
-    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} className={cn("glass mx-3 mt-3 overflow-hidden rounded-2xl border border-border text-[13px] sm:mx-8 sm:rounded-full", tone)} role="status">
+    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} className={cn("glass mx-3 mt-3 overflow-hidden rounded-2xl border border-border text-[0.8125rem] sm:mx-8 sm:rounded-full", tone)} role="status">
       <div className="mx-auto flex max-w-[1600px] items-center justify-center gap-3 px-4 py-1.5"><Sparkles className="hidden size-4 shrink-0 sm:block" /><span className="text-center">{msg}</span><Link href="/app/billing" className="shrink-0 rounded-full bg-current/10 px-2.5 py-1 font-semibold hover:bg-current/20"><span className="text-inherit">{cta} →</span></Link><button aria-label="Dismiss" onClick={() => setDismissed({ ...dismissed, [key]: true })} className="shrink-0 rounded p-1 opacity-70 hover:opacity-100"><X className="size-3.5" /></button></div>
     </motion.div>
   );
@@ -51,13 +51,13 @@ function TrialBanner() {
 function ImpersonationBanner() {
   const { data: me } = useMe();
   if (!me?.impersonating) return null;
-  return <div role="alert" className="flex items-center justify-center gap-3 bg-danger px-4 py-2 text-[13px] font-medium text-white"><ShieldAlert className="size-4" />You're viewing {me.user.name}'s workspace as support. Every action is logged.<button className="rounded bg-white/20 px-2.5 py-1 hover:bg-white/30" onClick={async () => { await api.post("/api/v1/auth/logout"); window.location.href = "/login"; }}>Exit</button></div>;
+  return <div role="alert" className="flex items-center justify-center gap-3 bg-danger px-4 py-2 text-[0.8125rem] font-medium text-white"><ShieldAlert className="size-4" />You're viewing {me.user.name}'s workspace as support. Every action is logged.<button className="rounded bg-white/20 px-2.5 py-1 hover:bg-white/30" onClick={async () => { await api.post("/api/v1/auth/logout"); window.location.href = "/login"; }}>Exit</button></div>;
 }
 
 function VerifyBanner() {
   const { data: me } = useMe(); const toast = useToast();
   if (!me || me.user.email_verified) return null;
-  return <div className="bg-info-soft px-4 py-2 text-center text-[13px] text-info"><MailWarning className="mr-2 inline size-4" />Please verify your email address. <button className="font-semibold underline" onClick={async () => { await api.post("/api/v1/auth/resend-verification"); toast.success("Verification email sent"); }}>Resend link</button></div>;
+  return <div className="bg-info-soft px-4 py-2 text-center text-[0.8125rem] text-info"><MailWarning className="mr-2 inline size-4" />Please verify your email address. <button className="font-semibold underline" onClick={async () => { await api.post("/api/v1/auth/resend-verification"); toast.success("Verification email sent"); }}>Resend link</button></div>;
 }
 
 function RestrictedScreen() {
@@ -99,8 +99,8 @@ function MobileNav() {
     <>
       <nav data-refract className="glass-pop fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-full border border-border shadow-lg md:hidden" aria-label="Primary">
         <ul className="grid grid-cols-5">
-          {primary.map((i) => <li key={i.href}><Link href={i.href} aria-current={act(i.href) ? "page" : undefined} className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium", act(i.href) ? "text-primary" : "text-fg-subtle")}><i.icon className="size-5" />{i.label}</Link></li>)}
-          <li><button onClick={() => setMore(true)} className={cn("flex h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium", more ? "text-primary" : "text-fg-subtle")}><MoreHorizontal className="size-5" />More</button></li>
+          {primary.map((i) => <li key={i.href}><Link href={i.href} aria-current={act(i.href) ? "page" : undefined} className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium", act(i.href) ? "text-primary" : "text-fg-subtle")}><i.icon className="size-5" />{i.label}</Link></li>)}
+          <li><button onClick={() => setMore(true)} className={cn("flex h-16 w-full flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium", more ? "text-primary" : "text-fg-subtle")}><MoreHorizontal className="size-5" />More</button></li>
         </ul>
       </nav>
       <AnimatePresence>
@@ -123,9 +123,9 @@ function Topbar() {
   const ui = useUI(); const mod = useModKey();
   return (
     <header data-refract className="glass-pop sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-30 mx-3 mt-[calc(0.75rem+env(safe-area-inset-top))] flex h-14 items-center gap-3 rounded-full border border-border px-2.5 pl-4 shadow-sm sm:mx-8 sm:pl-2.5">
-      <div className="md:hidden"><Link href="/app"><Logo collapsed /></Link></div>
-      <button onClick={() => ui.openCommand()} className="group flex h-9 max-w-md flex-1 items-center gap-2.5 rounded-full border border-transparent bg-bg-subtle px-3.5 text-sm text-fg-subtle transition-colors hover:border-border-strong" aria-label="Search or run a command">
-        <Search className="size-4" /><span className="flex-1 text-left">Search or jump to…</span><span className="hidden gap-1 sm:flex"><Kbd>{mod}</Kbd><Kbd>K</Kbd></span>
+      <div className="shrink-0 md:hidden"><Link href="/app"><Logo collapsed /></Link></div>
+      <button onClick={() => ui.openCommand()} className="group flex h-9 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-full border border-transparent bg-bg-subtle px-3.5 text-sm text-fg-subtle transition-colors hover:border-border-strong" aria-label="Search or run a command">
+        <Search className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate text-left"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search or jump to…</span></span><span className="hidden gap-1 sm:flex"><Kbd>{mod}</Kbd><Kbd>K</Kbd></span>
       </button>
       <div className="ml-auto flex items-center gap-2"><AttendanceChip /><div className="md:hidden"><NotificationsPopover collapsed /></div><QuickCreateMenu /></div>
     </header>
@@ -138,9 +138,6 @@ function Shell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useLocalStorage("sidebar-collapsed", false);
   const { data: me, isLoading, error } = useMe();
   const { restricted } = useAccess();
-  // the colour picked in Settings follows the person to every device they sign in on
-  const { accent, setAccent } = useTheme(); const savedAccent = me?.user.preferences?.accent;
-  React.useEffect(() => { if (savedAccent && savedAccent !== accent) setAccent(savedAccent); }, [savedAccent]); // eslint-disable-line react-hooks/exhaustive-deps
   const cfg = useQuery({ queryKey: ["auth-config"], queryFn: () => api.get<{ require_email_verification: boolean }>("/api/v1/auth/config"), staleTime: Infinity });
   const items = useNavItems();
   useHotkey("mod+k", (e) => { e.preventDefault(); ui.openCommand(); });
@@ -164,7 +161,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   }
   if (isLoading || !me?.workspace) return <div className="flex min-h-dvh"><div className="glass my-3 ml-3 hidden w-[248px] rounded-2xl border border-border bg-surface p-4 md:block"><Skeleton className="h-8 w-32" /><div className="mt-8 space-y-3">{Array.from({ length: 9 }).map((_, i) => <Skeleton key={i} className="h-8" />)}</div></div><div className="flex-1 p-8"><Skeleton className="h-9 w-64" /><Skeleton className="mt-6 h-40" /><Skeleton className="mt-4 h-72" /></div></div>;
 
-  const allowedWhenRestricted = pathname.startsWith("/app/billing") || pathname.startsWith("/app/settings/profile") || pathname.startsWith("/app/settings/security");
+  const allowedWhenRestricted = pathname.startsWith("/app/billing") || pathname.startsWith("/app/settings/profile") || pathname.startsWith("/app/settings/appearance") || pathname.startsWith("/app/settings/security");
   return (
     <div className="flex min-h-dvh">
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
@@ -193,7 +190,17 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Applies the look from Settings → Appearance (the owner's, or this person's own when allowed) on every device they sign in on,
+    and takes it off again when they leave the app, so the landing page keeps its own look. */
+function AppearanceSync({ children }: { children: React.ReactNode }) {
+  const eff = useAppearance()?.effective; const { setPref, setAccent } = useTheme();
+  const key = eff ? JSON.stringify(eff) : "";
+  React.useEffect(() => { if (!eff) return; setPref(eff.mode); setAccent(eff.accent); applyAppearance(eff); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => () => applyAppearance(null), []);
+  return <MotionConfig reducedMotion={eff?.motion === "reduced" ? "always" : "user"}>{children}</MotionConfig>;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
-  return <UIProvider><Shell>{children}</Shell></UIProvider>;
+  return <UIProvider><AppearanceSync><Shell>{children}</Shell></AppearanceSync></UIProvider>;
 }
 export { Menu, AlertTriangle };

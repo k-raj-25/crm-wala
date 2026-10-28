@@ -41,7 +41,7 @@ function ReminderConfig({ q }: { q: ReturnType<typeof useQuery<View>> }) {
       actions={s && <div className="flex items-center gap-3"><Button variant="secondary" size="sm" onClick={() => { setPreview(true); if (s.sound) playReminderSound(s.sound_name, s.volume); }}><BellRing /> Preview</Button>
         <Switch checked={s.enabled} disabled={off} onCheckedChange={(x) => save({ enabled: x })} aria-label="Reminder pop-ups on" /></div>}>
       {!s ? <Skeleton className="h-72" /> : <>
-        {off && <p className="mb-2 rounded-xl bg-bg-subtle px-3 py-2 text-[13px] text-fg-muted">Only the owner or an admin can change these.</p>}
+        {off && <p className="mb-2 rounded-xl bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted">Only the owner or an admin can change these.</p>}
         <Divided>
           <FieldRow label="Remind about">
             <div className="grid gap-2.5 sm:grid-cols-2">{ORDER.filter((k) => k in v.kinds).map((k) => <label key={k} className="flex items-center gap-2.5 text-sm"><Checkbox checked={s.kinds[k]} disabled={off || !s.enabled} onCheckedChange={(x) => save({ kinds: { [k]: x } })} />{v.kinds[k]}</label>)}</div>
@@ -61,7 +61,7 @@ function ReminderConfig({ q }: { q: ReturnType<typeof useQuery<View>> }) {
               {s.sound && <>
                 <div className="flex gap-2"><NativeSelect value={s.sound_name} disabled={off || !s.enabled} onChange={(e) => { const n = e.target.value as Cfg["sound_name"]; playReminderSound(n, s.volume); save({ sound_name: n }); }} aria-label="Which sound">{v.sounds.map((n) => <option key={n} value={n}>{SOUND_LABEL[n]}</option>)}</NativeSelect>
                   <Button variant="secondary" size="icon" onClick={() => playReminderSound(s.sound_name, s.volume)} aria-label="Play the sound"><Play /></Button></div>
-                <label className="flex items-center gap-3 text-[13px] text-fg-muted">Volume
+                <label className="flex items-center gap-3 text-[0.8125rem] text-fg-muted">Volume
                   <input type="range" min={5} max={100} step={5} value={s.volume} disabled={off || !s.enabled} className="flex-1 accent-[var(--primary)]" aria-label="Volume"
                     onChange={(e) => qc.setQueryData<View>(KEY, { ...v, settings: { ...s, volume: Number(e.target.value) } })}
                     onPointerUp={() => { playReminderSound(s.sound_name, s.volume); save({ volume: s.volume }); }} onKeyUp={() => save({ volume: s.volume })} />
@@ -104,11 +104,11 @@ function ReminderLog() {
             <Avatar name={l.user_name} size={30} />
             <div className="min-w-0 flex-1">
               <p className="text-sm"><span className="font-medium">{l.user_name}</span> <Badge tone={ACTION[l.action].tone}>{ACTION[l.action].label}</Badge>{l.seconds_open != null && l.action !== "shown" && <span className="text-fg-muted"> after {l.seconds_open < 90 ? `${l.seconds_open}s` : `${Math.round(l.seconds_open / 60)} min`}</span>}</p>
-              <p className="truncate text-[13px] text-fg-muted">{KIND_LABEL[l.type]}: {l.title}{l.record && <> · <Link href={`/app/${PATH[l.record.type]}/${l.record.id}`} className="hover:text-primary hover:underline">{l.record.label}</Link></>} · due {formatDate(l.due_at, "datetime")}</p>
+              <p className="truncate text-[0.8125rem] text-fg-muted">{KIND_LABEL[l.type]}: {l.title}{l.record && <> · <Link href={`/app/${PATH[l.record.type]}/${l.record.id}`} className="hover:text-primary hover:underline">{l.record.label}</Link></>} · due {formatDate(l.due_at, "datetime")}</p>
             </div>
             <time className="tabular shrink-0 text-xs text-fg-subtle">{formatDate(l.created_at, "datetime")}</time>
           </li>))}</ul>
-        <div className="mt-4 flex items-center justify-between text-[13px] text-fg-muted"><span>Page {r.data.meta.page} of {r.data.meta.pages}</span><div className="flex gap-2"><Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button><Button size="sm" variant="secondary" disabled={page >= r.data.meta.pages} onClick={() => setPage(page + 1)}>Next</Button></div></div>
+        <div className="mt-4 flex items-center justify-between text-[0.8125rem] text-fg-muted"><span>Page {r.data.meta.page} of {r.data.meta.pages}</span><div className="flex gap-2"><Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button><Button size="sm" variant="secondary" disabled={page >= r.data.meta.pages} onClick={() => setPage(page + 1)}>Next</Button></div></div>
       </>}
     </SettingsSection>
   );

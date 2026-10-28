@@ -57,7 +57,7 @@ export function Select({ value, onValueChange, options, placeholder = "Select…
   return (
     <S.Root value={value ?? undefined} onValueChange={onValueChange} disabled={disabled} defaultOpen={defaultOpen}>
       <S.Trigger id={id} aria-invalid={invalid || undefined} aria-label={ariaLabel} autoFocus={autoFocus} onKeyDown={onKeyDown}
-        className={cn("flex w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-left text-sm shadow-xs transition-[border-color,box-shadow] hover:border-border-strong focus:border-primary focus:outline-none focus:ring-4 focus:ring-[var(--ring)] disabled:opacity-60 data-[placeholder]:text-fg-subtle aria-[invalid=true]:border-danger", size === "sm" ? "h-8 text-[13px]" : "h-9", className)}>
+        className={cn("flex w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-left text-sm shadow-xs transition-[border-color,box-shadow] hover:border-border-strong focus:border-primary focus:outline-none focus:ring-4 focus:ring-[var(--ring)] disabled:opacity-60 data-[placeholder]:text-fg-subtle aria-[invalid=true]:border-danger", size === "sm" ? "h-8 text-[0.8125rem]" : "h-9", className)}>
         <S.Value placeholder={placeholder} /><S.Icon><ChevronDown className="size-4 text-fg-subtle" /></S.Icon>
       </S.Trigger>
       <S.Portal>
@@ -96,7 +96,7 @@ export function Segmented<V extends string>({ value, onChange, options, size = "
     <div role="tablist" className={cn("inline-flex rounded-full bg-bg-subtle p-0.5", className)}>
       {options.map((o) => (
         <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)}
-          className={cn("flex items-center gap-1.5 rounded-full px-3 font-medium transition-all [&_svg]:size-3.5", size === "sm" ? "h-7 text-xs" : "h-8 text-[13px]", value === o.value ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg")}>
+          className={cn("flex items-center gap-1.5 rounded-full px-3 font-medium transition-all [&_svg]:size-3.5", size === "sm" ? "h-7 text-xs" : "h-8 text-[0.8125rem]", value === o.value ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg")}>
           {o.icon}{o.label}
         </button>
       ))}

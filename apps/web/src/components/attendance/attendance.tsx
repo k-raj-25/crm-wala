@@ -107,7 +107,7 @@ export function CheckDialog({ open, onOpenChange, today }: { open: boolean; onOp
         description={out ? `You checked in at ${formatDate(d.check_in_at, "time", today.timezone)}.` : `Office hours ${today.start_time} – ${today.end_time}.`}>
         <div className="space-y-4">
           {!out && <Field label="Working from"><Segmented value={mode} onChange={setMode} options={MODES} className="w-full [&>button]:flex-1 [&>button]:justify-center" /></Field>}
-          {want && <div className={cn("flex items-start gap-2.5 rounded-xl border border-border px-3 py-2.5 text-[13px]", loc.state === "done" && !loc.loc ? "text-warning" : "text-fg-muted")}>
+          {want && <div className={cn("flex items-start gap-2.5 rounded-xl border border-border px-3 py-2.5 text-[0.8125rem]", loc.state === "done" && !loc.loc ? "text-warning" : "text-fg-muted")}>
             {loc.state === "busy" ? <Spinner className="mt-0.5 size-4" /> : loc.loc ? <MapPin className="mt-0.5 size-4 shrink-0 text-success" /> : <MapPinOff className="mt-0.5 size-4 shrink-0" />}
             <span className="min-w-0 flex-1">{loc.state === "busy" ? "Getting your location…" : loc.loc
               ? <>Location found{loc.loc.accuracy != null && <> (within {loc.loc.accuracy} m)</>}. It's saved with your {out ? "check-out" : "check-in"} so your manager can see where you were.</>
@@ -136,7 +136,7 @@ export function AttendanceChip() {
   return (
     <>
       <button onClick={() => setOpen(true)} aria-label={inNow ? "Checked in. Check out" : "Check in"}
-        className={cn("flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-[13px] font-medium transition-colors",
+        className={cn("flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-[0.8125rem] font-medium transition-colors",
           inNow ? "border-border bg-bg-subtle text-fg hover:border-border-strong" : "border-transparent bg-primary-soft text-primary hover:brightness-105")}>
         {inNow ? <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:animate-none" /><span className="relative inline-flex size-2 rounded-full bg-success" /></span> : <LogIn className="size-4" />}
         <span className={cn(inNow ? "tabular" : "hidden sm:inline")}>{inNow ? hoursLabel(hours) : d.check_out_at ? "Back in" : "Check in"}</span>

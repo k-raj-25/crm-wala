@@ -20,7 +20,7 @@ export function Nav() {
       <div data-refract className={cn("glass mx-auto flex h-14 [--lg-blur:8] max-w-5xl items-center justify-between rounded-full border border-border pl-5 pr-2 transition-[background-color,box-shadow] duration-200", scrolled || open ? "bg-[var(--surface-pop)] shadow-lg" : "bg-[var(--nav-idle)] shadow-sm")}>
         <Link href="/" aria-label="CRM Wala home"><Logo /></Link>
         <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-          {LINKS.map(([l, h]) => <a key={h} href={h} className="rounded-full px-3 py-1.5 text-[13px] font-medium text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg">{l}</a>)}
+          {LINKS.map(([l, h]) => <a key={h} href={h} className="rounded-full px-3 py-1.5 text-[0.8125rem] font-medium text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg">{l}</a>)}
         </nav>
         <div className="flex items-center gap-1.5">
           <ThemeToggle />
@@ -32,7 +32,7 @@ export function Nav() {
       {open && (
         <div className="glass-pop animate-fade-in mx-auto mt-2 max-w-5xl rounded-3xl border border-border shadow-lg md:hidden">
           <Container className="flex flex-col gap-1 py-4">
-            {LINKS.map(([l, h]) => <a key={h} href={h} onClick={() => setOpen(false)} className="rounded-md px-3 py-2.5 text-[15px] font-medium text-fg-muted hover:bg-surface-hover">{l}</a>)}
+            {LINKS.map(([l, h]) => <a key={h} href={h} onClick={() => setOpen(false)} className="rounded-md px-3 py-2.5 text-[0.9375rem] font-medium text-fg-muted hover:bg-surface-hover">{l}</a>)}
             <div className="mt-2 grid grid-cols-2 gap-2"><Button asChild variant="secondary"><Link href="/login">Sign in</Link></Button><Button asChild><Link href="/signup">Start free trial</Link></Button></div>
           </Container>
         </div>
