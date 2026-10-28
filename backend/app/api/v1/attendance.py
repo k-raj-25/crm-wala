@@ -90,12 +90,24 @@ class SettingsIn(Schema):
     holidays: list[HolidayIn] | None = Field(default=None, max_length=60)
     track_every: Literal[0, 15, 30, 60] | None = None
     track_when: Literal["always", "checked_in"] | None = None
+    portal_minutes: Literal[0, 5, 10, 15] | None = None
+    portal_url: str | None = Field(default=None, max_length=300)
 
     @field_validator("start_time", "end_time")
     @classmethod
     def _time(cls, v: str | None) -> str | None:
         if v is not None and not TIME.match(v):
             raise ValueError("Use a time like 09:30")
+        return v
+
+    @field_validator("portal_url")
+    @classmethod
+    def _url(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip() or svc.PORTAL_URL
+        if not re.match(r"^https://[^\s/]+\.[^\s]+$", v):
+            raise ValueError("Use a web address starting with https://")
         return v
 
 
@@ -119,8 +131,9 @@ def put_settings():
 @protect()
 def my_today():
     cfg = svc.settings_for(g.workspace)
+    day = svc.today_for(g.workspace, g.member)
     return ok({"enabled": cfg["enabled"], "location": cfg["location"], "timezone": g.workspace.timezone, "start_time": cfg["start_time"], "end_time": cfg["end_time"],
-               "today": svc.today_for(g.workspace, g.member), "can_view_team": _can_view_team(_scope())})
+               "today": day, "can_view_team": _can_view_team(_scope()), "portal": svc.portal_time(g.workspace, g.member, day)})
 
 
 class LocIn(Schema):
@@ -147,6 +160,15 @@ def check_in():
     loc = d.location.model_dump() if d.location else None
     svc.check_in(g.workspace, g.user.id, d.mode, loc, d.note)
     locations.record_check(g.workspace, g.member, loc, "check_in")
+    db.session.commit()
+    return ok(svc.today_for(g.workspace, g.member))
+
+
+@bp.post("/portal-opened")
+@protect()
+def portal_opened():
+    """The rep pressed Open 99acres on the 99acres time screen."""
+    svc.portal_opened(g.workspace, g.user.id)
     db.session.commit()
     return ok(svc.today_for(g.workspace, g.member))
 

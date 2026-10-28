@@ -26,6 +26,8 @@ from app.services.reminders import visible_users
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 LEAVE_KINDS = {"casual": "Casual leave", "sick": "Sick leave", "earned": "Earned leave", "comp_off": "Comp off", "unpaid": "Unpaid leave"}
 MODES = {"office": "At the office", "field": "In the field / at a site", "remote": "Working from home"}
+PORTAL_URL = "https://www.99acres.com/"
+PORTAL_EXEMPT = ("owner", "admin", "manager")  # 99acres time is for the people working leads, not the people running the team
 OVERRIDES = ("present", "half_day", "absent", "leave", "off")
 DEFAULTS = {
     "enabled": True, "start_time": "10:00", "end_time": "19:00", "grace_minutes": 15, "half_day_hours": 4.0,
@@ -33,6 +35,7 @@ DEFAULTS = {
     "allowances": {"casual": 12, "sick": 6, "earned": 12, "comp_off": 0},  # days a year; unpaid has no limit
     "holidays": [],  # [{"date": "2026-11-08", "name": "Diwali"}]
     "track_every": 30, "track_when": "always",  # location every N minutes while the CRM is open (0 = off), see services/locations.py
+    "portal_minutes": 0, "portal_url": PORTAL_URL,  # 99acres time: minutes a rep spends on 99acres after the day's check-in before the CRM opens (0 = off)
 }
 # A day's code in the register, and what it counts as.
 CODES = {
@@ -140,7 +143,7 @@ def day_view(ws: Workspace, cfg: dict, cal: Calendar, d: dt.date, row: Attendanc
         "missed_check_out": bool(row and row.check_in_at and not row.check_out_at and d < t),
         "corrected": bool(row and (row.status or row.edited_by)), "edits": (row.data or {}).get("edits", []) if row else [],
         "leave": {"id": str(leave.id), "kind": leave.kind, "label": LEAVE_KINDS[leave.kind], "half_day": leave.half_day} if leave else None,
-        "site_visits": visits,
+        "site_visits": visits, "portal_opened_at": (row.data or {}).get("portal_opened_at") if row else None,
     }
 
 
@@ -235,6 +238,35 @@ def today_for(ws: Workspace, member: WorkspaceMember, now: dt.datetime | None = 
     now = now or utcnow()
     t = today(ws, now)
     return person_month(ws, member, t, t, now)["days"][0]
+
+
+# ---- 99acres time ----------------------------------------------------------------------------
+
+def portal_time(ws: Workspace, member: WorkspaceMember, day: dict, now: dt.datetime | None = None) -> dict | None:
+    """The 99acres time for this person today: from the day's first check-in, the CRM stays closed for `portal_minutes` while they
+    work 99acres. It runs on the clock, so it carries on if they close the CRM, and a check-in again after a check-out doesn't restart it.
+    None when it's off, they're exempt, or they haven't checked in today. We can only see that the time passed (and when they pressed
+    Open 99acres), not what they did on 99acres."""
+    cfg = settings_for(ws)
+    minutes = int(cfg.get("portal_minutes") or 0)
+    if not cfg["enabled"] or minutes <= 0 or member.role.key in PORTAL_EXEMPT or not day.get("check_in_at"):
+        return None
+    now = now or utcnow()
+    until = dt.datetime.fromisoformat(day["check_in_at"]) + dt.timedelta(minutes=minutes)
+    return {"minutes": minutes, "url": cfg.get("portal_url") or PORTAL_URL, "until": until.isoformat(), "locked": now < until,
+            "seconds_left": max(0, int((until - now).total_seconds())),
+            "opened_at": day.get("portal_opened_at")}
+
+
+def portal_opened(ws: Workspace, user_id, now: dt.datetime | None = None) -> None:
+    """Notes the first time today they pressed Open 99acres, so their manager sees it next to the check-in."""
+    now = now or utcnow()
+    row = db.session.query(AttendanceDay).filter_by(workspace_id=ws.id, user_id=user_id, day=today(ws, now)).one_or_none()
+    if row is None or not row.check_in_at:
+        raise ApiError(409, "not_checked_in", "You haven't checked in today.")
+    if not (row.data or {}).get("portal_opened_at"):
+        row.data = {**(row.data or {}), "portal_opened_at": now.isoformat()}
+    db.session.flush()
 
 
 # ---- check in / out ---------------------------------------------------------------------------

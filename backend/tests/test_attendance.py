@@ -144,3 +144,39 @@ def test_manager_corrects_a_day_and_it_is_logged(app):
     naive = owner.put(f"/api/v1/attendance/days/{rid}/{t.isoformat()}", json={"check_in_at": f"{t.isoformat()}T10:45:00", "reason": "Came at 10:45"}).get_json()["data"]
     assert dt.datetime.fromisoformat(naive["check_in_at"]).astimezone(IST).strftime("%H:%M") == "10:45" and naive["late"] is True
     assert owner.put(f"/api/v1/attendance/days/{rid}/{t.isoformat()}", json={"status": "absent", "reason": "Left without telling"}).get_json()["data"]["status"] == "absent"
+
+
+def test_99acres_time_after_check_in(app):
+    owner, _ = signup(app)
+    _no_offs(owner)
+    rep = _member(app, owner, "sales_rep", "rep@acme.io")
+    mgr = _member(app, owner, "manager", "mgr@acme.io")
+    # off by default: checking in opens the CRM straight away
+    rep.post("/api/v1/attendance/check-in", json={})
+    assert rep.get("/api/v1/attendance/today").get_json()["data"]["portal"] is None
+    assert owner.put("/api/v1/attendance/settings", json={"portal_minutes": 7}).status_code == 422
+    assert owner.put("/api/v1/attendance/settings", json={"portal_url": "javascript:alert(1)"}).status_code == 422
+    assert rep.put("/api/v1/attendance/settings", json={"portal_minutes": 5}).status_code == 403
+    s = owner.put("/api/v1/attendance/settings", json={"portal_minutes": 10}).get_json()["data"]["settings"]
+    assert s["portal_minutes"] == 10 and s["portal_url"] == "https://www.99acres.com/"
+    p = rep.get("/api/v1/attendance/today").get_json()["data"]["portal"]
+    assert p["locked"] is True and p["minutes"] == 10 and p["url"] == "https://www.99acres.com/" and p["opened_at"] is None
+    # the rep presses Open 99acres: noted once, and their manager sees it on the team board
+    first = rep.post("/api/v1/attendance/portal-opened").get_json()["data"]["portal_opened_at"]
+    assert first and rep.post("/api/v1/attendance/portal-opened").get_json()["data"]["portal_opened_at"] == first
+    board = owner.get("/api/v1/attendance/team").get_json()["data"]["people"]
+    assert next(x for x in board if x["name"] == "Rep")["portal_opened_at"] == first
+    # checking out and back in doesn't start it again; it runs from the day's first check-in
+    rep.post("/api/v1/attendance/check-out", json={})
+    rep.post("/api/v1/attendance/check-in", json={})
+    early = dt.datetime.now(IST) - dt.timedelta(minutes=11)
+    owner.put(f"/api/v1/attendance/days/{_user_id(rep)}/{_today().isoformat()}", json={"check_in_at": early.isoformat(), "reason": "Came in early"})
+    assert rep.get("/api/v1/attendance/today").get_json()["data"]["portal"]["locked"] is False
+    # managers and the owner never wait; nobody waits before checking in
+    mgr.post("/api/v1/attendance/check-in", json={})
+    owner.post("/api/v1/attendance/check-in", json={})
+    assert mgr.get("/api/v1/attendance/today").get_json()["data"]["portal"] is None
+    assert owner.get("/api/v1/attendance/today").get_json()["data"]["portal"] is None
+    other = _member(app, owner, "sales_rep", "other@acme.io")
+    assert other.get("/api/v1/attendance/today").get_json()["data"]["portal"] is None
+    assert other.post("/api/v1/attendance/portal-opened").status_code == 409

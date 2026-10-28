@@ -215,7 +215,7 @@ def privacy():
 
 
 def attendance():
-    f = Fig("at", 1100, 260, "Daily attendance with location, leave requests approved by managers, a monthly register, and location pings every 30 minutes while the CRM is open.")
+    f = Fig("at", 1100, 340, "Daily attendance with location, leave requests approved by managers, a monthly register, location pings every 30 minutes while the CRM is open, and optional 99acres time after a rep's first check-in.")
     chain(f, [("Check in", ["location saved if allowed"], "work"), ("Day status", ["present, late, half day"], "work"),
               ("Check out", ["hours worked"], "work"), ("Monthly register", ["payroll CSV download"], "owner")], 10, 10, 220, 64, gap=50)
     f.box(10, 110, 220, 58, "Ask for leave", ["dates and reason"], "work")
@@ -227,6 +227,12 @@ def attendance():
     f.box(590, 196, 500, 58, "Owner sees last location and the day's trail", ["owner is never tracked; kept 90 days"], "owner")
     f.arrow([(230, 225), (278, 225)])
     f.arrow([(540, 225), (588, 225)])
+    f.box(10, 276, 220, 58, "Rep's first check-in", ["of the day"], "work")
+    f.box(280, 276, 260, 58, "99acres time", ["countdown + Open 99acres; 5, 10 or 15 min"], "intake")
+    f.box(590, 276, 220, 58, "CRM opens by itself", ["when the time is up"], "work")
+    f.box(860, 276, 230, 58, "Owner sets it, off by default", ["managers and owner skip it"], "owner")
+    f.arrow([(230, 305), (278, 305)])
+    f.arrow([(540, 305), (588, 305)])
     return f.render()
 
 

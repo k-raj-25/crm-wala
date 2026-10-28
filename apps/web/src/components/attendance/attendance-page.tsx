@@ -362,6 +362,7 @@ function TeamToday({ onOpenPerson, onEdit, canEdit }: { onOpenPerson: (p: { id: 
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] text-fg-muted">
                     {p.check_in_at && <span className="tabular">{formatDate(p.check_in_at, "time", tz)} – {p.check_out_at ? formatDate(p.check_out_at, "time", tz) : <span className="text-success">now</span>}</span>}
                     {p.check_in_at && <span className="tabular">{hoursLabel(p.hours)}</span>}
+                    {p.portal_opened_at && <Tooltip content="When they pressed Open 99acres on the 99acres time screen"><span className="tabular">99acres {formatDate(p.portal_opened_at, "time", tz)}</span></Tooltip>}
                     {p.site_visits > 0 && <Tooltip content="Site visits on their calendar"><span>{p.site_visits} visit{p.site_visits === 1 ? "" : "s"}</span></Tooltip>}
                     {p.check_in_loc && <a href={mapLink(p.check_in_loc)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-primary hover:underline" aria-label={`Where ${p.name} checked in`}><MapPin className="size-3.5" />Map</a>}
                     {p.missed_check_out && <Badge tone="warning">No check-out</Badge>}
