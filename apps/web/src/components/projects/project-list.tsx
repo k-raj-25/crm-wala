@@ -1,6 +1,5 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "framer-motion";
 import { ArrowUpRight, Building2, ChevronRight, FileUp, LayoutGrid, List, MapPin, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -56,48 +55,41 @@ const TAB_MASK: React.CSSProperties = {
   maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat",
 };
 
-/** A card topped by the society's photo (or its towers when there's no photo yet). Hovering slides the panel down to show
- *  more of it; touch screens can't hover, so there it's always shown in full. */
+/** A card topped by the society's photo (or its towers when there's no photo yet). It stays still: no entrance or hover motion. */
 function ProjectCard({ p, i }: { p: Project; i: number }) {
   const s = p.summary;
   const held = s.counts.on_hold ?? 0;
   const c = CARD[CARD_BY_STAGE[p.stage] ?? (["indigo", "rose", "steel"] as const)[i % 3]];
-  const ease = "duration-500 ease-[cubic-bezier(.16,1,.3,1)]";
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.03, 0.3), duration: 0.3, ease: [0.16, 1, 0.3, 1] }}>
-      <Link href={`/app/projects/${p.id}`} style={{ background: c.art }}
-        className="group relative block h-[350px] overflow-hidden rounded-[22px] shadow-md ring-1 ring-black/5 transition-shadow hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)] dark:ring-white/10">
-        <div aria-hidden className="absolute inset-x-0 top-0 h-[170px] overflow-hidden">
-          <div className={`absolute inset-0 scale-105 transition-transform ${ease} group-hover:scale-100 group-focus-visible:scale-100 [@media(hover:none)]:scale-100`}>
-            {p.cover_url ? <img src={p.cover_url} alt="" loading="lazy" className="size-full object-cover" /> : <ProjectSkyline wide towers={p.towers} counts={s.counts} className="h-full" />}
+    <Link href={`/app/projects/${p.id}`} style={{ background: c.art }} title={`${s.available} of ${s.total} flats free`}
+      className="group relative block h-[350px] overflow-hidden rounded-[22px] shadow-md ring-1 ring-black/5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)] dark:ring-white/10">
+      <div aria-hidden className="absolute inset-x-0 top-0 h-[170px] overflow-hidden">
+        {p.cover_url ? <img src={p.cover_url} alt="" loading="lazy" className="size-full object-cover" /> : <ProjectSkyline wide towers={p.towers} counts={s.counts} className="h-full" />}
+      </div>
+      <div className="absolute left-3 top-3 z-10"><StagePill stage={p.stage} /></div>
+      <div style={{ ...TAB_MASK, background: c.body }} className={`absolute inset-x-0 bottom-0 top-[140px] flex flex-col px-4 pb-4 pt-3.5 ${c.ink}`}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="line-clamp-2 text-[24px] font-semibold leading-tight tracking-tight">{p.name}</h2>
+            <p className={`mt-1 flex items-center gap-1 truncate text-xs ${c.muted}`}><MapPin className="size-3 shrink-0" /><span className="truncate">{where(p) || "No address yet"}{p.developer ? ` · ${p.developer}` : ""}</span></p>
+          </div>
+          <ArrowUpRight className={`mt-6 size-4 shrink-0 ${c.muted}`} />
+        </div>
+        <div className="min-h-2 flex-1" />
+        <div className="space-y-2.5">
+          <StatusBar still counts={s.counts} height={5} />
+          <span className="sr-only">{s.available} of {s.total} flats free</span>
+          <div className="flex items-baseline justify-between gap-3 text-[13px]">
+            <span className="font-semibold tabular-nums">{p.starting_price ? `from ${money(p.starting_price)}` : "No price yet"}</span>
+            <span className={`text-xs ${c.muted}`}>{p.towers.length} tower{p.towers.length === 1 ? "" : "s"}</span>
+          </div>
+          <div className="flex h-5 gap-1 overflow-hidden">
+            {bhksOf(p).sort(byBhk).slice(0, 3).map((b) => <span key={b} className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${c.chip}`}>{b}</span>)}
+            {held > 0 && <span className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: STATUS.on_hold.bg, color: STATUS.on_hold.ink }}>{held} on hold</span>}
           </div>
         </div>
-        <div className="absolute left-3 top-3 z-10"><StagePill stage={p.stage} /></div>
-        <div style={{ ...TAB_MASK, background: c.body }}
-          className={`absolute inset-x-0 bottom-0 top-[58px] flex flex-col px-4 pb-4 pt-3.5 transition-[top] ${ease} group-hover:top-[140px] group-focus-visible:top-[140px] [@media(hover:none)]:top-[140px] ${c.ink}`}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-baseline gap-1.5"><span className="text-[34px] font-semibold leading-none tracking-tight tabular-nums">{s.available}</span><span className={`text-xs ${c.muted}`}>of {s.total} free</span></div>
-            <ArrowUpRight className={`mt-6 size-4 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${c.muted}`} />
-          </div>
-          <div className="min-h-2 flex-1" />
-          <div className="space-y-2.5">
-            <StatusBar counts={s.counts} height={5} />
-            <div className="flex items-baseline justify-between gap-3 text-[13px]">
-              <span className="font-semibold tabular-nums">{p.starting_price ? `from ${money(p.starting_price)}` : "No price yet"}</span>
-              <span className={`text-xs ${c.muted}`}>{p.towers.length} tower{p.towers.length === 1 ? "" : "s"}</span>
-            </div>
-            <div className="flex h-5 gap-1 overflow-hidden">
-              {bhksOf(p).sort(byBhk).slice(0, 3).map((b) => <span key={b} className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${c.chip}`}>{b}</span>)}
-              {held > 0 && <span className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: STATUS.on_hold.bg, color: STATUS.on_hold.ink }}>{held} on hold</span>}
-            </div>
-            <div className="min-w-0 pt-0.5">
-              <h2 className="truncate text-[15px] font-semibold tracking-tight">{p.name}</h2>
-              <p className={`mt-0.5 flex items-center gap-1 truncate text-xs ${c.muted}`}><MapPin className="size-3 shrink-0" /><span className="truncate">{where(p) || "No address yet"}{p.developer ? ` · ${p.developer}` : ""}</span></p>
-            </div>
-          </div>
-        </div>
-      </Link>
-    </motion.div>
+      </div>
+    </Link>
   );
 }
 
@@ -113,7 +105,7 @@ function ProjectRow({ p }: { p: Project }) {
       </div>
       <div className="hidden md:block"><StagePill stage={p.stage} /></div>
       <div className="col-span-2 flex items-center gap-3 md:col-span-1">
-        <StatusBar counts={s.counts} height={6} className="min-w-0 flex-1" />
+        <StatusBar still counts={s.counts} height={6} className="min-w-0 flex-1" />
         <span className="shrink-0 text-xs tabular-nums text-fg-muted"><b className="text-[13px] text-success">{s.available}</b> / {s.total} free</span>
       </div>
       <div className="hidden min-w-0 truncate text-xs text-fg-muted md:block">{bhks.length ? bhks.join(", ") : "—"}</div>

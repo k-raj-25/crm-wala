@@ -114,15 +114,15 @@ export function ProjectSkyline({ towers, counts, className, wide }: { towers: To
   );
 }
 
-/** One thin bar: how the project's flats divide between the statuses. */
-export function StatusBar({ counts, className, height = 8 }: { counts: CountMap; className?: string; height?: number }) {
+/** One thin bar: how the project's flats divide between the statuses. `still` skips the grow-in, for the projects list. */
+export function StatusBar({ counts, className, height = 8, still = false }: { counts: CountMap; className?: string; height?: number; still?: boolean }) {
   const { resolved } = useTheme();
   const total = STATUS_ORDER.reduce((n, s) => n + (counts[s] ?? 0), 0);
   return (
     <div className={className} role="img" aria-label={STATUS_ORDER.filter((s) => counts[s]).map((s) => `${counts[s]} ${STATUS[s].label}`).join(", ")}>
       <div className="flex w-full gap-px overflow-hidden rounded-full bg-bg-subtle" style={{ height }}>
         {total > 0 && STATUS_ORDER.filter((s) => counts[s]).map((s) => (
-          <motion.span key={s} initial={{ width: 0 }} animate={{ width: `${((counts[s] ?? 0) / total) * 100}%` }} transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }} style={{ background: resolved === "dark" ? STATUS[s].bgDark : STATUS[s].bg }} />
+          <motion.span key={s} initial={still ? false : { width: 0 }} animate={{ width: `${((counts[s] ?? 0) / total) * 100}%` }} transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }} style={{ background: resolved === "dark" ? STATUS[s].bgDark : STATUS[s].bg }} />
         ))}
       </div>
     </div>
