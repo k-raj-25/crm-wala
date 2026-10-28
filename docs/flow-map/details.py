@@ -322,3 +322,21 @@ def first_call():
     f.text(10, 254, "No clock for leads someone adds for themselves, leads with no phone, already-contacted or closed leads, or leads older than 3 days.", "s")
     f.text(10, 272, "A lead after hours or on a holiday starts its clock when the office opens. The owner sets the time and alerts in Settings, First-call speed.", "s")
     return f.render()
+
+
+def help_page():
+    f = Fig("hp", 1100, 250, "Help: a guide organised by area, and a chat that answers how-to questions from that guide only, with or without an AI key.")
+    f.box(10, 20, 200, 84, "Help page", ["Help menu, phone More sheet", "or search: 13 areas,", "60+ how-to articles"], "neutral")
+    f.box(10, 130, 200, 70, "Search the guide", ["by area, or only what", "my role can do"], "neutral")
+    f.arrow([(110, 104), (110, 128)])
+    f.box(270, 60, 190, 76, "You ask", ["'flat ko hold kaise kare?'", "'who gets 99acres leads?'"], "work", align="center")
+    f.arrow([(210, 62), (240, 62), (240, 98), (268, 98)])
+    f.box(530, 10, 240, 70, "AI key and your role uses AI", ["AI writes the answer, only", "from the matching articles"], "ai")
+    f.box(530, 116, 240, 70, "No key, viewer, or AI fails", ["the best matching article,", "steps shown as written"], "neutral")
+    f.arrow([(460, 88), (495, 88), (495, 45), (528, 45)])
+    f.arrow([(460, 108), (495, 108), (495, 151), (528, 151)])
+    f.box(840, 60, 250, 76, "Answer + guide links", ["says when your role can't", "and who can; open the article"], "sale")
+    f.arrow([(770, 45), (805, 45), (805, 88), (838, 88)])
+    f.arrow([(770, 151), (805, 151), (805, 108), (838, 108)])
+    f.text(10, 226, "The chat never sees or changes your leads, numbers or deals: the AI only gets the question and the guide.", "s")
+    return f.render()

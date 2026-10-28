@@ -1,0 +1,541 @@
+"""The user guide behind the Help page, and the only thing the Help chat may answer from.
+
+Written from the real screens and docs/flow-map. When a feature changes, change its article here too, in the same PR.
+Each article: id, area, title, summary (one line), steps, optional tips, the page it lives on (url), who it is for
+(`roles`, None = everyone) and the permission needed to do it (`perm`), so the page can tell people what their role can do.
+"""
+from __future__ import annotations
+
+import math
+import re
+
+AREAS: list[dict] = [
+    {"key": "start", "title": "Getting started", "icon": "rocket", "blurb": "Find your way around and set up the basics."},
+    {"key": "leads", "title": "Leads", "icon": "users", "blurb": "Enquiries: adding, assigning, working and closing them."},
+    {"key": "calls", "title": "Calls", "icon": "phone", "blurb": "Calling through the company number, first-call speed, hand-overs."},
+    {"key": "messages", "title": "WhatsApp and email", "icon": "message", "blurb": "Messaging buyers and what happens to their replies."},
+    {"key": "projects", "title": "Projects and flats", "icon": "building", "blurb": "Societies, towers, flats, holds and prices."},
+    {"key": "sharing", "title": "Sharing with buyers", "icon": "share", "blurb": "Suggesting flats, comparisons and the society page."},
+    {"key": "deals", "title": "Clients and deals", "icon": "kanban", "blurb": "Turning a lead into a client and a deal, and closing it."},
+    {"key": "plan", "title": "Calendar and follow-ups", "icon": "calendar", "blurb": "Site visits, to-dos, Daily Plan and reminder pop-ups."},
+    {"key": "attendance", "title": "Attendance", "icon": "clock", "blurb": "Check in and out, leave, the register and locations."},
+    {"key": "owner", "title": "Reports and the owner's view", "icon": "chart", "blurb": "Dashboards, reports, the audit log and automations."},
+    {"key": "ai", "title": "AI assistant", "icon": "sparkles", "blurb": "Asking in plain words and approving what it prepares."},
+    {"key": "settings", "title": "Settings and team", "icon": "settings", "blurb": "People, roles, appearance, integrations and data."},
+    {"key": "account", "title": "Account and billing", "icon": "card", "blurb": "Your plan, trial, payments and security."},
+]
+
+OWNER = ["owner"]
+ADMINS = ["owner", "admin"]
+MANAGERS = ["owner", "admin", "manager"]
+
+
+def _a(id, area, title, summary, steps, url, *, keywords="", tips=(), roles=None, perm=None) -> dict:
+    return {"id": id, "area": area, "title": title, "summary": summary, "steps": list(steps), "tips": list(tips), "url": url,
+            "keywords": keywords, "roles": roles, "perm": perm}
+
+
+ARTICLES: list[dict] = [
+    # ---- Getting started --------------------------------------------------------------------------------------------------
+    _a("find-your-way", "start", "Find your way around",
+       "The left menu holds everything; the most used pages sit on top and the rest fold under More.",
+       ["Home shows the dashboard, Do this next and how fast first calls are happening.",
+        "Projects, Leads, Clients, Pipeline, Calendar, Daily Plan, Attendance and Inbox are always in the menu.",
+        "Reports, Builders, Activities, Automations, AI Assistant and Integrations sit under More.",
+        "On a phone, the bar at the bottom has Home, Projects, Leads and Daily Plan; tap More for the rest, Settings and Help."],
+       "/app", keywords="menu sidebar navigation where find page more mobile phone bottom bar",
+       tips=["The search box at the top (Ctrl K or ⌘K) finds any lead, client, project or page, and runs commands like Add lead."]),
+    _a("shortcuts", "start", "Keyboard shortcuts",
+       "Shortcuts make the CRM faster on a computer.",
+       ["Press ? on any page to see every shortcut.",
+        "Ctrl K (⌘K on a Mac) opens search and commands. C opens the quick create menu.",
+        "Press G and then a letter to jump: G L for Leads, G B for Projects, G P for Pipeline, G T for Daily Plan, G K for Calendar.",
+        "Press [ to collapse or expand the left menu, and Esc to close any dialog."],
+       "/app", keywords="shortcut keyboard hotkey keys command palette search ctrl cmd"),
+    _a("owner-setup", "start", "Set up your company",
+       "The order that gets a new company working in a day.",
+       ["Sign up, verify your email and answer the short onboarding questions. Lead statuses, a pipeline and the roles are created for you.",
+        "Add your projects: Projects, New project, or upload many at once from a spreadsheet.",
+        "Invite your team in Settings, Team, with a role and who each person reports to.",
+        "Connect your channels: WhatsApp, company calling (Exotel), company email, 99acres and, if you like, an AI key.",
+        "Decide who gets new leads in Settings, Lead assignment, and look at First-call speed, Welcome messages and Appearance."],
+       "/app/settings/team", keywords="setup onboarding start new company first day configure begin", roles=OWNER),
+    _a("roles-overview", "start", "What each role can do",
+       "Every person has one role. Owner, Admin, Manager, Sales rep and Viewer are built in.",
+       ["Owner: everything, including billing, appearance for everyone and deleting the company.",
+        "Admin: everything except billing; sees full phone numbers.",
+        "Manager: works and edits the team's records, imports, reports, automations and integrations; reveals phone numbers one at a time.",
+        "Sales rep: works leads, clients, deals, tasks and visits, can call clients and use the AI assistant; can't delete records and sees phone numbers masked.",
+        "Viewer: can look but not change anything."],
+       "/app/settings/roles", keywords="role permission access admin manager sales rep viewer owner who can what allowed",
+       tips=["The owner can make custom roles with their own permissions in Settings, Roles & permissions."]),
+
+    # ---- Leads ------------------------------------------------------------------------------------------------------------
+    _a("add-lead", "leads", "Add a lead",
+       "Type an enquiry in, or let the CRM fill it from a message, photo or voice note.",
+       ["Press C (or the + button at the top) and choose Lead.",
+        "Fill the name, phone, what they want (buy or rent), size, budget and preferred areas. A lead can have several areas.",
+        "Pick who handles it. Save.",
+        "Or, on Leads, press Capture with AI: paste a WhatsApp message, add a visiting card photo or speak, check the filled lead and approve it."],
+       "/app/leads", keywords="lead enquiry add create new buyer customer walk in manual capture paste photo voice", perm="leads.create",
+       tips=["Phone boxes only take numbers; letters and symbols are removed as you type or paste.",
+             "If the phone or email already exists, the CRM warns you about the duplicate."]),
+    _a("lead-sources", "leads", "Where leads come from",
+       "Leads arrive by hand, from 99acres, the website form, a new WhatsApp chat and spreadsheet imports.",
+       ["99acres: the owner's 99acres login is checked every 15 minutes, and 99acres can also push enquiries.",
+        "Website form: your form link, or Zapier posting to it.",
+        "WhatsApp: a message from a number the CRM doesn't know becomes a new lead.",
+        "By hand, or with Capture with AI.",
+        "Import: upload a CSV or Excel file in Settings, Import & export."],
+       "/app/integrations", keywords="source portal 99acres website form whatsapp import where leads come from intake channel"),
+    _a("lead-assignment", "leads", "Who gets a new lead",
+       "Leads that arrive on their own go straight to a rep, unless the owner chose to review portal leads first.",
+       ["The owner chooses in Settings, Lead assignment: automatic (the default) or review portal leads first.",
+        "Automatic picks, in order: the rep who already handles this buyer, then the rep for the project they asked about, then whoever has the fewest open leads.",
+        "Only the people ticked in the rotation get leads; people on approved leave today are skipped.",
+        "Leads you add by hand go to the person you pick. Imports keep the owner from the file."],
+       "/app/settings/lead-assignment", keywords="assign auto assign round robin rotation distribute who gets lead routing owner", roles=ADMINS, perm="settings.manage",
+       tips=["An automation that assigns on Lead created runs first and wins."]),
+    _a("awaiting-review", "leads", "Accept or reject leads awaiting review",
+       "In review mode, portal enquiries wait until someone picks who handles them.",
+       ["Open Leads and filter Status to Awaiting review (99acres also has a Leads awaiting review button).",
+        "Open a lead, check it isn't spam or a broker, and accept it by giving it an owner, or reject it."],
+       "/app/leads?status=pending_review", keywords="awaiting review pending accept reject portal spam broker approve", perm="leads.update"),
+    _a("lead-statuses", "leads", "Lead statuses",
+       "A status says where the conversation stands.",
+       ["New enquiry: most leads start here.",
+        "Contacted: set by hand, or on its own when the first email goes out.",
+        "Interested: they know what they want.",
+        "Became a client: you converted them; a client and a deal were made.",
+        "Not interested and Lost: kept for reports. Any open lead can be marked either."],
+       "/app/leads", keywords="status stage new contacted interested lost not interested change move",
+       tips=["Owners can rename statuses and add their own in Settings, Lead statuses."]),
+    _a("do-this-next", "leads", "Do this next",
+       "Every open lead shows one clear next step, on the lead page, the leads list and Home.",
+       ["It is worked out by fixed rules, not AI, so it is instant and the same for everyone.",
+        "Urgent steps come first: accept a review lead, reply on WhatsApp, call back a missed call, call a new enquiry.",
+        "Then visits and holds: confirm today's visit, note how a visit went, get a decision before a hold ends.",
+        "Then follow-ups and to-dos, and finally re-engaging leads nobody has spoken to for 7 days.",
+        "On Home, the card follows the Team or Me switch on the dashboard."],
+       "/app", keywords="do this next next step action what should i do priority suggestion"),
+    _a("work-a-lead", "leads", "Work a lead",
+       "Everything about one buyer is on the lead page.",
+       ["Call, WhatsApp, Email and Schedule meeting sit at the top.",
+        "Add note and Log a call record what happened; everything lands on the timeline.",
+        "Set the Follow-up date in Details so it shows in Daily Plan and Do this next.",
+        "Edit the requirement (size, budget, areas, project) and the CRM suggests flats and societies that fit."],
+       "/app/leads", keywords="lead page work note log call timeline follow up details edit budget", perm="leads.update"),
+    _a("find-leads", "leads", "Find and filter leads",
+       "Filter, sort and pick columns on the leads list, or search in plain words.",
+       ["Use the filters for status, owner, source and more; Columns lets you choose what shows.",
+        "Tick several leads to change status, owner or tags in one go.",
+        "Press Ask AI next to search and type, for example: 3BHK buyers in Baner under 1.5 Cr not contacted in 10 days."],
+       "/app/leads", keywords="search filter find list column sort bulk select ask ai plain words view"),
+    _a("import-leads", "leads", "Import leads from Excel or CSV",
+       "Bring an old list in with a check before anything is saved.",
+       ["Open Settings, Import & export.",
+        "Upload the file and match its columns (or press Map with AI).",
+        "Check the preview: bad rows are shown before saving. Then import.",
+        "Duplicates are found by phone and email, and Possible duplicates lets you merge them later."],
+       "/app/settings/data", keywords="import excel csv xlsx spreadsheet upload bulk old data", perm="data.import"),
+    _a("delete-record", "leads", "Delete a lead, client or deal",
+       "Remove a record you added by mistake.",
+       ["Open the record and press More actions (the ⋯ button).",
+        "Choose Delete and confirm. The deletion is recorded in the audit log.",
+        "Sales reps and viewers can't delete; ask a manager, admin or the owner.",
+        "To merge two copies of the same person instead, use Possible duplicates in Settings, Import & export."],
+       "/app/leads", keywords="delete remove lead client deal record mistake trash merge duplicate", roles=MANAGERS, perm="leads.delete"),
+    _a("phone-privacy", "leads", "Why client phone numbers are hidden",
+       "To stop a client list walking out with a rep, numbers can be masked for most roles.",
+       ["Owners and admins see full numbers. Managers see them masked and can Reveal one at a time.",
+        "Sales reps and viewers see only the last digits.",
+        "Everyone can still Call and WhatsApp from the CRM: the client sees the company number.",
+        "Every reveal is written to the audit log, and only the owner can switch Hide phone numbers from employees off, in Settings, Workspace & branding."],
+       "/app/settings/workspace", keywords="phone number hidden masked privacy reveal see number dots stars why can't see"),
+
+    # ---- Calls ------------------------------------------------------------------------------------------------------------
+    _a("call-client", "calls", "Call a client from the company number",
+       "Neither side sees the other's personal number, so the client stays with the company.",
+       ["Press Call on a lead or client.",
+        "Your phone rings first from the company number; pick up and the client is rung.",
+        "The call is logged on the timeline, with the recording if the owner switched recording on.",
+        "Without company calling connected, use Log a call to record a call made from your own phone."],
+       "/app/leads", keywords="call phone dial ring exotel company number outgoing", perm="calls.place"),
+    _a("callbacks", "calls", "When a client calls back",
+       "Calls to the company number ring whoever handles that lead.",
+       ["The CRM recognises the number and rings the lead's rep.",
+        "If they don't pick up, it rings the fallback person the owner chose.",
+        "A number the CRM doesn't know can become a new lead, if the owner switched that on."],
+       "/app/integrations", keywords="callback incoming call missed call client calls back ring fallback"),
+    _a("hand-over-call", "calls", "Hand a live call to your manager",
+       "Pass a buyer to someone senior without hanging up.",
+       ["During a live call, press Hand over on the call card.",
+        "Reps and managers can hand a call to their own manager; owners and admins can hand it to anyone."],
+       "/app/leads", keywords="hand over transfer call manager live call escalate", perm="calls.place"),
+    _a("first-call-speed", "calls", "First-call speed (the 60-second clock)",
+       "Fresh leads go cold fast, so the CRM times the first call.",
+       ["When a fresh lead reaches a rep, a clock starts (60 seconds by default) and the rep gets a Call now pop-up.",
+        "Any outgoing call stops it, answered or not, through the company number or logged by hand.",
+        "If time runs out the lead is flagged late, and the rep and their manager are told.",
+        "Leads after office hours start their clock when the office opens."],
+       "/app/settings/first-call", keywords="first call speed sla 60 seconds clock late timer call now popup response time",
+       tips=["The owner sets the time limit and alerts in Settings, First-call speed."]),
+    _a("connect-calling", "calls", "Connect company calling (Exotel)",
+       "One company number for every call.",
+       ["Open Integrations and connect Exotel with your account details.",
+        "Choose the fallback person, ring time, whether to record calls and whether new numbers become leads.",
+        "Each rep needs their own phone number saved in their profile so the CRM can ring them."],
+       "/app/integrations", keywords="exotel connect calling setup integration company number virtual number", perm="integrations.manage"),
+
+    # ---- WhatsApp and email -----------------------------------------------------------------------------------------------
+    _a("send-whatsapp", "messages", "Send a WhatsApp message",
+       "Message buyers from the company's WhatsApp Business number.",
+       ["Press WhatsApp on a lead or client.",
+        "Within 24 hours of the client's last message you can send anything: text, photos, brochures and floor plans.",
+        "After 24 hours Meta only allows an approved template, so choose one from the list.",
+        "Replies come back to the lead's timeline."],
+       "/app/leads", keywords="whatsapp message send template 24 hour window chat reply brochure"),
+    _a("connect-whatsapp", "messages", "Connect WhatsApp Business",
+       "Each company connects its own WhatsApp Business number.",
+       ["Open Integrations, WhatsApp, and press Connect WhatsApp.",
+        "Paste the details from Meta: Phone number ID, WhatsApp Business Account ID, access token and app secret.",
+        "Copy the callback URL and verify token into Meta so replies reach the CRM."],
+       "/app/integrations", keywords="whatsapp connect setup meta business api token integration", perm="integrations.manage"),
+    _a("send-email", "messages", "Send email from the CRM",
+       "Emails go out from the company's email account under your own name, and are logged.",
+       ["Press Email on a lead or client, or use Send email from search.",
+        "Write it or pick a template; send.",
+        "If sending fails you are told plainly; nothing is marked sent unless it was.",
+        "Sent and received emails are in Inbox."],
+       "/app/inbox", keywords="email mail send template compose inbox gmail outlook", perm="emails.create"),
+    _a("connect-email", "messages", "Connect the company email",
+       "The owner connects the company email once; everyone's CRM email then goes through it.",
+       ["Open Settings, Email & templates.",
+        "Connect the company account and send a test.",
+        "Templates are kept on the same page."],
+       "/app/settings/email", keywords="email connect company smtp gmail outlook setup templates", roles=ADMINS, perm="settings.manage"),
+    _a("welcome-messages", "messages", "Welcome messages for new leads",
+       "An optional hello on WhatsApp and email the moment a lead arrives.",
+       ["The owner turns it on in Settings, Welcome messages, and picks the WhatsApp template and email.",
+        "Each new lead gets at most one per channel, naming the rep who was assigned.",
+        "Leads waiting for review don't get one until they are accepted. Failures are shown as failures."],
+       "/app/settings/welcome", keywords="welcome message auto reply greeting new lead automatic whatsapp email", roles=ADMINS, perm="settings.manage"),
+
+    # ---- Projects and flats -----------------------------------------------------------------------------------------------
+    _a("add-project", "projects", "Add a project and its towers",
+       "A project (society) holds towers, and each tower holds floors of flats drawn as a building.",
+       ["Projects, New project: enter the name, builder, city, area and stage.",
+        "Add a tower with its floors and flats per floor; every flat is created for you.",
+        "Add the details buyers ask for: RERA number, sizes and floor plans, amenities, photos, a video link and the brochure."],
+       "/app/projects?new=1", keywords="project society building tower add new create floors flats", perm="projects.create"),
+    _a("bulk-projects", "projects", "Upload many projects at once",
+       "Import whole projects with their towers and flats from a CSV or Excel sheet.",
+       ["Open Settings, Import & export, and choose projects (or Import projects from search).",
+        "Use one row per tower when towers differ.",
+        "Check the review, then import. Add photos and brochures afterwards."],
+       "/app/settings/data?import=projects", keywords="bulk upload import projects csv excel spreadsheet many societies", perm="data.import"),
+    _a("edit-floors", "projects", "Floors with a different number of flats",
+       "Towers don't have to be regular.",
+       ["Open the project and use Edit floors on the tower.",
+        "Add or remove single flats on a floor, add floors on top, or add a one-off flat like a penthouse or shop."],
+       "/app/projects", keywords="edit floors uneven different flats per floor add remove flat penthouse shop", perm="projects.update"),
+    _a("flat-status", "projects", "Change a flat's status, price or hold it",
+       "Click any flat on the building to open it.",
+       ["Change status: Vacant, For sale, For rent, On hold, Booked, Sold, Rented or Self occupied.",
+        "Hold: pick how long (1 hour to 30 days, default 48 hours) and, if you like, the client. When the hold runs out the flat goes back on sale by itself.",
+        "Edit the price, size and facing in Details, and schedule a site visit from the flat.",
+        "Winning a deal marks its flat Sold or Rented; losing it frees the flat."],
+       "/app/projects", keywords="flat unit status hold booked sold rent price vacant available block", perm="units.update"),
+    _a("project-details", "projects", "Project details and the cover photo",
+       "The project page keeps the building in view; the details open in a popup.",
+       ["Press Details on the project page to see RERA, sizes, floor plans, amenities, photos, the video and the brochure.",
+        "Edit project details to change them. The owner picks which photo is the cover."],
+       "/app/projects", keywords="details popup brochure rera amenities floor plan photos video cover photo"),
+    _a("find-project", "projects", "Find the right project or flat",
+       "Filter the projects list, then find flats inside a project.",
+       ["On Projects, filter by city, area, flat type, budget and stage; switch between cards and a list.",
+        "Inside a project, filter flats by size and status, or type a flat number in Find a flat."],
+       "/app/projects", keywords="search filter projects list budget city area find flat number"),
+
+    # ---- Sharing with buyers ----------------------------------------------------------------------------------------------
+    _a("suggestions", "sharing", "Flats and societies to suggest",
+       "From a lead's needs, the CRM suggests what fits.",
+       ["Fill the lead's budget, size, areas and project.",
+        "The lead page shows flats that fit (by budget, size and project) and societies in their preferred areas."],
+       "/app/leads", keywords="suggest match matching flats fit lead requirement recommend societies"),
+    _a("compare-flats", "sharing", "Compare flats and send a PDF",
+       "Put flats side by side and share one PDF.",
+       ["Press Compare on a project and pick flats, or New comparison from search.",
+        "Choose what to show (prices, only differences).",
+        "Share sends it on WhatsApp or email, or download the PDF."],
+       "/app/compare", keywords="compare flats side by side pdf share whatsapp email shortlist", perm="units.read"),
+    _a("compare-societies", "sharing", "Compare societies",
+       "Compare several projects with the layouts and photos you pick, in one PDF.",
+       ["Press Compare society on each project page (or Compare societies from search).",
+        "Pick the layouts, floor plans and photos to include.",
+        "Share it on WhatsApp or email."],
+       "/app/compare?tab=societies", keywords="compare societies projects layouts photos pdf share", perm="projects.read"),
+    _a("society-page", "sharing", "Share a society page link",
+       "A no-login page with photos, layouts, floor plans and the brochure, with your name as the contact.",
+       ["On a project, press Share (Share… on a phone).",
+        "Send the link on WhatsApp or email, or copy it.",
+        "You get an alert when the client opens it."],
+       "/app/projects", keywords="society page link share public no login brochure client opened alert"),
+
+    # ---- Clients and deals ------------------------------------------------------------------------------------------------
+    _a("convert-lead", "deals", "Convert a lead into a client",
+       "One click turns an interested buyer into a client and, if you like, a deal.",
+       ["Open the lead and press Convert to client.",
+        "Add a deal for the flat at the same time.",
+        "The lead becomes Became a client and keeps its full history."],
+       "/app/leads", keywords="convert client contact customer deal became client", perm="leads.convert"),
+    _a("pipeline", "deals", "Move a deal through the pipeline",
+       "Pipeline shows deals as cards by stage; drag a card to move it.",
+       ["Default stages: Enquiry, Site Visit, Shortlisted, Negotiation, Token Paid and Closed (won).",
+        "Drag a card to the next stage, or change the stage on the deal page.",
+        "Mark it won and the flat becomes Sold or Rented. Mark it lost with a reason and a held or booked flat is freed."],
+       "/app/pipeline", keywords="deal pipeline stage kanban won lost drag token negotiation close", perm="deals.update",
+       tips=["Owners can rename stages and change their percentages in Settings, Pipelines & stages."]),
+    _a("clients-builders", "deals", "Clients and builders",
+       "Clients are people who became clients; Builders are developers and firms.",
+       ["Clients has everyone you converted, with their full history.",
+        "Builders (under More) holds developers and companies, linked to clients and deals."],
+       "/app/contacts", keywords="clients contacts builders companies developer firm"),
+
+    # ---- Calendar and follow-ups ------------------------------------------------------------------------------------------
+    _a("site-visit", "plan", "Schedule a site visit",
+       "Book a visit from the lead, the flat or the calendar.",
+       ["On the lead, press Schedule meeting and pick Site visit; link the project and flat.",
+        "Or click a flat and use Visit, or Calendar, Schedule event.",
+        "After the visit, note how it went so Do this next moves on."],
+       "/app/calendar", keywords="site visit schedule meeting calendar appointment show flat visit", perm="meetings.create"),
+    _a("daily-plan", "plan", "Daily Plan and to-dos",
+       "Everything due today for you, in one list.",
+       ["Daily Plan shows today's tasks, follow-ups and overdue items; the number on the menu is what's due.",
+        "Add a to-do with C, Add to-do, or Create task on a lead.",
+        "Tick it off when done."],
+       "/app/tasks", keywords="daily plan task to do todo follow up today overdue reminder list", perm="tasks.read"),
+    _a("reminders", "plan", "Reminder pop-ups",
+       "Anything with a time gets a pop-up for its person a few minutes before.",
+       ["Site visits, meetings, calls, follow-ups and tasks all remind you, with a soft chime.",
+        "Open it, snooze it or mark it done; Dismiss unlocks after a few seconds.",
+        "Meeting reminders also go by email.",
+        "The owner sets the timings, sound and which kinds pop up in Settings, Reminders, and can see who saw or ignored each one."],
+       "/app/settings/reminders", keywords="reminder popup alert notification chime snooze dismiss"),
+    _a("notifications", "plan", "Notifications",
+       "The bell shows what needs you: new leads, client page opens, approvals.",
+       ["Open the bell at the bottom of the left menu (top right on a phone).",
+        "Choose what you get by email or in the app in Settings, Notifications."],
+       "/app/settings/notifications", keywords="notification bell alert email settings"),
+
+    # ---- Attendance -------------------------------------------------------------------------------------------------------
+    _a("check-in", "attendance", "Check in and check out",
+       "Mark your day from the CRM, on your phone at a site or at the office.",
+       ["Press Check in at the top of any page when you start.",
+        "Allow location if asked; it is saved with the check-in.",
+        "Press it again to check out. Hours worked are counted for you.",
+        "Your day shows as present, late or half day in My attendance."],
+       "/app/attendance", keywords="attendance check in check out present late office hours punch"),
+    _a("apply-leave", "attendance", "Apply for leave",
+       "Ask for days off; your manager approves.",
+       ["Open Attendance and press Apply for leave.",
+        "Pick the dates, type of leave and a reason.",
+        "Your manager approves or rejects it under Leave requests, and it shows in the register."],
+       "/app/attendance?tab=leave", keywords="leave holiday absent off day apply request chhutti sick"),
+    _a("team-attendance", "attendance", "See the team's attendance",
+       "Who is in today, the monthly register and payroll download.",
+       ["Attendance, Team today shows who checked in, came late or is on leave.",
+        "Monthly register shows the whole month; download it as CSV for payroll.",
+        "Office hours and leave rules are set in Settings, Attendance."],
+       "/app/attendance?tab=team", keywords="team attendance register monthly payroll csv who is in late", roles=MANAGERS, perm="team.read"),
+    _a("locations", "attendance", "Team locations",
+       "While someone has the CRM open and has allowed it, their location is noted every 30 minutes.",
+       ["Attendance, Locations shows each person's last location and their day on a map.",
+        "The owner can set 15, 30 or 60 minutes, or off, in Settings, Attendance.",
+        "The owner is never tracked, and locations are kept for 90 days."],
+       "/app/attendance?tab=locations", keywords="location gps map tracking where field rep live trail", roles=ADMINS),
+
+    # ---- Reports and the owner's view -------------------------------------------------------------------------------------
+    _a("dashboard", "owner", "The home dashboard",
+       "Home switches between the whole team and just you.",
+       ["Use Team or Me at the top of Home.",
+        "See Do this next, first-call speed and your day at a glance."],
+       "/app", keywords="home dashboard team me overview numbers"),
+    _a("reports", "owner", "Reports",
+       "Each report answers one question, as a chart or a table.",
+       ["Open Reports (under More): revenue, sales by agent, new leads, site visits, projects, deals in progress, inventory, conversion, forecast, team, closing speed, new clients and activity.",
+        "Pick the date range.",
+        "Export as CSV or PDF, or have it emailed daily, weekly or monthly."],
+       "/app/reports", keywords="report analytics revenue conversion source performance export pdf csv schedule email", perm="reports.read"),
+    _a("audit-log", "owner", "Audit log: who changed what",
+       "Every change is recorded, including every phone number revealed.",
+       ["Open Settings, Audit log.",
+        "Filter by person or record to see what changed and when."],
+       "/app/settings/audit", keywords="audit log history who changed deleted reveal track", perm="audit.read"),
+    _a("automations", "owner", "Build an automation",
+       "When something happens, do these steps.",
+       ["Open Automations (under More), New automation, or describe it in words.",
+        "Pick the trigger: lead created, form submitted, deal created or moved, task completed and more.",
+        "Add up to 20 steps, including waits and AI steps. Test run it, then switch it on.",
+        "Every run is logged with each step's result."],
+       "/app/automations", keywords="automation workflow trigger rule auto when then steps", perm="automations.create"),
+
+    # ---- AI assistant -----------------------------------------------------------------------------------------------------
+    _a("ai-ask", "ai", "Ask the assistant",
+       "Ask about your leads, flats, visits and reports in plain words, in English, Hindi or Hinglish.",
+       ["Open it with the ✨ button at the bottom right, Ctrl J (⌘J), or AI Assistant under More.",
+        "Ask, for example: Who needs a call today? or Which deals are likely to close this month?",
+        "It answers from your CRM's data, with links to the records."],
+       "/app/ai", keywords="ai assistant ask question chat chatgpt claude gemini", perm="ai.use"),
+    _a("ai-actions", "ai", "Let the assistant prepare changes",
+       "It never changes anything on its own: it shows a card and you approve it.",
+       ["Say what you want, for example: Move Priya to Interested and remind me Friday.",
+        "Check the card, then press Approve, Edit or Cancel.",
+        "You can undo for 30 seconds."],
+       "/app/ai", keywords="ai do it for me change update approve card undo", perm="ai.use"),
+    _a("ai-key", "ai", "Connect an AI key",
+       "Each company brings its own key. Without one, the assistant runs in basic mode on simple rules.",
+       ["Open Settings, AI assistant.",
+        "Pick OpenAI, Anthropic, Gemini or OpenRouter, paste the key and press Test & save.",
+        "Switch single features off and set monthly limits on the same page."],
+       "/app/settings/ai", keywords="ai key api connect openai anthropic gemini openrouter basic mode settings limit", roles=ADMINS, perm="settings.manage"),
+    _a("ai-extras", "ai", "Other AI helpers",
+       "Smaller helpers across the CRM.",
+       ["Capture with AI on Leads, and Log by voice on a lead after a visit.",
+        "My day: a morning plan with one-tap actions.",
+        "Summarize on a lead, email drafts, WhatsApp reply suggestions and Write listing on a project."],
+       "/app/ai?tab=day", keywords="my day briefing summarize voice log write listing email draft whatsapp helper", perm="ai.use"),
+
+    # ---- Settings and team ------------------------------------------------------------------------------------------------
+    _a("invite-team", "settings", "Invite your team",
+       "Add people, give them a role and say who they report to.",
+       ["Open Settings, Team, and invite a teammate.",
+        "Enter their email and choose a role, then Send invitation. They get an email to join.",
+        "Set who each person reports to in the Reports to column; change roles or remove people on the same page."],
+       "/app/settings/team", keywords="invite team user member staff employee add remove reports to manager", roles=ADMINS, perm="team.manage"),
+    _a("custom-roles", "settings", "Roles and permissions",
+       "Change what each role can see and do.",
+       ["Open Settings, Roles & permissions.",
+        "Edit a role's permissions, or make a custom role (custom roles need the Business plan)."],
+       "/app/settings/roles", keywords="role permission custom access rights", roles=ADMINS, perm="roles.manage"),
+    _a("appearance", "settings", "Change how the CRM looks",
+       "The owner picks one look for everyone; employees may change their own view if the owner allows it.",
+       ["Open Settings, Appearance.",
+        "Choose liquid glass or simple, normal, large or extra large text, sunlight mode, bold text, spacing, light or dark, the colour and less motion.",
+        "One button sets everything up for site visits in bright sun.",
+        "The owner decides whether employees may change their own view."],
+       "/app/settings/appearance", keywords="appearance theme dark light mode text size bigger font sunlight colour look simple glass"),
+    _a("profile", "settings", "Your profile and password",
+       "Your name, photo, phone and sign-in security.",
+       ["Settings, Profile & preferences for your name, photo and phone (needed for company calling).",
+        "Settings, Security for your password and two-step sign-in."],
+       "/app/settings/profile", keywords="profile name photo password security two factor 2fa phone"),
+    _a("pipeline-settings", "settings", "Statuses, stages, fields and tags",
+       "Shape the CRM to how your company sells.",
+       ["Settings, Lead statuses: rename, recolour or add statuses.",
+        "Settings, Pipelines & stages: rename stages and set their percentages.",
+        "Settings, Custom fields and Tags: add your own fields and labels."],
+       "/app/settings/lead-statuses", keywords="custom fields tags statuses stages pipeline configure", roles=MANAGERS),
+    _a("integrations", "settings", "Integrations",
+       "Connect the services you use.",
+       ["Open Integrations (under More).",
+        "WhatsApp, Exotel calling, 99acres, Google, Slack, webhooks and more each have a card with Connect.",
+        "Some cards (Teams, Zoom, Mailchimp, Meta Lead Ads, Google Analytics) are demo-only for now."],
+       "/app/integrations", keywords="integrations connect 99acres google slack webhook zapier", perm="integrations.manage"),
+    _a("export-data", "settings", "Export your data",
+       "Download leads, clients, deals and more.",
+       ["Open Settings, Import & export, and choose what to export.",
+        "Reports can also be exported as CSV or PDF."],
+       "/app/settings/data", keywords="export download backup csv data", perm="data.export"),
+
+    # ---- Account and billing ----------------------------------------------------------------------------------------------
+    _a("billing", "account", "Plan and billing",
+       "Each company starts on a free trial with everything on.",
+       ["Open Billing & plan to see your plan, usage and invoices, and to change plan.",
+        "If a payment fails there is a short grace period, then the account is restricted: you can still log in, pay and export.",
+        "Your data is never deleted for non-payment."],
+       "/app/billing", keywords="billing plan upgrade payment invoice subscription trial price restricted", roles=OWNER, perm="billing.manage"),
+    _a("workspaces", "account", "Switch or create a workspace",
+       "One login can belong to several companies.",
+       ["Click the company name at the bottom of the left menu.",
+        "Pick another workspace, or Create workspace."],
+       "/app", keywords="workspace switch company another create multiple"),
+    _a("support", "account", "Contact support",
+       "When the guide and the chat don't help.",
+       ["Email support@crmwala.com, or use Contact support in the Help menu.",
+        "Say what you were trying to do and what you saw."],
+       "/app/help", keywords="support contact help email problem bug issue human"),
+]
+
+BY_ID = {a["id"]: a for a in ARTICLES}
+
+# ---- Search ------------------------------------------------------------------------------------------------------------------
+# Kept the same as `searchGuide` in apps/web/src/components/help/guide.ts so the page and the chat find the same articles.
+
+STOP = set("a an the and or to of in on for with how do does i my me we our you your is are be can what where when which who why it this that "
+           "there then also please want need get from at by into as so if any some way use using kaise kya hai ka ki ke ko".split())
+SYNONYMS = {"enquiry": "lead", "enquiries": "lead", "customer": "client", "buyer": "lead", "unit": "flat", "apartment": "flat", "society": "project",
+            "building": "project", "number": "phone", "mobile": "phone", "hidden": "masked", "hide": "masked", "chhutti": "leave", "holiday": "leave",
+            "theme": "appearance", "font": "text", "employee": "team", "staff": "team", "user": "team", "agent": "rep", "salesperson": "rep",
+            "punch": "check", "booking": "deal", "sale": "deal", "price": "price", "assign": "assign", "assigned": "assign"}
+
+
+def _stem(w: str) -> str:
+    for suf in ("ing", "ed", "es", "s"):
+        if len(w) > len(suf) + 2 and w.endswith(suf):
+            return w[: -len(suf)]
+    return w
+
+
+def tokens(text: str) -> list[str]:
+    out = []
+    for w in re.findall(r"[a-z0-9]+", (text or "").lower()):
+        if w in STOP or len(w) < 2:
+            continue
+        w = _stem(SYNONYMS.get(w, w))
+        out.append(SYNONYMS.get(w, w))
+    return out
+
+
+def _fields(a: dict) -> tuple[set, set, set]:
+    return (set(tokens(a["title"])), set(tokens(a["keywords"])), set(tokens(" ".join([a["summary"], *a["steps"], *a["tips"]]))))
+
+
+_INDEX = {a["id"]: _fields(a) for a in ARTICLES}
+_DF: dict[str, int] = {}
+for _t, _k, _b in _INDEX.values():
+    for _w in _t | _k | _b:
+        _DF[_w] = _DF.get(_w, 0) + 1
+
+
+def score(a: dict, words: list[str]) -> float:
+    """Title hits count most, then keywords, then the text; a word few articles use counts more than a common one."""
+    title, kw, body = _INDEX[a["id"]]
+    total = 0.0
+    for w in set(words):
+        f = 3 if w in title else 2 if w in kw else 1 if w in body else 0
+        if f:
+            total += f * (1 + math.log(len(ARTICLES) / _DF[w]))
+    return round(total, 3)
+
+
+def search(query: str, limit: int = 5) -> list[tuple[float, dict]]:
+    words = tokens(query)
+    if not words:
+        return []
+    scored = [(score(a, words), a) for a in ARTICLES]
+    scored = [(s, a) for s, a in scored if s > 0]
+    scored.sort(key=lambda t: -t[0])
+    return [(s, a) for s, a in scored if s >= scored[0][0] * 0.35][:limit] if scored else []  # drop the long tail of one-word matches
+
+
+def as_text(a: dict) -> str:
+    """One article as plain text for a prompt."""
+    lines = [f"[{a['id']}] {a['title']} (page: {a['url']}{'; for: ' + ', '.join(a['roles']) if a['roles'] else ''})", a["summary"]]
+    lines += [f"{i}. {s}" for i, s in enumerate(a["steps"], 1)]
+    lines += [f"Tip: {t}" for t in a["tips"]]
+    return "\n".join(lines)
+
+
+def public() -> dict:
+    return {"areas": AREAS, "articles": ARTICLES}

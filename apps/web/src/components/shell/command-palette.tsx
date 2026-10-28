@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
-import { Activity, ArrowRight, Building2, CalendarPlus, Home, Landmark, CheckSquare, FileUp, Handshake, Mail, Moon, Plus, Search, Settings, StickyNote, Sun, UserRound, Users, Scale } from "lucide-react";
+import { Activity, ArrowRight, Building2, CalendarPlus, Home, Landmark, CheckSquare, FileUp, Handshake, HelpCircle, Mail, Moon, Plus, Search, Settings, StickyNote, Sun, UserRound, Users, Scale } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Dialog as D } from "radix-ui";
@@ -35,6 +35,7 @@ export function CommandPalette() {
     { label: "Import clients", icon: FileUp, perm: "data.import", on: run(() => navigate(router, "/app/settings/data?import=contacts")), kw: "csv upload" },
     { label: "Import projects", icon: FileUp, perm: "data.import", on: run(() => navigate(router, "/app/settings/data?import=projects")), kw: "bulk upload csv excel spreadsheet societies" },
     { label: "Open settings", icon: Settings, perm: "", on: run(() => navigate(router, "/app/settings")), kw: "preferences" },
+    { label: "Help and user guide", icon: HelpCircle, perm: "", on: run(() => navigate(router, "/app/help")), kw: "how to guide manual tutorial learn question support faq" },
     { label: "Appearance", icon: Settings, perm: "", on: run(() => navigate(router, "/app/settings/appearance")), kw: "theme text size font bigger contrast sunlight simple glass colour" },
     ...(personal ? [{ label: resolved === "dark" ? "Switch to light mode" : "Switch to dark mode", icon: resolved === "dark" ? Sun : Moon, perm: "", on: run(() => setTheme(resolved === "dark" ? "light" : "dark")), kw: "theme" }] : []),
   ].filter((c) => !c.perm || can(c.perm));
