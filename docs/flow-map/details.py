@@ -184,8 +184,19 @@ def pipeline():
             f.arrow([(x - 26, 50), (x - 2, 50)])
     f.box(10, 130, 330, 58, "Each move", ["can run automations; AI estimates the real chance"], "neutral")
     f.box(380, 130, 330, 58, "Lost (any stage)", ["reason saved; a held or booked flat is freed"], "lost")
-    f.box(750, 130, 340, 58, "When a deal is won", ["the flat on it becomes Sold or Rented"], "sale")
+    f.box(750, 130, 340, 58, "When a deal is won", ["flat becomes Sold or Rented; money celebration"], "sale")
     f.arrow([(1013, 80), (1013, 128)], cls="a2")
+    return f.render()
+
+
+def motivation():
+    f = Fig("mo", 1100, 250, "A won deal sets off a money celebration once, teammates get a pop-up, and Home shows each person's month against their target.")
+    chain(f, [("Deal marked won", ["pipeline or deal page"], "sale"), ("First time won?", ["reopened and won again:", "no repeat"], "neutral"),
+              ("Money celebration", ["notes and coins fall,", "cha-ching sound, amount card"], "sale"), ("Card lines", ["first sale of the day, target %,", "personal best, new badge"], "work"),
+              ("Teammates", ["small pop-up within", "a minute"], "work")], 10, 20, 190, 76, gap=37)
+    f.box(10, 140, 330, 76, "Home: Your month", ["sold vs target, streak of active days,", "badges, rank"], "work")
+    f.box(380, 140, 330, 76, "Leaders this month", ["top 5 sellers; owner can show it", "to managers only"], "owner")
+    f.box(750, 140, 340, 76, "Settings, Motivation & targets", ["owner: targets per person, team switches;", "everyone: own sound, money, pop-up switches"], "owner")
     return f.render()
 
 

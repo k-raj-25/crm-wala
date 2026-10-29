@@ -75,6 +75,13 @@
 /* Appearance → Less motion freezes animations instead of removing them, which would leave the glare as a still white streak */
 :root[data-motion="reduced"] .glare { display: none; }
 
+/* ---- Deal won: the money card (the falling money itself is a canvas, see components/motivation/money-rain.ts) ---- */
+.money-card { animation: money-card-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25) both; }
+@keyframes money-card-in { from { opacity: 0; transform: translateY(-12px) scale(0.94); } }
+.money-coin { color: #8a5f0c; background: radial-gradient(circle at 35% 30%, #fff4c4, #f2c94c 60%, #d9a52b); box-shadow: inset 0 0 0 1.5px #b7861f55; }
+.dark .money-coin { box-shadow: inset 0 0 0 1.5px #b7861f, 0 0 18px #f2c94c33; }
+:root[data-motion="reduced"] .money-rain { display: none; }
+
 /* ---- Landing page: "noir" glass ----------------------------------------------------------------------------------------- */
 /* The marketing page follows the visitor's light/dark choice, like the app. Light: soft frosted periwinkle with ink pill buttons.
    Dark: deep night blue with one big blue bloom and white pill buttons. Both use frosted glass panels with hairline edges.
