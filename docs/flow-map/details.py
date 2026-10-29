@@ -400,3 +400,17 @@ def language():
     f.text(10, 180, "Dates keep the day, month, year order with English digits, and amounts keep ₹ and Indian grouping (₹1,25,000).", "s")
     f.text(10, 204, "Emails and WhatsApp messages to clients are never translated: they go out exactly as written.", "s")
     return f.render()
+
+
+def phone_app():
+    f = Fig("pwa", 1100, 256, "Installing CRM Wala on a phone: open it in the browser, add it to the home screen, then it opens like an app and keeps itself up to date.")
+    chain(f, [("Open the CRM on the phone", ["in Chrome (Android)", "or Safari (iPhone)"], "neutral"),
+              ("Install it", ["Settings, Install the app:", "one button, or the iPhone steps"], "sale"),
+              ("Opens from the home screen", ["full screen, no address bar;", "same sign-in as the website"], "intake"),
+              ("New version deployed", ["a message says so;", "Refresh now switches over"], "owner")], 10, 20, 245, 80, gap=33)
+    f.text(10, 140, "Kept on the phone: only the app's own code, styles and icons (the same for everyone) and a \"You're offline\" page. Old versions are removed on update.", "s")
+    f.text(10, 160, "Never kept: leads, clients, phone numbers, photos, pages or anything from the server's data; those load fresh every time.", "s")
+    f.text(10, 180, "No internet: a bar says you're offline inside the app, and opening a page shows the offline page instead of a browser error.", "s")
+    f.text(10, 204, "Signing out clears what the phone was holding (the code cache and the compare lists), so the next person on a shared phone sees nothing.", "s")
+    f.text(10, 228, "Push notifications on the phone are not part of this yet: reminders and lead alerts still show inside the open app.", "s")
+    return f.render()
