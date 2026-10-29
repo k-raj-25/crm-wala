@@ -240,8 +240,9 @@ def cards(items, pending=False):
     return f'<div class="cards">{"".join(out)}</div>'
 
 
-MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My Day."), ("Projects", "Societies, towers and flats, drawn as a building; details in a popup. Bulk upload and compare from here."),
-        ("Leads", "Every enquiry; filters, Do next column, Awaiting review."), ("Clients", "People who became clients, with full history."),
+MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My Day."), ("Projects", "Societies, towers and flats, drawn as a building; details in a popup. Filter by location; bulk upload and compare from here."),
+        ("Inventory", "Every flat from every project in one list, filtered by location, project, status, size and budget."),
+        ("Leads", "Every enquiry; filters (including location and project), Do next column, Awaiting review."), ("Clients", "People who became clients, with full history."),
         ("Pipeline", "Deals as cards on a board; drag between stages."), ("Calendar", "Site visits, meetings and follow-ups."),
         ("Daily Plan", "Today's tasks and follow-ups for the person signed in."), ("Attendance", "Check in and out, leave, register, team locations."),
         ("Inbox", "Emails sent and received through the CRM."), ("Rentals", "Rent agreements, those ending soon first; renew or mark not renewing."), ("Reports", "13 reports, CSV and PDF export, scheduled emails."),
@@ -260,6 +261,9 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("29 Oct 2026", "Location: projects now have country, state, city, region, locality and sector (on New project, Edit project details and bulk upload). "
+                    "Projects, Leads and a new Inventory page (every flat from every project) filter by those places and by project; a lead matches through its project "
+                    "or a preferred area that names the place. The owner can add custom fields to projects; dropdown and yes/no ones become filters on Projects."),
     ("29 Oct 2026", "Language: every person can see the CRM in English, Hindi, Hinglish or Punjabi, picked from the menu under their name, Settings, "
                     "Appearance & language, or before signing in. The owner sets a starting language but can't lock it. The Help guide, tour and tutorials "
                     "change too; dates and amounts keep the Indian style, and messages to clients go out as written."),
@@ -367,7 +371,9 @@ def page():
                   "Anything with a time gets a reminder pop-up for the person it belongs to, a few minutes before. The owner can see who saw and who ignored each one.",
                   fig(D.followups(), "From scheduling something to the owner's reminder log.")))
     S.append(area("inventory", "Projects, towers and flats",
-                  "Each project (society) holds its brochure, photos, RERA number, amenities, sizes and floor plans. Flats are drawn as a building, coloured by status.",
+                  "Each project (society) holds where it is (country, state, city, region, locality, sector), its brochure, photos, RERA number, amenities, sizes, "
+                  "floor plans and any fields the owner added in Settings, Custom fields. Flats are drawn as a building, coloured by status, and the Inventory page "
+                  "lists every flat from every project. Projects, flats and leads can all be filtered by place or project.",
                   fig(D.inventory(), "Top: how stock is organised. Bottom: the life of one flat. Green arrows are changes the CRM makes on its own.")))
     S.append(area("rentals", "Rent agreements and renewals",
                   "For rented flats, the CRM keeps the rent agreement and its end date, and makes sure somebody acts before it runs out: the person looking after it is reminded "
