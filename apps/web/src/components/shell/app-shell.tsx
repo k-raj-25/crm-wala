@@ -104,8 +104,8 @@ function MobileNav() {
     <>
       <nav data-refract className="glass-pop fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-full border border-border shadow-lg md:hidden" aria-label="Primary">
         <ul className="grid grid-cols-5">
-          {primary.map((i) => <li key={i.href}><Link href={i.href} aria-current={act(i.href) ? "page" : undefined} data-tour={navKey(i.href)} className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium", act(i.href) ? "text-primary" : "text-fg-subtle")}><i.icon className="size-5" />{i.label}</Link></li>)}
-          <li><button data-tour="nav-more" onClick={() => setMore(true)} className={cn("flex h-16 w-full flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium", more ? "text-primary" : "text-fg-subtle")}><MoreHorizontal className="size-5" />More</button></li>
+          {primary.map((i) => <li key={i.href}><Link href={i.href} aria-current={act(i.href) ? "page" : undefined} data-tour={navKey(i.href)} className={cn("flex min-h-16 flex-col items-center justify-start gap-1 px-0.5 pt-3 pb-1.5 text-[0.6875rem] font-medium leading-tight", act(i.href) ? "text-primary" : "text-fg-subtle")}><i.icon className="size-5 shrink-0" /><span className="line-clamp-2 max-w-full text-center">{i.label}</span></Link></li>)}
+          <li><button data-tour="nav-more" onClick={() => setMore(true)} className={cn("flex min-h-16 w-full flex-col items-center justify-start gap-1 px-0.5 pt-3 pb-1.5 text-[0.6875rem] font-medium leading-tight", more ? "text-primary" : "text-fg-subtle")}><MoreHorizontal className="size-5 shrink-0" /><span className="line-clamp-2 max-w-full text-center">More</span></button></li>
         </ul>
       </nav>
       <AnimatePresence>
