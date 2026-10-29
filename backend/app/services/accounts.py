@@ -11,7 +11,7 @@ from app.core import crypto
 from app.extensions import db
 from app.models import AuthEvent, Plan, User, Workspace, WorkspaceMember
 from app.models.base import utcnow
-from app.services import appearance, features as feature_service
+from app.services import appearance, features as feature_service, language
 from app.services.access import compute_access
 
 
@@ -74,6 +74,7 @@ def build_me() -> dict:
         "workspaces": memberships_for(user),
         "workspace": None,
         "impersonating": bool(getattr(g, "impersonator_id", None)),
+        "language": language.view(ws, user, appearance.is_owner(getattr(g, "member", None)) if ws is not None else False),
     }
     if ws is not None:
         out["workspace"] = {

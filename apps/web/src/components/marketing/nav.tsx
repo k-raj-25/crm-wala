@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, Logo, ThemeToggle, cn } from "@crm/ui";
 import { Container } from "./primitives";
+import { LanguageMenu } from "../i18n/language-picker";
 
 const LINKS = [["Building view", "#product"], ["Features", "#features"], ["AI", "#ai"], ["Automation", "#automation"], ["Pricing", "#pricing"], ["FAQ", "#faq"]];
 
@@ -23,6 +24,7 @@ export function Nav() {
           {LINKS.map(([l, h]) => <a key={h} href={h} className="rounded-full px-3 py-1.5 text-[0.8125rem] font-medium text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg">{l}</a>)}
         </nav>
         <div className="flex items-center gap-1.5">
+          <LanguageMenu compact />
           <ThemeToggle />
           <Button asChild variant="ghost" className="hidden sm:inline-flex"><Link href="/login">Sign in</Link></Button>
           <Button asChild className="hidden sm:inline-flex"><Link href="/signup">Start free trial</Link></Button>

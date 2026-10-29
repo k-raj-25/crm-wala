@@ -13,7 +13,7 @@ from app.core.responses import ok
 from app.extensions import db
 from app.models import WorkspaceMember
 from app.schemas.common import Schema, parse
-from app.services import audit, notifications, training as svc
+from app.services import audit, language, notifications, training as svc
 from app.services.appearance import is_owner
 
 bp = Blueprint("training", __name__, url_prefix="/api/v1/training")
@@ -39,7 +39,7 @@ def me():
 @bp.get("/library")
 @protect(allow_restricted=True)
 def library():
-    return ok(svc.library())
+    return ok(svc.library(language.for_request()))
 
 
 @bp.post("/tutorials/<tid>/start")
@@ -62,7 +62,7 @@ def check(tid: str):
     d = parse(AnswersIn)
     if len(d.answers) != len(t["quiz"]):
         raise bad_request("Answer every question.", "answers_missing")
-    out = svc.check(g.workspace, g.user, tid, d.answers)
+    out = svc.check(g.workspace, g.user, tid, d.answers, language.for_request())
     db.session.commit()
     return ok({**out, "me": svc.mine(g.workspace, g.user, g.member)})
 
@@ -93,7 +93,7 @@ class SettingsIn(Schema):
 @protect()
 def get_settings():
     _owner_only()
-    return ok({"settings": svc.settings_for(g.workspace), "library": svc.library(), "team": svc.team(g.workspace)})
+    return ok({"settings": svc.settings_for(g.workspace), "library": svc.library(language.for_request()), "team": svc.team(g.workspace)})
 
 
 @bp.put("/settings")

@@ -4,8 +4,10 @@ import { Check, Lock, RotateCcw, Sun } from "lucide-react";
 import * as React from "react";
 import { ACCENTS, APPEARANCE_DEFAULTS, Badge, Button, Segmented, Skeleton, Switch, cn, useToast, type Appearance } from "@crm/ui";
 import { api } from "@/lib/api";
-import { setAppearanceView, useAppearance, useMe } from "@/lib/queries";
-import type { AppearanceView } from "@/lib/types";
+import { keys, setAppearanceView, useAppearance, useMe } from "@/lib/queries";
+import { LanguageCards, usePickLanguage } from "@/components/i18n/language-picker";
+import type { Lang } from "@/lib/i18n";
+import type { AppearanceView, LanguageView, Me } from "@/lib/types";
 import { Divided, FieldRow, SettingsSection } from "./ui";
 
 type Key = keyof Appearance;
@@ -187,9 +189,40 @@ function LockedAppearance({ view }: { view: AppearanceView }) {
   );
 }
 
+/** The language is always each person's own pick, whatever the owner has set for the look. */
+function LanguageSettings() {
+  const lv = useMe().data?.language; const pick = usePickLanguage(); const qc = useQueryClient(); const toast = useToast();
+  if (!lv) return null;
+  const setCompany = async (l: Lang) => {
+    try {
+      if (!lv.mine) await pick(lv.effective); // keep the owner's own screens as they are
+      const v = await api.put<LanguageView>("/api/v1/language", { language: l });
+      qc.setQueryData<Me>(keys.me, (old) => (old ? { ...old, language: v } : old));
+    } catch (e) { toast.error("Couldn't save", (e as Error).message); }
+  };
+  return (
+    <SettingsSection title="Language" description="The words on every screen, for you only. Messages to clients (WhatsApp, email) are sent as you write them.">
+      <Divided>
+        <FieldRow label="Your language" hint="Changes this account on every phone and computer.">
+          <LanguageCards value={lv.effective} onChange={(l) => void pick(l)} label="Your language" />
+        </FieldRow>
+        {lv.can_set_company && (
+          <FieldRow label="Starting language for your team" hint="What people see until they pick their own. Everyone can always change it for themselves.">
+            <LanguageCards value={lv.company} onChange={(l) => void setCompany(l)} label="Starting language for your team" />
+          </FieldRow>
+        )}
+      </Divided>
+    </SettingsSection>
+  );
+}
+
 export function AppearanceSettings() {
   const view = useAppearance();
   if (!view) return <Skeleton className="h-96" />;
-  if (view.can_edit) return <CompanyAppearance view={view} />;
-  return view.can_personalise ? <MyAppearance view={view} /> : <LockedAppearance view={view} />;
+  return (
+    <div className="space-y-6">
+      <LanguageSettings />
+      {view.can_edit ? <CompanyAppearance view={view} /> : view.can_personalise ? <MyAppearance view={view} /> : <LockedAppearance view={view} />}
+    </div>
+  );
 }

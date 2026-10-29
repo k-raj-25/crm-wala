@@ -13,6 +13,7 @@ import { NotificationsPopover } from "./notifications";
 import { usePendingPath } from "./pending-nav";
 import { useUI } from "./ui-context";
 import { useStartTour } from "@/components/training/training";
+import { LanguageSubmenu } from "@/components/i18n/language-picker";
 
 export function useNavItems() {
   const { can, has } = useAccess();
@@ -92,6 +93,7 @@ export function UserMenu({ collapsed }: { collapsed?: boolean }) {
         <DropdownItem icon={<User />} onSelect={() => router.push("/app/settings/profile")}>Profile & preferences</DropdownItem>
         <DropdownItem icon={<Palette />} onSelect={() => router.push("/app/settings/appearance")}>Appearance</DropdownItem>
         <DropdownItem icon={resolved === "dark" ? <Sun /> : <Moon />} onSelect={() => { setTheme(resolved === "dark" ? "light" : "dark"); }}>{resolved === "dark" ? "Light mode" : "Dark mode"}</DropdownItem>
+        <LanguageSubmenu />
         <DropdownSeparator />
         <DropdownItem icon={<LogOut />} danger onSelect={logout}>Sign out</DropdownItem>
       </DropdownContent>

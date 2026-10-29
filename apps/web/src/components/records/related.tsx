@@ -32,7 +32,7 @@ export function NotesTab({ scope }: { scope: Scope }) {
           <li key={n.id} className={cn("group rounded-xl border bg-surface p-4", n.pinned ? "border-warning/40 bg-warning-soft/30" : "border-border")}>
             <div className="mb-2 flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-[0.8125rem]"><Avatar name={n.author?.name} size={22} /><span className="font-medium">{n.author?.name ?? "Unknown"}</span><span className="text-fg-subtle">· {timeAgo(n.created_at)}</span>{n.pinned && <Pin className="size-3.5 text-warning" />}</span>
               <span className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">{can("notes.update") && <Button variant="ghost" size="icon-xs" aria-label={n.pinned ? "Unpin" : "Pin"} onClick={() => pin.mutate(n)}><Pin /></Button>}{can("notes.delete") && <Button variant="ghost" size="icon-xs" aria-label="Delete note" onClick={() => setDel(n.id)}><Trash2 /></Button>}</span></div>
-            <p className="whitespace-pre-line text-sm leading-relaxed">{n.body}</p>
+            <p translate="no" className="whitespace-pre-line text-sm leading-relaxed">{n.body}</p>
           </li>))}</ul>)}
       <ConfirmDialog open={!!del} onOpenChange={(o) => !o && setDel(null)} title="Delete this note?" description="This can't be undone." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/api/v1/notes/${del}`); qc.invalidateQueries({ queryKey: ["notes"] }); toast.success("Note deleted"); }} />
     </div>
@@ -81,7 +81,7 @@ export function EmailsTab({ scope, defaults }: { scope: Scope; defaults: Record<
             <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full", e.direction === "inbound" ? "bg-success-soft text-success" : "bg-info-soft text-info")}><Mail className="size-4" /></span>
             <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-3"><span className="truncate text-sm font-medium">{e.subject}</span><span className="shrink-0 text-xs text-fg-subtle">{timeAgo(e.sent_at ?? e.created_at)}</span></span>
               <span className="mt-0.5 flex items-center gap-2 text-xs text-fg-muted">{e.direction === "inbound" ? `From ${e.from_address}` : `To ${e.to_addresses.join(", ")}`}{e.status === "scheduled" && <Badge tone="warning">Scheduled {formatDate(e.scheduled_at, "datetime")}</Badge>}{e.status === "failed" && <Badge tone="danger">Failed</Badge>}{e.opens > 0 && <Badge tone="success">Opened {e.opens}×</Badge>}</span>
-              {open === e.id && <span className="mt-3 block whitespace-pre-line rounded-lg bg-bg-subtle p-3 text-[0.8125rem] text-fg-muted">{e.body}</span>}</span></button></li>))}</ul>)}
+              {open === e.id && <span translate="no" className="mt-3 block whitespace-pre-line rounded-lg bg-bg-subtle p-3 text-[0.8125rem] text-fg-muted">{e.body}</span>}</span></button></li>))}</ul>)}
     </div>
   );
 }

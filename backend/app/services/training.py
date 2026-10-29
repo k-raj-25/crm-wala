@@ -13,6 +13,7 @@ import datetime as dt
 from app.extensions import db
 from app.models import Notification, Role, TrainingProgress, User, Workspace, WorkspaceMember
 from app.models.base import utcnow
+from app.i18n import tr
 from app.services import help_guide
 
 # Accounts made before this were already using the CRM: they don't get the tour on their own, and training is asked of them
@@ -120,18 +121,13 @@ DEFAULT_TUTORIALS = ["basics", "leads", "calls", "followups"]
 DEFAULT_ROLES = ["sales_rep"]
 
 
-def _articles() -> dict[str, dict]:
-    return {a["id"]: a for a in help_guide.ARTICLES}
-
-
-def library() -> list[dict]:
-    """Every tutorial with its lessons from the guide, and its questions without the answers."""
-    arts = _articles()
+def library(lang: str = "en") -> list[dict]:
+    """Every tutorial with its lessons from the guide, and its questions without the answers, in the person's language."""
     out = []
     for t in TUTORIALS:
-        lessons = [{k: arts[a][k] for k in ("id", "title", "summary", "steps", "tips", "url")} for a in t["articles"]]
-        out.append({**{k: v for k, v in t.items() if k not in ("articles", "quiz")}, "lessons": lessons,
-                    "quiz": [{"q": q["q"], "options": q["options"]} for q in t["quiz"]]})
+        lessons = [{k: help_guide.article(a, lang)[k] for k in ("id", "title", "summary", "steps", "tips", "url")} for a in t["articles"]]
+        out.append({**{k: v for k, v in t.items() if k not in ("articles", "quiz")}, "title": tr(t["title"], lang), "blurb": tr(t["blurb"], lang),
+                    "lessons": lessons, "quiz": [{"q": tr(q["q"], lang), "options": [tr(o, lang) for o in q["options"]]} for q in t["quiz"]]})
     return out
 
 
@@ -201,10 +197,10 @@ def start(ws: Workspace, user: User, tutorial_id: str) -> TrainingProgress:
     return _row(ws.id, user.id, tutorial_id)
 
 
-def check(ws: Workspace, user: User, tutorial_id: str, answers: list[int]) -> dict:
+def check(ws: Workspace, user: User, tutorial_id: str, answers: list[int], lang: str = "en") -> dict:
     """Marks the tutorial done when every answer is right. Wrong ones come back with the reason, to try again."""
     t = BY_ID[tutorial_id]
-    results = [{"correct": i < len(answers) and answers[i] == q["answer"], "why": q["why"]} for i, q in enumerate(t["quiz"])]
+    results = [{"correct": i < len(answers) and answers[i] == q["answer"], "why": tr(q["why"], lang)} for i, q in enumerate(t["quiz"])]
     passed = all(r["correct"] for r in results)
     r = _row(ws.id, user.id, tutorial_id)
     r.attempts = (r.attempts or 0) + 1

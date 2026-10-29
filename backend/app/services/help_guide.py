@@ -6,8 +6,11 @@ Each article: id, area, title, summary (one line), steps, optional tips, the pag
 """
 from __future__ import annotations
 
+import functools
 import math
 import re
+
+from app.i18n import tr
 
 AREAS: list[dict] = [
     {"key": "start", "title": "Getting started", "icon": "rocket", "blurb": "Find your way around and set up the basics."},
@@ -473,14 +476,23 @@ ARTICLES: list[dict] = [
        "/app/settings/roles", keywords="role permission custom access rights", roles=ADMINS, perm="roles.manage"),
     _a("appearance", "settings", "Change how the CRM looks",
        "The owner picks one look for everyone; employees may change their own view if the owner allows it. Everyone can always pick light or dark.",
-       ["Open Settings, Appearance.",
+       ["Open Settings, Appearance & language.",
         "Choose liquid glass or simple, normal, large or extra large text, sunlight mode, bold text, spacing, light or dark, the colour and less motion.",
         "One button sets everything up for site visits in bright sun.",
         "Less motion stops the moving pictures, including the light that sweeps across a tower.",
         "The owner decides whether employees may change their own view.",
-        "Light or dark is always your own choice, even when the owner has switched that off: pick it in Settings, Appearance, or press Dark mode or Light mode in the menu under your name. "
+        "Light or dark is always your own choice, even when the owner has switched that off: pick it in Settings, Appearance & language, or press Dark mode or Light mode in the menu under your name. "
         "The owner's choice is only where everyone starts."],
        "/app/settings/appearance", keywords="appearance theme dark light mode night text size bigger font sunlight colour look simple glass"),
+    _a("language", "settings", "Change the language",
+       "See the CRM in English, Hindi, Hinglish or Punjabi. It is always your own choice.",
+       ["Press your name at the bottom of the left menu, then Language, and pick one. Or open Settings, Appearance & language.",
+        "Your choice is saved on your account, so it follows you to every phone and computer.",
+        "Before you log in, use the language button at the top of the login page or the website.",
+        "The owner sets the Starting language for your team on the same page: what people see until they pick their own. It never locks anyone's choice.",
+        "Dates keep the day, month, year order with English digits, and amounts keep the Indian style, like ₹1,25,000.",
+        "WhatsApp messages and emails to clients go out exactly as you write them; the language only changes the words on your screen."],
+       "/app/settings/appearance", keywords="language hindi hinglish punjabi english bhasha translate change words script gurmukhi devanagari"),
     _a("assign-training", "settings", "Choose your team's training and see their progress",
        "Pick which tutorials new reps must finish, and see who has done them.",
        ["Open Settings, Training. Tick the tutorials from the library; Find your way, Leads, Calls and Follow-ups are ticked to start with.",
@@ -537,14 +549,21 @@ BY_ID = {a["id"]: a for a in ARTICLES}
 # Kept the same as `searchGuide` in apps/web/src/components/help/guide.ts so the page and the chat find the same articles.
 
 STOP = set("a an the and or to of in on for with how do does i my me we our you your is are be can what where when which who why it this that "
-           "there then also please want need get from at by into as so if any some way use using kaise kya hai ka ki ke ko".split())
+           "there then also please want need get from at by into as so if any some way use using "
+           # Hinglish, Hindi and Punjabi question words
+           "kaise kya hai ka ki ke ko mein main mera meri se aur ya karein karna kare kar hota hoti kahan kab kyun "
+           "कैसे क्या है हैं का की के को में मैं मेरा मेरी से और या करें करना करे कर होता होती कहाँ कहां कब क्यों पर भी "
+           "ਕਿਵੇਂ ਕੀ ਹੈ ਹਨ ਦਾ ਦੀ ਦੇ ਨੂੰ ਵਿੱਚ ਮੈਂ ਮੇਰਾ ਮੇਰੀ ਤੋਂ ਅਤੇ ਜਾਂ ਕਰੋ ਕਰਨਾ ਕਰੇ ਕਰ ਕਿੱਥੇ ਕਦੋਂ ਕਿਉਂ ਵੀ".split())
 SYNONYMS = {"enquiry": "lead", "enquiries": "lead", "customer": "client", "buyer": "lead", "unit": "flat", "apartment": "flat", "society": "project",
             "building": "project", "number": "phone", "mobile": "phone", "hidden": "masked", "hide": "masked", "chhutti": "leave", "holiday": "leave",
             "theme": "appearance", "font": "text", "employee": "team", "staff": "team", "user": "team", "agent": "rep", "salesperson": "rep",
             "punch": "check", "booking": "deal", "sale": "deal", "price": "price", "assign": "assign", "assigned": "assign"}
+WORD = re.compile(r"[a-z0-9]+|[\u0900-\u097f]+|[\u0a00-\u0a7f]+")  # English letters, Devanagari (Hindi), Gurmukhi (Punjabi)
 
 
 def _stem(w: str) -> str:
+    if not w.isascii():
+        return w
     for suf in ("ing", "ed", "es", "s"):
         if len(w) > len(suf) + 2 and w.endswith(suf):
             return w[: -len(suf)]
@@ -553,7 +572,7 @@ def _stem(w: str) -> str:
 
 def tokens(text: str) -> list[str]:
     out = []
-    for w in re.findall(r"[a-z0-9]+", (text or "").lower()):
+    for w in WORD.findall((text or "").lower()):
         if w in STOP or len(w) < 2:
             continue
         w = _stem(SYNONYMS.get(w, w))
@@ -561,33 +580,67 @@ def tokens(text: str) -> list[str]:
     return out
 
 
-def _fields(a: dict) -> tuple[set, set, set]:
-    return (set(tokens(a["title"])), set(tokens(a["keywords"])), set(tokens(" ".join([a["summary"], *a["steps"], *a["tips"]]))))
+# ---- In other languages ------------------------------------------------------------------------------------------------------
+# The guide is written in English; app/i18n holds each language's wording. Search looks at both, so English words still find
+# the right article when the screens are in Hindi or Punjabi.
+
+LANG_NAMES = {"en": "English", "hi": "Hindi", "hi-Latn": "Hinglish (Hindi in English letters)", "pa": "Punjabi (Gurmukhi)"}
 
 
-_INDEX = {a["id"]: _fields(a) for a in ARTICLES}
-_DF: dict[str, int] = {}
-for _t, _k, _b in _INDEX.values():
-    for _w in _t | _k | _b:
-        _DF[_w] = _DF.get(_w, 0) + 1
+def _localise(a: dict, lang: str) -> dict:
+    if lang == "en":
+        return a
+    return {**a, "title": tr(a["title"], lang), "summary": tr(a["summary"], lang), "steps": [tr(x, lang) for x in a["steps"]],
+            "tips": [tr(x, lang) for x in a["tips"]], "keywords": " ".join(filter(None, [a["keywords"], tr(a["keywords"], lang) if a["keywords"] else ""]))}
 
 
-def score(a: dict, words: list[str]) -> float:
+@functools.cache
+def _guide(lang: str) -> tuple[list[dict], dict[str, dict], dict[str, tuple[set, set, set]], dict[str, int]]:
+    arts = [_localise(a, lang) for a in ARTICLES]
+    en = {a["id"]: a for a in ARTICLES}
+    index = {a["id"]: _fields(a, en[a["id"]]) for a in arts}
+    df: dict[str, int] = {}
+    for t, k, b in index.values():
+        for w in t | k | b:
+            df[w] = df.get(w, 0) + 1
+    return arts, {a["id"]: a for a in arts}, index, df
+
+
+def articles(lang: str = "en") -> list[dict]:
+    return _guide(lang)[0]
+
+
+def article(aid: str, lang: str = "en") -> dict:
+    return _guide(lang)[1][aid]
+
+
+def areas(lang: str = "en") -> list[dict]:
+    return AREAS if lang == "en" else [{**x, "title": tr(x["title"], lang), "blurb": tr(x["blurb"], lang)} for x in AREAS]
+
+
+def _fields(a: dict, en: dict | None = None) -> tuple[set, set, set]:
+    both = [a] if en is None or en is a else [a, en]
+    return (set().union(*(tokens(x["title"]) for x in both)), set().union(*(tokens(x["keywords"]) for x in both)),
+            set().union(*(tokens(" ".join([x["summary"], *x["steps"], *x["tips"]])) for x in both)))
+
+
+def score(a: dict, words: list[str], lang: str = "en") -> float:
     """Title hits count most, then keywords, then the text; a word few articles use counts more than a common one."""
-    title, kw, body = _INDEX[a["id"]]
+    _, _, index, df = _guide(lang)
+    title, kw, body = index[a["id"]]
     total = 0.0
     for w in set(words):
         f = 3 if w in title else 2 if w in kw else 1 if w in body else 0
         if f:
-            total += f * (1 + math.log(len(ARTICLES) / _DF[w]))
+            total += f * (1 + math.log(len(ARTICLES) / df[w]))
     return round(total, 3)
 
 
-def search(query: str, limit: int = 5) -> list[tuple[float, dict]]:
+def search(query: str, limit: int = 5, lang: str = "en") -> list[tuple[float, dict]]:
     words = tokens(query)
     if not words:
         return []
-    scored = [(score(a, words), a) for a in ARTICLES]
+    scored = [(score(a, words, lang), a) for a in articles(lang)]
     scored = [(s, a) for s, a in scored if s > 0]
     scored.sort(key=lambda t: -t[0])
     return [(s, a) for s, a in scored if s >= scored[0][0] * 0.35][:limit] if scored else []  # drop the long tail of one-word matches
@@ -601,5 +654,5 @@ def as_text(a: dict) -> str:
     return "\n".join(lines)
 
 
-def public() -> dict:
-    return {"areas": AREAS, "articles": ARTICLES}
+def public(lang: str = "en") -> dict:
+    return {"areas": areas(lang), "articles": articles(lang), "language": lang}

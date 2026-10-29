@@ -27,6 +27,8 @@ import { PendingNavigation, startNavigation, usePendingPath } from "./pending-na
 import { RouteSkeleton } from "./route-skeleton";
 import { TourProvider } from "@/components/training/tour";
 import { TrainingGate } from "@/components/training/training";
+import { usePickLanguage } from "@/components/i18n/language-picker";
+import { takeSignedOutPick, useLanguage } from "@/lib/i18n";
 
 function TrialBanner() {
   const { data: me } = useMe();
@@ -102,8 +104,8 @@ function MobileNav() {
     <>
       <nav data-refract className="glass-pop fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-full border border-border shadow-lg md:hidden" aria-label="Primary">
         <ul className="grid grid-cols-5">
-          {primary.map((i) => <li key={i.href}><Link href={i.href} aria-current={act(i.href) ? "page" : undefined} data-tour={navKey(i.href)} className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium", act(i.href) ? "text-primary" : "text-fg-subtle")}><i.icon className="size-5" />{i.label}</Link></li>)}
-          <li><button data-tour="nav-more" onClick={() => setMore(true)} className={cn("flex h-16 w-full flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium", more ? "text-primary" : "text-fg-subtle")}><MoreHorizontal className="size-5" />More</button></li>
+          {primary.map((i) => <li key={i.href}><Link href={i.href} aria-current={act(i.href) ? "page" : undefined} data-tour={navKey(i.href)} className={cn("flex min-h-16 flex-col items-center justify-start gap-1 px-0.5 pt-3 pb-1.5 text-[0.6875rem] font-medium leading-tight", act(i.href) ? "text-primary" : "text-fg-subtle")}><i.icon className="size-5 shrink-0" /><span className="line-clamp-2 max-w-full text-center">{i.label}</span></Link></li>)}
+          <li><button data-tour="nav-more" onClick={() => setMore(true)} className={cn("flex min-h-16 w-full flex-col items-center justify-start gap-1 px-0.5 pt-3 pb-1.5 text-[0.6875rem] font-medium leading-tight", more ? "text-primary" : "text-fg-subtle")}><MoreHorizontal className="size-5 shrink-0" /><span className="line-clamp-2 max-w-full text-center">More</span></button></li>
         </ul>
       </nav>
       <AnimatePresence>
@@ -205,7 +207,23 @@ function AppearanceSync({ children }: { children: React.ReactNode }) {
   return <MotionConfig reducedMotion={eff?.motion === "reduced" ? "always" : "user"}>{children}</MotionConfig>;
 }
 
+/** Shows the app in the language saved on the person's account (their own pick, or else the company's starting language).
+    A language picked on this device before signing in, by someone who hasn't picked one yet, is saved to their account. */
+function LanguageSync() {
+  const lv = useMe().data?.language; const { lang, setLanguage } = useLanguage(); const pick = usePickLanguage();
+  const asked = React.useRef<ReturnType<typeof takeSignedOutPick>>(null);
+  React.useEffect(() => { asked.current = takeSignedOutPick(); }, []); // runs before the one below
+  React.useEffect(() => {
+    if (!lv) return;
+    const device = asked.current; asked.current = null;
+    // picked on the sign-in page by someone who hasn't chosen one for their account yet: that becomes their choice
+    if (!lv.mine && device) { void pick(device); return; }
+    if (lv.effective !== lang) void setLanguage(lv.effective);
+  }, [lv?.effective, lv?.mine]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
-  return <UIProvider><AppearanceSync><TourProvider><Shell>{children}</Shell></TourProvider></AppearanceSync></UIProvider>;
+  return <UIProvider><AppearanceSync><LanguageSync /><TourProvider><Shell>{children}</Shell></TourProvider></AppearanceSync></UIProvider>;
 }
 export { Menu, AlertTriangle };

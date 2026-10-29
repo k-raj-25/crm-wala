@@ -11,8 +11,9 @@ export type AppearanceView = {
   company: Appearance & { allow_personal: boolean }; mine: Partial<Appearance>; effective: Appearance; can_edit: boolean; can_personalise: boolean;
 };
 export type Membership = { workspace_id: Id; name: string; slug: string; role: string; role_name: string; logo_url?: string | null; plan_key: string };
+export type LanguageView = { company: import("@/lib/i18n").Lang; mine: import("@/lib/i18n").Lang | null; effective: import("@/lib/i18n").Lang; options: string[]; can_set_company: boolean };
 export type Me = {
-  user: User; workspaces: Membership[]; workspace: Workspace | null; impersonating: boolean;
+  user: User; workspaces: Membership[]; workspace: Workspace | null; impersonating: boolean; language?: LanguageView;
   role?: { key: string; name: string }; permissions?: string[]; features?: string[]; limits?: Record<string, number | null>; subscription?: Subscription;
 };
 export type PersonRef = { id: Id; name: string; avatar_url?: string | null; email?: string };

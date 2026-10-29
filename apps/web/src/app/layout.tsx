@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { themeScript } from "@crm/ui";
 import { Providers } from "@/components/providers";
+import { langScript } from "@/lib/i18n/languages";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,8 +13,8 @@ export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+    <html lang="en-IN" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /><script dangerouslySetInnerHTML={{ __html: langScript }} /></head>
       <body suppressHydrationWarning><Providers>{children}</Providers></body>
     </html>
   );

@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 import { Avatar, Button, Dialog, DialogContent, cn } from "@crm/ui";
+import { LanguageMenu } from "@/components/i18n/language-picker";
 
 export type PublicFile = { id: string; filename: string; mime_type: string; size_bytes: number; url: string; download_url: string };
 export type SocietyPageData = {
@@ -217,6 +218,7 @@ export function SocietyPage({ data, token }: { data: SocietyPageData; token: str
 
         <footer className="mt-14 border-t border-border py-6 text-center text-xs text-fg-subtle">
           Prices and availability change often. Please confirm with your advisor before booking.{s.rera_id && ` RERA ${s.rera_id}.`}
+          <div className="mt-3 flex justify-center"><LanguageMenu /></div>
         </footer>
       </main>
 
