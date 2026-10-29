@@ -260,6 +260,7 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("29 Oct 2026", "Less motion now hides the light that sweeps across a tower, instead of leaving it as a still white streak."),
     ("28 Oct 2026", "99acres time: the owner can make sales reps spend 5, 10 or 15 minutes on 99acres after their first check-in of the day. "
                     "Until then the CRM shows only a countdown and an Open 99acres button, then opens by itself. Managers and the owner skip it; "
                     "the team board shows when each rep pressed Open 99acres. Off by default."),
@@ -406,7 +407,7 @@ def page():
                   fig(D.clock(), "Background jobs by how often they run.")))
     S.append(area("appearance", "How the CRM looks",
                   "The owner sets one look in Settings, Appearance, and every employee's phone and computer follows it: liquid glass or a simple solid style, "
-                  "normal, large or extra large text, sunlight mode (darker text, solid cards), bold text, compact or roomy spacing, light or dark, the colour and less motion. "
+                  "normal, large or extra large text, sunlight mode (darker text, solid cards), bold text, compact or roomy spacing, light or dark, the colour and less motion (which also hides the light that sweeps across a tower). "
                   "One button sets everything up for site visits in bright sun. The owner also decides whether employees may change their own view; "
                   "when that is off, everyone sees exactly what the owner chose, and a person's earlier changes come back if it is turned on again.",
                   ""))

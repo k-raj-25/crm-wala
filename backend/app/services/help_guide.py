@@ -476,6 +476,7 @@ ARTICLES: list[dict] = [
        ["Open Settings, Appearance.",
         "Choose liquid glass or simple, normal, large or extra large text, sunlight mode, bold text, spacing, light or dark, the colour and less motion.",
         "One button sets everything up for site visits in bright sun.",
+        "Less motion stops the moving pictures, including the light that sweeps across a tower.",
         "The owner decides whether employees may change their own view."],
        "/app/settings/appearance", keywords="appearance theme dark light mode text size bigger font sunlight colour look simple glass"),
     _a("assign-training", "settings", "Choose your team's training and see their progress",

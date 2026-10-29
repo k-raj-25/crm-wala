@@ -72,6 +72,8 @@
 @media (prefers-reduced-motion: reduce) {
   .facade-sky *, .facade-sky { animation: none !important; transition: none !important; }
 }
+/* Appearance → Less motion freezes animations instead of removing them, which would leave the glare as a still white streak */
+:root[data-motion="reduced"] .glare { display: none; }
 
 /* ---- Landing page: "noir" glass ----------------------------------------------------------------------------------------- */
 /* The marketing page follows the visitor's light/dark choice, like the app. Light: soft frosted periwinkle with ink pill buttons.
