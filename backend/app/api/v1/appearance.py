@@ -1,4 +1,5 @@
-"""Appearance: the company look the owner sets for everyone, and each person's own changes when the owner allows them."""
+"""Appearance: the company look the owner sets for everyone, and each person's own changes when the owner allows them.
+Light or dark is always each person's own choice."""
 from __future__ import annotations
 
 from typing import Literal
@@ -58,9 +59,10 @@ def put_company():
 @protect()
 def put_mine():
     """Only the keys sent change; a key sent as null goes back to the company's choice."""
-    if not svc.view(g.workspace, g.user, g.member)["can_personalise"]:
-        raise forbidden("Your owner has set how the CRM looks for everyone.", "personal_appearance_off")
-    svc.save_personal(g.user, provided(parse(LookIn)))
+    ch = provided(parse(LookIn))
+    if not svc.view(g.workspace, g.user, g.member)["can_personalise"] and any(k not in svc.ALWAYS_MINE for k in ch):
+        raise forbidden("Your owner has set how the CRM looks for everyone. You can still pick light or dark.", "personal_appearance_off")
+    svc.save_personal(g.user, ch)
     db.session.commit()
     return ok(_view())
 

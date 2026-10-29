@@ -8,7 +8,7 @@ import * as React from "react";
 import { Avatar, Badge, Button, DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, Logo, LogoMark, Tooltip, cn, humanDuration, useLocalStorage, useModKey, useTheme } from "@crm/ui";
 import { api } from "@/lib/api";
 import { NAV, navKey } from "@/lib/nav";
-import { useAccess, useAppearance, useMe, useSetTheme } from "@/lib/queries";
+import { useAccess, useMe, useSetTheme } from "@/lib/queries";
 import { NotificationsPopover } from "./notifications";
 import { usePendingPath } from "./pending-nav";
 import { useUI } from "./ui-context";
@@ -75,7 +75,7 @@ export function HelpMenu({ collapsed }: { collapsed?: boolean }) {
 export function UserMenu({ collapsed }: { collapsed?: boolean }) {
   const { data: me } = useMe();
   const router = useRouter();
-  const { resolved } = useTheme(); const setTheme = useSetTheme(); const personal = !!useAppearance()?.can_personalise;
+  const { resolved } = useTheme(); const setTheme = useSetTheme();
   const logout = async () => { try { await api.post("/api/v1/auth/logout"); } finally { window.location.href = "/login"; } };
   const u = me?.user;
   return (
@@ -91,7 +91,7 @@ export function UserMenu({ collapsed }: { collapsed?: boolean }) {
         <DropdownSeparator />
         <DropdownItem icon={<User />} onSelect={() => router.push("/app/settings/profile")}>Profile & preferences</DropdownItem>
         <DropdownItem icon={<Palette />} onSelect={() => router.push("/app/settings/appearance")}>Appearance</DropdownItem>
-        {personal && <DropdownItem icon={resolved === "dark" ? <Sun /> : <Moon />} onSelect={() => { setTheme(resolved === "dark" ? "light" : "dark"); }}>{resolved === "dark" ? "Light mode" : "Dark mode"}</DropdownItem>}
+        <DropdownItem icon={resolved === "dark" ? <Sun /> : <Moon />} onSelect={() => { setTheme(resolved === "dark" ? "light" : "dark"); }}>{resolved === "dark" ? "Light mode" : "Dark mode"}</DropdownItem>
         <DropdownSeparator />
         <DropdownItem icon={<LogOut />} danger onSelect={logout}>Sign out</DropdownItem>
       </DropdownContent>

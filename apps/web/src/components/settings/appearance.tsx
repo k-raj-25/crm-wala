@@ -27,7 +27,7 @@ function predict(v: AppearanceView, ch: Change, target: "company" | "mine"): App
   const strip = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, x]) => x !== null && x !== undefined));
   const company = target === "company" ? { ...v.company, ...strip(ch) } : v.company;
   const mine = target === "mine" ? strip({ ...v.mine, ...ch }) as Partial<Appearance> : v.mine;
-  const own = v.can_edit || company.allow_personal ? mine : {};
+  const own = v.can_edit || company.allow_personal ? mine : (mine.mode ? { mode: mine.mode } : {});
   const base = Object.fromEntries((Object.keys(APPEARANCE_DEFAULTS) as Key[]).map((k) => [k, company[k]])) as Appearance;
   return { ...v, company, mine, effective: { ...base, ...own } };
 }
@@ -67,7 +67,19 @@ function StylePreview({ look }: { look: Appearance["look"] }) {
   );
 }
 
-function LookForm({ value, onChange, note }: { value: Appearance; onChange: (ch: Change) => void; note?: (k: Key) => React.ReactNode }) {
+function ModeChoice({ value, onChange }: { value: Appearance["mode"]; onChange: (m: Appearance["mode"]) => void }) {
+  return <Segmented value={value} onChange={onChange} options={(["system", "light", "dark"] as const).map((m) => ({ value: m, label: LABELS.mode(m) }))} />;
+}
+
+/** "Changed by you · use company's (…)" under a setting the person picked for themselves. */
+function useMineNote(view: AppearanceView) {
+  const save = useSave();
+  return (k: Key) => k in view.mine
+    ? <button type="button" onClick={() => save("mine", { [k]: null })} className="mt-1.5 block text-xs font-medium text-primary hover:underline">Changed by you · use company's ({(LABELS[k] as (v: unknown) => string)(view.company[k])})</button>
+    : null;
+}
+
+function LookForm({ value, onChange, note, modeHint }: { value: Appearance; onChange: (ch: Change) => void; note?: (k: Key) => React.ReactNode; modeHint?: string }) {
   const row = (k: Key, hint: string, control: React.ReactNode) => <FieldRow label={NAMES[k]} hint={hint}>{control}{note?.(k)}</FieldRow>;
   return (
     <Divided>
@@ -92,8 +104,7 @@ function LookForm({ value, onChange, note }: { value: Appearance; onChange: (ch:
         </div>)}
       {row("contrast", "Darker text and solid cards, so screens stay readable outdoors.", <Switch checked={value.contrast === "high"} onCheckedChange={(c) => onChange({ contrast: c ? "high" : "normal" })} aria-label="Sunlight mode" />)}
       {row("bold", "Makes all text a little heavier.", <Switch checked={value.bold} onCheckedChange={(c) => onChange({ bold: c })} aria-label="Bold text" />)}
-      {row("mode", "Light is the easiest to read in bright sun.",
-        <Segmented value={value.mode} onChange={(m) => onChange({ mode: m })} options={(["system", "light", "dark"] as const).map((m) => ({ value: m, label: LABELS.mode(m) }))} />)}
+      {row("mode", modeHint ?? "Light is the easiest to read in bright sun.", <ModeChoice value={value.mode} onChange={(m) => onChange({ mode: m })} />)}
       {row("density", "Roomy makes buttons and rows bigger and easier to tap. Compact fits more on a screen.",
         <Segmented value={value.density} onChange={(d) => onChange({ density: d })} options={(["compact", "normal", "roomy"] as const).map((d) => ({ value: d, label: LABELS.density(d) }))} />)}
       {row("accent", "Buttons, highlights and the background glow.",
@@ -129,10 +140,10 @@ function CompanyAppearance({ view }: { view: AppearanceView }) {
     <div className="space-y-6">
       <SettingsSection title="Appearance for everyone" description={`You choose how CRM Wala looks for the whole team at ${ws?.name ?? "your company"}. Changes reach every phone and computer straight away.`}>
         <div className="mb-2"><Presets value={c} onChange={(ch) => save("company", ch)} /></div>
-        <LookForm value={c} onChange={(ch) => save("company", ch)} />
+        <LookForm value={c} onChange={(ch) => save("company", ch)} modeHint="Where everyone starts. Each person can still switch between light and dark for themselves, even when the switch below is off." />
       </SettingsSection>
       <SettingsSection title="Team's own changes">
-        <FieldRow label="Let employees change their own view" hint="When on, each person can change these settings just for themselves in Settings → Appearance. When off, everyone sees exactly what you set above.">
+        <FieldRow label="Let employees change their own view" hint="When on, each person can change these settings just for themselves in Settings → Appearance. When off, everyone sees exactly what you set above, except light or dark, which each person always picks for themselves.">
           <Switch checked={c.allow_personal} onCheckedChange={(on) => save("company", { allow_personal: on })} aria-label="Let employees change their own view" />
         </FieldRow>
         {own.length > 0 && (
@@ -147,10 +158,7 @@ function CompanyAppearance({ view }: { view: AppearanceView }) {
 }
 
 function MyAppearance({ view }: { view: AppearanceView }) {
-  const save = useSave(); const mine = view.mine;
-  const note = (k: Key) => k in mine
-    ? <button type="button" onClick={() => save("mine", { [k]: null })} className="mt-1.5 block text-xs font-medium text-primary hover:underline">Changed by you · use company's ({(LABELS[k] as (v: unknown) => string)(view.company[k])})</button>
-    : null;
+  const save = useSave(); const mine = view.mine; const note = useMineNote(view);
   return (
     <SettingsSection title="Appearance" description="Your owner lets you change how CRM Wala looks for you. Anything you don't change follows the company look."
       actions={Object.keys(mine).length > 0 ? <Button variant="secondary" onClick={() => save("reset")}><RotateCcw /> Use company look</Button> : undefined}>
@@ -161,14 +169,21 @@ function MyAppearance({ view }: { view: AppearanceView }) {
 }
 
 function LockedAppearance({ view }: { view: AppearanceView }) {
-  const e = view.effective;
+  const e = view.effective; const save = useSave(); const note = useMineNote(view);
   return (
-    <SettingsSection title="Appearance" description="Your owner sets how CRM Wala looks for everyone.">
-      <p className="mb-3 flex items-center gap-2 text-sm text-fg-muted"><Lock className="size-4" /> Ask your owner if something is hard to read. They can make text bigger or turn on sunlight mode for the team.</p>
-      <dl className="divide-y divide-border">
-        {(Object.keys(NAMES) as Key[]).map((k) => <div key={k} className="flex items-center justify-between gap-4 py-2.5"><dt className="text-sm font-medium">{NAMES[k]}</dt><dd><Badge tone="neutral">{(LABELS[k] as (v: unknown) => string)(e[k])}</Badge></dd></div>)}
-      </dl>
-    </SettingsSection>
+    <div className="space-y-6">
+      <SettingsSection title="Light or dark" description="This is always your own choice. It changes only your screens.">
+        <FieldRow label={NAMES.mode} hint="Light is the easiest to read in bright sun.">
+          <ModeChoice value={e.mode} onChange={(m) => save("mine", { mode: m })} />{note("mode")}
+        </FieldRow>
+      </SettingsSection>
+      <SettingsSection title="Everything else" description="Your owner sets the rest of how CRM Wala looks for everyone.">
+        <p className="mb-3 flex items-center gap-2 text-sm text-fg-muted"><Lock className="size-4 shrink-0" /> Ask your owner if something is hard to read. They can make text bigger or turn on sunlight mode for the team.</p>
+        <dl className="divide-y divide-border">
+          {(Object.keys(NAMES) as Key[]).filter((k) => k !== "mode").map((k) => <div key={k} className="flex items-center justify-between gap-4 py-2.5"><dt className="text-sm font-medium">{NAMES[k]}</dt><dd><Badge tone="neutral">{(LABELS[k] as (v: unknown) => string)(e[k])}</Badge></dd></div>)}
+        </dl>
+      </SettingsSection>
+    </div>
   );
 }
 

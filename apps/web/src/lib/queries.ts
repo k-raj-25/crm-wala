@@ -14,8 +14,8 @@ export const keys = {
   roles: ["roles"] as const,
 };
 
-/** The light/dark switch in the account menu and command palette. It is a personal change, so it shows only when the owner
-    lets people change their own view (`useAppearance().can_personalise`); it saves to the account so every device follows. */
+/** The light/dark switch in the account menu and command palette. Light or dark is always each person's own choice, even
+    when the owner has turned personal changes off; it saves to the account so every device follows. */
 export function useSetTheme() {
   const { setPref } = useTheme(); const qc = useQueryClient();
   return useCallback((p: "light" | "dark" | "system") => {

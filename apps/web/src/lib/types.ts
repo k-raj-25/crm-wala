@@ -6,7 +6,7 @@ export type LeadStatus = { key: string; label: string; color: string };
 export type Access = { state: "full" | "grace" | "restricted" | "suspended"; reason: string | null; seconds_left: number | null; trial_stage: "day1" | "day2" | "final" | "expired" | null; ends_at: string | null };
 export type Subscription = { plan_key: string; plan_name: string; status: string; interval: string | null; trial_ends_at: string | null; trial_started_at: string | null; current_period_end: string | null; grace_ends_at: string | null; cancel_at_period_end: boolean; access: Access };
 export type Workspace = { id: Id; name: string; slug: string; logo_url?: string | null; brand_color?: string | null; industry?: string | null; company_size?: string | null; website?: string | null; sales_model?: string | null; goals: string[]; timezone: string; currency: string; locale: string; onboarding_completed_at: string | null; onboarding_state: Record<string, unknown>; is_demo: boolean; lead_statuses: LeadStatus[]; plan_key: string; hide_phones?: boolean; appearance?: AppearanceView };
-/** Settings → Appearance: the owner's company look, this person's own changes (used only while allowed) and the result. */
+/** Settings → Appearance: the owner's company look, this person's own changes (only light or dark while the owner has them off) and the result. */
 export type AppearanceView = {
   company: Appearance & { allow_personal: boolean }; mine: Partial<Appearance>; effective: Appearance; can_edit: boolean; can_personalise: boolean;
 };
