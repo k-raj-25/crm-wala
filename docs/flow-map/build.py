@@ -260,6 +260,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("29 Oct 2026", "Light or dark is now every person's own choice, even when the owner has switched off employees' own changes. "
+                    "The owner's light or dark setting is only where everyone starts."),
     ("29 Oct 2026", "Less motion now hides the light that sweeps across a tower, instead of leaving it as a still white streak."),
     ("28 Oct 2026", "99acres time: the owner can make sales reps spend 5, 10 or 15 minutes on 99acres after their first check-in of the day. "
                     "Until then the CRM shows only a countdown and an Open 99acres button, then opens by itself. Managers and the owner skip it; "
@@ -409,7 +411,9 @@ def page():
                   "The owner sets one look in Settings, Appearance, and every employee's phone and computer follows it: liquid glass or a simple solid style, "
                   "normal, large or extra large text, sunlight mode (darker text, solid cards), bold text, compact or roomy spacing, light or dark, the colour and less motion (which also hides the light that sweeps across a tower). "
                   "One button sets everything up for site visits in bright sun. The owner also decides whether employees may change their own view; "
-                  "when that is off, everyone sees exactly what the owner chose, and a person's earlier changes come back if it is turned on again.",
+                  "when that is off, everyone sees exactly what the owner chose, and a person's earlier changes come back if it is turned on again. "
+                  "Light or dark is the one exception: every person always picks it for themselves (in Settings, Appearance or the menu under their name), "
+                  "and the owner's choice is only where everyone starts.",
                   ""))
     S.append(area("billing", "Account and billing",
                   "Each company starts on a free trial with everything on. Customer data is never deleted, even when an account is restricted for non-payment.",

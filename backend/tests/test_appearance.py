@@ -35,16 +35,24 @@ def test_employee_changes_count_only_while_allowed(app):
     d = rep.put("/api/v1/appearance/me", json={"text": None}).get_json()["data"]
     assert d["mine"] == {"mode": "dark"} and d["effective"]["text"] == "normal"
 
+    rep.put("/api/v1/appearance/me", json={"text": "xl"})
     owner.put("/api/v1/appearance", json={"allow_personal": False, "mode": "light"})
     d = _me(rep)
-    assert d["can_personalise"] is False and d["mine"] == {} and d["effective"]["mode"] == "light"
-    assert rep.put("/api/v1/appearance/me", json={"mode": "dark"}).status_code == 403
+    # switched off: the rep's text size is set aside, but light or dark stays their own
+    assert d["can_personalise"] is False and d["mine"] == {"mode": "dark"}
+    assert d["effective"]["mode"] == "dark" and d["effective"]["text"] == "normal"
+    assert rep.put("/api/v1/appearance/me", json={"text": "large"}).status_code == 403
+    assert rep.put("/api/v1/appearance/me", json={"mode": "light", "text": "large"}).status_code == 403
+    assert rep.put("/api/v1/appearance/me", json={"mode": "system"}).get_json()["data"]["effective"]["mode"] == "system"
+    # going back to the company's choice: the owner's mode is where everyone starts
+    assert rep.put("/api/v1/appearance/me", json={"mode": None}).get_json()["data"]["effective"]["mode"] == "light"
+    rep.put("/api/v1/appearance/me", json={"mode": "dark"})
     # the owner can still change their own view
     assert owner.put("/api/v1/appearance/me", json={"mode": "dark"}).get_json()["data"]["effective"]["mode"] == "dark"
 
     # allowed again: the rep's earlier choice comes back
     owner.put("/api/v1/appearance", json={"allow_personal": True})
-    assert _me(rep)["effective"]["mode"] == "dark"
+    assert _me(rep)["effective"]["mode"] == "dark" and _me(rep)["effective"]["text"] == "xl"
     assert rep.delete("/api/v1/appearance/me").get_json()["data"]["mine"] == {}
 
 

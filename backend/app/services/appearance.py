@@ -1,6 +1,7 @@
 """How the CRM looks. The owner sets one company look that every employee sees, and decides whether employees may change
 it for themselves. A personal choice is kept on the user (`preferences.appearance`, only the keys they changed) and is used
-only while the owner allows it. The owner can always change their own view."""
+only while the owner allows it. The owner can always change their own view, and light or dark (`mode`) is always each
+person's own pick: the company's mode is only where everyone starts."""
 from __future__ import annotations
 
 from app.extensions import db
@@ -18,6 +19,7 @@ OPTIONS: dict[str, tuple] = {
     "motion": ("full", "reduced"),          # reduced = no drifting background or animations
 }
 KEYS = tuple(OPTIONS)
+ALWAYS_MINE = ("mode",)  # everyone may pick these for themselves, even when the owner has turned personal changes off
 DEFAULTS = {k: v[0] for k, v in OPTIONS.items()}
 
 
@@ -84,7 +86,9 @@ def view(ws: Workspace, user: User, member: WorkspaceMember | None) -> dict:
     company = company_for(ws)
     owner = is_owner(member)
     can_personalise = owner or company["allow_personal"]
-    mine = personal_for(user) if can_personalise else {}
+    mine = personal_for(user)
+    if not can_personalise:
+        mine = {k: v for k, v in mine.items() if k in ALWAYS_MINE}
     return {
         "company": company, "mine": mine, "effective": {**{k: company[k] for k in KEYS}, **mine},
         "can_edit": owner, "can_personalise": can_personalise, "options": {k: list(v) for k, v in OPTIONS.items()},
