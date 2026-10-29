@@ -68,7 +68,7 @@ export function AttendanceSettings() {
               {(s.track_every ?? 30) > 0 && <Segmented value={s.track_when ?? "always"} onChange={(x) => !off && save({ track_when: x })} options={[{ value: "always", label: "Whenever it's open" }, { value: "checked_in", label: "Only while checked in" }]} />}
             </div>
           </FieldRow>
-          <FieldRow label="99acres time" hint="After their first check-in of the day, sales reps see only a countdown and an Open 99acres button for this long, then the CRM opens. Managers, admins and you skip it.">
+          <FieldRow label="99acres time" hint="After their first check-in of the day, sales reps see only a stopwatch, an Open 99acres button and the steps to do there for this long, then the CRM opens. Managers, admins and you skip it.">
             <div className="space-y-2">
               <NativeSelect value={String(s.portal_minutes ?? 0)} disabled={dis} onChange={(e) => save({ portal_minutes: Number(e.target.value) as Cfg["portal_minutes"] })} aria-label="99acres time">
                 <option value="0">Off</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option>
