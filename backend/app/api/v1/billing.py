@@ -21,6 +21,7 @@ from app.schemas.common import Schema, parse
 from app.services import analytics, audit
 from app.services import settings as platform_settings
 from app.services.accounts import subscription_summary
+from app.services import billing
 from app.services.billing import core
 from app.services.billing.providers import get_provider
 from app.services.features import plan_limits
@@ -30,6 +31,13 @@ bp = Blueprint("billing", __name__, url_prefix="/api/v1")
 public_bp = Blueprint("billing_public", __name__, url_prefix="/api/v1/public")
 
 
+@bp.before_request
+def _billing_switched_off():
+    """BILLING_PROVIDER=off hides the payment gateway: every billing endpoint, webhooks included, answers 404."""
+    if not billing.enabled():
+        raise not_found("Billing")
+
+
 def plan_dict(p: Plan) -> dict:
     return {"key": p.key, "name": p.name, "tagline": p.tagline, "currency": p.currency, "price_monthly": p.price_monthly, "price_annual": p.price_annual,
             "limits": p.limits, "features": p.features, "highlights": p.highlights, "is_custom": p.is_custom, "is_trial": p.is_trial}
@@ -37,9 +45,11 @@ def plan_dict(p: Plan) -> dict:
 
 @public_bp.get("/plans")
 def public_plans():
+    if not billing.enabled():
+        return ok({"plans": [], "billing_enabled": False, "trial_days": 0})
     rows = db.session.query(Plan).filter(Plan.is_active.is_(True), Plan.is_public.is_(True)).order_by(Plan.sort_order).all()
     name, pct = core.tax_rate()
-    return ok({"plans": [plan_dict(p) for p in rows], "trial_days": platform_settings.trial_days(), "tax": {"name": name, "percent": pct}})
+    return ok({"plans": [plan_dict(p) for p in rows], "billing_enabled": True, "trial_days": platform_settings.trial_days(), "tax": {"name": name, "percent": pct}})
 
 
 @bp.get("/billing/plans")

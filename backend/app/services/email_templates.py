@@ -4,7 +4,7 @@ from __future__ import annotations
 DEFAULT_TEMPLATES: dict[str, dict] = {
     "welcome": dict(
         name="Welcome", subject="Welcome to CRM Wala, {{ name }} 👋", variables=["name", "workspace", "app_url"],
-        body="<h1>Welcome, {{ name }}!</h1><p>Your workspace <strong>{{ workspace }}</strong> is ready. Your 3-day free trial has started — "
+        body="<h1>Welcome, {{ name }}!</h1><p>Your workspace <strong>{{ workspace }}</strong> is ready and "
              "everything is unlocked.</p><p><a class='btn' href='{{ app_url }}'>Open your dashboard</a></p>"
              "<p>Tip: create your first lead and move it through the pipeline to see your revenue dashboard come alive.</p>",
     ),

@@ -27,7 +27,8 @@ function StatusBanner({ o }: { o: Overview }) {
 }
 
 export default function BillingPage() {
-  const { can, me } = useAccess(); const router = useRouter(); const toast = useToast(); const qc = useQueryClient();
+  const { can: canDo, me } = useAccess(); const router = useRouter(); const toast = useToast(); const qc = useQueryClient();
+  const off = me?.subscription?.billing_enabled === false; const can = (p: string) => !off && canDo(p);
   const ov = useQuery({ queryKey: ["billing"], enabled: can("billing.manage"), queryFn: () => api.get<Overview>("/api/v1/billing/overview") });
   const plans = useQuery({ queryKey: ["billing-plans"], enabled: can("billing.manage"), queryFn: () => api.get<Plan[]>("/api/v1/billing/plans") });
   const invoices = useQuery({ queryKey: ["invoices"], enabled: can("billing.manage"), queryFn: () => api.get<Invoice[]>("/api/v1/billing/invoices") });
@@ -43,6 +44,7 @@ export default function BillingPage() {
     catch (e) { toast.error("Couldn't start checkout", (e as Error).message); } finally { setBusy(false); }
   };
   const dl = async (i: Invoice) => { const r = await api.raw("GET", `/api/v1/billing/invoices/${i.id}/pdf`); if (!r.ok) return toast.error("Couldn't download"); const u = URL.createObjectURL(await r.blob()); const a = document.createElement("a"); a.href = u; a.download = `${i.number}.pdf`; a.click(); URL.revokeObjectURL(u); };
+  if (off) return <PageContainer><PageHeader title="Billing & plan" /><EmptyState icon={<Check />} title="Billing is turned off" description="Every feature is unlocked for your whole team. There are no plans, trials or payments to manage." action={<Button variant="secondary" onClick={() => router.push("/app/settings")}>Back to settings</Button>} /></PageContainer>;
   if (!can("billing.manage")) return <PageContainer><ErrorState kind="permission" description="Only workspace owners can manage billing. Ask your owner to update the plan." /></PageContainer>;
   if (ov.isError) return <PageContainer><ErrorState kind="unavailable" onRetry={() => ov.refetch()} /></PageContainer>;
   const o = ov.data; const cur = o?.subscription.plan_key; const curPlan = plans.data?.find((p) => p.key === cur);

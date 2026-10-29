@@ -260,6 +260,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("29 Oct 2026", "Billing can be switched off on a server (BILLING_PROVIDER=off): no trial clock, plans, prices or payment pages anywhere, "
+                    "and every company gets everything unlocked. Used for the first self-hosted server."),
     ("29 Oct 2026", "Light or dark is now every person's own choice, even when the owner has switched off employees' own changes. "
                     "The owner's light or dark setting is only where everyone starts."),
     ("29 Oct 2026", "Less motion now hides the light that sweeps across a tower, instead of leaving it as a still white streak."),
@@ -416,7 +418,9 @@ def page():
                   "and the owner's choice is only where everyone starts.",
                   ""))
     S.append(area("billing", "Account and billing",
-                  "Each company starts on a free trial with everything on. Customer data is never deleted, even when an account is restricted for non-payment.",
+                  "Each company starts on a free trial with everything on. Customer data is never deleted, even when an account is restricted for non-payment. "
+                  "A server can also run with billing switched off: then there is no trial, no plans and no payment pages, Billing & plan disappears from Settings, "
+                  "and every company is fully unlocked.",
                   fig(D.billing(), "The account's states. Only the Owner can manage billing.")
                   + '<p style="color:var(--muted);font-size:14px">Behind the scenes there is a separate platform console for the CRM Wala team: companies, users, plans, coupons, feature switches, '
                     'system emails, sign-up analytics, health, and logging in as a customer to help them (with a time-limited grant).</p>'))

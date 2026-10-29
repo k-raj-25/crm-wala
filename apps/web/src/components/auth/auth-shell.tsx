@@ -4,9 +4,11 @@ import { Check, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Button, Input, Logo, ThemeToggle, cn } from "@crm/ui";
+import { useBillingOn } from "@/lib/billing";
 import { BuildingHero } from "../marketing/building-preview";
 
 export function AuthShell({ title, subtitle, children, footer, wide }: { title: string; subtitle?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }) {
+  const billing = useBillingOn();
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <div className="flex flex-col px-5 py-6 sm:px-10">
@@ -25,7 +27,7 @@ export function AuthShell({ title, subtitle, children, footer, wide }: { title: 
         <div className="pointer-events-none absolute inset-0 opacity-40" style={{ background: "radial-gradient(600px 300px at 10% 0%, rgba(255,255,255,.35), transparent), radial-gradient(500px 300px at 100% 100%, rgba(167,139,250,.5), transparent)" }} />
         <div className="relative">
           <h2 className="max-w-md text-balance text-3xl font-semibold tracking-tight text-white">See every flat you sell — and know exactly what to do next.</h2>
-          <ul className="mt-5 space-y-2 text-white/80">{["Every tower, floor and flat in one picture", "Hold flats for clients with a countdown", "3-day free trial, no card required"].map((t) => <li key={t} className="flex items-center gap-2"><Check className="size-4 text-emerald-300" />{t}</li>)}</ul>
+          <ul className="mt-5 space-y-2 text-white/80">{["Every tower, floor and flat in one picture", "Hold flats for clients with a countdown", billing ? "3-day free trial, no card required" : "Every buyer, visit and follow-up in one place"].map((t) => <li key={t} className="flex items-center gap-2"><Check className="size-4 text-emerald-300" />{t}</li>)}</ul>
           <div className="pointer-events-none mt-10 w-[135%] origin-top-left scale-[0.78] opacity-95"><BuildingHero /></div>
         </div>
       </aside>

@@ -1,6 +1,6 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Check } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,6 +10,7 @@ import { z } from "zod";
 import { Button, Field, Input, NativeSelect } from "@crm/ui";
 import { AuthShell, GoogleButton, OrDivider, PasswordInput, StrengthMeter } from "@/components/auth/auth-shell";
 import { api } from "@/lib/api";
+import { useAuthConfig } from "@/lib/billing";
 import { COMPANY_SIZES, INDUSTRIES, ROLES_TITLES } from "@/lib/constants";
 import { applyApiErrors } from "@/lib/forms";
 import { keys } from "@/lib/queries";
@@ -25,7 +26,7 @@ type V = z.infer<typeof schema>;
 export default function SignupPage() {
   const router = useRouter();
   const qc = useQueryClient();
-  const cfg = useQuery({ queryKey: ["auth-config"], queryFn: () => api.get<{ google_enabled: boolean; require_email_verification: boolean; trial_days: number; signups_enabled: boolean }>("/api/v1/auth/config"), staleTime: Infinity });
+  const cfg = useAuthConfig(); const billing = cfg.data?.billing_enabled !== false;
   const { register, handleSubmit, setError, control, formState: { errors, isSubmitting } } = useForm<V>({ resolver: zodResolver(schema), defaultValues: { company_size: "", industry: "", role: "" } });
   const pw = useWatch({ control, name: "password" }) ?? "";
   const [formError, setFormError] = useState<string | null>(null);
@@ -42,7 +43,7 @@ export default function SignupPage() {
   };
 
   return (
-    <AuthShell wide title={`Start your ${days}-day free trial`} subtitle="No credit card. No long-term commitment. Set up in under 2 minutes." footer={<>Already have an account? <Link href="/login" className="font-medium text-primary hover:underline">Sign in</Link></>}>
+    <AuthShell wide title={billing ? `Start your ${days}-day free trial` : "Create your workspace"} subtitle={billing ? "No credit card. No long-term commitment. Set up in under 2 minutes." : "Everything is unlocked. Set up in under 2 minutes."} footer={<>Already have an account? <Link href="/login" className="font-medium text-primary hover:underline">Sign in</Link></>}>
       {cfg.data && !cfg.data.signups_enabled && <div role="alert" className="mb-5 rounded-lg bg-warning-soft px-3.5 py-2.5 text-sm text-warning">New signups are temporarily paused. Please check back soon.</div>}
       {cfg.data?.google_enabled && <><GoogleButton label="Sign up with Google" /><OrDivider /></>}
       <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2" noValidate>
@@ -55,8 +56,8 @@ export default function SignupPage() {
         <Field label="Your role" error={errors.role?.message}><NativeSelect {...register("role")}><option value="">Select…</option>{ROLES_TITLES.map((i) => <option key={i}>{i}</option>)}</NativeSelect></Field>
         {formError && <p role="alert" className="flex items-center gap-2 text-sm text-danger sm:col-span-2"><AlertCircle className="size-4 shrink-0" />{formError}</p>}
         <div className="sm:col-span-2">
-          <Button type="submit" size="lg" className="w-full" loading={isSubmitting} disabled={cfg.data?.signups_enabled === false}>Create workspace & start trial</Button>
-          <ul className="mt-4 grid gap-1.5 text-[0.8125rem] text-fg-muted sm:grid-cols-2">{[`${days} days of full access`, "Cancel or upgrade any time", "Import your leads in minutes", "Your data is never deleted"].map((t) => <li key={t} className="flex items-center gap-2"><Check className="size-3.5 text-success" />{t}</li>)}</ul>
+          <Button type="submit" size="lg" className="w-full" loading={isSubmitting} disabled={cfg.data?.signups_enabled === false}>{billing ? "Create workspace & start trial" : "Create workspace"}</Button>
+          <ul className="mt-4 grid gap-1.5 text-[0.8125rem] text-fg-muted sm:grid-cols-2">{(billing ? [`${days} days of full access`, "Cancel or upgrade any time", "Import your leads in minutes", "Your data is never deleted"] : ["Every feature unlocked", "Invite your whole team", "Import your leads in minutes", "Your data is never deleted"]).map((t) => <li key={t} className="flex items-center gap-2"><Check className="size-3.5 text-success" />{t}</li>)}</ul>
         </div>
       </form>
     </AuthShell>

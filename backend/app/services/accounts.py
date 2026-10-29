@@ -11,7 +11,7 @@ from app.core import crypto
 from app.extensions import db
 from app.models import AuthEvent, Plan, User, Workspace, WorkspaceMember
 from app.models.base import utcnow
-from app.services import appearance, features as feature_service
+from app.services import appearance, billing, features as feature_service
 from app.services.access import compute_access
 
 
@@ -62,7 +62,7 @@ def subscription_summary(ws: Workspace) -> dict:
         "trial_started_at": ws.trial_started_at.isoformat() if ws.trial_started_at else None,
         "current_period_end": ws.current_period_end.isoformat() if ws.current_period_end else None,
         "grace_ends_at": ws.grace_ends_at.isoformat() if ws.grace_ends_at else None,
-        "cancel_at_period_end": ws.cancel_at_period_end, "access": access.to_dict(),
+        "cancel_at_period_end": ws.cancel_at_period_end, "access": access.to_dict(), "billing_enabled": billing.enabled(),
     }
 
 

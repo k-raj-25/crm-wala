@@ -19,6 +19,7 @@ from app.models.base import utcnow
 from app.services import analytics, audit, notifications
 from app.services import email as email_service
 from app.services import settings as platform_settings
+from app.services.billing import enabled
 from app.services.billing.providers import get_provider
 from app.services.billing.types import BillingEvent
 from app.services.features import get_plan
@@ -292,6 +293,8 @@ def run_lifecycle(now: dt.datetime | None = None) -> dict:
 
     now = now or utcnow()
     stats = {"trial_reminders": 0, "trials_expired": 0, "grace_expired": 0, "downgrades": 0, "canceled_ended": 0, "renewed": 0}
+    if not enabled():
+        return stats
     with bypass_scope():
         for ws in db.session.query(Workspace).filter(Workspace.deleted_at.is_(None), Workspace.subscription_status == "trialing", Workspace.trial_ends_at.isnot(None)).all():
             owner = db.session.get(User, ws.owner_id)

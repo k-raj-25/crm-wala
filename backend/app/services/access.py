@@ -9,6 +9,7 @@ import datetime as dt
 from dataclasses import dataclass
 
 from app.models import Workspace
+from app.services import billing
 from app.models.base import utcnow
 
 
@@ -48,6 +49,8 @@ def compute_access(ws: Workspace, now: dt.datetime | None = None) -> Access:
     now = now or utcnow()
     if ws.status == "suspended":
         return Access("suspended", "suspended")
+    if not billing.enabled():
+        return Access("full")
     s = ws.subscription_status
     if s == "trialing":
         if ws.trial_ends_at and now < ws.trial_ends_at:

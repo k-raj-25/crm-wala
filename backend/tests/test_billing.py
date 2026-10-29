@@ -78,3 +78,42 @@ def test_second_workspace_payment_gets_next_invoice_number(app):
         assert r.status_code == 200, r.get_json()
         numbers.append(cl.get("/api/v1/billing/invoices").get_json()["data"][0]["number"])
     assert numbers[0] != numbers[1] and numbers[1].endswith("000002")
+
+
+def test_billing_off_unlocks_everything_and_hides_payments(app, monkeypatch):
+    monkeypatch.setitem(app.config, "BILLING_PROVIDER", "off")
+    cl, me = signup(app)
+    sub = me["subscription"]
+    assert sub["billing_enabled"] is False and sub["status"] == "active" and sub["plan_key"] == "enterprise"
+    assert sub["access"]["state"] == "full" and sub["trial_ends_at"] is None
+    assert me["limits"]["users"] is None and "advanced_permissions" in me["features"]
+    assert cl.get("/api/v1/auth/config").get_json()["data"]["billing_enabled"] is False
+    pub = cl.get("/api/v1/public/plans").get_json()["data"]
+    assert pub["plans"] == [] and pub["billing_enabled"] is False
+    for method, url in [("get", "/api/v1/billing/overview"), ("get", "/api/v1/billing/plans"), ("post", "/api/v1/billing/checkout"),
+                        ("post", "/api/v1/billing/webhooks/razorpay")]:
+        assert getattr(cl, method)(url).status_code == 404
+    # an old workspace whose trial ran out is unlocked too, and the lifecycle job leaves it alone
+    with app.app_context(), bypass_scope():
+        ws = db.session.get(Workspace, me["workspace"]["id"])
+        ws.subscription_status, ws.trial_ends_at = "trialing", utcnow() - dt.timedelta(days=1)
+        db.session.commit()
+        from app.services.billing.core import run_lifecycle
+        assert run_lifecycle()["trials_expired"] == 0
+        assert db.session.get(Workspace, me["workspace"]["id"]).subscription_status == "trialing"
+    assert cl.get("/api/v1/leads").status_code == 200
+    assert cl.post("/api/v1/leads", json={"first_name": "x"}).status_code == 201
+
+
+def test_billing_off_is_allowed_in_production_but_mock_is_not():
+    from app.config import Config
+
+    class Prod(Config):
+        SECRET_KEY = JWT_SECRET = ADMIN_JWT_SECRET = "x" * 40
+        ENCRYPTION_KEY, COOKIE_SECURE, ADMIN_REQUIRE_2FA = "k", True, True
+        BILLING_PROVIDER = "off"
+    Prod.validate_for_production()
+    Prod.BILLING_PROVIDER = "mock"
+    import pytest
+    with pytest.raises(RuntimeError, match="mock"):
+        Prod.validate_for_production()

@@ -24,7 +24,7 @@ from app.models import (
 )
 from app.models.base import utcnow
 from app.schemas.common import Email, Schema, parse
-from app.services import accounts, analytics, audit
+from app.services import accounts, analytics, audit, billing
 from app.services import email as email_service
 from app.services import settings as platform_settings
 from app.services import workspaces as ws_service
@@ -93,7 +93,7 @@ def config():
     return ok({
         "google_enabled": bool(cfg["GOOGLE_CLIENT_ID"]), "signups_enabled": bool(platform_settings.get_setting("signups_enabled", default=True)),
         "require_email_verification": cfg["REQUIRE_EMAIL_VERIFICATION"], "trial_days": platform_settings.trial_days(),
-        "dev_mode": cfg["ENV"] != "production",
+        "dev_mode": cfg["ENV"] != "production", "billing_enabled": billing.enabled(),
     })
 
 
@@ -119,7 +119,8 @@ def signup():
         verify = accounts.signed_token("verify", str(user.id), 60 * 24)
         email_service.send_template("verify_email", user.email, {"name": user.name, "verify_url": f"{current_app.config['WEB_ORIGIN']}/verify-email?token={verify}"}, workspace_id=ws.id)
         email_service.send_template("welcome", user.email, {"name": user.name, "workspace": ws.name}, workspace_id=ws.id)
-        email_service.send_template("trial_started", user.email, {"name": user.name, "workspace": ws.name, "trial_ends": ws.trial_ends_at.strftime("%d %b %Y, %I:%M %p UTC")}, workspace_id=ws.id)
+        if ws.trial_ends_at:
+            email_service.send_template("trial_started", user.email, {"name": user.name, "workspace": ws.name, "trial_ends": ws.trial_ends_at.strftime("%d %b %Y, %I:%M %p UTC")}, workspace_id=ws.id)
         ws_id = ws.id
     return _respond_with_session(user, ws_id, 201, dev_verify_token=verify if current_app.config["ENV"] != "production" else None)
 

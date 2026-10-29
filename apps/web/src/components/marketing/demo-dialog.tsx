@@ -4,6 +4,7 @@ import { Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, Dialog, DialogContent, Progress } from "@crm/ui";
+import { useSignupLabel } from "@/lib/billing";
 import { BuildingHero } from "./building-preview";
 import { FlowDiagram } from "./sections-b";
 
@@ -14,6 +15,7 @@ const STEPS = [
 
 /** Auto-playing guided tour (no video asset needed). */
 export function DemoDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const cta = useSignupLabel();
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [p, setP] = useState(0);
@@ -35,7 +37,7 @@ export function DemoDialog({ open, onOpenChange }: { open: boolean; onOpenChange
         <div className="mt-5 flex items-center gap-3">
           <Button variant="ghost" size="icon-sm" onClick={() => setPlaying((v) => !v)} aria-label={playing ? "Pause tour" : "Play tour"}>{playing ? <Pause /> : <Play />}</Button>
           <div className="flex flex-1 gap-1.5">{STEPS.map((_, k) => <button key={k} aria-label={`Step ${k + 1}`} onClick={() => { setI(k); setP(0); }} className="flex-1"><Progress value={k < i ? 100 : k === i ? p : 0} /></button>)}</div>
-          <Button asChild><Link href="/signup">Start free trial</Link></Button>
+          <Button asChild><Link href="/signup">{cta}</Link></Button>
         </div>
       </DialogContent>
     </Dialog>

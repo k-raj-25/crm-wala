@@ -1,0 +1,25 @@
+# HTTPS for the CRM. Certificates come from Let's Encrypt (ZeroSSL as fallback) and renew on their own.
+# With no domain yet, WEB_HOST / ADMIN_HOST are sslip.io names that point at the server IP, e.g.
+#   WEB_HOST=203-0-113-10.sslip.io   ADMIN_HOST=admin.203-0-113-10.sslip.io
+# Moving to a real domain later is only a change of these two values (plus the webhook URLs in each integration).
+{
+	email {$ACME_EMAIL}
+}
+
+{$WEB_HOST} {
+	encode zstd gzip
+	request_body {
+		max_size 30MB
+	}
+	reverse_proxy web:3000
+}
+
+{$ADMIN_HOST} {
+	encode zstd gzip
+	reverse_proxy admin:3001
+}
+
+# Typing the bare IP in a browser lands on the CRM.
+http://{$SERVER_IP} {
+	redir https://{$WEB_HOST}{uri}
+}

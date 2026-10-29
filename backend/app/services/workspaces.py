@@ -15,7 +15,7 @@ from app.models import (
     Workspace, WorkspaceMember,
 )
 from app.models.base import utcnow
-from app.services import analytics
+from app.services import analytics, billing
 from app.services import settings as platform_settings
 from app.services.email_templates import DEFAULT_TEMPLATES
 
@@ -101,7 +101,9 @@ def create_workspace(owner: User, name: str, *, company_size: str | None = None,
         is_demo=is_demo, plan_key="trial", subscription_status="trialing",
         settings={"lead_statuses": DEFAULT_LEAD_STATUSES, "public_form_token": secrets.token_urlsafe(18)},
     )
-    if start_trial:
+    if not billing.enabled():
+        ws.plan_key, ws.subscription_status = billing.UNLOCKED_PLAN, "active"
+    elif start_trial:
         ws.trial_started_at = now
         ws.trial_ends_at = now + dt.timedelta(days=platform_settings.trial_days())
     db.session.add(ws)

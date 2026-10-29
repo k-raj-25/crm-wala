@@ -1,0 +1,65 @@
+# Builds the api, web and admin images on GitHub (the 2 GB server never builds anything), pushes them to ghcr.io,
+# then deploys them to the VPS over SSH. See docs/DEPLOY_VPS.md.
+# Repository secrets (Settings > Secrets and variables > Actions); with VPS_HOST unset only the images are built:
+#   VPS_HOST         server IP
+#   VPS_SSH_KEY      private key whose public half is in /home/deploy/.ssh/authorized_keys
+#   VPS_KNOWN_HOSTS  output of: ssh-keyscan <server-ip>
+name: deploy-vps
+on:
+  push:
+  workflow_dispatch:
+concurrency: { group: deploy-vps, cancel-in-progress: false }
+permissions: { contents: read, packages: write }
+jobs:
+  images:
+    # Only merges into the default branch deploy; other branches don't run this workflow's jobs.
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { name: api, context: backend, file: backend/Dockerfile, args: "" }
+          - { name: web, context: ., file: deploy/node.Dockerfile, args: "APP=web" }
+          - { name: admin, context: ., file: deploy/node.Dockerfile, args: "APP=admin" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - id: prefix
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          build-args: |
+            ${{ matrix.args }}
+            API_URL=http://api:5000
+          push: true
+          tags: ${{ steps.prefix.outputs.image }}:${{ github.sha }},${{ steps.prefix.outputs.image }}:latest
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    needs: images
+    runs-on: ubuntu-latest
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip when no server is configured
+        if: env.VPS_HOST == ''
+        run: echo "VPS_HOST secret not set; images are built, nothing deployed."
+      - name: Copy deploy files and run deploy.sh
+        if: env.VPS_HOST != ''
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          ssh_opts="-i $HOME/.ssh/id_deploy -o StrictHostKeyChecking=yes -o ConnectTimeout=20"
+          cd deploy/vps
+          scp $ssh_opts docker-compose.yml Caddyfile postgres-init.sh *.sh env.example app.env.example "deploy@$VPS_HOST:/opt/crm/"
+          ssh $ssh_opts "deploy@$VPS_HOST" "cd /opt/crm && ./deploy.sh ${{ github.sha }}"

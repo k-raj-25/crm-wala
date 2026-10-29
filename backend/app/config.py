@@ -75,7 +75,7 @@ class Config:
     GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 
     # Providers (all swappable behind service interfaces)
-    BILLING_PROVIDER = os.environ.get("BILLING_PROVIDER", "mock")  # mock | stripe | razorpay
+    BILLING_PROVIDER = os.environ.get("BILLING_PROVIDER", "mock")  # mock | stripe | razorpay | off (no payments, everything unlocked)
     STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
     STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
     RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
@@ -131,7 +131,7 @@ class Config:
         if not cls.ADMIN_REQUIRE_2FA:
             problems.append("ADMIN_REQUIRE_2FA must be true")
         if cls.BILLING_PROVIDER == "mock":
-            problems.append("BILLING_PROVIDER=mock is not allowed in production")
+            problems.append("BILLING_PROVIDER=mock is not allowed in production (use stripe, razorpay or off)")
         if problems:
             raise RuntimeError("Unsafe production configuration:\n - " + "\n - ".join(problems))
 

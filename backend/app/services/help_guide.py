@@ -518,7 +518,9 @@ ARTICLES: list[dict] = [
        ["Open Billing & plan to see your plan, usage and invoices, and to change plan.",
         "If a payment fails there is a short grace period, then the account is restricted: you can still log in, pay and export.",
         "Your data is never deleted for non-payment."],
-       "/app/billing", keywords="billing plan upgrade payment invoice subscription trial price restricted", roles=OWNER, perm="billing.manage"),
+       "/app/billing", keywords="billing plan upgrade payment invoice subscription trial price restricted turned off unlocked",
+       tips=["Some CRMs run with billing turned off. Then there is no trial, plan or payment: every feature is unlocked for the whole team, "
+             "and Billing & plan is not shown in Settings."], roles=OWNER, perm="billing.manage"),
     _a("workspaces", "account", "Switch or create a workspace",
        "One login can belong to several companies.",
        ["Click the company name at the bottom of the left menu.",

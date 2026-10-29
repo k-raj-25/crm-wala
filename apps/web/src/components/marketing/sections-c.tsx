@@ -4,6 +4,7 @@ import { ArrowRight, Check, Minus, Plus, Star } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Avatar, Badge, Button, Card, Logo, Segmented, cn, formatMoney } from "@crm/ui";
+import { useBillingOn, useSignupLabel } from "@/lib/billing";
 import { Container, Reveal, Section } from "./primitives";
 
 const INTEGRATIONS = [["Gmail", "#ea4335"], ["Outlook", "#0a64c8"], ["Google Calendar", "#4285f4"], ["Slack", "#611f69"], ["Microsoft Teams", "#5b5fc7"], ["WhatsApp", "#25d366"], ["Zoom", "#2d8cff"], ["Stripe", "#635bff"], ["Razorpay", "#0c2451"], ["Zapier", "#ff4a00"], ["Webhooks", "#475569"], ["Google Sheets", "#0f9d58"]];
@@ -52,9 +53,11 @@ const FALLBACK: PublicPlan[] = [
 ];
 
 export function Pricing() {
+  const billing = useBillingOn();
   const [annual, setAnnual] = useState(false);
   const [plans, setPlans] = useState<PublicPlan[]>(FALLBACK);
   useEffect(() => { fetch("/api/v1/public/plans").then((r) => r.json()).then((j) => j?.data?.plans?.length && setPlans(j.data.plans)).catch(() => {}); }, []);
+  if (!billing) return null;
   return (
     <Section display="Pricing" id="pricing" index="09" tone="subtle" eyebrow="Pricing" title="Start free for 3 days. Pick a plan when you're ready." subtitle="No credit card to start. No long-term commitment. Your data is never deleted if your trial ends.">
       <div className="mb-10 flex items-center justify-center gap-3">
@@ -89,6 +92,8 @@ export function Pricing() {
   );
 }
 
+/** Only shown while billing is on: they talk about the trial and payments. */
+const BILLING_FAQS = new Set(["How does the 3-day free trial work?", "What happens to my data if the trial ends?", "Do you support Indian payments and GST invoices?"]);
 const FAQS = [
   ["Is this a general CRM?", "No. It is built only for real estate: projects, towers, floors and flats, buyers, renters and investors, site visits and bookings. If you sell software, there are better tools for that."],
   ["How do I add my projects?", "Create a project, then add a tower: tell us the floors and how many flats on each floor, and we draw the building. You can then change any flat's size, price or status in one tap."],
@@ -99,11 +104,13 @@ const FAQS = [
   ["Do you support Indian payments and GST invoices?", "Yes — plans are priced in INR, and billing works with Razorpay as well as Stripe. Invoices include GST."],
 ];
 export function FAQ() {
+  const billing = useBillingOn();
+  const faqs = billing ? FAQS : FAQS.filter(([q]) => !BILLING_FAQS.has(q));
   const [open, setOpen] = useState<number | null>(0);
   return (
     <Section display="FAQ" id="faq" index="10" eyebrow="FAQ" title="Questions, answered">
       <div className="mx-auto max-w-3xl glass divide-y divide-border overflow-hidden rounded-[22px] border border-border bg-surface">
-        {FAQS.map(([q, a], i) => (
+        {faqs.map(([q, a], i) => (
           <div key={q}>
             <h3><button className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-medium hover:bg-surface-hover" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{q}{open === i ? <Minus className="size-4 shrink-0 text-fg-subtle" /> : <Plus className="size-4 shrink-0 text-fg-subtle" />}</button></h3>
             <AnimatePresence initial={false}>{open === i && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden"><p className="px-5 pb-5 text-[0.9375rem] text-fg-muted">{a}</p></motion.div>}</AnimatePresence>
@@ -115,6 +122,7 @@ export function FAQ() {
 }
 
 export function FinalCTA() {
+  const billing = useBillingOn(); const cta = useSignupLabel(true);
   return (
     <section className="py-20 sm:py-28">
       <Container>
@@ -123,11 +131,11 @@ export function FinalCTA() {
             <div className="pointer-events-none absolute left-1/2 top-[-140px] size-[420px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(242,200,121,0.28),rgba(124,108,240,0.16)_42%,transparent_70%)] blur-2xl" aria-hidden />
             <div className="pointer-events-none absolute left-1/2 top-12 size-14 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_40%_35%,#fffaf0,#ecd3a2_55%,#a2814f)] shadow-[0_0_70px_14px_rgba(243,194,122,0.3)]" aria-hidden />
             <h2 className="relative text-balance text-3xl font-semibold tracking-[-0.02em] sm:text-5xl">See your first tower in two minutes</h2>
-            <p className="relative mx-auto mt-4 max-w-xl text-base leading-relaxed text-fg-muted sm:text-lg">Add a project, tell us its floors and flats, and watch the building appear. 3-day free trial.</p>
+            <p className="relative mx-auto mt-4 max-w-xl text-base leading-relaxed text-fg-muted sm:text-lg">Add a project, tell us its floors and flats, and watch the building appear.{billing && " 3-day free trial."}</p>
             <div className="relative mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Button asChild size="lg" className="rounded-full"><Link href="/signup">Start Free Trial <ArrowRight /></Link></Button>
+              <Button asChild size="lg" className="rounded-full"><Link href="/signup">{cta} <ArrowRight /></Link></Button>
             </div>
-            <p className="relative mt-4 text-sm text-fg-subtle">No credit card • No long-term commitment</p>
+            <p className="relative mt-4 text-sm text-fg-subtle">{billing ? "No credit card • No long-term commitment" : "Everything unlocked • Your data stays yours"}</p>
           </div>
         </Reveal>
       </Container>
@@ -136,7 +144,8 @@ export function FinalCTA() {
 }
 
 export function Footer() {
-  const cols: [string, [string, string][]][] = [["Product", [["Building view", "#product"], ["Features", "#features"], ["AI assistant", "#ai"], ["Automation", "#automation"], ["Pricing", "#pricing"]]], ["Company", [["Sign in", "/login"], ["Start free trial", "/signup"], ["FAQ", "#faq"]]]];
+  const billing = useBillingOn(); const cta = useSignupLabel();
+  const cols: [string, [string, string][]][] = [["Product", [["Building view", "#product"], ["Features", "#features"], ["AI assistant", "#ai"], ["Automation", "#automation"], ...(billing ? [["Pricing", "#pricing"] as [string, string]] : [])]], ["Company", [["Sign in", "/login"], [cta, "/signup"], ["FAQ", "#faq"]]]];
   return (
     <footer className="border-t border-border py-12">
       <Container className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr]">

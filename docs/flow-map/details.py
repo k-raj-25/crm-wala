@@ -286,11 +286,12 @@ def clock():
 
 
 def billing():
-    f = Fig("bi", 1100, 140, "A workspace moves from trial to paid; if a payment fails it gets a grace period, then is restricted, but data is never deleted.")
+    f = Fig("bi", 1100, 165, "A workspace moves from trial to paid; if a payment fails it gets a grace period, then is restricted, but data is never deleted. With billing switched off there is no trial or payment at all.")
     chain(f, [("Free trial", ["3 days, everything on"], "neutral"), ("Active", ["paid plan"], "sale"),
               ("Past due", ["3-day grace, still works"], "warn"), ("Restricted", ["can log in, pay, export", "data never deleted"], "lost")],
           10, 20, 230, 70, gap=56)
     f.text(10, 125, "Plans: Starter ₹999 / month (2 users), Growth ₹2,499, Business ₹5,999, Enterprise on request. Coupons and proration supported.", "s")
+    f.text(10, 150, "Billing switched off (a server setting, BILLING_PROVIDER=off): no trial, plans or payment pages; every company is Active on Enterprise with everything unlocked.", "s")
     return f.render()
 
 

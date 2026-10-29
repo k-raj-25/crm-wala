@@ -1,0 +1,119 @@
+# The whole CRM on one small VPS (1 vCPU, 2 GB RAM): see docs/DEPLOY_VPS.md.
+# Images are built by .github/workflows/deploy-vps.yml and pulled from ghcr.io; nothing is built on the server.
+# Run from /opt/crm with .env (read by Compose) and app.env (read by the app) next to this file:  docker compose up -d
+# Memory caps add up to about 1.9 GB; 2 GB of swap covers short spikes.
+name: crm
+
+x-app: &app
+  image: ${IMAGE_PREFIX:-ghcr.io/k-raj-25/crm-wala}-api:${TAG:-latest}
+  env_file: app.env
+  environment: &app-env
+    APP_ENV: production
+    DATABASE_URL: postgresql+psycopg://crm_app:${POSTGRES_APP_PASSWORD}@postgres:5432/crm
+    REDIS_URL: redis://redis:6379/0
+    WEB_ORIGIN: https://${WEB_HOST}
+    API_ORIGIN: https://${WEB_HOST}
+    ADMIN_ORIGIN: https://${ADMIN_HOST}
+    COOKIE_SECURE: "true"
+    ADMIN_REQUIRE_2FA: "true"
+    LOG_FORMAT: json
+    TRUSTED_PROXY_HOPS: "1"          # Caddy sets X-Forwarded-For; the Next.js apps pass it on without adding a hop
+    STORAGE_LOCAL_DIR: /app/uploads
+  volumes: [uploads:/app/uploads]
+  restart: unless-stopped
+  networks: [backend]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+    command: >-
+      postgres -c shared_buffers=128MB -c effective_cache_size=512MB -c work_mem=4MB -c maintenance_work_mem=64MB
+      -c max_connections=60 -c wal_buffers=4MB -c random_page_cost=1.1 -c log_min_duration_statement=1000
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/00-init.sh:ro
+      - ./backups:/backups
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d crm"], interval: 10s, retries: 10 }
+    mem_limit: 400m
+    networks: [backend]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Only keys with an expiry (caches, rate-limit counters) may be evicted; the Celery queue never is.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-lru"]
+    volumes: [redisdata:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 10s, retries: 10 }
+    mem_limit: 96m
+    networks: [backend]
+
+  migrate:
+    <<: *app
+    restart: "no"
+    profiles: [tools]
+    command: ["sh", "-c", "flask db upgrade heads && flask seed-platform"]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  api:
+    <<: *app
+    environment:
+      <<: *app-env
+      WEB_CONCURRENCY: "2"
+      GUNICORN_THREADS: "4"
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:5000/healthz')"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
+    mem_limit: 450m
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "app.celery_app.celery", "worker", "-l", "info", "-c", "2", "--max-tasks-per-child", "200"]
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    mem_limit: 380m
+
+  beat:
+    <<: *app
+    command: ["celery", "-A", "app.celery_app.celery", "beat", "-l", "info", "-s", "/tmp/celerybeat-schedule"]
+    depends_on: { redis: { condition: service_healthy } }
+    mem_limit: 128m
+
+  web:
+    image: ${IMAGE_PREFIX:-ghcr.io/k-raj-25/crm-wala}-web:${TAG:-latest}
+    restart: unless-stopped
+    depends_on: [api]
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 20s, timeout: 5s, retries: 5, start_period: 30s }
+    mem_limit: 300m
+    networks: [backend, edge]
+
+  admin:
+    image: ${IMAGE_PREFIX:-ghcr.io/k-raj-25/crm-wala}-admin:${TAG:-latest}
+    restart: unless-stopped
+    depends_on: [api]
+    mem_limit: 220m
+    networks: [backend, edge]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      WEB_HOST: ${WEB_HOST}
+      ADMIN_HOST: ${ADMIN_HOST}
+      SERVER_IP: ${SERVER_IP}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on: [web, admin]
+    mem_limit: 80m
+    networks: [edge]
+
+networks:
+  backend: {}
+  edge: {}
+
+volumes: { pgdata: {}, redisdata: {}, uploads: {}, caddydata: {}, caddyconfig: {} }
