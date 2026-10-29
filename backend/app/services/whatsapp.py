@@ -19,6 +19,7 @@ import hmac
 import logging
 import re
 import secrets
+import uuid
 from typing import Any
 
 import httpx
@@ -251,14 +252,17 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
          activity_title: str | None = None) -> WhatsAppMessage:
     """Send one message to a lead or contact and log it on their timeline. Exactly one of text / template / file.
     `automated` sends with no user (the chat shows "Automation") and leaves the record's last-contacted time alone."""
+    from app.services import sandbox
+
     ws_id = entity.workspace_id
     phone = recipient_phone(entity)
-    data: dict = {}
+    practice = sandbox.is_sandbox(ws_id)  # training workspace: recorded in the CRM, never sent to Meta
+    data: dict = {"practice": True} if practice else {}
     if template:
         params = [str(p)[:1000] for p in template.get("params") or []]
         names = template.get("param_names") or [str(n + 1) for n in range(len(params))]
         comps: list[dict] = []
-        if file is not None:
+        if file is not None and not practice:
             kind_, media = _media(i, file)
             comps.append({"type": "header", "parameters": [{"type": kind_, kind_: media}]})
         if params:
@@ -267,7 +271,7 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
         kind, body = "template", _render(template.get("body") or "", names, params) or None
         data["params"] = params
     elif file is not None:
-        if not window_open(ws_id, phone):
+        if not practice and not window_open(ws_id, phone):
             mt = (i.config or {}).get("media_template")
             if not mt:
                 raise ApiError(409, "whatsapp_window_closed",
@@ -276,19 +280,19 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
             label = unit_label(unit) if unit else file.filename
             params = [entity.first_name, label][: int(mt.get("body_params", 0))]
             return send(i, entity_type, entity, template={**mt, "params": params}, file=file, unit=unit)
-        kind_, media = _media(i, file)
+        kind_, media = ("document", {"filename": file.filename}) if practice else _media(i, file)
         if caption:
             media["caption"] = caption[:1000]
         payload, kind, body = {"to": phone, "type": kind_, kind_: media}, "document", caption
     elif text:
-        if not window_open(ws_id, phone):
+        if not practice and not window_open(ws_id, phone):
             raise ApiError(409, "whatsapp_window_closed", f"{entity.name} hasn't messaged you in the last 24 hours, so WhatsApp only allows approved templates. "
                            "Send a template; once they reply you can message freely for 24 hours.")
         payload, kind, body = {"to": phone, "type": "text", "text": {"body": text[:4096], "preview_url": True}}, "text", text[:4096]
     else:
         raise ApiError(422, "validation_error", "Nothing to send.")
 
-    wamid = _post(i, payload)
+    wamid = f"practice.{uuid.uuid4().hex}" if practice else _post(i, payload)
     user_id = g.user.id if has_request_context() and getattr(g, "user", None) and not automated else None
     links = activities.links_for(entity_type, entity)
     m = WhatsAppMessage(workspace_id=ws_id, direction="outbound", status="sent", kind=kind, phone=phone, body=body,

@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship, validates
 
 from app.extensions import Base
-from app.models.base import Serializable, SoftDelete, Tenant, Timestamps, UUIDPk
+from app.models.base import Serializable, SoftDelete, Tenant, Timestamps, UUIDPk, utcnow
 
 
 class Related:
@@ -644,6 +644,20 @@ class TrainingProgress(Base, UUIDPk, Timestamps, Tenant, Serializable):
     completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # tries at the questions
     score: Mapped[int | None] = mapped_column(Integer)  # 100 when every answer was right first time
+
+
+class TrainingEvent(Base, UUIDPk, Tenant, Serializable):
+    """One step on someone's training timeline (a tutorial passed, a practice task done, a badge, the practice workspace opened or
+    deleted), with the points it earned. Kept in the real workspace, so it outlives the practice workspace."""
+
+    __tablename__ = "training_events"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(30))
+    ref: Mapped[str | None] = mapped_column(String(40))
+    points: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=text("now()"))
 
 
 class RentalAgreement(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
