@@ -12,6 +12,7 @@ import { celebrate } from "@/lib/confetti";
 import { useAccess } from "@/lib/queries";
 import { getFlow } from "./flows";
 import { useTour } from "./tour";
+import { readLangCookie, useLanguage } from "@/lib/i18n";
 
 export type Lesson = { id: string; title: string; summary: string; steps: string[]; tips: string[]; url: string };
 export type Tutorial = { id: string; title: string; blurb: string; minutes: number; icon: string; walkthrough?: string; perm?: string; lessons: Lesson[]; quiz: { q: string; options: string[] }[] };
@@ -26,7 +27,7 @@ export const ICONS: Record<string, LucideIcon> = { rocket: Rocket, users: Users,
 const ME = ["training", "me"];
 
 export const useMyTraining = () => useQuery({ queryKey: ME, queryFn: () => api.get<MyTraining>("/api/v1/training/me"), staleTime: 60_000 });
-export const useLibrary = () => useQuery({ queryKey: ["training", "library"], queryFn: () => api.get<Tutorial[]>("/api/v1/training/library"), staleTime: Infinity });
+export const useLibrary = () => { const { lang } = useLanguage(); return useQuery({ queryKey: ["training", "library", lang], queryFn: () => api.get<Tutorial[]>("/api/v1/training/library", { lang }), staleTime: Infinity }); };
 
 /** Starts the tour, and remembers it was seen (finished or skipped) so it doesn't open by itself again. */
 export function useStartTour() {
@@ -188,9 +189,10 @@ function TutorialView({ t, lib, me }: { t: Tutorial; lib: Tutorial[]; me: MyTrai
     else if (!tour.start(t.walkthrough!, { returnTo: back })) to("check");
   };
   const check = async () => {
+    const lang = readLangCookie() ?? "en";
     setBusy(true);
     try {
-      const r = await api.post<CheckResult>(`/api/v1/training/tutorials/${t.id}/check`, { answers });
+      const r = await api.post<CheckResult>(`/api/v1/training/tutorials/${t.id}/check?lang=${encodeURIComponent(lang)}`, { answers });
       setResult(r); qc.setQueryData(ME, r.me);
       if (r.passed) { celebrate(); qc.invalidateQueries({ queryKey: ["training"] }); }
     } catch (e) { toast.error("Couldn't check your answers", (e as Error).message); } finally { setBusy(false); }

@@ -249,7 +249,7 @@ MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My D
         ("Automations", "When X happens, do Y."), ("AI Assistant", "Chat that reads your data and proposes changes."),
         ("Integrations", "WhatsApp, Exotel, 99acres, Google, Slack, webhooks and more."),
         ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide, a chat that answers how-to questions, the tour, try-its and Training."),
-        ("Settings", "Profile, appearance (theme, text size, sunlight mode), security, team, roles, lead assignment, welcome messages, first-call speed, training (owner), rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
+        ("Settings", "Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, team, roles, lead assignment, welcome messages, first-call speed, training (owner), rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
 
 PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parking, discount); a manager approves; they print on the booking form PDF. Plugs into step 3 and Deals.", "PR #19"),
            ("Lead leakage radar", "Owner page that spots leads leaving with a rep (lost leads that came back, unusual number reveals) and a Monday report. Plugs into the owner band.", "PR #20"),
@@ -260,6 +260,9 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("29 Oct 2026", "Language: every person can see the CRM in English, Hindi, Hinglish or Punjabi, picked from the menu under their name, Settings, "
+                    "Appearance & language, or before signing in. The owner sets a starting language but can't lock it. The Help guide, tour and tutorials "
+                    "change too; dates and amounts keep the Indian style, and messages to clients go out as written."),
     ("29 Oct 2026", "Light or dark is now every person's own choice, even when the owner has switched off employees' own changes. "
                     "The owner's light or dark setting is only where everyone starts."),
     ("29 Oct 2026", "Less motion now hides the light that sweeps across a tower, instead of leaving it as a still white streak."),
@@ -311,7 +314,7 @@ def page():
 <a href="#statuses">Lead statuses</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
 <a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#rentals">Rentals</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a>
 <a href="#privacy">Phone privacy</a><a href="#attendance">Attendance</a><a href="#oversight">Owner's view</a><a href="#automations">Automations</a>
-<a href="#ai">AI assistant</a><a href="#help">Help</a><a href="#training">Tour and training</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
+<a href="#ai">AI assistant</a><a href="#help">Help</a><a href="#training">Tour and training</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#language">Language</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
 <a href="#coming">Coming next</a><a href="#unverified">Not verified</a><a href="#changes">Change log</a></nav>
 </header>''')
 
@@ -408,13 +411,17 @@ def page():
                   "These run on a timer in the background, so reminders, holds and portal leads keep moving even when nobody is signed in.",
                   fig(D.clock(), "Background jobs by how often they run.")))
     S.append(area("appearance", "How the CRM looks",
-                  "The owner sets one look in Settings, Appearance, and every employee's phone and computer follows it: liquid glass or a simple solid style, "
+                  "The owner sets one look in Settings, Appearance & language, and every employee's phone and computer follows it: liquid glass or a simple solid style, "
                   "normal, large or extra large text, sunlight mode (darker text, solid cards), bold text, compact or roomy spacing, light or dark, the colour and less motion (which also hides the light that sweeps across a tower). "
                   "One button sets everything up for site visits in bright sun. The owner also decides whether employees may change their own view; "
                   "when that is off, everyone sees exactly what the owner chose, and a person's earlier changes come back if it is turned on again. "
-                  "Light or dark is the one exception: every person always picks it for themselves (in Settings, Appearance or the menu under their name), "
+                  "Light or dark is the one exception: every person always picks it for themselves (in Settings, Appearance & language or the menu under their name), "
                   "and the owner's choice is only where everyone starts.",
                   ""))
+    S.append(area("language", "Language",
+                  "Every person picks the language their screens are in: English, Hindi, Hinglish or Punjabi. It is always their own choice; "
+                  "the owner only sets the starting language for people who haven't picked one.",
+                  fig(D.language(), "How the CRM decides which language to show.")))
     S.append(area("billing", "Account and billing",
                   "Each company starts on a free trial with everything on. Customer data is never deleted, even when an account is restricted for non-payment.",
                   fig(D.billing(), "The account's states. Only the Owner can manage billing.")

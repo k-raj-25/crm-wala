@@ -27,6 +27,8 @@ import { PendingNavigation, startNavigation, usePendingPath } from "./pending-na
 import { RouteSkeleton } from "./route-skeleton";
 import { TourProvider } from "@/components/training/tour";
 import { TrainingGate } from "@/components/training/training";
+import { usePickLanguage } from "@/components/i18n/language-picker";
+import { takeSignedOutPick, useLanguage } from "@/lib/i18n";
 
 function TrialBanner() {
   const { data: me } = useMe();
@@ -205,7 +207,23 @@ function AppearanceSync({ children }: { children: React.ReactNode }) {
   return <MotionConfig reducedMotion={eff?.motion === "reduced" ? "always" : "user"}>{children}</MotionConfig>;
 }
 
+/** Shows the app in the language saved on the person's account (their own pick, or else the company's starting language).
+    A language picked on this device before signing in, by someone who hasn't picked one yet, is saved to their account. */
+function LanguageSync() {
+  const lv = useMe().data?.language; const { lang, setLanguage } = useLanguage(); const pick = usePickLanguage();
+  const asked = React.useRef<ReturnType<typeof takeSignedOutPick>>(null);
+  React.useEffect(() => { asked.current = takeSignedOutPick(); }, []); // runs before the one below
+  React.useEffect(() => {
+    if (!lv) return;
+    const device = asked.current; asked.current = null;
+    // picked on the sign-in page by someone who hasn't chosen one for their account yet: that becomes their choice
+    if (!lv.mine && device) { void pick(device); return; }
+    if (lv.effective !== lang) void setLanguage(lv.effective);
+  }, [lv?.effective, lv?.mine]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
-  return <UIProvider><AppearanceSync><TourProvider><Shell>{children}</Shell></TourProvider></AppearanceSync></UIProvider>;
+  return <UIProvider><AppearanceSync><LanguageSync /><TourProvider><Shell>{children}</Shell></TourProvider></AppearanceSync></UIProvider>;
 }
 export { Menu, AlertTriangle };

@@ -76,7 +76,7 @@ export function Timeline({ entity, id, types, userId, showRelated }: { entity?: 
                         <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm font-medium leading-6"><Title a={a} /></p>
                         <time className="mt-1 shrink-0 text-xs tabular text-fg-subtle" dateTime={a.occurred_at} title={formatDate(a.occurred_at, "datetime")}>{formatDate(a.occurred_at, "time")}</time>
                       </div>
-                      {a.body && <p className="mt-1.5 line-clamp-3 whitespace-pre-line border-l-2 border-border-strong pl-3 text-[0.8125rem] text-fg-muted">{a.body}</p>}
+                      {a.body && <p translate="no" className="mt-1.5 line-clamp-3 whitespace-pre-line border-l-2 border-border-strong pl-3 text-[0.8125rem] text-fg-muted">{a.body}</p>}
                       <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-fg-subtle">
                         {a.user ? <Avatar name={a.user.name} src={a.user.avatar_url} size={18} /> : <Settings2 className="size-3.5" aria-hidden />}
                         <span className="font-medium text-fg-muted">{a.user?.name ?? "System"}</span>

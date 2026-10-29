@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 import { TourAndTraining } from "@/components/training/training";
 import { type HelpAnswer, type HelpArticle, type HelpGuide, audience, searchGuide, useHelpGuide, whoCan } from "./guide";
+import { useLanguage } from "@/lib/i18n";
 
 const ICONS: Record<string, LucideIcon> = { rocket: Rocket, users: Users, phone: Phone, message: MessageCircle, building: Building2, share: Share2, kanban: Kanban,
   calendar: CalendarDays, clock: Clock, chart: BarChart3, sparkles: Sparkles, settings: Settings, card: CreditCard };
@@ -160,7 +161,7 @@ function ArticleRow({ a, open, onToggle, canDo, area, compact }: { a: HelpArticl
 }
 
 function HelpChat({ g, role, onOpen, draft, clearDraft }: { g?: HelpGuide; role: string; onOpen: (id: string) => void; draft: string | null; clearDraft: () => void }) {
-  const toast = useToast();
+  const toast = useToast(); const { lang } = useLanguage();
   const [msgs, setMsgs] = React.useState<Msg[]>([]); const [busy, setBusy] = React.useState(false);
   const end = React.useRef<HTMLDivElement>(null);
   const byId = React.useMemo(() => new Map((g?.articles ?? []).map((a) => [a.id, a])), [g?.articles]);
@@ -170,7 +171,7 @@ function HelpChat({ g, role, onOpen, draft, clearDraft }: { g?: HelpGuide; role:
     const history = msgs.slice(-6).map(({ role, content }) => ({ role, content }));
     setMsgs((m) => [...m, { role: "user", content: question }]); setBusy(true);
     try {
-      const r = await api.post<HelpAnswer>("/api/v1/help/ask", { question, history });
+      const r = await api.post<HelpAnswer>(`/api/v1/help/ask?lang=${encodeURIComponent(lang)}`, { question, history });
       setMsgs((m) => [...m, { role: "assistant", content: r.answer, articles: r.articles, ai: r.ai, note: r.note }]);
       return true;
     } catch (e) { setMsgs((m) => m.slice(0, -1)); toast.error("Couldn't answer that", (e as Error).message); return false; } finally { setBusy(false); }

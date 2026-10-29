@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LiquidGlass, ThemeProvider, ToastProvider, TooltipProvider } from "@crm/ui";
 import { useState } from "react";
 import { ApiError } from "@crm/ui";
+import { LanguageProvider } from "@/lib/i18n";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(() => new QueryClient({
@@ -15,7 +16,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }));
   return (
     <QueryClientProvider client={client}>
-      <ThemeProvider><TooltipProvider><ToastProvider>{children}</ToastProvider></TooltipProvider></ThemeProvider>
+      <LanguageProvider><ThemeProvider><TooltipProvider><ToastProvider>{children}</ToastProvider></TooltipProvider></ThemeProvider></LanguageProvider>
       <LiquidGlass />
     </QueryClientProvider>
   );

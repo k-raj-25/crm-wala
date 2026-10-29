@@ -6,7 +6,8 @@ import { cn } from "@crm/ui";
 
 export function Markdown({ children, className }: { children: string; className?: string }) {
   return (
-    <div className={cn("text-sm leading-relaxed [&>*+*]:mt-3", className)}>
+    // written by the AI or the Help guide, already in the reader's language, so the page translator leaves it as it is
+    <div translate="no" className={cn("text-sm leading-relaxed [&>*+*]:mt-3", className)}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
         a: ({ href = "", children }) => href.startsWith("/") ? <Link href={href} className="font-medium text-primary hover:underline">{children}</Link> : <a href={href} target="_blank" rel="noreferrer noopener" className="font-medium text-primary hover:underline">{children}</a>,
         ul: (p) => <ul className="list-disc space-y-1 pl-5" {...p} />, ol: (p) => <ol className="list-decimal space-y-1 pl-5" {...p} />,

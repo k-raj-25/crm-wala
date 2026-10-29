@@ -43,7 +43,7 @@ function TemplateComposer({ templates, defaults, onSend, busy }: { templates: Wa
       <Field label="Template"><NativeSelect value={key} onChange={(e) => setKey(e.target.value)}><option value="">Choose an approved template…</option>{usable.map((x) => <option key={templateKey(x)} value={templateKey(x)}>{x.name.replace(/_/g, " ")} ({x.language})</option>)}</NativeSelect></Field>
       {t && <>
         {params.map((p, i) => <Field key={i} label={/^\d+$/.test(t.param_names[i] ?? "") ? `Placeholder {{${t.param_names[i]}}}` : (t.param_names[i] ?? "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}><Input value={p} onChange={(e) => setParams(params.map((x, j) => (j === i ? e.target.value : x)))} maxLength={200} /></Field>)}
-        <p className="whitespace-pre-line rounded-lg bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted">{fill(t.body, t.param_names, params)}</p>
+        <p translate="no" className="whitespace-pre-line rounded-lg bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted">{fill(t.body, t.param_names, params)}</p>
         <div className="flex justify-end"><Button size="sm" loading={busy} disabled={params.some((p) => !p.trim())} onClick={() => onSend(t, params)}><Send /> Send template</Button></div>
       </>}
     </div>
@@ -84,7 +84,7 @@ export function WhatsAppTab({ entity, id, firstName }: { entity: "lead" | "conta
               {m.direction === "outbound" && <p className="mb-0.5 text-xs font-semibold text-[#027eb5] dark:text-[#53bdeb]">{!m.sender ? "Automation" : m.sender.id === me?.user.id ? "You" : m.sender.name}</p>}
               {m.data?.filename && <p className="mb-1 flex items-center gap-1.5 font-medium"><FileText className="size-4 shrink-0" />{m.data.filename}</p>}
               {m.template_name && <p className="mb-0.5 text-[0.6875rem] uppercase tracking-wide opacity-60">Template · {m.template_name.replace(/_/g, " ")}</p>}
-              {m.body && <p className="whitespace-pre-line">{m.body}</p>}
+              {m.body && <p translate="no" className="whitespace-pre-line">{m.body}</p>}
               {m.error && <p className="mt-1 text-xs text-danger">{m.error}</p>}
               <p className="mt-1 flex items-center justify-end gap-1 text-[0.6875rem] opacity-60" title={formatDate(m.created_at, "datetime")}>{timeAgo(m.created_at)}<Ticks m={m} /></p>
             </div>

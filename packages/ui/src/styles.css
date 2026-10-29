@@ -1,4 +1,7 @@
 @import "@fontsource-variable/inter";
+/* Hindi (Devanagari) and Punjabi (Gurmukhi). Each file is fetched only when a page shows those letters. */
+@import "@fontsource-variable/noto-sans-devanagari";
+@import "@fontsource-variable/noto-sans-gurmukhi";
 
 /* ------------------------------------------------------------------------------------------------
    Design tokens. Light is default; `.dark` swaps every role. Components only reference roles.
@@ -235,7 +238,7 @@
 /* in px, not rem, so a bigger text size doesn't stretch every gap; not `inline`, so Appearance → Spacing can change it */
 @theme { --spacing: 4px; }
 @theme inline {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Inter Variable", "Noto Sans Devanagari Variable", "Noto Sans Gurmukhi Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-bg: var(--bg); --color-bg-subtle: var(--bg-subtle); --color-surface: var(--surface); --color-surface-2: var(--surface-2);
   --color-surface-hover: var(--surface-hover); --color-surface-solid: var(--surface-solid); --color-surface-pop: var(--surface-pop); --color-border: var(--border); --color-border-strong: var(--border-strong);
   --color-fg: var(--fg); --color-fg-muted: var(--fg-muted); --color-fg-subtle: var(--fg-subtle);
@@ -277,6 +280,12 @@
   * { border-color: var(--border); }
   html { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; font-feature-settings: "cv11", "ss01"; }
   body { background: var(--bg); color: var(--fg); font-size: 0.875rem; line-height: 1.5; }
+  /* Language (apps/web/src/lib/i18n): hidden for a moment while a language file loads, so English doesn't flash first */
+  html[data-i18n="loading"] body { visibility: hidden; }
+  /* Hindi and Punjabi letters reach above and below the line and join along the top, so they need a little more line room
+     and must never be squeezed or spread apart */
+  :root:is([lang="hi"], [lang="pa"]) * { letter-spacing: normal !important; }
+  :root:is([lang="hi"], [lang="pa"]) :is(.leading-none, .leading-tight, .leading-snug) { line-height: 1.35; }
   /* the glowing backdrop the glass floats over; a fixed layer, so it stays put while pages scroll (and works on iOS) */
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--glow); pointer-events: none; }
   /* two soft accent lights that drift slowly over the glow, so the backdrop feels alive. Only `transform` moves, so the
@@ -339,4 +348,6 @@
 .lg-on::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
 /* a huge faint word behind a heading, like a watermark */
 .display-word { color: var(--display); font-weight: 700; letter-spacing: -0.05em; line-height: 0.85; white-space: nowrap; pointer-events: none; user-select: none; }
+/* Hindi and Punjabi letters reach above the top line and below the base, so the big word needs a taller line not to be cut */
+:root:is([lang="hi"], [lang="pa"]) .display-word { line-height: 1.15; }
 .hide-scrollbar { scrollbar-width: none; } .hide-scrollbar::-webkit-scrollbar { display: none; }

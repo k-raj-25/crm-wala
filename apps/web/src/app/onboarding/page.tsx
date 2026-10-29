@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, BarChart3, Briefcase, Building, Check, CircleDol
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, Field, Input, Logo, NativeSelect, Progress, ThemeToggle, cn, humanDuration, useToast } from "@crm/ui";
+import { LanguageMenu } from "@/components/i18n/language-picker";
 import { api } from "@/lib/api";
 import { INDUSTRIES } from "@/lib/constants";
 import { keys, useMe } from "@/lib/queries";
@@ -69,7 +70,7 @@ export default function Onboarding() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex items-center justify-between px-5 py-4 sm:px-10"><Logo /><div className="flex items-center gap-3">{trialLeft ? <span className="hidden rounded-full bg-primary-soft px-3 py-1 text-xs font-medium text-primary sm:block">Your free trial has started · {humanDuration(trialLeft)} left</span> : null}<ThemeToggle /></div></header>
+      <header className="flex items-center justify-between px-5 py-4 sm:px-10"><Logo /><div className="flex items-center gap-3">{trialLeft ? <span className="hidden rounded-full bg-primary-soft px-3 py-1 text-xs font-medium text-primary sm:block">Your free trial has started · {humanDuration(trialLeft)} left</span> : null}<LanguageMenu /><ThemeToggle /></div></header>
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-5 pb-10 pt-4 sm:pt-10">
         <div className="mb-8">
           <div className="mb-3 flex items-center justify-between text-sm"><span className="font-medium text-fg-muted">Step {step + 1} of {STEPS.length} · {STEPS[step]}</span><span className="text-fg-subtle">{Math.round(((step + 1) / STEPS.length) * 100)}%</span></div>

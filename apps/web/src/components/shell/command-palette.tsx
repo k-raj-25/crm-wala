@@ -37,6 +37,7 @@ export function CommandPalette() {
     { label: "Open settings", icon: Settings, perm: "", on: run(() => navigate(router, "/app/settings")), kw: "preferences" },
     { label: "Help and user guide", icon: HelpCircle, perm: "", on: run(() => navigate(router, "/app/help")), kw: "how to guide manual tutorial learn question support faq" },
     { label: "Appearance", icon: Settings, perm: "", on: run(() => navigate(router, "/app/settings/appearance")), kw: "theme text size font bigger contrast sunlight simple glass colour" },
+    { label: "Language", icon: Settings, perm: "", on: run(() => navigate(router, "/app/settings/appearance")), kw: "language hindi hinglish punjabi english bhasha bhasa translate bhaasha" },
     { label: resolved === "dark" ? "Switch to light mode" : "Switch to dark mode", icon: resolved === "dark" ? Sun : Moon, perm: "", on: run(() => setTheme(resolved === "dark" ? "light" : "dark")), kw: "theme" },
   ].filter((c) => !c.perm || can(c.perm));
   const match = (label: string, kw = "") => !q.trim() || (label + " " + kw).toLowerCase().includes(q.trim().toLowerCase());

@@ -387,3 +387,16 @@ def training():
     f.text(10, 250, "Anyone can take any tutorial from Help or Training. People already on the team are asked only if the owner turns on Existing team too.", "s")
     f.text(10, 268, "Help, profile and Training stay open while training is pending, and new-lead pop-ups still show. Only the owner can change training or see progress.", "s")
     return f.render()
+
+
+def language():
+    f = Fig("lg", 1100, 236, "Which language a person's screens are in: their own pick wins, then a pick made before signing in, then the owner's starting language, then English.")
+    chain(f, [("Their own pick", ["account menu, Language,", "or Settings, Appearance & language"], "sale"),
+              ("Picked before signing in", ["website or sign-in page;", "saved as their pick at sign-in"], "intake"),
+              ("Owner's starting language", ["Settings, Appearance & language;", "never locks anyone"], "owner"),
+              ("English", ["when nothing is set"], "neutral")], 10, 20, 245, 80, gap=33)
+    f.text(10, 140, "English, Hindi, Hinglish (Hindi in English letters) and Punjabi (Gurmukhi). Saved on the account, so it follows the person to every phone and computer.", "s")
+    f.text(10, 160, "Every screen, the Help guide, the tour and the tutorials change; names, notes and what people typed stay as written.", "s")
+    f.text(10, 180, "Dates keep the day, month, year order with English digits, and amounts keep ₹ and Indian grouping (₹1,25,000).", "s")
+    f.text(10, 204, "Emails and WhatsApp messages to clients are never translated: they go out exactly as written.", "s")
+    return f.render()
