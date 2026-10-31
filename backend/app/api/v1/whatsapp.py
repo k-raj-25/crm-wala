@@ -12,7 +12,7 @@ from app.core.errors import ApiError, bad_request, not_found
 from app.core.responses import created, ok
 from app.core.tenant import bypass_scope, set_tenant
 from app.extensions import db, limiter
-from app.models import Contact, FileAsset, Integration, Lead, Unit, WhatsAppMessage
+from app.models import Contact, FileAsset, Integration, Lead, Unit, WhatsAppCampaign, WhatsAppMessage
 from app.schemas.common import Schema, parse
 from app.services import audit, integrations, privacy, whatsapp as svc
 
@@ -128,18 +128,22 @@ def conversation():
     phone = svc.normalize_phone(e.phone)
     i = integrations.get(g.workspace.id, "whatsapp")
     return ok({"phone": privacy.mask_value(phone and f"+{phone}"), "connected": bool(i and i.status in ("connected", "error")),
-               "window_open": bool(phone) and svc.window_open(g.workspace.id, phone), "messages": _messages(list(reversed(rows)))})
+               "window_open": bool(phone) and svc.window_open(g.workspace.id, phone), "messages": _messages(list(reversed(rows))),
+               "wa_marketing": {"status": e.wa_marketing, "at": e.wa_marketing_at.isoformat() if e.wa_marketing_at else None, "source": e.wa_marketing_source}})
 
 
 def _messages(rows: list[WhatsAppMessage]) -> list[dict]:
     """Serialize messages with `sender`: the employee who sent an outbound one (everyone shares one business number)."""
     names = users_map({m.user_id for m in rows if m.direction == "outbound"})
+    cids = {m.campaign_id for m in rows if m.campaign_id}
+    campaigns = dict(db.session.query(WhatsAppCampaign.id, WhatsAppCampaign.name).filter(WhatsAppCampaign.id.in_(cids)).all()) if cids else {}
     out = []
     for m in rows:
         d = m.to_dict()
         d["phone"] = privacy.mask_value(f"+{m.phone}")
         u = names.get(m.user_id)
         d["sender"] = {"id": u["id"], "name": u["name"]} if u else None
+        d["campaign"] = {"id": str(m.campaign_id), "name": campaigns.get(m.campaign_id) or "Campaign"} if m.campaign_id else None
         out.append(d)
     return out
 
@@ -222,7 +226,7 @@ def verify(token):
 
 
 @inbound_bp.post("/<token>")
-@limiter.limit("600 per minute")
+@limiter.limit("3000 per minute")  # a 1,000-person campaign brings ~3,000 receipts (sent, delivered, read) within minutes
 def receive(token):
     i = _integration(token)
     raw = request.get_data(cache=True)

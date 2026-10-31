@@ -8,7 +8,7 @@ export type FilterDef =
   | { kind: "date"; param: string; label: string }
   | { kind: "select"; param: string; label: string; options: { value: string; label: string }[] };
 export type DefaultView = { id: string; name: string; params: Record<string, string> };
-export type BulkAction = "assign" | "tags" | "delete" | "status" | "priority";
+export type BulkAction = "assign" | "tags" | "delete" | "status" | "priority" | "consent";
 export type EntityConfig = {
   key: "leads" | "contacts" | "companies" | "deals";
   title: string; singular: string; entityType: "lead" | "contact" | "company" | "deal"; endpoint: string; perm: string; createKind: "lead" | "contact" | "company" | "deal";

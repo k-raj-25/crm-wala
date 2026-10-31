@@ -13,7 +13,7 @@ const owner = { key: "owner", label: "Owner", render: (r: any, c: any) => <Inlin
 const created = { key: "created_at", label: "Created", sort: "created_at", render: (r: any) => <Ago iso={r.created_at} />, defaultVisible: false }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 export const LEADS: EntityConfig = {
-  key: "leads", title: "Leads", singular: "lead", entityType: "lead", endpoint: "/api/v1/leads", perm: "leads.read", createKind: "lead", importAs: "leads", defaultSort: "-created_at", bulk: ["assign", "tags", "status", "delete"],
+  key: "leads", title: "Leads", singular: "lead", entityType: "lead", endpoint: "/api/v1/leads", perm: "leads.read", createKind: "lead", importAs: "leads", defaultSort: "-created_at", bulk: ["assign", "tags", "status", "consent", "delete"],
   searchPlaceholder: "Search leads by name, phone or email…", href: (r) => `/app/leads/${r.id}`,
   empty: { title: "No leads yet", description: "Add your first enquiry — who they are, what they want and their budget — and we'll show you the flats that fit." },
   columns: [
@@ -52,7 +52,7 @@ export const LEADS: EntityConfig = {
 };
 
 export const CONTACTS: EntityConfig = {
-  key: "contacts", title: "Clients", singular: "client", entityType: "contact", endpoint: "/api/v1/contacts", perm: "contacts.read", createKind: "contact", importAs: "contacts", defaultSort: "-created_at", bulk: ["assign", "tags", "delete"],
+  key: "contacts", title: "Clients", singular: "client", entityType: "contact", endpoint: "/api/v1/contacts", perm: "contacts.read", createKind: "contact", importAs: "contacts", defaultSort: "-created_at", bulk: ["assign", "tags", "consent", "delete"],
   searchPlaceholder: "Search clients by name, phone or email…", href: (r) => `/app/contacts/${r.id}`,
   empty: { title: "No clients yet", description: "Flat owners, buyers and tenants live here. Add one, or import them from a spreadsheet." },
   columns: [

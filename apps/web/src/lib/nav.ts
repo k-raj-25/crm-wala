@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Bot, Building2, CalendarDays, CheckSquare, Clock, FileClock, Home, Inbox, Kanban, Landmark, Plug, Settings, UserRound, Users, Workflow } from "lucide-react";
+import { Activity, BarChart3, Bot, Building2, CalendarDays, CheckSquare, Clock, FileClock, Home, Inbox, Kanban, Landmark, Megaphone, Plug, Settings, UserRound, Users, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; perm?: string; feature?: string; chord?: string; more?: boolean };
@@ -13,6 +13,7 @@ export const NAV: NavItem[] = [
   { href: "/app/tasks", label: "Daily Plan", icon: CheckSquare, perm: "tasks.read", chord: "t" },
   { href: "/app/attendance", label: "Attendance", icon: Clock, chord: "e" },
   { href: "/app/inbox", label: "Inbox", icon: Inbox, perm: "emails.read", chord: "i" },
+  { href: "/app/campaigns", label: "Campaigns", icon: Megaphone, perm: "campaigns.manage", feature: "whatsapp_integration", chord: "m", more: true },
   { href: "/app/rentals", label: "Rentals", icon: FileClock, perm: "units.read", chord: "y", more: true },
   { href: "/app/reports", label: "Reports", icon: BarChart3, perm: "reports.read", chord: "r", more: true },
   { href: "/app/companies", label: "Builders", icon: Landmark, perm: "companies.read", chord: "o", more: true },

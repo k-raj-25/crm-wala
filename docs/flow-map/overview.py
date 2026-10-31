@@ -115,7 +115,7 @@ def overview():
              ("Automations", ["when X happens, do Y:", "email, task, assign, tag, wait"], "neutral"),
              ("Phone privacy", ["reps see masked numbers,", "calls and WhatsApp still work"], "owner"),
              ("Team and roles", ["Owner, Admin, Manager,", "Sales rep, Viewer"], "owner"),
-             ("Background clock", ["reminders, holds, 99acres, welcome", "messages, call clocks, reports"], "neutral")]
+             ("Background clock", ["reminders, holds, 99acres, welcomes,", "call clocks, campaigns, reports"], "neutral")]
     for i, (t, s, c) in enumerate(every):
         f.box(36 + i * 276, 932, 264, 62, t, s, c)
 
