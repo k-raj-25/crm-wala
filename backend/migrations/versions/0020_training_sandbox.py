@@ -1,15 +1,15 @@
 """Training workspace: a throwaway practice copy of the CRM for one person (workspaces.sandbox_of), and a timeline of every
 training step with its points (training_events). The practice workspace is deleted when they finish; the timeline stays.
 
-Revision ID: 0019_training_sandbox
-Revises: 0018_rental_agreements
+Revision ID: 0020_training_sandbox
+Revises: 0019_project_places
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql as pg
 
-revision = "0019_training_sandbox"
-down_revision = "0018_rental_agreements"
+revision = "0020_training_sandbox"
+down_revision = "0019_project_places"
 branch_labels = None
 depends_on = None
 

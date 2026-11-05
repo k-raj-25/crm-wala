@@ -240,8 +240,9 @@ def cards(items, pending=False):
     return f'<div class="cards">{"".join(out)}</div>'
 
 
-MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My Day."), ("Projects", "Societies, towers and flats, drawn as a building; details in a popup. Bulk upload and compare from here."),
-        ("Leads", "Every enquiry; filters, Do next column, Awaiting review."), ("Clients", "People who became clients, with full history."),
+MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My Day."), ("Projects", "Societies, towers and flats, drawn as a building; details in a popup. Filter by location; bulk upload and compare from here."),
+        ("Inventory", "Every flat from every project in one list, filtered by location, project, status, size and budget."),
+        ("Leads", "Every enquiry; filters (including location and project), Do next column, Awaiting review."), ("Clients", "People who became clients, with full history."),
         ("Pipeline", "Deals as cards on a board; drag between stages."), ("Calendar", "Site visits, meetings and follow-ups."),
         ("Daily Plan", "Today's tasks and follow-ups for the person signed in."), ("Attendance", "Check in and out, leave, register, team locations."),
         ("Inbox", "Emails sent and received through the CRM."), ("Rentals", "Rent agreements, those ending soon first; renew or mark not renewing."), ("Reports", "13 reports, CSV and PDF export, scheduled emails."),
@@ -260,10 +261,15 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
-    ("29 Oct 2026", "Training workspace: people the owner asks now train in their own practice copy of the CRM with made-up leads, flats and tasks, "
-                    "opened by itself at first sign-in. They do the tutorials there plus practice tasks (add a lead, call, hold a flat and more) that tick "
-                    "themselves; WhatsApp, calls and email there never reach anyone. Points, levels, badges and a day streak make it a game, every step goes "
-                    "on a timeline the owner can open per person, and finishing deletes the training workspace with a celebration."),
+    ("5 Nov 2026", "Training workspace: people the owner asks now train in their own practice copy of the CRM with made-up leads, flats and tasks, "
+                   "opened by itself at first sign-in. They do the tutorials there plus practice tasks (add a lead, call, hold a flat and more) that tick "
+                   "themselves; WhatsApp, calls and email there never reach anyone. Points, levels, badges and a day streak make it a game, every step goes "
+                   "on a timeline the owner can open per person, and finishing deletes the training workspace with a celebration."),
+    ("5 Nov 2026", "Country and State on New project and Edit project details are now dropdowns you can search: every country, and the states of India, "
+                   "the UAE, the USA, the UK, Canada and Australia, with the ones the company already uses at the top. A name that isn't listed can still be used."),
+    ("29 Oct 2026", "Location: projects now have country, state, city, region, locality and sector (on New project, Edit project details and bulk upload). "
+                    "Projects, Leads and a new Inventory page (every flat from every project) filter by those places and by project; a lead matches through its project "
+                    "or a preferred area that names the place. The owner can add custom fields to projects; dropdown and yes/no ones become filters on Projects."),
     ("29 Oct 2026", "99acres time now shows a stopwatch that counts up from 00:00 to the minutes the owner set, with the Open 99acres button under it "
                     "and five numbered Steps to do on 99acres beside it (below it on phones). Refreshing the page keeps the time, since it runs from the check-in."),
     ("29 Oct 2026", "Language: every person can see the CRM in English, Hindi, Hinglish or Punjabi, picked from the menu under their name, Settings, "
@@ -373,7 +379,9 @@ def page():
                   "Anything with a time gets a reminder pop-up for the person it belongs to, a few minutes before. The owner can see who saw and who ignored each one.",
                   fig(D.followups(), "From scheduling something to the owner's reminder log.")))
     S.append(area("inventory", "Projects, towers and flats",
-                  "Each project (society) holds its brochure, photos, RERA number, amenities, sizes and floor plans. Flats are drawn as a building, coloured by status.",
+                  "Each project (society) holds where it is (country, state, city, region, locality, sector), its brochure, photos, RERA number, amenities, sizes, "
+                  "floor plans and any fields the owner added in Settings, Custom fields. Flats are drawn as a building, coloured by status, and the Inventory page "
+                  "lists every flat from every project. Projects, flats and leads can all be filtered by place or project.",
                   fig(D.inventory(), "Top: how stock is organised. Bottom: the life of one flat. Green arrows are changes the CRM makes on its own.")))
     S.append(area("rentals", "Rent agreements and renewals",
                   "For rented flats, the CRM keeps the rent agreement and its end date, and makes sure somebody acts before it runs out: the person looking after it is reminded "

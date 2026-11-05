@@ -15,12 +15,15 @@ from app.extensions import db
 from app.models import Activity, Project, Tower
 from app.models.base import utcnow
 from app.schemas.realestate import ProjectIn, TowerIn
+from app.services import custom_fields, places
 
 FIELDS = [
     {"key": "name", "label": "Project name", "required": True}, {"key": "developer", "label": "Developer / builder"},
     {"key": "kind", "label": "Type", "hint": "residential, commercial, villa, plotted, mixed"},
     {"key": "stage", "label": "Stage", "hint": "ready, under construction, upcoming"},
-    {"key": "city", "label": "City"}, {"key": "locality", "label": "Locality / area"}, {"key": "sector", "label": "Sector"}, {"key": "address", "label": "Address"},
+    {"key": "country", "label": "Country", "hint": "Left blank: India"}, {"key": "state", "label": "State"},
+    {"key": "city", "label": "City"}, {"key": "region", "label": "Region", "hint": "e.g. New Gurgaon, Noida Extension"},
+    {"key": "locality", "label": "Locality / area"}, {"key": "sector", "label": "Sector"}, {"key": "address", "label": "Address"},
     {"key": "rera_id", "label": "RERA No."}, {"key": "possession_date", "label": "Possession date", "hint": "2027-12-31, 31/12/2027 or Dec 2027"},
     {"key": "amenities", "label": "Amenities", "hint": "Separate with , or ;"}, {"key": "sizes", "label": "Sizes", "hint": "e.g. 2 BHK - 1200; 3 BHK - 1650"},
     {"key": "video_url", "label": "Video link"}, {"key": "tags", "label": "Tags", "hint": "Comma separated"}, {"key": "description", "label": "Description"},
@@ -31,7 +34,8 @@ FIELDS = [
 ALIASES = {
     "name": ["project", "project name", "society", "society name", "building", "building name"],
     "developer": ["builder", "builder name", "developer name", "promoter"], "kind": ["type", "project type", "property type", "category"],
-    "stage": ["project stage", "status", "project status", "construction status"], "city": ["town"],
+    "stage": ["project stage", "status", "project status", "construction status"], "city": ["town"], "country": ["nation"],
+    "state": ["state", "province", "ut", "state ut"], "region": ["zone", "micro market", "micromarket", "region"],
     "locality": ["area", "location", "locality", "neighbourhood", "neighborhood"], "sector": ["sector", "block", "phase"], "address": ["full address", "site address"],
     "rera_id": ["rera", "rera no", "rera number", "rera id", "rera registration", "rera reg no"],
     "possession_date": ["possession", "possession date", "completion date", "handover", "handover date", "ready by"],
@@ -142,7 +146,11 @@ def build(mapping: dict[str, str], raw: dict[str, Any]) -> tuple[dict, dict | No
         if v is not None and str(v).strip():
             d[field] = str(v).strip()
     errors: dict[str, str] = {}
-    p: dict[str, Any] = {k: d[k] for k in ("name", "developer", "city", "locality", "sector", "address", "rera_id", "description") if k in d}
+    p: dict[str, Any] = {k: d[k] for k in ("name", "developer", "country", "state", "city", "region", "locality", "sector", "address", "rera_id", "description") if k in d}
+    for k in ("country", "state", "city", "region", "locality", "sector"):
+        if k in p:
+            p[k] = places.tidy(p[k])
+    p.setdefault("country", "India")
 
     def attempt(field, fn):
         if field in d:
@@ -169,6 +177,7 @@ def build(mapping: dict[str, str], raw: dict[str, Any]) -> tuple[dict, dict | No
     except ValidationError as e:
         for err in e.errors():
             errors.setdefault(str(err["loc"][0]) if err["loc"] else "name", err["msg"].removeprefix("Value error, "))
+    p["custom"] = _custom(d, errors)
 
     tower = None
     if any(k in d for k in TOWER_KEYS):
@@ -199,6 +208,32 @@ def build(mapping: dict[str, str], raw: dict[str, Any]) -> tuple[dict, dict | No
                     loc = str(err["loc"][0]) if err["loc"] else "floors"
                     errors.setdefault({"area_sqft": "unit_area", "sale_price": "unit_price", "bhk": "unit_bhk"}.get(loc, loc), err["msg"].removeprefix("Value error, "))
     return p, tower, errors
+
+
+def fields() -> list[dict]:
+    """The columns a projects file can have: the built-in ones, then the owner's custom project fields."""
+    extra = [{"key": f"custom.{c.key}", "label": c.label, "required": c.required,
+              "hint": ", ".join(c.options) if c.options else ("Yes or No" if c.field_type == "checkbox" else None)}
+             for c in custom_fields.definitions(g.workspace.id, "project")]
+    return FIELDS + extra
+
+
+def _custom(d: dict[str, str], errors: dict[str, str]) -> dict:
+    """Custom project fields from their columns, checked the same way as on the project form."""
+    defs = {c.key: c for c in custom_fields.definitions(g.workspace.id, "project")}
+    vals: dict[str, Any] = {}
+    for k, c in defs.items():
+        if f"custom.{k}" in d:
+            try:
+                vals[k] = custom_fields.from_text(c, d[f"custom.{k}"])
+            except ValueError as e:
+                errors[f"custom.{k}"] = f"{c.label}: {e}"
+    try:
+        return custom_fields.validate(g.workspace.id, "project", {k: v for k, v in vals.items() if f"custom.{k}" not in errors})
+    except ApiError as e:
+        for k, msg in (e.details or {}).items():
+            errors.setdefault(k, msg)
+        return {}
 
 
 def units_in(tower: dict) -> int:
