@@ -79,3 +79,52 @@ def validate(workspace_id, entity_type: str, values: dict | None, existing: dict
     if errors:
         raise ApiError(422, "validation_error", "Please check the highlighted fields", errors)
     return merged
+
+
+FILTERABLE = ("dropdown", "multi_select", "checkbox")
+
+
+def filter_conditions(workspace_id, entity_type: str, column, args) -> list:
+    """`?cf_<key>=A,B` filters a list by a dropdown, multi-select or checkbox field (`cf_<key>=true` for a ticked box).
+    Uses JSONB containment, so the GIN index on `custom` serves it."""
+    from sqlalchemy import or_
+
+    out = []
+    for d in definitions(workspace_id, entity_type):
+        raw = args.get(f"cf_{d.key}")
+        if not raw or d.field_type not in FILTERABLE:
+            continue
+        if d.field_type == "checkbox":
+            out.append(column.contains({d.key: True}) if raw == "true" else ~column.contains({d.key: True}))
+            continue
+        vals = [v for v in raw.split(",") if v in d.options]
+        if vals:
+            wrap = (lambda v: [v]) if d.field_type == "multi_select" else (lambda v: v)
+            out.append(or_(*[column.contains({d.key: wrap(v)}) for v in vals]))
+    return out
+
+
+def from_text(d: CustomFieldDef, raw: str) -> Any:
+    """A spreadsheet cell as this field's value: 'Yes' ticks a box, 'a; b' picks two options, an option matches without case."""
+    s = raw.strip()
+    if d.field_type == "checkbox":
+        k = s.lower()
+        if k in ("yes", "y", "true", "1", "✓", "haan", "ha"):
+            return True
+        if k in ("no", "n", "false", "0", "nahi"):
+            return False
+        raise ValueError("use Yes or No")
+    if d.field_type in ("number", "currency"):
+        cleaned = re.sub(r"[^\d.\-]", "", s)
+        if not cleaned:
+            raise ValueError("must be a number")
+        return float(cleaned)
+    by_lower = {o.lower(): o for o in d.options}
+    if d.field_type == "dropdown":
+        return by_lower.get(s.lower(), s)
+    if d.field_type == "multi_select":
+        return [by_lower.get(p.strip().lower(), p.strip()) for p in re.split(r"[,;|]", s) if p.strip()]
+    if d.field_type == "date":
+        m = re.fullmatch(r"(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})", s)
+        return f"{m[3]}-{int(m[2]):02d}-{int(m[1]):02d}" if m else s
+    return s

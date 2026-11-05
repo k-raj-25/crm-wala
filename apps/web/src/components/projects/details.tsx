@@ -1,11 +1,14 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, Building2, ChevronLeft, ChevronRight, Download, FileText, ImagePlus, Info, LayoutTemplate, Pencil, Plus, Ruler, Sparkles, Star, Upload, Video, X } from "lucide-react";
+import { BadgeCheck, Building2, ChevronLeft, ChevronRight, Download, FileText, ImagePlus, Info, LayoutTemplate, MapPin, Pencil, Plus, Ruler, Sparkles, Star, Upload, Video, X } from "lucide-react";
 import * as React from "react";
 import { ApiError, Button, Card, Dialog, DialogContent, DialogFooter, Field, Input, Skeleton, cn, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
-import { BHK_OPTIONS } from "@/lib/realestate";
+import { useAccess, useCustomFields } from "@/lib/queries";
+import { BHK_OPTIONS, money } from "@/lib/realestate";
 import type { Project, ProjectMedia, ProjectSize, StoredFile } from "@/lib/realestate";
+import { PlaceInputs, ProjectCustomFields, customBody, placeBody, placeOf } from "./place-fields";
+import type { PlaceDraft } from "./place-fields";
 
 export const MAX_PHOTOS = 10;
 const MAX_MB = 25;
@@ -154,7 +157,7 @@ function SizeRow({ z, onChange, onRemove }: { z: SizeDraft; onChange: (patch: Pa
 }
 
 /** Uploads new files, removes dropped ones and saves RERA, amenities and sizes. Returns the names of files that couldn't be uploaded. */
-export async function saveDetails(projectId: string, v: DetailsDraft, before?: DetailsDraft, onProgress?: (done: number, total: number) => void): Promise<string[]> {
+export async function saveDetails(projectId: string, v: DetailsDraft, before?: DetailsDraft, onProgress?: (done: number, total: number) => void, extra?: Record<string, unknown>): Promise<string[]> {
   const failed: string[] = [];
   const keep = new Set([v.brochure, ...v.photos, ...v.sizes.map((z) => z.plan)].filter(Boolean).map((p) => p!.stored?.id).filter(Boolean));
   const dropped = before ? [before.brochure, ...before.photos, ...before.sizes.map((z) => z.plan)].filter((p) => p?.stored && !keep.has(p.stored.id)) : [];
@@ -175,7 +178,7 @@ export async function saveDetails(projectId: string, v: DetailsDraft, before?: D
   const cover = v.photos[0] && (v.photos[0].stored?.id ?? ids.get(v.photos[0].key));
   if (cover && v.photos.length > 1 && cover !== before?.photos[0]?.stored?.id) await api.post(`/api/v1/projects/${projectId}/cover`, { file_id: cover }).catch(() => undefined);
   const sizes: ProjectSize[] = v.sizes.filter((z) => z.label.trim()).map((z) => ({ label: z.label.trim(), area_sqft: z.area ? Number(z.area) : null, floor_plan_file_id: z.plan ? (z.plan.stored?.id ?? ids.get(z.plan.key) ?? null) : null }));
-  await api.patch(`/api/v1/projects/${projectId}`, { rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, amenities: v.amenities, sizes });
+  await api.patch(`/api/v1/projects/${projectId}`, { ...extra, rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, amenities: v.amenities, sizes });
   return failed;
 }
 
@@ -187,27 +190,55 @@ export function EditDetailsDialog({ open, onOpenChange, project }: { open: boole
   const media = useProjectMedia(open ? project.id : undefined);
   const [v, setV] = React.useState<DetailsDraft | null>(null);
   const [before, setBefore] = React.useState<DetailsDraft | null>(null);
+  const [basics, setBasics] = React.useState({ name: project.name, developer: project.developer ?? "" });
+  const [place, setPlace] = React.useState<PlaceDraft>(() => placeOf(project));
+  const [custom, setCustom] = React.useState<Record<string, unknown>>(project.custom ?? {});
+  const [err, setErr] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState<string | null>(null);
   React.useEffect(() => { if (!open) { setV(null); setBefore(null); } else if (media.data && !v) { const d = draftFrom(project, media.data); setV(d); setBefore(d); } }, [open, media.data, project, v]);
+  React.useEffect(() => { if (open) { setBasics({ name: project.name, developer: project.developer ?? "" }); setPlace(placeOf(project)); setCustom(project.custom ?? {}); setErr({}); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
-    if (!v) return;
-    setBusy("Saving…");
+    if (!v || !basics.name.trim()) return;
+    setBusy("Saving…"); setErr({});
     try {
-      const failed = await saveDetails(project.id, v, before ?? undefined, (d, t) => t && setBusy(`Uploading ${Math.min(d + 1, t)} of ${t}…`));
+      const failed = await saveDetails(project.id, v, before ?? undefined, (d, t) => t && setBusy(`Uploading ${Math.min(d + 1, t)} of ${t}…`),
+        { name: basics.name.trim(), developer: basics.developer.trim() || null, ...placeBody(place), custom: customBody(custom) });
       qc.invalidateQueries({ queryKey: ["project", project.id] }); qc.invalidateQueries({ queryKey: ["projects"] });
       if (failed.length) toast.error("Some files couldn't be uploaded", failed.join(", ")); else toast.success("Project details saved");
       onOpenChange(false);
-    } catch (e) { toast.error(e instanceof ApiError ? e.message : "Couldn't save the details"); } finally { setBusy(null); }
+    } catch (e) {
+      if (e instanceof ApiError) setErr((e.details ?? {}) as Record<string, string>);
+      toast.error(e instanceof ApiError ? e.message : "Couldn't save the details");
+    } finally { setBusy(null); }
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      <DialogContent size="lg" title="Project details" description="What buyers ask about first: RERA, sizes, floor plans, photos, a video and the brochure.">
-        {!v ? <div className="space-y-3"><Skeleton className="h-9" /><Skeleton className="h-28" /><Skeleton className="h-20" /></div> : <DetailsFields v={v} onChange={setV} />}
-        <DialogFooter><Button variant="ghost" disabled={!!busy} onClick={() => onOpenChange(false)}>Cancel</Button><Button loading={!!busy} disabled={!v} onClick={save}>{busy ?? "Save details"}</Button></DialogFooter>
+      <DialogContent size="lg" title="Project details" description="Name and location, then what buyers ask about first: RERA, sizes, floor plans, photos, a video and the brochure.">
+        {!v ? <div className="space-y-3"><Skeleton className="h-9" /><Skeleton className="h-28" /><Skeleton className="h-20" /></div> : (
+          <div className="space-y-6">
+            <section className="grid grid-cols-2 gap-3">
+              <Field label="Project name" required error={err.name}><Input value={basics.name} onChange={(e) => setBasics({ ...basics, name: e.target.value })} maxLength={160} /></Field>
+              <Field label="Builder / developer"><Input value={basics.developer} onChange={(e) => setBasics({ ...basics, developer: e.target.value })} maxLength={160} /></Field>
+              <PlaceInputs v={place} onChange={setPlace} errors={err} />
+            </section>
+            <DetailsFields v={v} onChange={setV} />
+            <ProjectCustomFields values={custom} onChange={setCustom} errors={err} />
+          </div>
+        )}
+        <DialogFooter><Button variant="ghost" disabled={!!busy} onClick={() => onOpenChange(false)}>Cancel</Button><Button loading={!!busy} disabled={!v || !basics.name.trim()} onClick={save}>{busy ?? "Save details"}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
+
+/** A custom field's value as words: ticks become Yes, several options are joined, money is in lakh/crore. Blank stays blank. */
+const customText = (type: string, v: unknown): string => {
+  if (v == null || v === "" || (Array.isArray(v) && !v.length)) return "";
+  if (type === "checkbox") return v ? "Yes" : "";
+  if (type === "currency") return Number(v) >= 1000 ? money(Number(v)) : `₹${Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  if (Array.isArray(v)) return v.join(", ");
+  return String(v);
+};
 
 const fmtArea = (n: number | null) => (n ? `${Math.round(n).toLocaleString("en-IN")} sq ft` : null);
 
@@ -254,7 +285,11 @@ function ProjectDetailsBody({ project, canEdit, onEdit }: { project: Project; ca
   const brochure = m?.brochures[m.brochures.length - 1];
   const plans = new Map((m?.floor_plans ?? []).map((f) => [f.id, f]));
   const sizes = project.sizes ?? [];
-  const empty = !project.rera_id && !project.video_url && !project.amenities?.length && !sizes.length && !photos.length && !brochure;
+  const { has } = useAccess();
+  const defs = (useCustomFields("project").data ?? []).filter((d) => has("custom_fields") && customText(d.field_type, project.custom?.[d.key]));
+  const place = [project.sector, project.locality, project.region, project.city, project.state, project.country]
+    .filter((x, i, all): x is string => !!x && all.findIndex((y) => y?.toLowerCase() === x.toLowerCase()) === i).join(" · ");
+  const empty = !project.rera_id && !project.video_url && !project.amenities?.length && !sizes.length && !photos.length && !brochure && !defs.length;
   const openFile = (f: StoredFile, set: StoredFile[] = [f]) => { if (f.mime_type.startsWith("image/")) setView({ items: set, i: Math.max(set.indexOf(f), 0) }); else window.open(f.url, "_blank", "noopener"); };
 
   if (media.isLoading) return <div className="space-y-3"><Skeleton className="h-56" /><Skeleton className="h-20" /></div>;
@@ -306,6 +341,20 @@ function ProjectDetailsBody({ project, canEdit, onEdit }: { project: Project; ca
         <div>
           <h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-muted">Amenities</h2>
           <div className="flex flex-wrap gap-1.5">{project.amenities.map((a) => <span key={a} className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary">{a}</span>)}</div>
+        </div>
+      )}
+      {place && (
+        <div>
+          <h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-muted">Location</h2>
+          <p className="flex items-start gap-1.5 text-sm"><MapPin className="mt-0.5 size-4 shrink-0 text-fg-subtle" />{place}</p>
+        </div>
+      )}
+      {defs.length > 0 && (
+        <div>
+          <h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-muted">More details</h2>
+          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+            {defs.map((d) => <div key={d.id} className="flex items-baseline justify-between gap-3 border-b border-border/60 pb-1.5 text-sm"><dt className="text-fg-muted">{d.label}</dt><dd className="text-right font-medium" translate="no">{customText(d.field_type, project.custom?.[d.key])}</dd></div>)}
+          </dl>
         </div>
       )}
       <Lightbox view={view} onClose={() => setView(null)} onMove={(i) => setView((x) => (x ? { ...x, i } : x))} />

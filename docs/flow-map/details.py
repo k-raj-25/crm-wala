@@ -112,9 +112,9 @@ def email():
 
 def inventory():
     f = Fig("iv", 1100, 340, "Projects hold towers, towers hold floors of flats; each flat moves between statuses, and holds and deals change them automatically.")
-    chain(f, [("Project / society", ["brochure, photos, RERA,", "video, amenities"], "stock"), ("Sizes and layouts", ["2 BHK 1,250 sq ft…", "with floor plans"], "stock"),
+    chain(f, [("Project / society", ["place, photos, RERA,", "amenities, own fields"], "stock"), ("Sizes and layouts", ["2 BHK 1,250 sq ft…", "with floor plans"], "stock"),
               ("Towers", ["floors can have", "different flat counts"], "stock"), ("Flats", ["001, 101, 1001…", "price, size, facing"], "stock")], 10, 10, 230, 70, gap=46)
-    f.text(10, 104, "Whole projects with their towers and flats can be bulk uploaded from a CSV or Excel sheet; photos and brochures are added after.", "s")
+    f.text(10, 104, "Projects, flats (Inventory page) and leads filter by country, state, city, region, locality, sector or project. Bulk upload takes the same columns.", "s")
     f.text(10, 128, "FLAT STATUS", "ch")
     f.box(10, 146, 170, 58, "Vacant", ["not listed yet"], "neutral", align="center")
     f.box(230, 146, 170, 58, "For sale / For rent", ["listed"], "stock", align="center")

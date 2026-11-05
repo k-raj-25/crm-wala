@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import decimal
+import re
 
 from flask import g
 from sqlalchemy import func, or_
@@ -150,6 +151,21 @@ def release_expired_holds(workspace_id=None) -> int:
 
 
 # ---- stats ----------------------------------------------------------------------------------------------------------
+
+def bhk_key(label: str) -> str:
+    """'3BHK', '3 bhk + study' and '3 BHK' are one flat type (same rule as the projects list on the web)."""
+    m = re.search(r"(\d+(?:\.\d)?)\s*bhk", label, re.I)
+    return f"{m[1]} BHK" if m else "Studio" if re.search("studio", label, re.I) else "Penthouse" if re.search("penthouse", label, re.I) else label.strip()
+
+
+def bhk_regex(key: str) -> str:
+    m = re.fullmatch(r"(\d+(?:\.\d)?) BHK", key)
+    if m:
+        return r"(^|[^0-9.])" + m[1].replace(".", r"\.") + r"\s*bhk"
+    if key in ("Studio", "Penthouse"):
+        return key.lower()
+    return "^" + re.sub(r"([\\^$.|?*+()\[\]{}])", r"\\\1", key.strip()) + "$"
+
 
 def counts_by(group_col, ids: list) -> dict:
     """{group_id: {status: n}} for the given project/tower ids."""

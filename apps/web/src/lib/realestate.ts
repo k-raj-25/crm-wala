@@ -29,7 +29,8 @@ export type CountMap = Partial<Record<UnitStatus, number>>;
 export type Summary = { counts: CountMap; total: number; available: number; closed: number; occupancy_pct: number; for_sale_value?: number; units_per_floor?: number; floors?: number };
 export type TowerLite = { id: string; name: string; floors: number; has_ground: boolean; status: string; summary: Summary };
 export type Project = {
-  id: string; name: string; developer: string | null; kind: string; stage: string; city: string | null; locality: string | null; sector: string | null; address: string | null;
+  id: string; name: string; developer: string | null; kind: string; stage: string; country: string | null; state: string | null; city: string | null; region: string | null;
+  locality: string | null; sector: string | null; address: string | null; custom: Record<string, unknown>;
   rera_id: string | null; amenities: string[]; description: string | null; owner_id: string | null; tags: string[]; possession_date: string | null;
   summary: Summary; towers: TowerLite[]; starting_price: number | null; available_bhks?: string[]; cover_url?: string | null; created_at: string; sizes: ProjectSize[]; video_url: string | null;
 };
@@ -45,7 +46,7 @@ export type Building = {
 };
 export type Person = { id: string; name: string; phone: string | null };
 export type Unit = UnitMini & {
-  name: string; project_id: string; tower_id: string; tower_name: string | null; project_name: string | null; project_city: string | null; floor_label: string; notes: string | null;
+  name: string; project_id: string; tower_id: string; tower_name: string | null; project_name: string | null; project_city: string | null; project_where?: string | null; floor_label: string; notes: string | null;
   owner_contact: Person | null; occupant_contact: Person | null; hold_lead: { id: string; name: string } | null; held_by_name: string | null; days_in_status: number | null;
   owner_contact_id: string | null; tags: string[]; match?: { score: number; reasons: string[] };
 };
@@ -57,7 +58,8 @@ export const money = (v: number | null | undefined) => (v == null ? "—" : form
 /** What a flat costs, in the way a broker says it: the sale price, or rent per month. */
 export const priceLine = (u: Pick<UnitMini, "status" | "sale_price" | "monthly_rent">) =>
   u.status === "for_rent" || u.status === "rented" ? (u.monthly_rent ? `${money(u.monthly_rent)}/mo` : "—") : u.sale_price ? money(u.sale_price) : u.monthly_rent ? `${money(u.monthly_rent)}/mo` : "—";
-export const where = (p: { sector?: string | null; locality?: string | null; city?: string | null }) => [p.sector, p.locality, p.city].filter(Boolean).join(", ");
+export const where = (p: { sector?: string | null; locality?: string | null; city?: string | null }) =>
+  [p.sector, p.locality, p.city].filter((x, i, all): x is string => !!x && all.findIndex((y) => y?.toLowerCase() === x.toLowerCase()) === i).join(", ");
 export const holdLeft = (iso: string | null) => {
   if (!iso) return null;
   const ms = new Date(iso).getTime() - Date.now();
