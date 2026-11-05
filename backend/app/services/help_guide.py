@@ -244,7 +244,7 @@ ARTICLES: list[dict] = [
     # ---- Projects and flats -----------------------------------------------------------------------------------------------
     _a("add-project", "projects", "Add a project and its towers",
        "A project (society) holds towers, and each tower holds floors of flats drawn as a building.",
-       ["Projects, New project: enter the name, builder, type and stage, then where it is: country, state, city, region, locality and sector.",
+       ["Projects, New project: enter the name, builder, type and stage, then where it is. Country and State are lists you can search (type a few letters, like har for Haryana); type the city, region, locality and sector.",
         "Add a tower with its floors and flats per floor; every flat is created for you.",
         "Add the details buyers ask for: RERA number, sizes and floor plans, amenities, photos, a video link and the brochure."],
        "/app/projects?new=1", keywords="project society building tower add new create floors flats", perm="projects.create"),
