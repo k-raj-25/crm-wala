@@ -83,7 +83,7 @@ def users():
     if a.get("status"):
         q = q.filter(User.status == a["status"])
     if a.get("plan") or a.get("subscription_status"):
-        sub = db.session.query(Workspace.owner_id).filter(Workspace.deleted_at.is_(None))
+        sub = db.session.query(Workspace.owner_id).filter(Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None))
         if a.get("plan"):
             sub = sub.filter(Workspace.plan_key == a["plan"])
         if a.get("subscription_status"):
@@ -95,7 +95,7 @@ def users():
     rows = q.order_by(sort.desc().nulls_last()).limit(per).offset((page - 1) * per).all()
     ws_by_owner = {}
     if rows:
-        for w in db.session.query(Workspace).filter(Workspace.owner_id.in_([u.id for u in rows]), Workspace.deleted_at.is_(None)).order_by(Workspace.created_at.desc()):
+        for w in db.session.query(Workspace).filter(Workspace.owner_id.in_([u.id for u in rows]), Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None)).order_by(Workspace.created_at.desc()):
             ws_by_owner[w.owner_id] = w
     return ok([_user_row(u, ws_by_owner) for u in rows], _meta(total, page, per))
 
@@ -106,7 +106,7 @@ def user_detail(uid):
     u = db.session.get(User, uid)
     if u is None or u.deleted_at:
         raise not_found("User")
-    mem = db.session.query(WorkspaceMember, Workspace).join(Workspace, Workspace.id == WorkspaceMember.workspace_id).filter(WorkspaceMember.user_id == uid, Workspace.deleted_at.is_(None)).all()
+    mem = db.session.query(WorkspaceMember, Workspace).join(Workspace, Workspace.id == WorkspaceMember.workspace_id).filter(WorkspaceMember.user_id == uid, Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None)).all()
     sessions = db.session.query(UserSession).filter(UserSession.user_id == uid, UserSession.revoked_at.is_(None), UserSession.expires_at > utcnow()).count()
     from app.models import AuditLog
 
@@ -164,7 +164,7 @@ def delete_user(uid):
     if u is None or u.deleted_at:
         raise not_found("User")
     _need_confirm(d, expected_text=u.email, reason=True)
-    owned = db.session.query(Workspace).filter(Workspace.owner_id == uid, Workspace.deleted_at.is_(None)).all()
+    owned = db.session.query(Workspace).filter(Workspace.owner_id == uid, Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None)).all()
     for w in owned:
         others = db.session.query(WorkspaceMember).filter(WorkspaceMember.workspace_id == w.id, WorkspaceMember.user_id != uid).count()
         if others:
@@ -225,7 +225,7 @@ def _mrr_for(ids: list) -> dict:
 @admin_required()
 def workspaces():
     a = request.args
-    q = db.session.query(Workspace).filter(Workspace.deleted_at.is_(None))
+    q = db.session.query(Workspace).filter(Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None))
     if a.get("q"):
         like = f"%{a['q']}%"
         q = q.filter(or_(Workspace.name.ilike(like), Workspace.slug.ilike(like), Workspace.owner_id.in_(db.session.query(User.id).filter(or_(User.email.ilike(like), User.name.ilike(like))))))

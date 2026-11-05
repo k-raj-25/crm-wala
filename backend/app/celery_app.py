@@ -24,5 +24,6 @@ celery.conf.update(
         "release-expired-holds": {"task": "jobs.release_expired_holds", "schedule": crontab(minute="*/10")},
         "sync-99acres": {"task": "jobs.sync_99acres", "schedule": crontab(minute="*/15")},
         "housekeeping": {"task": "jobs.housekeeping", "schedule": crontab(minute=30, hour=3)},
+        "training-workspaces": {"task": "jobs.cleanup_training_workspaces", "schedule": crontab(minute=45, hour=3)},
     },
 )

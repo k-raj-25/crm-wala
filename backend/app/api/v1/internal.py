@@ -27,7 +27,7 @@ def run_jobs():
     fns = [tasks.billing_lifecycle, tasks.resume_automations, tasks.send_scheduled_emails, tasks.send_reminders, tasks.send_scheduled_reports, tasks.release_expired_holds, tasks.sync_99acres,
            tasks.send_welcome_messages, tasks.send_wa_campaigns, tasks.check_rentals]
     if utcnow().hour == 3:
-        fns.append(tasks.housekeeping)
+        fns += [tasks.housekeeping, tasks.cleanup_training_workspaces]
     results = {}
     for fn in fns:
         try:

@@ -35,6 +35,7 @@ export const LEADS: EntityConfig = {
   ],
   filters: [
     { kind: "multi", param: "status", label: "Status", from: "statuses" }, { kind: "multi", param: "owner_id", label: "Owner", from: "members" },
+    { kind: "place", param: "place", label: "Location and project" },
     { kind: "multi", param: "intent", label: "Looking to", options: INTENTS.map(([v, l]) => ({ value: v, label: l.replace("Wants to ", "").replace(/^\w/, (c) => c.toUpperCase()) })) }, { kind: "multi", param: "bhk", label: "Size", options: ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "5 BHK"].map((v) => ({ value: v, label: v })) },
     { kind: "range", param: "budget_max", label: "Budget (₹)" },
     { kind: "multi", param: "source", label: "Source", options: SOURCES.map((s) => ({ value: s, label: label(s) })) }, { kind: "multi", param: "tags", label: "Tags", from: "tags" },

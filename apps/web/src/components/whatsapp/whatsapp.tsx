@@ -11,7 +11,7 @@ import { useAccess } from "@/lib/queries";
 export type WaTemplate = { name: string; language: string; category: string | null; body: string; body_params: number; param_names: string[]; header: string | null; supported: boolean };
 export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null; campaign?: { id: string; name: string } | null };
 export type Consent = { status: "allowed" | "stopped" | null; at: string | null; source: string | null };
-type Conversation = { phone: string | null; connected: boolean; window_open: boolean; messages: WaMessage[]; wa_marketing?: Consent };
+type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; messages: WaMessage[]; wa_marketing?: Consent };
 export type UnitDoc = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; scope: "unit" | "project"; created_at: string };
 
 export const DOC_KINDS: [string, string][] = [["brochure", "Brochure"], ["floor_plan", "Floor plan"], ["price_list", "Price list"], ["other", "Other"]];
@@ -100,6 +100,7 @@ export function WhatsAppTab({ entity, id, firstName }: { entity: "lead" | "conta
   const windowOpen = c.window_open; const tab = windowOpen ? mode : "template";
   return (
     <div className="space-y-4">
+      {c.practice && <p className="rounded-lg bg-warning-soft px-3 py-2 text-[0.8125rem] text-warning">Practice: messages stay in the CRM. Nobody receives them.</p>}
       <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted"><span className="font-medium text-fg">{c.phone}</span><span className="ml-auto">{windowOpen ? "Replied in the last 24 hours: free messages allowed" : "Outside the 24-hour window: templates only"}</span></div>
       {c.wa_marketing && <ConsentRow entity={entity} id={id} consent={c.wa_marketing} canEdit={can(entity === "lead" ? "leads.update" : "contacts.update")} />}
       <div className="max-h-[420px] space-y-2 overflow-y-auto rounded-xl border border-border bg-bg-subtle p-3">
@@ -120,7 +121,7 @@ export function WhatsAppTab({ entity, id, firstName }: { entity: "lead" | "conta
       </div>
       {can("emails.create") && (
         <div className="space-y-3 rounded-xl border border-border p-4">
-          {windowOpen && <div className="flex gap-1">{(["text", "template"] as const).map((k) => <button key={k} type="button" onClick={() => setMode(k)} aria-pressed={tab === k} className={cn("h-8 rounded-full border px-3 text-[0.8125rem] font-medium", tab === k ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{k === "text" ? "Message" : "Template"}</button>)}</div>}
+          {windowOpen && !c.practice && <div className="flex gap-1">{(["text", "template"] as const).map((k) => <button key={k} type="button" onClick={() => setMode(k)} aria-pressed={tab === k} className={cn("h-8 rounded-full border px-3 text-[0.8125rem] font-medium", tab === k ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{k === "text" ? "Message" : "Template"}</button>)}</div>}
           {tab === "text" ? (
             <div className="flex items-end gap-2"><Textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${firstName}…`} maxLength={4096} className="flex-1" /><Button loading={busy} disabled={!text.trim()} onClick={() => send({ text })} aria-label="Send"><Send /></Button></div>
           ) : templates.isLoading ? <Skeleton className="h-10 w-full" /> : templates.isError ? <p className="text-sm text-danger">{errText(templates.error)}</p> : (

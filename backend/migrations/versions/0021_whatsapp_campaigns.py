@@ -1,15 +1,15 @@
 """WhatsApp campaigns: templates written in the CRM, bulk campaigns and their recipients, and WhatsApp marketing
 consent on leads and clients.
 
-Revision ID: 0019_whatsapp_campaigns
-Revises: 0018_rental_agreements
+Revision ID: 0021_whatsapp_campaigns
+Revises: 0020_training_sandbox
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql as pg
 
-revision = "0019_whatsapp_campaigns"
-down_revision = "0018_rental_agreements"
+revision = "0021_whatsapp_campaigns"
+down_revision = "0020_training_sandbox"
 branch_labels = None
 depends_on = None
 

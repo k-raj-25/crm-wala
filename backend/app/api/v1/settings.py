@@ -86,7 +86,7 @@ def delete_tag(tid):
 # ---- custom fields ----------------------------------------------------------------------
 
 class CustomFieldIn(Schema):
-    entity_type: Literal["lead", "contact", "company", "deal"]
+    entity_type: Literal["lead", "contact", "company", "deal", "project"]
     label: str = Field(min_length=1, max_length=100)
     field_type: Literal["text", "number", "currency", "date", "dropdown", "multi_select", "checkbox", "url", "email", "phone"]
     options: list[str] = Field(default_factory=list, max_length=50)

@@ -23,14 +23,14 @@ bp = Blueprint("admin_billing", __name__, url_prefix="/admin-api/v1")
 
 
 def _plan_dict(p: Plan) -> dict:
-    counts = dict(db.session.query(Workspace.plan_key, func.count()).filter(Workspace.deleted_at.is_(None)).group_by(Workspace.plan_key).all())
+    counts = dict(db.session.query(Workspace.plan_key, func.count()).filter(Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None)).group_by(Workspace.plan_key).all())
     return {**p.to_dict(), "workspaces": counts.get(p.key, 0)}
 
 
 @bp.get("/plans")
 @admin_required()
 def plans():
-    counts = dict(db.session.query(Workspace.plan_key, func.count()).filter(Workspace.deleted_at.is_(None)).group_by(Workspace.plan_key).all())
+    counts = dict(db.session.query(Workspace.plan_key, func.count()).filter(Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None)).group_by(Workspace.plan_key).all())
     return ok({"plans": [{**p.to_dict(), "workspaces": counts.get(p.key, 0)} for p in db.session.query(Plan).order_by(Plan.sort_order)], "limit_keys": LABELS, "features": ALL_FEATURES})
 
 
@@ -91,7 +91,7 @@ def update_plan(key):
     d = parse(PlanIn, merged)
     if p.is_trial and not d.is_active:
         raise ApiError(409, "plan_protected", "The trial plan can't be disabled. Set the trial length in Settings.")
-    if not d.is_active and db.session.query(Workspace).filter(Workspace.plan_key == key, Workspace.subscription_status == "active", Workspace.deleted_at.is_(None)).count():
+    if not d.is_active and db.session.query(Workspace).filter(Workspace.plan_key == key, Workspace.subscription_status == "active", Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None)).count():
         # allowed: existing subscribers keep the plan; it just stops being offered
         pass
     before = p.to_dict()
@@ -188,7 +188,7 @@ def overview():
         "active_subscriptions": s.query(func.count(Subscription.id)).filter(Subscription.status.in_(("active", "past_due"))).scalar(),
         "cancelled_subscriptions": s.query(func.count(Subscription.id)).filter(or_(Subscription.status == "ended", Subscription.cancel_at_period_end.is_(True))).scalar(),
         "failed_payments": s.query(func.count(Payment.id)).filter(Payment.status == "failed", Payment.created_at >= now - dt.timedelta(days=30)).scalar(),
-        "past_due_workspaces": s.query(func.count(Workspace.id)).filter(Workspace.subscription_status == "past_due", Workspace.deleted_at.is_(None)).scalar(),
+        "past_due_workspaces": s.query(func.count(Workspace.id)).filter(Workspace.subscription_status == "past_due", Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None)).scalar(),
         "refunds_total": float(refunds) / 100,
         "coupons": {"active": s.query(func.count(Coupon.id)).filter(Coupon.is_active.is_(True)).scalar(), "redemptions": s.query(func.count(CouponRedemption.id)).scalar()},
         "plans": plan_rows,

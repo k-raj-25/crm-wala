@@ -6,7 +6,8 @@ export type FilterDef =
   | { kind: "multi"; param: string; label: string; options?: { value: string; label: string }[]; from?: "members" | "tags" | "statuses" | "sources" | "stages" }
   | { kind: "range"; param: string; label: string; unit?: string }
   | { kind: "date"; param: string; label: string }
-  | { kind: "select"; param: string; label: string; options: { value: string; label: string }[] };
+  | { kind: "select"; param: string; label: string; options: { value: string; label: string }[] }
+  | { kind: "place"; param: "place"; label: string }; // country → sector boxes + project (see lib/places)
 export type DefaultView = { id: string; name: string; params: Record<string, string> };
 export type BulkAction = "assign" | "tags" | "delete" | "status" | "priority" | "consent";
 export type EntityConfig = {

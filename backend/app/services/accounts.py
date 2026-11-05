@@ -45,7 +45,8 @@ def memberships_for(user: User) -> list[dict]:
     rows = (
         db.session.query(WorkspaceMember, Workspace)
         .join(Workspace, Workspace.id == WorkspaceMember.workspace_id)
-        .filter(WorkspaceMember.user_id == user.id, WorkspaceMember.status == "active", Workspace.deleted_at.is_(None))
+        .filter(WorkspaceMember.user_id == user.id, WorkspaceMember.status == "active", Workspace.deleted_at.is_(None),
+                Workspace.sandbox_of.is_(None))  # a training workspace is reached from Training, never listed
         .order_by(Workspace.created_at)
         .all()
     )

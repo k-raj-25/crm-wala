@@ -1,13 +1,16 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Building2, ChevronRight, FileUp, LayoutGrid, List, MapPin, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Button, Card, EmptyState, ErrorState, Input, Segmented, Select, Skeleton, cn, useDebounce } from "@crm/ui";
+import { Button, Card, EmptyState, ErrorState, Input, Segmented, Skeleton, cn, useDebounce } from "@crm/ui";
+import { FilterPill, LocationPill } from "@/components/places/place-filters";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
-import { useAccess } from "@/lib/queries";
+import { PLACE_PARAMS, placeFrom, usePlaces } from "@/lib/places";
+import type { PlaceSelection } from "@/lib/places";
+import { useAccess, useCustomFields } from "@/lib/queries";
 import { PROJECT_KINDS, PROJECT_STAGES, STATUS, money, where } from "@/lib/realestate";
 import type { Project } from "@/lib/realestate";
 import { NewProjectDialog } from "./forms";
@@ -15,14 +18,14 @@ import { ProjectSkyline, StatusBar } from "./tower-art";
 
 type View = "grid" | "list";
 type Sort = "name" | "free" | "price" | "newest";
-type Filters = { city: string; area: string; stage: string; kind: string; bhk: string; budget: string; free: string; sort: Sort };
-const NONE: Filters = { city: "", area: "", stage: "", kind: "", bhk: "", budget: "", free: "", sort: "name" };
-const ALL = "all"; // a Radix Select can't hold "", so "any" is spelled out
+type Filters = { stage: string; kind: string; bhk: string; budget: string; free: string; sort: Sort };
+const NONE: Filters = { stage: "", kind: "", bhk: "", budget: "", free: "", sort: "name" };
+const SORT_PARAM: Record<Sort, string> = { name: "name", free: "-free", price: "price", newest: "-created_at" };
+const PAGE = 48;
 const BUDGETS = [5e6, 1e7, 1.5e7, 2e7, 3e7, 5e7];
 const SORTS: { value: Sort; label: string }[] = [{ value: "name", label: "Name A–Z" }, { value: "free", label: "Most flats free" }, { value: "price", label: "Lowest price" }, { value: "newest", label: "Newest" }];
 const VIEW_KEY = "projects-view";
 
-const area = (p: Project) => p.locality || p.sector || "";
 const stageDot = (stage: string) => (stage === "ready" ? "bg-success" : stage === "under_construction" ? "bg-warning" : "bg-info");
 /** "3BHK", "3 bhk + study" and "3 BHK" are all one flat type. */
 const bhkKey = (label: string) => {
@@ -120,18 +123,13 @@ function ProjectRow({ p }: { p: Project }) {
   );
 }
 
-function FilterSelect({ label, value, onChange, options, all, className }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; all: string; className?: string }) {
-  return (
-    <Select size="sm" ariaLabel={label} value={value || ALL} onValueChange={(v) => onChange(v === ALL ? "" : v)} options={[{ value: ALL, label: all }, ...options]}
-      className={cn("w-auto shrink-0 gap-1.5 rounded-full", value && "border-primary/40 bg-primary-soft text-primary", className)} />
-  );
-}
-
 export function ProjectList() {
-  const { can } = useAccess();
+  const { can, has } = useAccess();
   const sp = useSearchParams(); const router = useRouter();
   const [q, setQ] = React.useState(sp.get("q") ?? ""); const dq = useDebounce(q);
-  const [f, setF] = React.useState<Filters>(() => ({ ...NONE, ...Object.fromEntries(Object.keys(NONE).map((k) => [k, sp.get(k) ?? NONE[k as keyof Filters]])) }) as Filters);
+  // Every filter lives in the address bar, so opening a project and coming back keeps them. Place filters (country…sector,
+  // project) and custom-field filters (cf_<key>) sit next to the fixed ones.
+  const [f, setF] = React.useState<Record<string, string>>(() => ({ ...NONE, ...Object.fromEntries([...sp.entries()].filter(([k]) => k in NONE || (PLACE_PARAMS as readonly string[]).includes(k) || k.startsWith("cf_"))) }));
   const [view, setViewState] = React.useState<View>("grid");
   React.useEffect(() => {
     // Phones start on the list, which fits several projects on one screen; after that the last choice sticks.
@@ -140,68 +138,71 @@ export function ProjectList() {
     if (saved === "list" || (!saved && window.matchMedia("(max-width: 639px)").matches)) setViewState("list");
   }, []);
   const setView = (v: View) => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v); } catch {} };
-  const set = (k: keyof Filters) => (v: string) => setF((x) => ({ ...x, [k]: v, ...(k === "city" ? { area: "" } : {}) }));
+  const set = (k: string) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const place = placeFrom((k) => f[k] || null);
+  const setPlace = (next: PlaceSelection) => setF((x) => ({ ...Object.fromEntries(Object.entries(x).filter(([k]) => !(PLACE_PARAMS as readonly string[]).includes(k))), ...next }));
   const [open, setOpen] = React.useState(sp.get("new") === "1" && can("projects.create"));
 
-  // Filters live in the address bar, so opening a project and coming back keeps them.
   React.useEffect(() => {
     if (sp.get("new") === "1") return;
     const next = new URLSearchParams();
     if (dq) next.set("q", dq);
-    (Object.keys(NONE) as (keyof Filters)[]).forEach((k) => { if (f[k] && f[k] !== NONE[k]) next.set(k, f[k]); });
+    Object.entries(f).forEach(([k, v]) => { if (v && v !== NONE[k as keyof Filters]) next.set(k, v); });
     const qs = next.toString();
     if (qs !== sp.toString()) router.replace(qs ? `/app/projects?${qs}` : "/app/projects", { scroll: false });
   }, [dq, f]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => { if (sp.get("new") === "1") router.replace("/app/projects"); }, [sp, router]);
 
-  const list = useQuery({ queryKey: ["projects", dq], queryFn: () => api.page<Project>("/api/v1/projects", { per_page: 100, q: dq }) });
-  const all = list.data?.data ?? [];
+  // Filtering, sorting and paging happen on the server, so a workspace with hundreds of projects stays quick.
+  const params: Record<string, string> = Object.fromEntries(Object.entries({ ...f, q: dq, sort: SORT_PARAM[f.sort as Sort] ?? "name" }).filter(([, v]) => v));
+  const list = useInfiniteQuery({
+    queryKey: ["projects", "list", params], initialPageParam: 1, placeholderData: keepPreviousData,
+    queryFn: ({ pageParam }) => api.page<Project>("/api/v1/projects", { ...params, page: pageParam, per_page: PAGE }),
+    getNextPageParam: (last) => (last.meta.page < last.meta.pages ? last.meta.page + 1 : undefined),
+  });
+  const totals = useQuery({ queryKey: ["projects", "totals", params], placeholderData: keepPreviousData, queryFn: () => api.get<{ projects: number; units: number; available: number }>("/api/v1/projects/totals", params) });
+  const anyProjects = useQuery({ queryKey: ["projects", "any"], queryFn: () => api.page<Project>("/api/v1/projects", { per_page: 1 }), staleTime: 60_000 });
+  const items = list.data?.pages.flatMap((pg) => pg.data) ?? [];
+  const total = list.data?.pages[0]?.meta.total ?? 0;
+  const facets = usePlaces(place, { bhks: true }).data;
+  const bhks = facets?.bhks ?? [];
+  const customDefs = (useCustomFields("project").data ?? []).filter((d) => has("custom_fields") && ["dropdown", "multi_select", "checkbox"].includes(d.field_type));
 
-  const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const cities = uniq(all.map((p) => p.city ?? ""));
-  const areas = uniq(all.filter((p) => !f.city || p.city === f.city).map(area));
-  const kinds = PROJECT_KINDS.filter(([k]) => all.some((p) => p.kind === k));
-  const bhks = [...new Set(all.flatMap(bhksOf))].sort(byBhk);
-
-  const items = all.filter((p) =>
-    (!f.city || p.city === f.city) && (!f.area || area(p) === f.area) && (!f.stage || p.stage === f.stage) && (!f.kind || p.kind === f.kind)
-    && (!f.bhk || bhksOf(p).includes(f.bhk)) && (!f.budget || (p.starting_price != null && p.starting_price <= Number(f.budget))) && (!f.free || p.summary.available > 0),
-  ).sort((a, b) =>
-    f.sort === "free" ? b.summary.available - a.summary.available
-      : f.sort === "price" ? (a.starting_price ?? Infinity) - (b.starting_price ?? Infinity)
-        : f.sort === "newest" ? b.created_at.localeCompare(a.created_at) : a.name.localeCompare(b.name));
-  const active = (["city", "area", "stage", "kind", "bhk", "budget", "free"] as const).filter((k) => f[k]).length;
+  const active = Object.entries(f).filter(([k, v]) => v && k !== "sort").length;
   const narrowed = active > 0 || !!dq;
   const clear = () => { setF((x) => ({ ...NONE, sort: x.sort })); setQ(""); };
-  const totals = items.reduce((a, p) => ({ units: a.units + p.summary.total, avail: a.avail + p.summary.available }), { units: 0, avail: 0 });
+  const hasAny = (anyProjects.data?.meta.total ?? 0) > 0;
 
   return (
     <PageContainer wide>
       <PageHeader title="Projects" description="Pick a project and see every tower, every floor and every flat — what's free, held, sold or rented — at a glance."
         actions={can("projects.create") ? <div className="flex gap-2">{can("data.import") && <Button variant="secondary" asChild><Link href="/app/settings/data?import=projects"><FileUp /> Import</Link></Button>}<Button onClick={() => setOpen(true)}><Plus /> New project</Button></div> : undefined} />
-      {(all.length > 0 || narrowed) && (
+      {(hasAny || narrowed) && (
         <div className="mb-5 space-y-3">
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1 sm:max-w-80"><Input icon={<Search />} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by project, builder or area" aria-label="Search projects" /></div>
             <div className="ml-auto flex shrink-0 items-center gap-2">
-              <FilterSelect label="Sort projects" value={f.sort === "name" ? "" : f.sort} onChange={(v) => set("sort")(v || "name")} all="Name A–Z" options={SORTS.slice(1)} className="hidden sm:flex" />
+              <FilterPill label="Sort projects" value={f.sort === "name" ? "" : f.sort} onChange={(v) => set("sort")(v || "name")} all="Name A–Z" options={SORTS.slice(1)} className="hidden sm:flex" />
               <Segmented size="sm" value={view} onChange={setView} options={[{ value: "grid", label: <span className="sr-only sm:not-sr-only">Cards</span>, icon: <LayoutGrid /> }, { value: "list", label: <span className="sr-only sm:not-sr-only">List</span>, icon: <List /> }]} />
             </div>
           </div>
           <div className="hide-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-            {cities.length > 1 && <FilterSelect label="City" value={f.city} onChange={set("city")} all="All cities" options={cities.map((c) => ({ value: c, label: c }))} />}
-            {areas.length > 0 && <FilterSelect label="Area" value={f.area} onChange={set("area")} all="All areas" options={areas.map((a) => ({ value: a, label: a }))} />}
-            <FilterSelect label="Stage" value={f.stage} onChange={set("stage")} all="Any stage" options={PROJECT_STAGES.map(([v, l]) => ({ value: v, label: l }))} />
-            {kinds.length > 1 && <FilterSelect label="Type" value={f.kind} onChange={set("kind")} all="Any type" options={kinds.map(([v, l]) => ({ value: v, label: l }))} />}
-            {bhks.length > 0 && <FilterSelect label="Flat type" value={f.bhk} onChange={set("bhk")} all="Any BHK" options={bhks.map((b) => ({ value: b, label: b }))} />}
-            <FilterSelect label="Budget" value={f.budget} onChange={set("budget")} all="Any budget" options={BUDGETS.map((b) => ({ value: String(b), label: `Up to ${money(b)}` }))} />
+            <LocationPill sel={place} onChange={setPlace} bhks />
+            <FilterPill label="Stage" value={f.stage} onChange={set("stage")} all="Any stage" options={PROJECT_STAGES.map(([v, l]) => ({ value: v, label: l }))} />
+            <FilterPill label="Type" value={f.kind} onChange={set("kind")} all="Any type" options={PROJECT_KINDS.map(([v, l]) => ({ value: v, label: l }))} />
+            {bhks.length > 0 && <FilterPill label="Flat type" value={f.bhk} onChange={set("bhk")} all="Any BHK" options={bhks.map((b) => ({ value: b, label: b }))} />}
+            <FilterPill label="Budget" value={f.budget} onChange={set("budget")} all="Any budget" options={BUDGETS.map((b) => ({ value: String(b), label: `Up to ${money(b)}` }))} />
             <button type="button" aria-pressed={!!f.free} onClick={() => set("free")(f.free ? "" : "1")}
               className={cn("h-8 shrink-0 whitespace-nowrap rounded-full border px-3 text-[0.8125rem] shadow-xs transition-colors", f.free ? "border-primary/40 bg-primary-soft font-medium text-primary" : "border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg")}>
               Has flats free
             </button>
-            <FilterSelect label="Sort projects" value={f.sort === "name" ? "" : f.sort} onChange={(v) => set("sort")(v || "name")} all="Name A–Z" options={SORTS.slice(1)} className="sm:hidden" />
+            {customDefs.map((d) => (
+              <FilterPill key={d.id} label={d.label} value={f[`cf_${d.key}`] ?? ""} onChange={set(`cf_${d.key}`)} all={`${d.label}: any`}
+                options={d.field_type === "checkbox" ? [{ value: "true", label: `${d.label}: yes` }, { value: "false", label: `${d.label}: no` }] : d.options.map((o) => ({ value: o, label: o }))} />
+            ))}
+            <FilterPill label="Sort projects" value={f.sort === "name" ? "" : f.sort} onChange={(v) => set("sort")(v || "name")} all="Name A–Z" options={SORTS.slice(1)} className="sm:hidden" />
             {narrowed && <Button size="sm" variant="ghost" className="shrink-0" onClick={clear}><X /> Clear</Button>}
-            {items.length > 0 && <p className="ml-auto hidden shrink-0 text-[0.8125rem] text-fg-muted lg:block"><b className="text-fg">{items.length}</b>{narrowed ? ` of ${all.length}` : ""} projects · <b className="text-fg">{totals.units}</b> flats · <b className="text-success">{totals.avail}</b> free</p>}
+            {totals.data && totals.data.projects > 0 && <p className="ml-auto hidden shrink-0 text-[0.8125rem] text-fg-muted lg:block"><b className="text-fg">{totals.data.projects}</b>{narrowed && anyProjects.data ? ` of ${anyProjects.data.meta.total}` : ""} projects · <b className="text-fg">{totals.data.units}</b> flats · <b className="text-success">{totals.data.available}</b> free</p>}
           </div>
         </div>
       )}
@@ -219,6 +220,12 @@ export function ProjectList() {
               <div className="divide-y divide-border">{items.map((p) => <ProjectRow key={p.id} p={p} />)}</div>
             </Card>
           : <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-5">{items.map((p, i) => <ProjectCard key={p.id} p={p} i={i} />)}</div>}
+      {list.hasNextPage && (
+        <div className="mt-5 flex flex-col items-center gap-1.5">
+          <Button variant="secondary" loading={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>Show more projects</Button>
+          <p className="text-xs text-fg-muted">Showing {items.length} of {total}</p>
+        </div>
+      )}
       <NewProjectDialog open={open} onOpenChange={setOpen} />
     </PageContainer>
   );

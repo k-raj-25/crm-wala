@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 
-from flask import Blueprint, g
-from sqlalchemy import func, literal_column
+from flask import Blueprint, g, request
+from sqlalchemy import exists, func, literal_column, select, text
 
 from app.core.auth import protect, require
 from app.core.crud import CrudResource
@@ -15,23 +16,60 @@ from app.models import FileAsset, Project, Tower, Unit
 from app.models.base import utcnow
 from app.schemas.common import parse, provided
 from app.schemas.realestate import AddFloorsIn, CoverIn, ProjectIn, ProjectPatch, TowerIn, TowerPatch
-from app.services import activities, audit, inventory, storage
+from app.services import activities, audit, custom_fields, inventory, places, storage
 
 bp = Blueprint("projects", __name__, url_prefix="/api/v1/projects")
 
-SEARCH = literal_column("(coalesce(projects.name,'') || ' ' || coalesce(projects.developer,'') || ' ' || coalesce(projects.city,'') || ' ' || coalesce(projects.locality,'') || ' ' || coalesce(projects.sector,''))")
+SEARCH = literal_column("(coalesce(projects.name,'') || ' ' || coalesce(projects.developer,'') || ' ' || coalesce(projects.city,'') || ' ' || coalesce(projects.region,'') || ' ' || coalesce(projects.locality,'') || ' ' || coalesce(projects.sector,''))")
+PLACE_FIELDS = ("country", "state", "city", "region", "locality", "sector")
+
+
+def _available():
+    """Flats of this project a client could still take (correlated to the outer `projects` row)."""
+    return select(Unit.id).where(Unit.project_id == Project.id, Unit.deleted_at.is_(None), Unit.status.in_(inventory.AVAILABLE))
 
 
 class ProjectResource(CrudResource):
     name, entity_type, model = "projects", "project", Project
     create_schema, patch_schema = ProjectIn, ProjectPatch
     search_cols = [SEARCH]
-    sort_fields = {"created_at": Project.created_at, "updated_at": Project.updated_at, "name": Project.name, "city": Project.city}
+    sort_fields = {"created_at": Project.created_at, "updated_at": Project.updated_at, "name": Project.name, "city": Project.city,
+                   # most flats free / lowest price still on offer, for the projects list
+                   "free": select(func.count(Unit.id)).where(Unit.project_id == Project.id, Unit.deleted_at.is_(None),
+                                                              Unit.status.in_(inventory.AVAILABLE)).scalar_subquery(),
+                   "price": select(func.min(Unit.sale_price)).where(Unit.project_id == Project.id, Unit.deleted_at.is_(None),
+                                                                     Unit.status.in_(inventory.AVAILABLE)).scalar_subquery()}
     default_sort = "name"
-    filters = {"city": ("in", Project.city), "kind": ("in", Project.kind), "stage": ("in", Project.stage), "owner_id": ("in", Project.owner_id), "tags": ("array", Project.tags)}
+    # country, state, city, region, locality and sector are read by places.chosen() in extra_filters (case-insensitive)
+    filters = {"kind": ("in", Project.kind), "stage": ("in", Project.stage), "owner_id": ("in", Project.owner_id), "tags": ("array", Project.tags)}
     refs = {"owner_id": "member"}
-    export_columns = [("Name", lambda o: o.name), ("Developer", lambda o: o.developer), ("City", lambda o: o.city), ("Locality", lambda o: o.locality),
+    custom_fields = True
+    export_columns = [("Name", lambda o: o.name), ("Developer", lambda o: o.developer), ("Country", lambda o: o.country), ("State", lambda o: o.state),
+                      ("City", lambda o: o.city), ("Region", lambda o: o.region), ("Locality", lambda o: o.locality),
                       ("Sector", lambda o: o.sector), ("RERA", lambda o: o.rera_id), ("Created", lambda o: o.created_at.isoformat())]
+
+    def extra_filters(self, q):
+        q = q.where(*places.project_conditions(places.chosen()))
+        if request.args.get("project_id"):
+            q = q.where(Project.id.in_([v for v in request.args["project_id"].split(",") if _uuid(v)]))
+        q = q.where(*custom_fields.filter_conditions(g.workspace.id, "project", Project.custom, request.args))
+        avail = _available()
+        if request.args.get("free") == "1":
+            q = q.where(exists(avail))
+        budget = request.args.get("budget")
+        if budget:
+            try:
+                q = q.where(exists(avail.where(Unit.sale_price <= float(budget))))
+            except ValueError:
+                raise bad_request("budget must be a number")
+        bhk = (request.args.get("bhk") or "").strip()[:40]
+        if bhk:
+            rx = inventory.bhk_regex(bhk)
+            # A project with no flats yet is matched by the sizes it was set up with.
+            sized = text("NOT EXISTS (SELECT 1 FROM units u WHERE u.project_id = projects.id AND u.deleted_at IS NULL) "
+                         "AND EXISTS (SELECT 1 FROM jsonb_array_elements(projects.sizes) z WHERE z->>'label' ~* :bhk_rx)").bindparams(bhk_rx=rx)
+            q = q.where(exists(avail.where(Unit.bhk.op("~*")(rx))) | sized)
+        return q
 
     def serialize_many(self, objs):
         out = super().serialize_many(objs)
@@ -69,11 +107,16 @@ class ProjectResource(CrudResource):
 
     def prepare_create(self, data):
         data["owner_id"] = data.get("owner_id") or g.user.id
+        for k in PLACE_FIELDS:
+            data[k] = places.tidy(data.get(k))
         data["sizes"] = _sizes(data.get("sizes"))
         data["video_url"] = _video(data.get("video_url"))
         return data
 
     def prepare_update(self, obj, changes):
+        for k in PLACE_FIELDS:
+            if k in changes:
+                changes[k] = places.tidy(changes[k])
         if "sizes" in changes:
             changes["sizes"] = _sizes(changes["sizes"], obj.id)
         if "video_url" in changes:
@@ -113,8 +156,42 @@ def _sizes(sizes, project_id=None) -> list[dict]:
     return out
 
 
+def _uuid(v: str) -> bool:
+    return bool(re.fullmatch(r"[0-9a-fA-F-]{36}", v.strip()))
+
+
 res = ProjectResource()
 res.register(bp)
+
+
+@bp.get("/places")
+@protect("projects.read")
+def place_choices():
+    """Choices for the place filters on Projects, Leads and Inventory, and for the place boxes on the project form.
+
+    Also the flat types on offer (for the projects list's BHK filter) when `with=bhks`."""
+    out = places.facets(places.chosen())
+    if request.args.get("with") == "bhks":
+        ws = g.workspace.id
+        labels = {b for (b,) in db.session.query(Unit.bhk).filter(Unit.workspace_id == ws, Unit.deleted_at.is_(None), Unit.status.in_(inventory.AVAILABLE),
+                                                                   Unit.bhk.isnot(None)).distinct()}
+        no_flats = ~exists().where(Unit.project_id == Project.id, Unit.deleted_at.is_(None))
+        for (sizes,) in db.session.query(Project.sizes).filter(Project.workspace_id == ws, Project.deleted_at.is_(None), no_flats):
+            labels.update(z.get("label") for z in sizes or [] if z.get("label"))
+        keys = {inventory.bhk_key(b) for b in labels if b and b.strip()}
+        out["bhks"] = sorted(keys, key=lambda k: (float(k.split()[0]) if k.endswith(" BHK") else 99, k))
+    return ok(out)
+
+
+@bp.get("/totals")
+@protect("projects.read")
+def totals():
+    """Flats in the projects the list is showing (same search and filters), so the header can say "12 projects · 840 flats · 96 free"."""
+    ids = res.apply_filters(res.apply_search(res.base_query())).with_only_columns(Project.id).order_by(None).subquery()
+    n = db.session.scalar(select(func.count()).select_from(ids))
+    counts = dict(db.session.query(Unit.status, func.count()).filter(Unit.project_id.in_(select(ids.c.id)), Unit.deleted_at.is_(None)).group_by(Unit.status).all())
+    s = inventory.summarize(counts)
+    return ok({"projects": n, "units": s["total"], "available": s["available"]})
 
 
 @bp.get("/<uuid:pid>/media")

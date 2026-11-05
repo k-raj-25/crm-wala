@@ -54,8 +54,12 @@ def _mailbox_integration(workspace_id, user_id) -> Integration | None:
 
 def sender_info(user: User) -> dict:
     """How this user's emails will go out - shown in the compose dialog."""
-    integ = _mailbox_integration(g.workspace.id, user.id)
+    from app.services import sandbox
+
     verified = bool(user.email_verified_at)
+    if sandbox.current():
+        return {"mode": "practice", "address": user.email, "verified": verified}
+    integ = _mailbox_integration(g.workspace.id, user.id)
     if integ is not None and integ.mode == "live":
         return {"mode": integ.provider, "address": integ.account_label or user.email, "verified": verified}
     company = company_email.active(g.workspace.id)
@@ -81,6 +85,11 @@ def load_attachments(email: Email) -> list[tuple[str, str, bytes]]:
 
 def deliver(email: Email, sender: User) -> None:
     """Actually send an Email row. Marks it sent/failed; never raises."""
+    from app.services import sandbox
+
+    if sandbox.is_sandbox(email.workspace_id):  # training workspace: recorded as sent, never delivered
+        email.status, email.sent_at, email.error, email.provider = "sent", utcnow(), None, "practice"
+        return
     integ = _mailbox_integration(email.workspace_id, sender.id)
     company = company_email.active(email.workspace_id) if integ is None or integ.mode != "live" else None
     body_html = text_to_html(email.body)

@@ -18,7 +18,7 @@ export function ComposeEmail({ open, onOpenChange, defaults }: { open: boolean; 
   React.useEffect(() => { if (open) { setTo((defaults?.to as string) ?? ""); setSubject((defaults?.subject as string) ?? ""); setBody((defaults?.body as string) ?? ""); setSchedule(false); setWhen(null); setErr(null); } }, [open, defaults]);
   const tpls = useQuery({ queryKey: ["email-templates"], enabled: open, queryFn: () => api.get<Tpl[]>("/api/v1/emails/templates") });
   const sender = useQuery({ queryKey: ["email-sender"], enabled: open, queryFn: () => api.get<{ mode: string; address: string; verified: boolean; can_deliver?: boolean; from?: string; status?: string; last_error?: string | null }>("/api/v1/emails/sender") });
-  const unverified = sender.data ? !sender.data.verified : false;
+  const unverified = sender.data ? !sender.data.verified && sender.data.mode !== "practice" : false;
   const notSetUp = sender.data?.mode === "platform" && sender.data.can_deliver === false;
   const [resent, setResent] = React.useState(false); const [resending, setResending] = React.useState(false);
   const resend = async () => {
@@ -59,6 +59,7 @@ export function ComposeEmail({ open, onOpenChange, defaults }: { open: boolean; 
               </div>
             </div>
           )}
+          {sender.data?.mode === "practice" && <p className="rounded-lg bg-warning-soft px-3 py-2 text-[0.8125rem] text-warning">Practice: this email is saved in the CRM but never sent.</p>}
           {notSetUp && !unverified && (
             <div role="alert" className="flex gap-3 rounded-lg border border-warning/30 bg-warning-soft p-3.5 text-sm text-warning">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />

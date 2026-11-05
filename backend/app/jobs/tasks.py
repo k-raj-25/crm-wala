@@ -214,6 +214,13 @@ def sync_99acres():
     return portal_leads.sync_due()
 
 
+@job("cleanup_training_workspaces")
+def cleanup_training_workspaces():
+    from app.services import sandbox
+
+    return sandbox.cleanup()
+
+
 @job("housekeeping")
 def housekeeping():
     from app.models import AnalyticsEvent, ApiErrorLog, AuthEvent, EmailLog, ImpersonationGrant, JobLog, UserSession, WebhookEvent
