@@ -7,8 +7,8 @@ import { Avatar, Button, Dialog, DialogContent, DialogFooter, Field, Input, Nati
 import { api } from "@/lib/api";
 import { useAccess, useMembers } from "@/lib/queries";
 
-type Status = { enabled: boolean; provider: string | null; my_phone_set: boolean; can_transfer_inbound: boolean; can_transfer_outbound: boolean };
-export type LiveCall = { id: string; direction: "inbound" | "outbound"; status: "ringing" | "in_progress"; started_at: string; answered_at: string | null; phone: string | null; record: { type: "lead" | "contact"; id: string; name: string } | null; can_transfer: boolean; pending_transfer: { to: string; name: string } | null; transferred_from: string | null };
+type Status = { enabled: boolean; provider: string | null; practice?: boolean; my_phone_set: boolean; can_transfer_inbound: boolean; can_transfer_outbound: boolean };
+export type LiveCall = { id: string; direction: "inbound" | "outbound"; status: "ringing" | "in_progress"; started_at: string; answered_at: string | null; phone: string | null; record: { type: "lead" | "contact"; id: string; name: string } | null; can_transfer: boolean; pending_transfer: { to: string; name: string } | null; transferred_from: string | null; practice?: boolean };
 type Target = { user_id: string; name: string; role: string; avatar_url: string | null; has_phone: boolean };
 type ProviderField = { key: string; label: string; hint?: string; secret?: boolean; optional?: boolean; options?: { value: string; label: string }[]; value?: string | null };
 type Routing = { inbound: "lead_owner" | "fallback"; fallback_user_id: string | null; ring_fallback_too: boolean; create_leads: boolean; record: boolean; ring_seconds: number; client_first: boolean; greeting: boolean };
@@ -24,7 +24,7 @@ export function useCanCall() {
 
 /** "Call" through the company number: rings the member's own phone, then the client. Neither sees the other's number. */
 export function CallButton({ entity, id, name, size = "md", variant = "secondary", iconOnly, className }: { entity: "lead" | "contact"; id: string; name: string; size?: "xs" | "sm" | "md"; variant?: "secondary" | "primary" | "ghost"; iconOnly?: boolean; className?: string }) {
-  const qc = useQueryClient(); const toast = useToast(); const ok = useCanCall();
+  const qc = useQueryClient(); const toast = useToast(); const ok = useCanCall(); const practice = !!useCalling().data?.practice;
   const [busy, setBusy] = React.useState(false);
   if (!ok) return null;
   const call = async () => {
@@ -32,7 +32,8 @@ export function CallButton({ entity, id, name, size = "md", variant = "secondary
     setBusy(true);
     try {
       await api.post("/api/v1/calling/call", { [`${entity}_id`]: id });
-      toast.toast({ tone: "info", title: "Ringing your phone", description: "Pick up and we'll connect the client. They see the company number, not yours." });
+      toast.toast(practice ? { tone: "info", title: "Practice call started", description: "In the training workspace no phone rings. It ends by itself in a few seconds." }
+        : { tone: "info", title: "Ringing your phone", description: "Pick up and we'll connect the client. They see the company number, not yours." });
       qc.invalidateQueries({ queryKey: ["live-calls"] });
     } catch (e) {
       if ((e as { code?: string }).code === "calling_no_phone") toast.toast({ tone: "warning", title: "Add your mobile number first", description: "Settings → Profile → Phone. The CRM rings you on it, then connects the client." });
@@ -71,7 +72,8 @@ function LiveCallCard({ c, onHide }: { c: LiveCall; onHide: () => void }) {
   const cancel = async () => { setBusy(true); try { await api.delete(`/api/v1/calling/calls/${c.id}/transfer`); refresh(); } catch (e) { toast.error("Couldn't cancel", (e as Error).message); } finally { setBusy(false); } };
   const ringing = c.status === "ringing";
   const Icon = c.direction === "inbound" ? PhoneIncoming : PhoneOutgoing;
-  const what = ringing ? (c.direction === "inbound" ? "Incoming call · pick up your phone" : "Ringing your phone…") : `On call · ${clock(c.answered_at ?? c.started_at)}`;
+  const what = c.practice ? (ringing ? "Practice call · ringing…" : `Practice call · ${clock(c.answered_at ?? c.started_at)}`)
+    : ringing ? (c.direction === "inbound" ? "Incoming call · pick up your phone" : "Ringing your phone…") : `On call · ${clock(c.answered_at ?? c.started_at)}`;
   return (
     <div className="glass-pop pointer-events-auto w-full max-w-sm rounded-2xl border border-border p-4 shadow-lg sm:w-80" role="status">
       <div className="flex items-start gap-3">

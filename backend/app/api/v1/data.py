@@ -36,7 +36,7 @@ def _entity(v: str) -> str:
 @bp.get("/import/fields")
 @protect("data.import")
 def import_fields():
-    return ok(importer.FIELDS)
+    return ok({k: importer.fields_for(k) for k in importer.FIELDS})
 
 
 @bp.post("/import/parse")
@@ -50,7 +50,7 @@ def import_parse():
         raise bad_request("Choose a CSV or Excel file", "no_file")
     headers, rows = importer.parse_file(f.read(), f.filename)
     return ok({"headers": headers, "rows": [dict(zip(headers, r)) for r in rows], "suggested_mapping": importer.suggest_mapping(entity, headers),
-               "fields": importer.FIELDS[entity], "filename": f.filename})
+               "fields": importer.fields_for(entity), "filename": f.filename})
 
 
 class ImportIn(Schema):

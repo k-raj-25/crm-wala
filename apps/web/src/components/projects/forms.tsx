@@ -10,6 +10,7 @@ import { BHK_OPTIONS, PROJECT_KINDS, PROJECT_STAGES, UNIT_KINDS } from "@/lib/re
 import type { Project } from "@/lib/realestate";
 import { DetailsFields, emptyDetails, saveDetails } from "./details";
 import type { DetailsDraft } from "./details";
+import { PlaceInputs, ProjectCustomFields, customBody, emptyPlace, placeBody, useUsualCountry } from "./place-fields";
 
 const KIND_TO_UNIT: Record<string, string> = { residential: "apartment", commercial: "office", villa: "villa", plotted: "plot", mixed: "apartment" };
 
@@ -103,7 +104,11 @@ const towerBody = (v: TowerForm) => ({ name: v.name.trim(), floors: v.floors, un
 export function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const router = useRouter(); const qc = useQueryClient(); const toast = useToast();
   const [step, setStep] = React.useState<1 | 2 | 3>(1);
-  const [p, setP] = React.useState({ name: "", developer: "", city: "", sector: "", locality: "", kind: "residential", stage: "ready" });
+  const [p, setP] = React.useState({ name: "", developer: "", kind: "residential", stage: "ready" });
+  const [place, setPlace] = React.useState(emptyPlace);
+  const [custom, setCustom] = React.useState<Record<string, unknown>>({});
+  const country = useUsualCountry();
+  React.useEffect(() => { if (open) setPlace((x) => (x.country ? x : { ...x, country })); }, [open, country]);
   const [d, setD] = React.useState<DetailsDraft>(emptyDetails);
   const [t, setT] = React.useState<TowerForm>(emptyTower());
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -120,10 +125,10 @@ export function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpen
   const create = async (withTower: boolean) => {
     setBusy("Creating…");
     try {
-      const proj = await api.post<Project>("/api/v1/projects", { name: p.name.trim(), developer: p.developer || undefined, city: p.city || undefined, sector: p.sector || undefined, locality: p.locality || undefined, kind: p.kind, stage: p.stage });
+      const proj = await api.post<Project>("/api/v1/projects", { name: p.name.trim(), developer: p.developer || undefined, ...placeBody(place), kind: p.kind, stage: p.stage, custom: customBody(custom) });
       const failed = await saveDetails(proj.id, d, undefined, (n, total) => total && setBusy(`Uploading ${Math.min(n + 1, total)} of ${total}…`));
       if (failed.length) toast.error("Some files couldn't be uploaded", `${failed.join(", ")}. Add them again from Edit details on the project page.`);
-      setD(emptyDetails());
+      setD(emptyDetails()); setPlace(emptyPlace()); setCustom({}); setP({ name: "", developer: "", kind: "residential", stage: "ready" });
       let tid: string | undefined;
       if (withTower) tid = (await api.post<{ id: string }>(`/api/v1/projects/${proj.id}/towers`, towerBody(t))).id;
       qc.invalidateQueries({ queryKey: ["projects"] });
@@ -131,7 +136,13 @@ export function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpen
       onOpenChange(false);
       router.push(`/app/projects/${proj.id}${tid ? `?tower=${tid}` : ""}`);
     } catch (e) {
-      if (e instanceof ApiError) { setErr(Object.fromEntries(Object.entries((e.details ?? {}) as Record<string, string>))); toast.error(e.message); } else toast.error("Something went wrong. Please try again.");
+      if (e instanceof ApiError) {
+        const details = (e.details ?? {}) as Record<string, string>;
+        setErr(details);
+        // Take them back to the step with the problem
+        if (Object.keys(details).some((k) => k === "name" || k in place)) setStep(1); else if (Object.keys(details).some((k) => k.startsWith("custom."))) setStep(2);
+        toast.error(e.message);
+      } else toast.error("Something went wrong. Please try again.");
     } finally { setBusy(null); }
   };
   const titles = { 1: ["New project", "Where is it, and who is building it?"], 2: ["Project details", "What buyers ask about first. All optional, and you can add them later."], 3: ["Build the first tower", "Tell us how tall it is. We'll draw every flat for you — you can fine-tune them afterwards."] }[step];
@@ -143,18 +154,18 @@ export function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpen
           <>
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2"><Field label="Project name" required error={err.name}><Input autoFocus value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} placeholder="Ireo Victory Valley" maxLength={160} /></Field></div>
-              <Field label="Builder / developer"><Input value={p.developer} onChange={(e) => setP({ ...p, developer: e.target.value })} placeholder="Ireo" /></Field>
-              <Field label="City"><Input value={p.city} onChange={(e) => setP({ ...p, city: e.target.value })} placeholder="Gurgaon" /></Field>
-              <Field label="Sector / area"><Input value={p.sector} onChange={(e) => setP({ ...p, sector: e.target.value })} placeholder="Sector 67" /></Field>
-              <Field label="Road / locality"><Input value={p.locality} onChange={(e) => setP({ ...p, locality: e.target.value })} placeholder="Golf Course Ext. Road" /></Field>
+              <div className="col-span-2"><Field label="Builder / developer"><Input value={p.developer} onChange={(e) => setP({ ...p, developer: e.target.value })} placeholder="Ireo" /></Field></div>
               <Field label="Kind"><NativeSelect value={p.kind} onChange={(e) => kindChange(e.target.value)}>{PROJECT_KINDS.map(([a, b]) => <option key={a} value={a}>{b}</option>)}</NativeSelect></Field>
               <Field label="Status"><NativeSelect value={p.stage} onChange={(e) => setP({ ...p, stage: e.target.value })}>{PROJECT_STAGES.map(([a, b]) => <option key={a} value={a}>{b}</option>)}</NativeSelect></Field>
             </div>
+            <div className="mt-5"><h3 className="text-sm font-medium">Location</h3><p className="text-xs text-fg-muted">Used to filter projects, leads and flats by place. Fill in what you know.</p></div>
+            <div className="mt-3 grid grid-cols-2 gap-3"><PlaceInputs v={place} onChange={setPlace} errors={err} /></div>
             <DialogFooter><Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button disabled={!p.name.trim()} onClick={() => setStep(2)}>Next: details</Button></DialogFooter>
           </>
         ) : step === 2 ? (
           <>
             <DetailsFields v={d} onChange={setD} />
+            <ProjectCustomFields values={custom} onChange={setCustom} errors={err} className="mt-6" />
             <DialogFooter><Button variant="ghost" disabled={!!busy} onClick={() => setStep(1)}>Back</Button><Button variant="secondary" loading={!!busy} onClick={() => create(false)}>{busy ?? "Create without towers"}</Button><Button disabled={!!busy} onClick={toTower}>Next: build a tower</Button></DialogFooter>
           </>
         ) : (

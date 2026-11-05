@@ -114,6 +114,10 @@ def verify(creds: dict) -> None:
 
 
 def send(i: Integration, sender: User, to: str, cc: list[str], subject: str, html: str, attachments=None) -> None:
+    from app.services import sandbox
+
+    if sandbox.is_sandbox(i.workspace_id):
+        raise RuntimeError("Training workspaces never send email.")
     from app.services.email import add_attachments
 
     msg = EmailMessage()

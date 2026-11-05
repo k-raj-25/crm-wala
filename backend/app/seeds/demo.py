@@ -262,7 +262,8 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
             all_units: list[Unit] = []
             projects: list[Project] = []
             for pname, bi, sector, locality, pkind, pstage, towers in PROJECTS:
-                p = Project(workspace_id=ws.id, name=pname, developer=BUILDERS[bi][0], kind=pkind, stage=pstage, city="Gurgaon", locality=locality, sector=sector,
+                p = Project(workspace_id=ws.id, name=pname, developer=BUILDERS[bi][0], kind=pkind, stage=pstage, country="India", state="Haryana", city="Gurgaon",
+                            region="New Gurgaon" if sector == "Sector 79" else "Golf Course Extension", locality=locality, sector=sector,
                             rera_id=f"RC/REP/HARERA/GGM/{rnd.randint(100, 999)}/{rnd.randint(10, 99)}/2023", owner_id=users[0].id,
                             amenities=["Food court", "High-speed lifts", "Visitor parking", "24x7 security", "Power backup"] if pkind == "commercial" else ["Clubhouse", "Swimming pool", "Gym", "Kids play area", "24x7 security", "Power backup"],
                             possession_date=(now + dt.timedelta(days=500)).date() if pstage != "ready" else None,
