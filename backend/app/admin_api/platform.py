@@ -58,20 +58,20 @@ def dashboard():
     s = db.session
     now = utcnow()
     total_users = s.query(func.count(User.id)).filter(User.deleted_at.is_(None)).scalar()
-    ws_total = s.query(func.count(Workspace.id)).filter(Workspace.deleted_at.is_(None)).scalar()
+    ws_total = s.query(func.count(Workspace.id)).filter(Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None)).scalar()
     active_ws = s.query(func.count(func.distinct(UserActivityDay.workspace_id))).filter(UserActivityDay.day >= (now - dt.timedelta(days=30)).date()).scalar()
-    trials = s.query(func.count(Workspace.id)).filter(Workspace.deleted_at.is_(None), Workspace.subscription_status == "trialing", Workspace.trial_ends_at > now).scalar()
-    paid = s.query(func.count(Workspace.id)).filter(Workspace.deleted_at.is_(None), Workspace.subscription_status.in_(("active", "past_due"))).scalar()
+    trials = s.query(func.count(Workspace.id)).filter(Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None), Workspace.subscription_status == "trialing", Workspace.trial_ends_at > now).scalar()
+    paid = s.query(func.count(Workspace.id)).filter(Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None), Workspace.subscription_status.in_(("active", "past_due"))).scalar()
     cancelled = s.query(func.count(Subscription.id)).filter(or_(Subscription.status == "ended", Subscription.cancel_at_period_end.is_(True))).scalar()
     new_users = s.query(func.count(User.id)).filter(User.created_at >= start, User.created_at <= end, User.deleted_at.is_(None)).scalar()
     mrr = mrr_cents()
     # trial conversion: of workspaces whose trial has finished, share that became paying
-    finished = s.query(func.count(Workspace.id)).filter(Workspace.trial_ends_at <= now, Workspace.is_demo.is_(False), Workspace.deleted_at.is_(None)).scalar()
+    finished = s.query(func.count(Workspace.id)).filter(Workspace.trial_ends_at <= now, Workspace.is_demo.is_(False), Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None)).scalar()
     converted = s.query(func.count(func.distinct(Subscription.workspace_id))).scalar()
     cancelled_30 = s.query(func.count(Subscription.id)).filter(Subscription.ended_at >= now - dt.timedelta(days=30)).scalar()
     active_start = s.query(func.count(Subscription.id)).filter(Subscription.created_at <= now - dt.timedelta(days=30), or_(Subscription.ended_at.is_(None), Subscription.ended_at >= now - dt.timedelta(days=30))).scalar()
     users_by_day = {r[0].isoformat(): {"users": r[1]} for r in s.query(cast(User.created_at, Date), func.count()).filter(User.created_at >= start, User.created_at <= end).group_by(cast(User.created_at, Date))}
-    ws_by_day = {r[0].isoformat(): {"workspaces": r[1]} for r in s.query(cast(Workspace.created_at, Date), func.count()).filter(Workspace.created_at >= start, Workspace.created_at <= end).group_by(cast(Workspace.created_at, Date))}
+    ws_by_day = {r[0].isoformat(): {"workspaces": r[1]} for r in s.query(cast(Workspace.created_at, Date), func.count()).filter(Workspace.created_at >= start, Workspace.created_at <= end, Workspace.sandbox_of.is_(None)).group_by(cast(Workspace.created_at, Date))}
     user_growth = _series({k: {**users_by_day.get(k, {}), **ws_by_day.get(k, {})} for k in {*users_by_day, *ws_by_day}}, start, end, ["users", "workspaces"])
     cum = s.query(func.count(User.id)).filter(User.created_at < start).scalar()
     for r in user_growth:
@@ -82,14 +82,14 @@ def dashboard():
     new_subs = {r[0].isoformat(): {"new": r[1]} for r in s.query(cast(Subscription.created_at, Date), func.count()).filter(Subscription.created_at >= start, Subscription.created_at <= end).group_by(cast(Subscription.created_at, Date))}
     canc = {r[0].isoformat(): {"cancelled": r[1]} for r in s.query(cast(Subscription.ended_at, Date), func.count()).filter(Subscription.ended_at >= start, Subscription.ended_at <= end).group_by(cast(Subscription.ended_at, Date))}
     subs_series = _series({k: {**new_subs.get(k, {}), **canc.get(k, {})} for k in {*new_subs, *canc}}, start, end, ["new", "cancelled"])
-    plan_dist = [{"plan": r[0], "workspaces": r[1]} for r in s.query(Workspace.plan_key, func.count()).filter(Workspace.deleted_at.is_(None), Workspace.is_demo.is_(False)).group_by(Workspace.plan_key).order_by(func.count().desc())]
+    plan_dist = [{"plan": r[0], "workspaces": r[1]} for r in s.query(Workspace.plan_key, func.count()).filter(Workspace.deleted_at.is_(None), Workspace.sandbox_of.is_(None), Workspace.is_demo.is_(False)).group_by(Workspace.plan_key).order_by(func.count().desc())]
     # monthly trial cohorts for the conversion chart
     cohorts = []
     for i in range(5, -1, -1):
         a = (now.replace(day=1) - dt.timedelta(days=31 * i)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         b = (a + dt.timedelta(days=32)).replace(day=1)
-        created_n = s.query(func.count(Workspace.id)).filter(Workspace.created_at >= a, Workspace.created_at < b, Workspace.is_demo.is_(False)).scalar()
-        conv_n = s.query(func.count(func.distinct(Subscription.workspace_id))).join(Workspace, Workspace.id == Subscription.workspace_id).filter(Workspace.created_at >= a, Workspace.created_at < b, Workspace.is_demo.is_(False)).scalar()
+        created_n = s.query(func.count(Workspace.id)).filter(Workspace.created_at >= a, Workspace.created_at < b, Workspace.is_demo.is_(False), Workspace.sandbox_of.is_(None)).scalar()
+        conv_n = s.query(func.count(func.distinct(Subscription.workspace_id))).join(Workspace, Workspace.id == Subscription.workspace_id).filter(Workspace.created_at >= a, Workspace.created_at < b, Workspace.is_demo.is_(False), Workspace.sandbox_of.is_(None)).scalar()
         cohorts.append({"period": a.date().isoformat(), "trials": created_n, "converted": conv_n, "rate": round(conv_n / created_n * 100, 1) if created_n else 0})
     return ok({
         "range": {"from": start.isoformat(), "to": end.isoformat()},

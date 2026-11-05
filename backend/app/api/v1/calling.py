@@ -63,6 +63,10 @@ def _settings(i: Integration) -> dict:
 @protect()
 def status():
     """What the browser needs to decide between "Call via company number" and the old call logger."""
+    from app.services import sandbox
+
+    if sandbox.current():  # training workspace: practice calls that ring nobody
+        return ok({"enabled": True, "provider": "practice", "practice": True, "my_phone_set": True, "can_transfer_inbound": False, "can_transfer_outbound": False})
     i = svc.find_connection(g.workspace.id)
     return ok({"enabled": i is not None, "provider": i.provider if i else None, "my_phone_set": bool(svc.member_phone(g.workspace.id, g.user.id)),
                "can_transfer_inbound": bool(i) and adapter(i.provider).can_transfer(svc.creds_for(i), "inbound"),

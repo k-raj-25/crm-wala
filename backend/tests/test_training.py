@@ -35,6 +35,7 @@ def test_new_rep_must_finish_and_owner_tracks_it(app):
     owner, _ = signup(app)
     rep = _member(app, owner, "sales_rep", "ravi@acme.io")
     manager = _member(app, owner, "manager", "meena@acme.io")
+    owner.put("/api/v1/training/settings", json={"practice": False})  # tutorials only; the training workspace is in test_training_sandbox.py
 
     me = rep.get("/api/v1/training/me").get_json()["data"]
     assert me["required"] and me["pending"] and me["mode"] == "gate" and me["assigned"] == training.DEFAULT_TUTORIALS and me["done"] == 0

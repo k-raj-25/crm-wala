@@ -159,8 +159,39 @@ def _entity_links(etype: str, entity) -> dict:
     return {k: links.get(k) for k in ("lead_id", "contact_id", "company_id", "deal_id")}
 
 
+PRACTICE_RING = dt.timedelta(seconds=4)  # a practice call "rings" this long, is "answered", and ends by itself after PRACTICE_TALK
+PRACTICE_TALK = dt.timedelta(seconds=20)
+
+
+def _practice_call(etype: str, entity: Lead | Contact) -> Call:
+    """In a training workspace: a call that looks real on screen but rings nobody (services/sandbox.py)."""
+    call = Call(workspace_id=g.workspace.id, direction="outbound", status="ringing", phone=entity.phone, occurred_at=utcnow(), user_id=g.user.id,
+                provider="practice", data={"via": "practice", "agents": [str(g.user.id)], "transfers": []}, **_entity_links(etype, entity))
+    db.session.add(call)
+    db.session.flush()
+    return call
+
+
+def _practice_tick(call: Call) -> bool:
+    """Move a practice call along: answered after a few seconds, finished after PRACTICE_TALK. True once it has ended."""
+    started = call.occurred_at or call.created_at
+    now = utcnow()
+    if call.status == "ringing" and now - started >= PRACTICE_RING:
+        call.status = "in_progress"
+        call.data = {**(call.data or {}), "answered_at": (started + PRACTICE_RING).isoformat()}
+    if now - started >= PRACTICE_RING + PRACTICE_TALK:
+        call.duration_seconds = int(PRACTICE_TALK.total_seconds())
+        finish(call, "completed")
+        return True
+    return False
+
+
 def place_call(etype: str, entity: Lead | Contact) -> Call:
     """Ring the current member's phone from the company number and bridge them to the client."""
+    from app.services import sandbox
+
+    if sandbox.current():
+        return _practice_call(etype, entity)
     i, p = connection(g.workspace.id)
     agent = member_phone(g.workspace.id, g.user.id)
     if not agent:
@@ -185,6 +216,8 @@ def place_call(etype: str, entity: Lead | Contact) -> Call:
 
 def _expire(call: Call) -> bool:
     """End a call we never heard back about (a provider webhook lost, or a hand-over nobody hung up for)."""
+    if call.provider == "practice":
+        return _practice_tick(call)
     now = utcnow()
     pending = (call.data or {}).get("pending_transfer")
     if pending and dt.datetime.fromisoformat(pending["at"]) < now - HANDOVER_TIMEOUT:
@@ -250,7 +283,7 @@ def serialize_live(c: Call) -> dict:
             "answered_at": data.get("answered_at"), "phone": privacy.mask_value(c.phone),
             "record": {"type": etype, "id": str(entity.id), "name": entity.name} if entity else None,
             "can_transfer": can, "pending_transfer": {"to": pending["to"], "name": _name(uuid.UUID(pending["to"]))} if pending else None,
-            "transferred_from": data["transfers"][-1]["from_name"] if data.get("transfers") else None}
+            "transferred_from": data["transfers"][-1]["from_name"] if data.get("transfers") else None, "practice": c.provider == "practice"}
 
 
 def _record_of(c: Call) -> tuple[str | None, Any]:

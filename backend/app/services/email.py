@@ -120,6 +120,10 @@ def send_raw(to: str, subject: str, html: str, *, workspace_id=None, template_ke
              reply_to: str | None = None, from_name: str | None = None, attachments: list[Attachment] | None = None,
              raise_errors: bool = False) -> bool:
     """Send one email and log it. Returns False on failure; with raise_errors the failure is re-raised for the caller to report."""
+    from app.services import sandbox
+
+    if workspace_id and sandbox.is_sandbox(workspace_id):
+        return True  # nothing leaves a training workspace: not the rep's own reminders, not mail to the made-up buyers
     provider = get_provider()
     status, error = ("sent" if provider.name != "console" else "logged"), None
     from_addr = current_app.config["EMAIL_FROM"]

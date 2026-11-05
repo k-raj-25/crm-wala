@@ -261,6 +261,10 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("5 Nov 2026", "Training workspace: people the owner asks now train in their own practice copy of the CRM with made-up leads, flats and tasks, "
+                   "opened by itself at first sign-in. They do the tutorials there plus practice tasks (add a lead, call, hold a flat and more) that tick "
+                   "themselves; WhatsApp, calls and email there never reach anyone. Points, levels, badges and a day streak make it a game, every step goes "
+                   "on a timeline the owner can open per person, and finishing deletes the training workspace with a celebration."),
     ("5 Nov 2026", "Country and State on New project and Edit project details are now dropdowns you can search: every country, and the states of India, "
                    "the UAE, the USA, the UK, Canada and Australia, with the ones the company already uses at the top. A name that isn't listed can still be used."),
     ("29 Oct 2026", "Location: projects now have country, state, city, region, locality and sector (on New project, Edit project details and bulk upload). "
@@ -413,9 +417,11 @@ def page():
                   fig(D.help_page(), "From a question to an answer that comes only from the guide.")))
     S.append(area("training", "Tour and training",
                   "Someone new gets a one-minute tour of the basics the first time they sign in (different for reps and for owners and managers), and can replay it from Help. "
-                  "Try-it walkthroughs dim the screen and let them press only the highlighted button on the real pages; any save is caught, so nothing changes. "
-                  "The owner picks tutorials from a library built from the Help guide (Find your way, Leads, Calls and Follow-ups to start with) and the roles that must finish them. "
-                  "Each tutorial is a few steps to read, a try-it, and two or three questions that must all be right. Settings, Training shows every person's progress.",
+                  "Try-it walkthroughs dim the screen and let them press only the highlighted button; any save is caught, so nothing changes. "
+                  "The owner picks tutorials from a library built from the Help guide (Find your way, Leads, Calls and Follow-ups to start with), practice tasks, and the roles that must finish them. "
+                  "With the training workspace on (the default), each of those people trains in their own practice copy of the CRM with made-up data: the real company data "
+                  "isn't in it and nothing there reaches a buyer. Practice tasks tick themselves when really done there. Points, levels, badges and a streak make it a game; "
+                  "every step goes on a timeline. Finishing deletes the training workspace. Settings, Training shows every person's progress, points and timeline.",
                   fig(D.training(), "From a first sign-in to finished training, and what the owner sees.")))
     S.append(area("clock", "Jobs that run on their own",
                   "These run on a timer in the background, so reminders, holds and portal leads keep moving even when nobody is signed in.",

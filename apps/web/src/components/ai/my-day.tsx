@@ -115,7 +115,7 @@ export function MyDayCard() {
               <div className="min-w-0 flex-1"><Link href={i.url} className="block truncate text-sm font-medium hover:text-primary">{i.time && <span className="tabular mr-1.5 text-info">{time(i.time)}</span>}{i.title}</Link><p className="truncate text-xs text-fg-muted">{i.reason}</p></div>
               {canCall && i.lead_id ? <CallButton entity="lead" id={i.lead_id} name={i.title} size="sm" variant="ghost" iconOnly />
                 : i.phone && !i.phone.includes("•") && <a href={`tel:${i.phone}`} aria-label={`Call ${i.title}`} className="grid size-8 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"><Phone className="size-4" /></a>}
-              {i.whatsapp && <a href={i.whatsapp} target="_blank" rel="noreferrer noopener" aria-label={`WhatsApp ${i.title}`} className="grid size-8 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-success"><MessageCircle className="size-4" /></a>}
+              {i.whatsapp && <a href={i.whatsapp} target="_blank" rel="noreferrer noopener" aria-label={`Message ${i.title} on WhatsApp`} className="grid size-8 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-success"><MessageCircle className="size-4" /></a>}
             </li>); })}</ul>}
         </>)}
       </CardBody>
