@@ -260,6 +260,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("5 Nov 2026", "The Filters panel on Leads, Deals and Clients is now wide and short: filters sit side by side in columns so they all fit without scrolling, "
+                   "and stack in one scrolling list on phones. Picking a Tag in Filters no longer shows an error."),
     ("29 Oct 2026", "99acres time now shows a stopwatch that counts up from 00:00 to the minutes the owner set, with the Open 99acres button under it "
                     "and five numbered Steps to do on 99acres beside it (below it on phones). Refreshing the page keeps the time, since it runs from the check-in."),
     ("29 Oct 2026", "Language: every person can see the CRM in English, Hindi, Hinglish or Punjabi, picked from the menu under their name, Settings, "
