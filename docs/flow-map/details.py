@@ -194,8 +194,8 @@ def motivation():
     chain(f, [("Deal marked won", ["pipeline or deal page"], "sale"), ("First time won?", ["reopened and won again:", "no repeat"], "neutral"),
               ("Money celebration", ["notes and coins fall,", "cha-ching sound, amount card"], "sale"), ("Card lines", ["first sale of the day, target %,", "personal best, new badge"], "work"),
               ("Teammates", ["small pop-up within", "a minute"], "work")], 10, 20, 190, 76, gap=37)
-    f.box(10, 140, 330, 76, "Home: Your month", ["sold vs target, streak of active days,", "badges, rank"], "work")
-    f.box(380, 140, 330, 76, "Leaders this month", ["top 5 sellers; owner can show it", "to managers only"], "owner")
+    f.box(10, 140, 330, 76, "Home: My month button", ["progress bar; opens target, streak, badges;", "amounts hidden until the i is pressed"], "work")
+    f.box(380, 140, 330, 76, "Leaders this month", ["active leads, deals closed, hot leads;", "no money; owner can limit to managers"], "owner")
     f.box(750, 140, 340, 76, "Settings, Motivation & targets", ["owner: targets per person, team switches;", "everyone: own sound, money, pop-up switches"], "owner")
     return f.render()
 

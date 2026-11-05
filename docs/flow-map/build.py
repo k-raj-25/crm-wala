@@ -261,6 +261,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("5 Nov 2026", "My month moved from a Home card to a gold button next to Customize, with a progress bar to the target. Amounts in it show as ₹ ••••• "
+                   "until the i is pressed, then for 5 seconds as the full figure. The leaders list shows active leads, deals closed and hot leads instead of money."),
     ("5 Nov 2026", "Training workspace: people the owner asks now train in their own practice copy of the CRM with made-up leads, flats and tasks, "
                    "opened by itself at first sign-in. They do the tutorials there plus practice tasks (add a lead, call, hold a flat and more) that tick "
                    "themselves; WhatsApp, calls and email there never reach anyone. Points, levels, badges and a day streak make it a game, every step goes "

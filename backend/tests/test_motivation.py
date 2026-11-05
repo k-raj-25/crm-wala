@@ -1,3 +1,8 @@
+import uuid
+
+from app.core.tenant import bypass_scope
+from app.extensions import db
+from app.models import Lead
 from tests.conftest import signup
 from tests.test_phone_privacy import _member
 
@@ -88,8 +93,17 @@ def test_team_wins_leaderboard_and_per_person_targets(app):
     assert later == []
     other.put("/api/v1/motivation/me", json={"team_wins": False})
     assert other.get("/api/v1/motivation/team-wins").get_json()["data"] == {"items": [], "enabled": False}
+    # leads the rep is working on: two open (one hot), one lost
+    ids = [rep.post("/api/v1/leads", json={"first_name": n}).get_json()["data"]["id"] for n in ("Asha", "Bina", "Chetan")]
+    rep.patch(f"/api/v1/leads/{ids[2]}", json={"status": "lost"})
+    with app.app_context(), bypass_scope():
+        db.session.get(Lead, uuid.UUID(ids[0])).score = 85
+        db.session.commit()
     board = other.get("/api/v1/motivation/leaderboard").get_json()["data"]
-    assert [(r["user"]["name"], r["value"], r["value_pct"]) for r in board["rows"]] == [("Rep", 1_000_000, 50)]
+    rows = [(r["user"]["name"], r["closed"], r["active_leads"], r["hot_leads"]) for r in board["rows"]]
+    assert rows[0] == ("Rep", 1, 2, 1)
+    # no money for teammates to see
+    assert all("value" not in r and "value_pct" not in r for r in board["rows"]) and "value" not in board["team"]
     owner.put("/api/v1/motivation/settings", json={"leaderboard": False})
     assert other.get("/api/v1/motivation/leaderboard").status_code == 403
     assert owner.get("/api/v1/motivation/leaderboard").status_code == 200

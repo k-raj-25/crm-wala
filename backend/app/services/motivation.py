@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import case, func
 
 from app.extensions import db
-from app.models import Activity, Deal, User, Workspace, WorkspaceMember
+from app.models import Activity, Deal, Lead, User, Workspace, WorkspaceMember
 from app.models.base import utcnow
 
 DEFAULTS = {
@@ -32,6 +32,8 @@ PERSONAL = ("celebrate", "sound", "team_wins")
 # A teammate's win pops up for others only while it is this fresh, so someone opening the CRM later isn't flooded.
 TEAM_WIN_WINDOW = dt.timedelta(minutes=10)
 STREAK_DAYS = 60
+LEAD_CLOSED = ("converted", "lost", "unqualified")  # lead statuses that are no longer being worked
+HOT_SCORE = 70  # same line as the "Hot leads" view on Leads
 
 # Milestone badges, earned for good from a person's won deals. (key, title, how it is earned, deals needed, value needed)
 BADGES = [
@@ -223,7 +225,7 @@ def _board(ws: Workspace, start: dt.datetime, end: dt.datetime):
     v = _value(ws)
     return (_won(ws).filter(Deal.closed_at >= start, Deal.closed_at < end, Deal.owner_id.isnot(None))
             .with_entities(Deal.owner_id, v.label("value"), func.count().label("deals")).group_by(Deal.owner_id)
-            .order_by(v.desc(), func.count().desc()))
+            .order_by(func.count().desc(), v.desc()))
 
 
 def rank_of(ws: Workspace, user_id, start, end) -> int | None:
@@ -233,26 +235,37 @@ def rank_of(ws: Workspace, user_id, start, end) -> int | None:
     return None
 
 
+def _lead_counts(ws: Workspace) -> dict:
+    """Per person: leads they are still working on, and how many of those are hot."""
+    rows = (db.session.query(Lead.owner_id, func.count(), func.count().filter(Lead.score >= HOT_SCORE))
+            .filter(Lead.workspace_id == ws.id, Lead.deleted_at.is_(None), Lead.owner_id.isnot(None), Lead.status.notin_(LEAD_CLOSED))
+            .group_by(Lead.owner_id).all())
+    return {o: (int(a), int(h)) for o, a, h in rows}
+
+
 def leaderboard(ws: Workspace, user: User, limit: int = 5) -> dict:
-    cfg = settings_for(ws)
+    """This month's leaders by deals closed, showing work rather than money: active leads, deals closed and hot leads.
+    Amounts never leave the server here, so nobody sees what a teammate earns."""
     start, end = month_bounds(ws)
-    rows = _board(ws, start, end).all()
-    active = {r[0] for r in db.session.query(WorkspaceMember.user_id).filter_by(workspace_id=ws.id, status="active").all()}
-    rows = [r for r in rows if r.owner_id in active]
-    shown = rows[:limit]
-    me = next(((i, r) for i, r in enumerate(rows, 1) if r.owner_id == user.id), None)
-    if me and me[0] > limit:
-        shown = [*shown, me[1]]
-    names = {u.id: u for u in db.session.query(User).filter(User.id.in_([r.owner_id for r in shown])).all()} if shown else {}
+    won = {r.owner_id: (int(r.deals), float(r.value or 0)) for r in _board(ws, start, end).all()}
+    leads = _lead_counts(ws)
+    members = {r[0] for r in db.session.query(WorkspaceMember.user_id).filter_by(workspace_id=ws.id, status="active").all()}
+    people = [u for u in members if u in won or u in leads]
+    key = lambda u: (won.get(u, (0, 0))[0], won.get(u, (0, 0))[1], leads.get(u, (0, 0))[1], leads.get(u, (0, 0))[0])
+    people.sort(key=key, reverse=True)
+    shown = people[:limit]
+    if user.id in people and user.id not in shown:
+        shown.append(user.id)
+    names = {u.id: u for u in db.session.query(User).filter(User.id.in_(shown)).all()} if shown else {}
     out = []
-    for r in shown:
-        u = names.get(r.owner_id)
-        t = target_for(cfg, r.owner_id)
-        out.append({"rank": rows.index(r) + 1, "user": {"id": str(r.owner_id), "name": u.name if u else "Someone", "avatar_url": u.avatar_url if u else None},
-                    "value": float(r.value or 0), "deals": int(r.deals), "value_pct": _pct(float(r.value or 0), t["value"]), "me": r.owner_id == user.id})
-    total_v = sum(float(r.value or 0) for r in rows)
-    return {"month": start.astimezone(_tz(ws)).strftime("%B"), "currency": ws.currency, "rows": out,
-            "team": {"value": total_v, "deals": sum(int(r.deals) for r in rows), "people": len(rows)}}
+    for uid in shown:
+        u = names.get(uid)
+        active, hot = leads.get(uid, (0, 0))
+        out.append({"rank": people.index(uid) + 1, "user": {"id": str(uid), "name": u.name if u else "Someone", "avatar_url": u.avatar_url if u else None},
+                    "closed": won.get(uid, (0, 0))[0], "active_leads": active, "hot_leads": hot, "me": uid == user.id})
+    return {"month": start.astimezone(_tz(ws)).strftime("%B"), "rows": out,
+            "team": {"closed": sum(n for n, _ in won.values()), "active_leads": sum(a for a, _ in leads.values()),
+                     "hot_leads": sum(h for _, h in leads.values()), "people": len(people)}}
 
 
 def _first_win(deal_id) -> bool:

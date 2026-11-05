@@ -8,7 +8,7 @@ import { InventorySnapshot } from "@/components/dashboard/inventory";
 import { DoThisNext } from "@/components/leads/next-action";
 import { FirstCallReport } from "@/components/leads/first-call";
 import { MyDayCard } from "@/components/ai/my-day";
-import { MyMonthCard } from "@/components/motivation/my-month";
+import { MyMonthButton } from "@/components/motivation/my-month";
 import { PageContainer, PageHeader, Stagger, StaggerItem } from "@/components/shell/page";
 import { useUI } from "@/components/shell/ui-context";
 import { useAiFeature } from "@/lib/ai";
@@ -26,8 +26,8 @@ type Dash = {
   deal_velocity: { period: string; avg_days: number; deals: number }[]; forecast: { period: string; best_case: number; weighted: number; commit: number; deals: number }[];
   activity_feed: Activity[]; focus: Focus;
 };
-const WIDGETS = [["month", "Your month & leaders"], ["next", "Do this next"], ["first_call", "First-call speed"], ["focus", "Today's Focus"], ["inventory", "Your inventory"], ["metrics", "Key metrics"], ["revenue", "Sales over time"], ["pipeline", "Deals in progress"], ["lead_funnel", "Lead conversion"], ["sales_funnel", "Deal funnel"], ["velocity", "Deal velocity"], ["forecast", "Sales forecast"], ["activity", "Recent activity"], ["nba", "Next best actions"]] as const;
-const LATE = ["next", "first_call", "month"]; // widgets added after people had saved theirs
+const WIDGETS = [["next", "Do this next"], ["first_call", "First-call speed"], ["focus", "Today's Focus"], ["inventory", "Your inventory"], ["metrics", "Key metrics"], ["revenue", "Sales over time"], ["pipeline", "Deals in progress"], ["lead_funnel", "Lead conversion"], ["sales_funnel", "Deal funnel"], ["velocity", "Deal velocity"], ["forecast", "Sales forecast"], ["activity", "Recent activity"], ["nba", "Next best actions"]] as const;
+const LATE = ["next", "first_call"]; // widgets added after people had saved theirs
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const fmtMonth = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
 
@@ -37,7 +37,7 @@ export default function Home() {
   const [days, setDays] = React.useState("30");
   const [scope, setScope] = React.useState<"all" | "mine">("all");
   const saved = me?.user.preferences.dashboard_widgets;
-  // "Do this next", "First-call speed" and "Your month" came after people had saved their widgets, so they are on unless hidden ("hide:next") rather than off unless listed.
+  // "Do this next" and "First-call speed" came after people had saved their widgets, so they are on unless hidden ("hide:next") rather than off unless listed.
   const enabled = new Set([...(saved ?? WIDGETS.map(([k]) => k)).filter((k) => !LATE.includes(k) && !k.startsWith("hide:")), ...LATE.filter((k) => !saved?.includes(`hide:${k}`))]);
   const canReports = can("reports.read");
   const q = useQuery({ queryKey: ["dashboard", days, scope], enabled: canReports, queryFn: () => api.get<Dash>("/api/v1/dashboard", { days, scope: scope === "mine" ? "mine" : undefined }), refetchInterval: 120_000 });
@@ -58,20 +58,20 @@ export default function Home() {
     { done: counts.data.team > 1, title: "Invite your team", description: "Share one live view of inventory.", href: "/app/settings/team", cta: "Invite people" },
   ] : [];
 
-  if (!canReports) return <PageContainer><PageHeader title={`Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${first}`} description="Here's what to do next with your leads." /><div className="space-y-5">{can("leads.read") && <DoThisNext />}<MyMonthCard />{dayOn && <div className="max-w-2xl"><MyDayCard /></div>}</div></PageContainer>;
+  if (!canReports) return <PageContainer><PageHeader title={`Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${first}`} description="Here's what to do next with your leads." actions={<MyMonthButton />} /><div className="space-y-5">{can("leads.read") && <DoThisNext />}{dayOn && <div className="max-w-2xl"><MyDayCard /></div>}</div></PageContainer>;
   return (
     <PageContainer wide>
       <PageHeader title={<>Good {hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, {first} 👋</>} description={new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }) + " — here's what needs your attention."}
         actions={<>
           <Segmented size="sm" value={scope} onChange={setScope} options={[{ value: "all", label: "Team" }, { value: "mine", label: "Me" }]} />
           <Segmented size="sm" value={days} onChange={setDays} options={[{ value: "7", label: "7d" }, { value: "30", label: "30d" }, { value: "90", label: "90d" }]} />
+          <MyMonthButton />
           <Popover><PopoverTrigger asChild><Button variant="secondary" size="sm"><SlidersHorizontal /> Customize</Button></PopoverTrigger>
             <PopoverContent align="end" className="w-64"><p className="mb-3 text-sm font-semibold">Dashboard widgets</p><ul className="space-y-2.5">{WIDGETS.map(([k, l]) => <li key={k} className="flex items-center justify-between text-sm"><span className="flex items-center gap-2 text-fg-muted">{enabled.has(k) ? <Eye className="size-4" /> : <EyeOff className="size-4" />}{l}</span><Switch checked={enabled.has(k)} onCheckedChange={() => toggle(k)} aria-label={`Show ${l}`} /></li>)}</ul></PopoverContent></Popover>
         </>} />
       <Stagger className="space-y-5">
         {steps.length > 0 && <StaggerItem><GettingStarted steps={steps} /></StaggerItem>}
         {show("next") && can("leads.read") && <StaggerItem><DoThisNext scope={scope === "mine" ? "mine" : "team"} /></StaggerItem>}
-        {show("month") && <StaggerItem><MyMonthCard /></StaggerItem>}
         {show("focus") && <StaggerItem><TodaysFocus focus={d?.focus} loading={loading} name={first} /></StaggerItem>}
         {show("inventory") && can("projects.read") && <StaggerItem><InventorySnapshot /></StaggerItem>}
         {show("metrics") && (
