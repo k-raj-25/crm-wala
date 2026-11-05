@@ -131,6 +131,7 @@ function MobileNav() {
 }
 
 function Topbar() {
+  const practice = !!useMe().data?.workspace?.sandbox_of; // attendance belongs to the real CRM, not a training workspace
   const ui = useUI(); const mod = useModKey();
   return (
     <header data-refract className="glass-pop sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-30 mx-3 mt-[calc(0.75rem+env(safe-area-inset-top))] flex h-14 items-center gap-3 rounded-full border border-border px-2.5 pl-4 shadow-sm sm:mx-8 sm:pl-2.5">
@@ -138,7 +139,7 @@ function Topbar() {
       <button data-tour="search" onClick={() => ui.openCommand()} className="group flex h-9 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-full border border-transparent bg-bg-subtle px-3.5 text-sm text-fg-subtle transition-colors hover:border-border-strong" aria-label="Search or run a command">
         <Search className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate text-left"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search or jump to…</span></span><span className="hidden gap-1 sm:flex"><Kbd>{mod}</Kbd><Kbd>K</Kbd></span>
       </button>
-      <div className="ml-auto flex items-center gap-2"><AttendanceChip /><div className="md:hidden"><NotificationsPopover collapsed /></div><QuickCreateMenu /></div>
+      <div className="ml-auto flex items-center gap-2">{!practice && <AttendanceChip />}<div className="md:hidden"><NotificationsPopover collapsed /></div><QuickCreateMenu /></div>
     </header>
   );
 }
@@ -194,8 +195,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <LiveCalls />
       <ReminderPopups />
       <CallNowPopup />
-      <LocationTracker />
-      <PortalTime />
+      {!me.workspace.sandbox_of && <><LocationTracker /><PortalTime /></>}
       <PendingNavigation /><CommandPalette /><AiDock /><QuickCreateDrawer /><ShortcutsDialog />
       <ComposeEmail open={!!ui.compose} onOpenChange={(o) => !o && ui.closeCompose()} defaults={ui.compose?.defaults} />
     </div>

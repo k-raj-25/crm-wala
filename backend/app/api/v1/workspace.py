@@ -107,7 +107,7 @@ class NewWorkspaceIn(Schema):
 @protect(workspace=False)
 def create_workspace():
     data = parse(NewWorkspaceIn)
-    owned = db.session.query(Workspace).filter_by(owner_id=g.user.id, deleted_at=None).count()
+    owned = db.session.query(Workspace).filter_by(owner_id=g.user.id, deleted_at=None, sandbox_of=None).count()
     if owned >= 5:
         raise ApiError(409, "workspace_limit", "You can own up to 5 workspaces.")
     with bypass_scope():

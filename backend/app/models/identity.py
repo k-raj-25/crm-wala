@@ -93,6 +93,8 @@ class Workspace(Base, UUIDPk, Timestamps, SoftDelete, Serializable):
     limit_overrides: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
     last_activity_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     trial_milestones_sent: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    # Set on a training workspace: the real workspace it practises for. Its owner_id is the person training (services/sandbox.py).
+    sandbox_of: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
 
     owner: Mapped[User] = relationship(foreign_keys=[owner_id])
 

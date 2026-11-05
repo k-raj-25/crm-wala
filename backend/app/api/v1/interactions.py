@@ -216,7 +216,7 @@ def email_sender():
 @emails_bp.post("/send")
 @protect("emails.create")
 def send_email():
-    if not g.user.email_verified_at:  # email goes out in this person's name, so their address must be proven first
+    if not g.user.email_verified_at and not g.workspace.sandbox_of:  # email goes out in this person's name, so their address must be proven first (practice email never goes out)
         raise ApiError(403, "email_not_verified", "Verify your email address to send emails. Check your inbox for the link, or request a new one.")
     data = parse(EmailSendIn)
     check_limit(g.workspace, "emails_month", len(data.to))

@@ -309,6 +309,10 @@ def _perform(action: str, cfg: dict, run: AutomationRun, ws) -> str:
         url = cfg.get("url", "")
         if not safe_url(url):
             raise ValueError("Webhook URL must be a public http(s) address")
+        from app.services import sandbox
+
+        if sandbox.is_sandbox(ws):
+            return "Skipped: training workspaces don't call webhooks"
         r = httpx.post(url, json={"event": run.trigger_payload, "automation_run_id": str(run.id)}, timeout=5, follow_redirects=False)
         return f"POST {urlparse(url).netloc} → {r.status_code}"
     if action == "create_activity":

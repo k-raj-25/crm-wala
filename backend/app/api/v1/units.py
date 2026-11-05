@@ -1,8 +1,8 @@
 """Units (flats, shops, villas, plots): CRUD, one-tap status changes with holds, history, and matching buyers."""
 from __future__ import annotations
 
-from flask import Blueprint, g
-from sqlalchemy import func, literal_column
+from flask import Blueprint, g, request
+from sqlalchemy import func, literal_column, select
 
 from app.core.auth import protect
 from app.core.crud import CrudResource
@@ -13,7 +13,7 @@ from app.models import Contact, Lead, Project, Tower, Unit, UnitEvent
 from app.models.base import utcnow
 from app.schemas.common import parse
 from app.schemas.realestate import StatusIn, UnitIn, UnitPatchIn
-from app.services import audit, inventory
+from app.services import audit, inventory, places
 
 bp = Blueprint("units", __name__, url_prefix="/api/v1/units")
 
@@ -26,7 +26,10 @@ class UnitResource(CrudResource):
     owner_field = None
     search_cols = [SEARCH]
     sort_fields = {"created_at": Unit.created_at, "number": Unit.number, "floor": Unit.floor, "sale_price": Unit.sale_price,
-                   "monthly_rent": Unit.monthly_rent, "area_sqft": Unit.area_sqft, "status": Unit.status, "status_changed_at": Unit.status_changed_at}
+                   "monthly_rent": Unit.monthly_rent, "area_sqft": Unit.area_sqft, "status": Unit.status, "status_changed_at": Unit.status_changed_at,
+                   # the Inventory page lists flats from every project: project, then tower, then floor
+                   "project": select(Project.name).where(Project.id == Unit.project_id).scalar_subquery(),
+                   "tower": select(Tower.position).where(Tower.id == Unit.tower_id).scalar_subquery()}
     default_sort = "floor,number"
     filters = {
         "project_id": ("in", Unit.project_id), "tower_id": ("in", Unit.tower_id), "status": ("in", Unit.status), "bhk": ("in", Unit.bhk),
@@ -49,7 +52,7 @@ class UnitResource(CrudResource):
             return out
         tower_ids, project_ids = {o.tower_id for o in objs}, {o.project_id for o in objs}
         towers = dict(db.session.query(Tower.id, Tower.name).filter(Tower.id.in_(tower_ids)).all())
-        projects = {r.id: r for r in db.session.query(Project.id, Project.name, Project.city, Project.locality).filter(Project.id.in_(project_ids)).all()}
+        projects = {r.id: r for r in db.session.query(Project.id, Project.name, Project.city, Project.locality, Project.sector).filter(Project.id.in_(project_ids)).all()}
         contacts = inventory.people({c for o in objs for c in (o.owner_contact_id, o.occupant_contact_id)})
         leads = {r.id: f"{r.first_name} {r.last_name or ''}".strip() for r in db.session.query(Lead.id, Lead.first_name, Lead.last_name).filter(
             Lead.id.in_({o.hold_lead_id for o in objs if o.hold_lead_id})).all()} if any(o.hold_lead_id for o in objs) else {}
@@ -59,6 +62,7 @@ class UnitResource(CrudResource):
             d["name"] = o.name
             d["tower_name"], p = towers.get(o.tower_id), projects.get(o.project_id)
             d["project_name"], d["project_city"] = (p.name, p.city) if p else (None, None)
+            d["project_where"] = _where(p) if p else None
             d["floor_label"] = inventory.floor_label(o.floor)
             d["label"] = f"{o.number} · {d['tower_name']} · {d['project_name']}"
             d["owner_contact"], d["occupant_contact"] = contacts.get(o.owner_contact_id), contacts.get(o.occupant_contact_id)
@@ -69,6 +73,15 @@ class UnitResource(CrudResource):
             if m:
                 d["match"] = m
         return out
+
+    def extra_filters(self, q):
+        sel = places.chosen()
+        if sel:
+            q = q.where(Unit.project_id.in_(places.matching_projects(sel)))
+        kind = (request.args.get("bhk_type") or "").strip()[:40]  # "3 BHK" also finds "3BHK" and "3 BHK + study"
+        if kind:
+            q = q.where(Unit.bhk.op("~*")(inventory.bhk_regex(kind)))
+        return q
 
     def list(self):
         if inventory.release_expired_holds(g.workspace.id):
@@ -120,6 +133,15 @@ class UnitResource(CrudResource):
         st = g.pop("unit_status", None)
         if st and st != unit.status:
             inventory.apply_status(unit, st)
+
+
+def _where(p) -> str:
+    """'Sector 67, Golf Course Ext. Road, Gurgaon', with a name typed twice shown once."""
+    parts: list[str] = []
+    for x in (p.sector, p.locality, p.city):
+        if x and x.lower() not in {y.lower() for y in parts}:
+            parts.append(x)
+    return ", ".join(parts)
 
 
 unit_res = UnitResource()

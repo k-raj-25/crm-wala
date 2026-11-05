@@ -112,9 +112,9 @@ def email():
 
 def inventory():
     f = Fig("iv", 1100, 340, "Projects hold towers, towers hold floors of flats; each flat moves between statuses, and holds and deals change them automatically.")
-    chain(f, [("Project / society", ["brochure, photos, RERA,", "video, amenities"], "stock"), ("Sizes and layouts", ["2 BHK 1,250 sq ft…", "with floor plans"], "stock"),
+    chain(f, [("Project / society", ["place, photos, RERA,", "amenities, own fields"], "stock"), ("Sizes and layouts", ["2 BHK 1,250 sq ft…", "with floor plans"], "stock"),
               ("Towers", ["floors can have", "different flat counts"], "stock"), ("Flats", ["001, 101, 1001…", "price, size, facing"], "stock")], 10, 10, 230, 70, gap=46)
-    f.text(10, 104, "Whole projects with their towers and flats can be bulk uploaded from a CSV or Excel sheet; photos and brochures are added after.", "s")
+    f.text(10, 104, "Projects, flats (Inventory page) and leads filter by country, state, city, region, locality, sector or project. Bulk upload takes the same columns.", "s")
     f.text(10, 128, "FLAT STATUS", "ch")
     f.box(10, 146, 170, 58, "Vacant", ["not listed yet"], "neutral", align="center")
     f.box(230, 146, 170, 58, "For sale / For rent", ["listed"], "stock", align="center")
@@ -278,7 +278,7 @@ def clock():
     f = Fig("ck", 1100, 120, "Jobs the CRM runs on its own, by how often.")
     items = [("Every minute", ["emails, automation waits,", "welcomes, first-call clocks"]), ("Every 5 min", ["meeting reminders"]),
              ("Every 10 min", ["expired holds,", "billing checks"]), ("Every 15 min", ["99acres enquiries,", "first-call summaries"]),
-             ("Every hour", ["scheduled reports,", "rent agreement reminders"]), ("3:30 at night", ["clean-up"])]
+             ("Every hour", ["scheduled reports,", "rent agreement reminders"]), ("3:30 at night", ["clean-up, old training", "workspaces"])]
     for i, (t, s) in enumerate(items):
         x = 10 + i * 182
         f.box(x, 20, 168, 76, t, s, "neutral", align="center")
@@ -370,22 +370,30 @@ def help_page():
 
 
 def training():
-    f = Fig("tr", 1100, 300, "Training: a short tour for anyone new, try-it walkthroughs on the real screens, and tutorials the owner gives the team, with progress the owner can follow.")
+    f = Fig("tr", 1100, 470, "Training: a short tour for anyone new, tutorials the owner gives the team, and a training workspace with dummy data where they practise, gamified, with a timeline the owner can follow.")
     f.box(10, 20, 200, 70, "Someone new signs in", ["joined after training", "started (28 Oct 2026)"], "intake")
     f.box(270, 20, 220, 70, "Tour of the basics", ["6 to 8 steps, by role;", "skip, or replay from Help"], "neutral")
     f.arrow([(210, 45), (268, 45)], "others", 239, 38)
-    f.box(270, 130, 220, 84, "Training first", ["owner's tutorials before", "the rest of the CRM (or", "a reminder on every page)"], "warn")
+    f.box(270, 130, 220, 84, "Training workspace", ["their own practice copy:", "made-up leads, flats, tasks;", "opens by itself (or remind)"], "warn")
     f.arrow([(110, 90), (110, 172), (268, 172)], "rep the owner asked", 120, 165, anchor="start")
-    f.box(550, 130, 240, 84, "Each tutorial", ["read: steps from the Help guide", "try it: press the real buttons", "check: 2 or 3 questions"], "work")
+    f.box(550, 130, 240, 84, "Train there", ["tutorials: read, try it, 2-3", "questions; practice tasks", "ticked when really done"], "work")
     f.arrow([(490, 172), (548, 172)])
-    f.box(550, 20, 240, 70, "Try it is practice", ["only the highlighted thing works;", "saving is caught, nothing stored"], "sale")
+    f.box(550, 20, 240, 70, "Nothing leaves it", ["WhatsApp, calls, email are practice;", "real company data isn't in it"], "sale")
     f.arrow([(670, 128), (670, 92)], dashed=True)
-    f.box(850, 130, 240, 84, "Owner: Settings, Training", ["picks tutorials and roles;", "sees status, % done, finish", "date, tries; Remind button"], "owner")
-    f.arrow([(790, 172), (848, 172)], "passed", 819, 165)
-    f.box(850, 20, 240, 70, "Remind", ["in-app and email,", "once an hour at most"], "owner")
-    f.arrow([(970, 128), (970, 92)])
-    f.text(10, 250, "Anyone can take any tutorial from Help or Training. People already on the team are asked only if the owner turns on Existing team too.", "s")
-    f.text(10, 268, "Help, profile and Training stay open while training is pending, and new-lead pop-ups still show. Only the owner can change training or see progress.", "s")
+    f.box(850, 130, 240, 84, "Finish training", ["training workspace and all", "its data deleted; back to", "the real CRM; celebration"], "sale")
+    f.arrow([(790, 172), (848, 172)], "all done", 819, 165)
+    f.box(850, 20, 240, 70, "Owner: Settings, Training", ["tutorials, practice tasks, roles;", "progress, points, Remind"], "owner")
+    f.arrow([(970, 128), (970, 92)], dashed=True)
+    f.box(270, 260, 220, 84, "Points and levels", ["50 per tutorial first try,", "task points, badges +10,", "finish +100; Rookie to Star"], "neutral")
+    f.box(550, 260, 240, 84, "Badges and streak", ["First steps, Sharp mind,", "Hands-on, Perfect score,", "Quick learner, Graduate"], "neutral")
+    f.box(850, 260, 240, 84, "Timeline", ["every step with time and", "points; the person and the", "owner (per person) see it"], "owner")
+    f.arrow([(670, 216), (670, 258)], dashed=True)
+    f.arrow([(380, 260), (380, 238), (600, 238), (600, 216)], dashed=True)
+    f.arrow([(790, 302), (848, 302)], dashed=True)
+    f.text(10, 380, "Leave any time and come back where you left off. A training workspace idle for 30 days, of someone who left, or after the owner turns it off", "s")
+    f.text(10, 398, "is deleted by a nightly job; points, tutorials and the timeline are kept in the company's CRM.", "s")
+    f.text(10, 422, "Anyone can take any tutorial from Help or Training. People already on the team are asked only if the owner turns on Existing team too.", "s")
+    f.text(10, 440, "Help, profile and Training stay open while training is pending, and new-lead pop-ups still show. Only the owner can change training or see progress.", "s")
     return f.render()
 
 
