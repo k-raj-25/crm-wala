@@ -160,7 +160,7 @@ def sharing():
     f.arrow([(160, 112), (190, 112), (190, 59), (218, 59)])
     f.arrow([(160, 132), (190, 132), (190, 185), (218, 185)])
     f.box(500, 0, 260, 58, "Compare flats", ["side by side, as a PDF"], "work")
-    f.box(500, 98, 260, 58, "Compare societies", ["pick layouts and photos, one PDF"], "work")
+    f.box(500, 98, 260, 58, "Compare societies", ["layouts, photos, distances, charges, outlook:", "one PDF laid out as a dossier"], "work")
     f.box(500, 196, 260, 58, "Society page link", ["no login; rep's name as contact"], "work")
     f.arrow([(440, 59), (470, 59), (470, 29), (498, 29)])
     f.arrow([(440, 185), (470, 185), (470, 127), (498, 127)])

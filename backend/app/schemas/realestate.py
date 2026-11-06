@@ -45,6 +45,7 @@ class ProjectIn(Schema):
     tags: list[str] = Field(default_factory=list, max_length=25)
     sizes: list[ProjectSize] = Field(default_factory=list, max_length=20)
     video_url: str | None = Field(default=None, max_length=500)
+    specs: dict[str, str | None] = Field(default_factory=dict, max_length=80)
     custom: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("amenities", "tags")

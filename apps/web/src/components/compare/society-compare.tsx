@@ -19,10 +19,11 @@ import { ShareComparison, comparisonPdf } from "./share-dialog";
 type SocietySize = { label: string; area_sqft: number | null; has_floor_plan: boolean };
 export type SocietyComparison = {
   societies: { id: string; name: string; subtitle: string; sizes: SocietySize[]; chosen_sizes: string[] }[];
-  rows: { group: "overview" | "layouts" | "amenities"; key: string; label: string; values: string[]; best: number[]; same: boolean }[];
+  notes: { id: string; pros: string | null; cons: string | null }[];
+  rows: { group: "overview" | "layouts" | "location" | "lifestyle" | "amenities" | "financial" | "investment"; key: string; label: string; values: string[]; best: number[]; same: boolean }[];
 };
 
-const GROUPS: Record<string, string> = { layouts: "Layouts", amenities: "Amenities" };
+const GROUPS: Record<string, string> = { layouts: "Layouts", location: "Location & connectivity", lifestyle: "Lifestyle", amenities: "Amenities", financial: "Financial breakdown", investment: "Investment outlook" };
 const toastFull = (toast: ReturnType<typeof useToast>) => toast.error(`You can compare up to ${MAX_SOCIETIES} societies`, "Remove one to add another.");
 
 /** The photos that go in the PDF: the ones the user ticked (still on the project), or the first few until they choose. */
@@ -157,6 +158,16 @@ export function SocietyComparePage({ openPicker }: { openPicker?: boolean }) {
                 </tbody>
               </table>
             </div>
+            {d && d.notes.length > 0 && (
+              <div className="grid gap-3 border-t border-border p-3 sm:p-4" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(220px, 1fr))` }}>
+                {list.map((s) => { const n = d.notes.find((x) => x.id === s.id); return (
+                  <div key={s.id} className="rounded-lg border border-border p-3 text-sm">
+                    <p className="mb-2 truncate font-semibold">{s.name}</p>
+                    <p className="text-xs font-medium uppercase tracking-wide text-success">Pros</p><p className="mb-2 whitespace-pre-line [overflow-wrap:anywhere]">{n?.pros || "—"}</p>
+                    <p className="text-xs font-medium uppercase tracking-wide text-danger">Cons</p><p className="whitespace-pre-line [overflow-wrap:anywhere]">{n?.cons || "—"}</p>
+                  </div>); })}
+              </div>
+            )}
             {list.length === 1 && <div className="border-t border-border bg-primary-soft/50 px-4 py-3 text-sm">Add at least one more society to see them side by side. <button type="button" onClick={() => setPicker(true)} className="font-medium text-primary hover:underline">Add societies</button></div>}
           </Card>
         )}

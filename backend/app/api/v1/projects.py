@@ -16,7 +16,7 @@ from app.models import FileAsset, Project, Tower, Unit
 from app.models.base import utcnow
 from app.schemas.common import parse, provided
 from app.schemas.realestate import AddFloorsIn, CoverIn, ProjectIn, ProjectPatch, TowerIn, TowerPatch
-from app.services import activities, audit, custom_fields, inventory, places, storage
+from app.services import activities, audit, custom_fields, inventory, places, project_specs, storage
 
 bp = Blueprint("projects", __name__, url_prefix="/api/v1/projects")
 
@@ -111,6 +111,7 @@ class ProjectResource(CrudResource):
             data[k] = places.tidy(data.get(k))
         data["sizes"] = _sizes(data.get("sizes"))
         data["video_url"] = _video(data.get("video_url"))
+        data["specs"] = project_specs.clean(data.get("specs"))
         return data
 
     def prepare_update(self, obj, changes):
@@ -121,10 +122,19 @@ class ProjectResource(CrudResource):
             changes["sizes"] = _sizes(changes["sizes"], obj.id)
         if "video_url" in changes:
             changes["video_url"] = _video(changes["video_url"])
+        if "specs" in changes:
+            changes["specs"] = project_specs.clean(changes["specs"])
         return changes
 
     def after_delete(self, p):
         db.session.query(Unit).filter(Unit.project_id == p.id, Unit.deleted_at.is_(None)).update({"deleted_at": utcnow()}, synchronize_session=False)
+
+
+@bp.get("/spec-fields")
+@protect("projects.read")
+def spec_fields():
+    """The fields the project form and the comparison share (distances, charges, investment outlook ...)."""
+    return ok(project_specs.catalog())
 
 
 def _video(v: str | None) -> str | None:

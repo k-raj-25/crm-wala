@@ -9,6 +9,7 @@ import { BHK_OPTIONS, money } from "@/lib/realestate";
 import type { Project, ProjectMedia, ProjectSize, StoredFile } from "@/lib/realestate";
 import { PlaceInputs, ProjectCustomFields, customBody, placeBody, placeOf } from "./place-fields";
 import type { PlaceDraft } from "./place-fields";
+import { SpecFields, SpecList, filledSpecs } from "./spec-fields";
 
 export const MAX_PHOTOS = 10;
 const MAX_MB = 25;
@@ -17,19 +18,19 @@ const AMENITY_IDEAS = ["Clubhouse", "Swimming pool", "Gym", "Kids' play area", "
 /** A file picked on this screen (not uploaded yet), or one the project already has. */
 type Picked = { key: string; file?: File; stored?: StoredFile; preview?: string };
 type SizeDraft = { key: string; label: string; area: string; plan: Picked | null };
-export type DetailsDraft = { rera: string; video: string; amenities: string[]; sizes: SizeDraft[]; brochure: Picked | null; photos: Picked[] };
+export type DetailsDraft = { rera: string; video: string; specs: Record<string, string>; amenities: string[]; sizes: SizeDraft[]; brochure: Picked | null; photos: Picked[] };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const picked = (file: File): Picked => ({ key: uid(), file, preview: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined });
 const stored = (f: StoredFile): Picked => ({ key: f.id, stored: f, preview: f.mime_type.startsWith("image/") ? f.url : undefined });
 const nameOf = (p: Picked) => p.file?.name ?? p.stored?.filename ?? "";
-export const emptyDetails = (): DetailsDraft => ({ rera: "", video: "", amenities: [], sizes: [], brochure: null, photos: [] });
+export const emptyDetails = (): DetailsDraft => ({ rera: "", video: "", specs: {}, amenities: [], sizes: [], brochure: null, photos: [] });
 const tooBig = (f: File) => f.size > MAX_MB * 1024 * 1024;
 
 export function draftFrom(p: Project, m: ProjectMedia): DetailsDraft {
   const plans = new Map(m.floor_plans.map((f) => [f.id, f]));
   return {
-    rera: p.rera_id ?? "", video: p.video_url ?? "", amenities: p.amenities ?? [], brochure: m.brochures.length ? stored(m.brochures[m.brochures.length - 1]) : null, photos: m.photos.map(stored),
+    rera: p.rera_id ?? "", video: p.video_url ?? "", specs: p.specs ?? {}, amenities: p.amenities ?? [], brochure: m.brochures.length ? stored(m.brochures[m.brochures.length - 1]) : null, photos: m.photos.map(stored),
     sizes: (p.sizes ?? []).map((z) => ({ key: uid(), label: z.label, area: z.area_sqft != null ? String(z.area_sqft) : "", plan: z.floor_plan_file_id && plans.get(z.floor_plan_file_id) ? stored(plans.get(z.floor_plan_file_id)!) : null })),
   };
 }
@@ -117,6 +118,11 @@ export function DetailsFields({ v, onChange }: { v: DetailsDraft; onChange: (v: 
       </section>
 
       <section>
+        <div className="mb-2"><h3 className="text-sm font-medium">Comparison details</h3><p className="text-xs text-fg-muted">Distances, charges, lifestyle and investment outlook. Whatever you fill in appears when this society is compared and shared as a PDF; empty boxes are left out.</p></div>
+        <SpecFields specs={v.specs} onChange={(specs) => set("specs", specs)} />
+      </section>
+
+      <section>
         <div className="mb-2"><h3 className="text-sm font-medium">Sizes and floor plans</h3><p className="text-xs text-fg-muted">Each flat size on offer, with its floor plan (PDF or image).</p></div>
         <datalist id="size-options">{BHK_OPTIONS.map((b) => <option key={b} value={b} />)}</datalist>
         <div className="space-y-2">
@@ -178,7 +184,7 @@ export async function saveDetails(projectId: string, v: DetailsDraft, before?: D
   const cover = v.photos[0] && (v.photos[0].stored?.id ?? ids.get(v.photos[0].key));
   if (cover && v.photos.length > 1 && cover !== before?.photos[0]?.stored?.id) await api.post(`/api/v1/projects/${projectId}/cover`, { file_id: cover }).catch(() => undefined);
   const sizes: ProjectSize[] = v.sizes.filter((z) => z.label.trim()).map((z) => ({ label: z.label.trim(), area_sqft: z.area ? Number(z.area) : null, floor_plan_file_id: z.plan ? (z.plan.stored?.id ?? ids.get(z.plan.key) ?? null) : null }));
-  await api.patch(`/api/v1/projects/${projectId}`, { ...extra, rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, amenities: v.amenities, sizes });
+  await api.patch(`/api/v1/projects/${projectId}`, { ...extra, rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, specs: Object.fromEntries(Object.entries(v.specs).filter(([, x]) => x.trim())), amenities: v.amenities, sizes });
   return failed;
 }
 
@@ -289,7 +295,7 @@ function ProjectDetailsBody({ project, canEdit, onEdit }: { project: Project; ca
   const defs = (useCustomFields("project").data ?? []).filter((d) => has("custom_fields") && customText(d.field_type, project.custom?.[d.key]));
   const place = [project.sector, project.locality, project.region, project.city, project.state, project.country]
     .filter((x, i, all): x is string => !!x && all.findIndex((y) => y?.toLowerCase() === x.toLowerCase()) === i).join(" · ");
-  const empty = !project.rera_id && !project.video_url && !project.amenities?.length && !sizes.length && !photos.length && !brochure && !defs.length;
+  const empty = !project.rera_id && !project.video_url && !project.amenities?.length && !filledSpecs(project.specs) && !sizes.length && !photos.length && !brochure && !defs.length;
   const openFile = (f: StoredFile, set: StoredFile[] = [f]) => { if (f.mime_type.startsWith("image/")) setView({ items: set, i: Math.max(set.indexOf(f), 0) }); else window.open(f.url, "_blank", "noopener"); };
 
   if (media.isLoading) return <div className="space-y-3"><Skeleton className="h-56" /><Skeleton className="h-20" /></div>;
@@ -343,6 +349,7 @@ function ProjectDetailsBody({ project, canEdit, onEdit }: { project: Project; ca
           <div className="flex flex-wrap gap-1.5">{project.amenities.map((a) => <span key={a} className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary">{a}</span>)}</div>
         </div>
       )}
+      <SpecList specs={project.specs} />
       {place && (
         <div>
           <h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-muted">Location</h2>
