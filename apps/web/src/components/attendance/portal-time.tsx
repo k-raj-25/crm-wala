@@ -5,6 +5,7 @@ import { ExternalLink, LogOut, Timer } from "lucide-react";
 import * as React from "react";
 import { Button, formatDate, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
+import { signOut } from "@/lib/session";
 import { useMe } from "@/lib/queries";
 import { TODAY_KEY, useToday, type Day, type Today } from "./attendance";
 
@@ -39,7 +40,7 @@ export function PortalTime() {
     if (p.opened_at) return;
     api.post<Day>("/api/v1/attendance/portal-opened").then((day) => qc.setQueryData<Today>(TODAY_KEY, (t) => t && { ...t, today: day, portal: t.portal && { ...t.portal, opened_at: day.portal_opened_at } })).catch(() => {});
   };
-  const logout = async () => { try { await api.post("/api/v1/auth/logout"); } finally { window.location.href = "/login"; } };
+  const logout = () => signOut();
   const total = p.minutes * 60;
   const done = Math.min(total, total - left);
   return (

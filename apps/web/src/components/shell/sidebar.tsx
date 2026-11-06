@@ -1,12 +1,14 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Bell, BookOpen, Check, GraduationCap, PlayCircle, ChevronDown, ChevronsUpDown, HelpCircle, Keyboard, LifeBuoy, LogOut, Moon, Palette, PanelLeftClose, PanelLeftOpen, Plus, Settings2, Sun, User } from "lucide-react";
+import { Bell, BookOpen, Check, GraduationCap, PlayCircle, ChevronDown, ChevronsUpDown, HelpCircle, Keyboard, LifeBuoy, LogOut, Moon, Palette, PanelLeftClose, PanelLeftOpen, Plus, Settings2, Smartphone, Sun, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { Avatar, Badge, Button, DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, Logo, LogoMark, Tooltip, cn, humanDuration, useLocalStorage, useModKey, useTheme } from "@crm/ui";
 import { api } from "@/lib/api";
+import { signOut } from "@/lib/session";
+import { usePwa } from "@/lib/pwa";
 import { NAV, navKey } from "@/lib/nav";
 import { useAccess, useMe, useSetTheme } from "@/lib/queries";
 import { NotificationsPopover } from "./notifications";
@@ -55,7 +57,7 @@ export function WorkspaceSwitcher({ collapsed }: { collapsed?: boolean }) {
 }
 
 export function HelpMenu({ collapsed }: { collapsed?: boolean }) {
-  const ui = useUI(); const mod = useModKey(); const router = useRouter(); const startTour = useStartTour();
+  const ui = useUI(); const mod = useModKey(); const router = useRouter(); const startTour = useStartTour(); const { standalone } = usePwa();
   return (
     <DropdownMenu>
       <Tooltip content="Help" side="right">
@@ -65,6 +67,7 @@ export function HelpMenu({ collapsed }: { collapsed?: boolean }) {
         <DropdownItem icon={<BookOpen />} onSelect={() => router.push("/app/help")}>Guide and questions</DropdownItem>
         <DropdownItem icon={<PlayCircle />} onSelect={() => setTimeout(() => startTour(), 50)}>Take the tour</DropdownItem>
         <DropdownItem icon={<GraduationCap />} onSelect={() => router.push("/app/training")}>Training</DropdownItem>
+        {!standalone && <DropdownItem icon={<Smartphone />} onSelect={() => router.push("/app/settings/install")}>Install the app</DropdownItem>}
         <DropdownItem icon={<Keyboard />} shortcut="?" onSelect={() => ui.openShortcuts()}>Keyboard shortcuts</DropdownItem>
         <DropdownItem icon={<LifeBuoy />} onSelect={() => window.open("mailto:support@crmwala.com")}>Contact support</DropdownItem>
         <DropdownItem icon={<Settings2 />} onSelect={() => ui.openCommand()} shortcut={`${mod} K`}>Open command palette</DropdownItem>
@@ -77,7 +80,7 @@ export function UserMenu({ collapsed }: { collapsed?: boolean }) {
   const { data: me } = useMe();
   const router = useRouter();
   const { resolved } = useTheme(); const setTheme = useSetTheme();
-  const logout = async () => { try { await api.post("/api/v1/auth/logout"); } finally { window.location.href = "/login"; } };
+  const logout = () => signOut();
   const u = me?.user;
   return (
     <DropdownMenu>
