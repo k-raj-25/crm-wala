@@ -144,13 +144,18 @@ def _table(rows: list[list[str]]) -> tuple[list[str], list[list[str]]]:
     return headers, [r + [""] * (len(headers) - len(r)) for r in body]
 
 
+def fields_for(entity: str) -> list[dict]:
+    return project_import.fields() if entity == "projects" else FIELDS[entity]
+
+
 def suggest_mapping(entity: str, headers: list[str]) -> dict[str, str]:
     mapping: dict[str, str] = {}
     used: set[str] = set()
-    fields = [f["key"] for f in FIELDS[entity]]
-    for key in fields:  # exact matches first
+    fields = [f["key"] for f in fields_for(entity)]
+    labels = {f["key"]: f["label"] for f in fields_for(entity)}
+    for key in fields:  # exact matches first (a custom field's column is named after its label)
         for h in headers:
-            if h not in used and _norm(h) == _norm(key):
+            if h not in used and (_norm(h) == _norm(key) or (key.startswith("custom.") and _norm(h) == _norm(labels[key]))):
                 mapping[key] = h
                 used.add(h)
                 break

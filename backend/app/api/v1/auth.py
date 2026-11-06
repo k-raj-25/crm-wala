@@ -243,6 +243,8 @@ def switch_workspace():
     member = db.session.query(WorkspaceMember).filter_by(workspace_id=data.workspace_id, user_id=g.user.id, status="active").one_or_none()
     if member is None:
         raise forbidden("You're not a member of that workspace", "not_a_member")
+    if db.session.get(Workspace, data.workspace_id).sandbox_of:
+        raise forbidden("Open your training workspace from Training.", "training_workspace")
     g.session.workspace_id = data.workspace_id
     g.user.preferences = {**(g.user.preferences or {}), "last_workspace_id": str(data.workspace_id)}
     db.session.commit()

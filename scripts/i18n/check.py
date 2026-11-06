@@ -49,7 +49,7 @@ def main() -> None:
     report("Help guide and tutorials (backend/app/i18n/locales)", list(dict.fromkeys(guide())), SERVER, False, show)
     with tempfile.NamedTemporaryFile(suffix=".json") as f:
         subprocess.run(["node", str(ROOT / "scripts/i18n/extract.mjs"), "--json", f.name], check=True, stdout=subprocess.DEVNULL)
-        web = list(json.loads(Path(f.name).read_text("utf-8")))
+        web = [t["text"] if isinstance(t, dict) else t for t in json.loads(Path(f.name).read_text("utf-8"))]
     # blanks like {0} are matched by the web app at run time, so a key with blanks counts for every text it fits
     report("Screens (apps/web/src/lib/i18n/locales)", web, WEB, True, show)
 

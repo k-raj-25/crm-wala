@@ -17,7 +17,7 @@ from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, Pr
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.schemas.crm import LeadIn, LeadPatch
-from app.services import activities, analytics, audit, events, first_call, inventory, next_action, notifications, reminders, scoring
+from app.services import activities, analytics, audit, events, first_call, inventory, next_action, notifications, places, reminders, scoring
 from app.services.tags import ensure_tags
 from app.services.usage import check_limit
 
@@ -94,6 +94,9 @@ class LeadResource(CrudResource):
 
     def extra_filters(self, q):
         now = utcnow()
+        in_place = places.lead_condition(places.chosen())
+        if in_place is not None:
+            q = q.where(in_place)
         f = request.args.get("follow_up")
         start, end = now.replace(hour=0, minute=0, second=0, microsecond=0), now.replace(hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=1)
         open_ = Lead.status.in_(("new", "contacted", "qualified"))

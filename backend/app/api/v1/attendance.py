@@ -156,6 +156,8 @@ class CheckOut(Schema):
 @bp.post("/check-in")
 @protect()
 def check_in():
+    if g.workspace.sandbox_of:  # a training workspace is deleted later: the day must be recorded in the real CRM
+        raise ApiError(409, "training_workspace", "Check in from the real CRM, not your training workspace.")
     d = parse(CheckIn)
     loc = d.location.model_dump() if d.location else None
     svc.check_in(g.workspace, g.user.id, d.mode, loc, d.note)

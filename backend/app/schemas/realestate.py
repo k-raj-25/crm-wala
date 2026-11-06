@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime as dt
 import decimal
 import uuid
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, field_validator
 
@@ -29,7 +29,10 @@ class ProjectIn(Schema):
     developer: str | None = Field(default=None, max_length=160)
     kind: ProjectKind = "residential"
     stage: ProjectStage = "ready"
+    country: str | None = Field(default=None, max_length=80)
+    state: str | None = Field(default=None, max_length=80)
     city: str | None = Field(default=None, max_length=80)
+    region: str | None = Field(default=None, max_length=120)
     locality: str | None = Field(default=None, max_length=120)
     sector: str | None = Field(default=None, max_length=120)
     address: str | None = Field(default=None, max_length=300)
@@ -42,6 +45,7 @@ class ProjectIn(Schema):
     tags: list[str] = Field(default_factory=list, max_length=25)
     sizes: list[ProjectSize] = Field(default_factory=list, max_length=20)
     video_url: str | None = Field(default=None, max_length=500)
+    custom: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("amenities", "tags")
     @classmethod

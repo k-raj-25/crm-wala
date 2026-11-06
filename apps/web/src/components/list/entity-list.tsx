@@ -11,6 +11,8 @@ import { useAccess, useMe, useMembers, usePipelines, useTags } from "@/lib/queri
 import type { SavedView } from "@/lib/types";
 import { AskAiSearch } from "../ai/lead-ask-search";
 import { MemberSelect, TagInput } from "../forms/fields";
+import { PlaceFields } from "../places/place-filters";
+import { PLACE_PARAMS, placeFrom, usePlaces } from "@/lib/places";
 import { PageContainer, PageHeader } from "../shell/page";
 import { navigate } from "../shell/pending-nav";
 import { useUI } from "../shell/ui-context";
@@ -36,7 +38,8 @@ function filterPanelWidth(count: number) {
   return count >= 9 ? "w-[1040px]" : count >= 5 ? "w-[820px]" : count >= 2 ? "w-[560px]" : "w-[340px]";
 }
 
-function FilterField({ def, params, set }: { def: FilterDef; params: URLSearchParams; set: (k: string, v: string | null) => void }) {
+function FilterField({ def, params, set, setMany }: { def: FilterDef; params: URLSearchParams; set: (k: string, v: string | null) => void; setMany: (p: Record<string, string | null>) => void }) {
+  if (def.kind === "place") return <div className="@lg:col-span-2"><PlaceFields sel={placeFrom((k) => params.get(k))} onChange={(next) => setMany(Object.fromEntries(PLACE_PARAMS.map((k) => [k, next[k] ?? null])))} /></div>;
   if (def.kind === "multi") return <MultiFilter def={def} value={(params.get(def.param) ?? "").split(",").filter(Boolean)} onChange={(v) => set(def.param, v.length ? v.join(",") : null)} />;
   if (def.kind === "select") return <div><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label><NativeSelect value={params.get(def.param) ?? ""} onChange={(e) => set(def.param, e.target.value || null)}><option value="">Any</option>{def.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect></div>;
   if (def.kind === "range") return <div><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label><div className="flex items-center gap-2 [&>div]:min-w-0"><Input type="number" placeholder="Min" value={params.get(def.param + "_min") ?? ""} onChange={(e) => set(def.param + "_min", e.target.value || null)} /><span className="text-fg-subtle">–</span><Input type="number" placeholder="Max" value={params.get(def.param + "_max") ?? ""} onChange={(e) => set(def.param + "_max", e.target.value || null)} /></div></div>;
@@ -70,6 +73,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
 
   const push = React.useCallback((next: URLSearchParams) => { router.replace(`${pathname}${next.toString() ? "?" + next.toString() : ""}`, { scroll: false }); setSelected(new Set()); }, [router, pathname]);
   const setParam = (k: string, v: string | null) => { const n = new URLSearchParams(params.toString()); v ? n.set(k, v) : n.delete(k); if (k !== "page") n.delete("page"); push(n); };
+  const setParams = (p: Record<string, string | null>) => { const n = new URLSearchParams(params.toString()); Object.entries(p).forEach(([k, v]) => (v ? n.set(k, v) : n.delete(k))); n.delete("page"); push(n); };
   React.useEffect(() => { if ((params.get("q") ?? "") !== dsearch) setParam("q", dsearch || null); }, [dsearch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const page = Number(params.get("page") ?? 1), perPage = Number(params.get("per_page") ?? 25), sort = params.get("sort") ?? cfg.defaultSort;
@@ -80,10 +84,13 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
   const views = useQuery({ queryKey: ["views", cfg.entityType], queryFn: () => api.get<SavedView[]>("/api/v1/views", { entity_type: cfg.entityType }) });
   const rows = list.data?.data ?? []; const meta = list.data?.meta;
 
-  const filterKeys = new Set(cfg.filters.flatMap((f) => (f.kind === "range" ? [f.param + "_min", f.param + "_max"] : f.kind === "date" ? [f.param + "_from", f.param + "_to"] : [f.param])));
+  const filterKeys = new Set(cfg.filters.flatMap((f) => (f.kind === "range" ? [f.param + "_min", f.param + "_max"] : f.kind === "date" ? [f.param + "_from", f.param + "_to"] : f.kind === "place" ? [...PLACE_PARAMS] : [f.param])));
   const specialKeys = ["follow_up", "stale_days", "closing", "status", "owner_id"];
   const activeFilters = [...params.entries()].filter(([k, v]) => (filterKeys.has(k) || specialKeys.includes(k)) && v);
   const activeViewId = params.get("view");
+  // A project filter is an id in the address bar; show its name on the chip.
+  const projectFacets = usePlaces(placeFrom((k) => params.get(k)), { enabled: cfg.filters.some((f) => f.kind === "place") && params.has("project_id") });
+  const projectName = (id: string) => projectFacets.data?.projects.find((p) => p.id === id)?.name ?? "…";
   const applyView = (id: string, p: Record<string, string>, sortOverride?: string | null) => { const n = new URLSearchParams(); for (const [k, v] of Object.entries(p)) n.set(k === "owner_id" && v === "me" ? k : k, v); n.set("view", id); if (sortOverride) n.set("sort", sortOverride); setSearch(p.q ?? ""); push(n); };
 
   const update = useMutation({
@@ -147,7 +154,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
             <PopoverContent align="start" collisionPadding={12} className={cn("flex max-h-[min(80vh,var(--radix-popover-content-available-height))] max-w-[calc(100vw-24px)] flex-col p-0", filterPanelWidth(cfg.filters.length))}>
               <div data-testid="filter-grid" className="@container min-h-0 overflow-y-auto p-4">
                 <div className="grid grid-flow-row-dense grid-cols-1 gap-x-6 gap-y-4 @lg:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4">
-                  {cfg.filters.map((f) => <FilterField key={f.param} def={f} params={params} set={setParam} />)}
+                  {cfg.filters.map((f) => <FilterField key={f.param} def={f} params={params} set={setParam} setMany={setParams} />)}
                 </div>
               </div>
               <div className="flex shrink-0 justify-between border-t border-border px-4 py-3"><Button variant="ghost" size="sm" onClick={() => { setSearch(""); push(new URLSearchParams()); }}>Clear all</Button><Button variant="soft" size="sm" onClick={() => saveView()}><Bookmark /> Save as view</Button></div>
@@ -171,7 +178,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
         )}
         {activeFilters.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-2 px-3 py-2">
-            {activeFilters.map(([k, v]) => <span key={k} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-2.5 pr-1 text-xs"><span className="text-fg-subtle">{k.replace(/_/g, " ")}:</span><span className="font-medium">{v === "me" ? "me" : v.length > 24 ? v.slice(0, 24) + "…" : v}</span><button aria-label={`Remove ${k} filter`} onClick={() => setParam(k, null)} className="rounded-full p-0.5 hover:bg-bg-subtle"><X className="size-3" /></button></span>)}
+            {activeFilters.map(([k, v]) => { if (k === "project_id") v = projectName(v); return <span key={k} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-2.5 pr-1 text-xs"><span className="text-fg-subtle">{k === "project_id" ? "project" : k.replace(/_/g, " ")}:</span><span className="font-medium">{v === "me" ? "me" : v.length > 24 ? v.slice(0, 24) + "…" : v}</span><button aria-label={`Remove ${k} filter`} onClick={() => setParam(k, null)} className="rounded-full p-0.5 hover:bg-bg-subtle"><X className="size-3" /></button></span>; })}
           </div>
         )}
 

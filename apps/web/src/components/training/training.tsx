@@ -13,20 +13,25 @@ import { useAccess } from "@/lib/queries";
 import { getFlow } from "./flows";
 import { useTour } from "./tour";
 import { readLangCookie, useLanguage } from "@/lib/i18n";
+import { Badges, Celebration, FinishCard, GameCard, LeaveButton, Missions, MyTimeline, PracticeBar, PracticeInvite, useStepToasts, type Game, type Mission, type NewStep } from "./practice";
 
 export type Lesson = { id: string; title: string; summary: string; steps: string[]; tips: string[]; url: string };
 export type Tutorial = { id: string; title: string; blurb: string; minutes: number; icon: string; walkthrough?: string; perm?: string; lessons: Lesson[]; quiz: { q: string; options: string[] }[] };
 export type MyTraining = {
-  required: boolean; mode: "gate" | "remind"; assigned: string[]; done: number; total: number; pending: boolean;
-  progress: Record<string, { started_at: string | null; completed_at: string | null; score: number | null }>;
+  required: boolean; mode: "gate" | "remind"; assigned: string[]; done: number; total: number; pending: boolean; finished_at: string | null;
+  progress: Record<string, { started_at: string | null; completed_at: string | null; score: number | null; attempts?: number }>;
   tour: { done_at: string | null; auto: boolean };
+  practice: { on: boolean; inside: boolean; can_finish: boolean; workspace: { id: string; created_at: string; last_activity_at: string | null } | null };
+  missions: Mission[]; steps: { done: number; total: number }; game: Game; new: NewStep[];
 };
 type CheckResult = { passed: boolean; results: { correct: boolean; why: string }[]; completed_at: string | null; me: MyTraining };
 
 export const ICONS: Record<string, LucideIcon> = { rocket: Rocket, users: Users, phone: Phone, calendar: CalendarDays, message: MessageCircle, building: Building2, share: Share2, kanban: Kanban, clock: Clock };
 const ME = ["training", "me"];
 
-export const useMyTraining = () => useQuery({ queryKey: ME, queryFn: () => api.get<MyTraining>("/api/v1/training/me"), staleTime: 60_000 });
+export const useMyTraining = (inside?: boolean) => useQuery({ queryKey: ME, queryFn: () => api.get<MyTraining>("/api/v1/training/me"), staleTime: inside ? 5_000 : 60_000,
+  // in the training workspace, practice tasks tick themselves: look every few seconds while the page is open
+  refetchInterval: inside ? 8_000 : false });
 export const useLibrary = () => { const { lang } = useLanguage(); return useQuery({ queryKey: ["training", "library", lang], queryFn: () => api.get<Tutorial[]>("/api/v1/training/library", { lang }), staleTime: Infinity }); };
 
 /** Starts the tour, and remembers it was seen (finished or skipped) so it doesn't open by itself again. */
@@ -44,10 +49,13 @@ let tourAsked = false;
 
 /** Wraps every page: opens the tour once for someone new, and keeps people with training to do on it first. */
 export function TrainingGate({ children }: { children: React.ReactNode }) {
-  const { data: d } = useMyTraining(); const path = usePathname(); const router = useRouter();
+  const { me: who } = useAccess(); const inside = !!who?.workspace?.sandbox_of;
+  const { data: d, refetch } = useMyTraining(inside); const path = usePathname(); const router = useRouter();
   const tour = useTour(); const startTour = useStartTour();
   const free = FREE.some((p) => path.startsWith(p));
-  const gate = !!d?.pending && d.mode === "gate";
+  const gate = !!d?.pending && d.mode === "gate" && !inside; // inside the training workspace every page is practice
+  useStepToasts(inside ? d : undefined);
+  React.useEffect(() => { if (inside) refetch(); }, [inside, path, refetch]); // a task done on one page shows as soon as you move on
 
   React.useEffect(() => {
     if (!d?.tour.auto || tourAsked || tour.running || path !== "/app") return;
@@ -58,6 +66,7 @@ export function TrainingGate({ children }: { children: React.ReactNode }) {
   React.useEffect(() => { if (gate && path === "/app" && !tour.running && !sentToTraining) { sentToTraining = true; router.replace("/app/training"); } }, [gate, path, tour.running, router]);
 
   if (gate && !free && !tour.running) return <GateScreen d={d!} />;
+  if (inside) return <>{d && <PracticeBar d={d} />}{children}</>;
   return <>{d?.pending && d.mode === "remind" && !free && <TrainingBanner d={d} />}{children}</>;
 }
 
@@ -67,10 +76,12 @@ function GateScreen({ d }: { d: MyTraining }) {
     <div className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-6 text-center">
       <div className="mb-6 flex size-16 items-center justify-center rounded-2xl bg-primary-soft text-primary"><GraduationCap className="size-7" /></div>
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Finish your training first</h1>
-      <p className="mt-3 text-base text-fg-muted">Your owner asked everyone new to take {d.total} short tutorials before using the CRM. {left === d.total ? "Each one takes about two minutes." : `${left} left, about two minutes each.`}</p>
-      <div className="mt-6 w-full max-w-xs"><Progress value={d.done} max={d.total} label="Training done" /><p className="mt-2 text-[0.8125rem] text-fg-subtle tabular">{d.done} of {d.total} done</p></div>
+      {d.practice.on
+        ? <p className="mt-3 text-base text-fg-muted">Your owner asked everyone new to train before using the CRM: {d.total} short tutorials and {d.missions.length} practice tasks, in your own training workspace with made-up data.</p>
+        : <p className="mt-3 text-base text-fg-muted">Your owner asked everyone new to take {d.total} short tutorials before using the CRM. {left === d.total ? "Each one takes about two minutes." : `${left} left, about two minutes each.`}</p>}
+      <div className="mt-6 w-full max-w-xs"><Progress value={d.steps.done} max={d.steps.total || 1} label="Training done" /><p className="mt-2 text-[0.8125rem] text-fg-subtle tabular">{d.steps.done} of {d.steps.total} done</p></div>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Button size="lg" asChild><Link href="/app/training">{d.done ? "Continue training" : "Start training"} <ArrowRight /></Link></Button>
+        <Button size="lg" asChild><Link href="/app/training">{d.steps.done ? "Continue training" : "Start training"} <ArrowRight /></Link></Button>
         <Button size="lg" variant="secondary" asChild><Link href="/app/help">Help</Link></Button>
       </div>
     </div>
@@ -81,7 +92,7 @@ function TrainingBanner({ d }: { d: MyTraining }) {
   return (
     <div className="glass mx-3 mt-3 rounded-2xl border border-border bg-primary-soft text-[0.8125rem] text-primary sm:mx-8 sm:rounded-full" role="status">
       <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-1.5 text-center">
-        <GraduationCap className="hidden size-4 shrink-0 sm:block" /><span><strong>Training:</strong> {d.done} of {d.total} tutorials done. Please finish the rest.</span>
+        <GraduationCap className="hidden size-4 shrink-0 sm:block" /><span><strong>Training:</strong> {d.steps.done} of {d.steps.total} steps done. Please finish the rest.</span>
         <Link href="/app/training" className="shrink-0 rounded-full bg-current/10 px-2.5 py-1 font-semibold hover:bg-current/20"><span className="text-inherit">Continue →</span></Link>
       </div>
     </div>
@@ -102,33 +113,40 @@ export function TrainingPage() {
 
 function Overview({ lib, me }: { lib: Tutorial[]; me: MyTraining }) {
   const { me: who, can } = useAccess(); const owner = who?.role?.key === "owner"; const startTour = useStartTour();
+  const params = useSearchParams(); const finished = params.get("finished") === "1" && !!me.finished_at;
   const [more, setMore] = React.useState(false);
   const usable = lib.filter((t) => !t.perm || can(t.perm));
   const assigned = me.assigned.map((id) => lib.find((t) => t.id === id)).filter((t): t is Tutorial => !!t);
   const rest = usable.filter((t) => !me.assigned.includes(t.id));
   const nextId = assigned.find((t) => !me.progress[t.id]?.completed_at)?.id;
+  const inside = me.practice.inside;
+  const gamified = me.required || me.practice.on || me.game.points > 0;
+  // gate mode, practice on, still to do: straight into the training workspace
+  const autoOpen = !inside && me.required && me.pending && me.mode === "gate" && me.practice.on;
   return (
     <PageContainer>
-      <PageHeader title="Training" description={me.required ? "Short tutorials on the basics. Read a few steps, try it, and answer two or three questions." : "Short tutorials on the basics. Take any you like, in any order."}
+      <PageHeader title="Training" description={inside ? "You're in your training workspace. Everything here is practice data." : me.required ? "Short tutorials on the basics, and practice tasks to try for real." : "Short tutorials on the basics. Take any you like, in any order."}
         actions={<>
           <Button variant="secondary" onClick={() => startTour("/app/training")}><PlayCircle /> Take the tour</Button>
-          {owner && <Button variant="secondary" asChild><Link href="/app/settings/training"><Settings2 /> Team training</Link></Button>}
+          {inside && !(me.required && me.pending && me.mode === "gate") && <LeaveButton />}
+          {owner && !inside && <Button variant="secondary" asChild><Link href="/app/settings/training"><Settings2 /> Team training</Link></Button>}
         </>} />
       <div className="max-w-3xl space-y-6">
-        {me.required && (
-          <Card className="p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0"><p className="text-sm font-semibold">{me.pending ? "Your training" : "Training done"}</p>
-                <p className="mt-0.5 text-[0.8125rem] text-fg-muted">{me.pending ? (me.mode === "gate" ? "Your owner asked you to finish these before using the CRM." : "Your owner asked you to finish these.") : "Thank you. You can use the whole CRM."}</p></div>
-              <span className="text-sm font-semibold tabular">{me.done} of {me.total}</span>
-            </div>
-            <Progress className="mt-3" value={me.done} max={me.total} tone={me.pending ? "primary" : "success"} label="Training done" />
-            {!me.pending && <Button className="mt-4" asChild><Link href="/app">Go to Home <ArrowRight /></Link></Button>}
-          </Card>
+        {finished && <Celebration d={me} />}
+        {!finished && gamified && (
+          <GameCard d={me}>
+            {me.required && !me.pending && !inside && <Button className="mt-4" asChild><Link href="/app">Go to Home <ArrowRight /></Link></Button>}
+          </GameCard>
         )}
+        {inside && me.practice.can_finish && <FinishCard d={me} />}
+        {!inside && me.practice.on && (me.pending || !me.required) && <PracticeInvite d={me} auto={autoOpen} />}
+        {gamified && <Badges badges={me.game.badges} />}
         {me.required ? (
           <>
-            <ol className="space-y-2.5">{assigned.map((t, i) => <TutorialRow key={t.id} t={t} n={i + 1} me={me} next={t.id === nextId} />)}</ol>
+            <section aria-label="Tutorials">
+              {me.missions.length > 0 && <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold">Tutorials</h2><span className="text-xs text-fg-muted">{me.done} of {me.total} done</span></div>}
+              <ol className="space-y-2.5">{assigned.map((t, i) => <TutorialRow key={t.id} t={t} n={i + 1} me={me} next={t.id === nextId} />)}</ol>
+            </section>
             {rest.length > 0 && (
               <section>
                 <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="flex items-center gap-1 text-[0.8125rem] font-medium text-primary hover:underline">More tutorials ({rest.length})<ChevronDown className={cn("size-4 transition-transform", more && "rotate-180")} /></button>
@@ -137,6 +155,8 @@ function Overview({ lib, me }: { lib: Tutorial[]; me: MyTraining }) {
             )}
           </>
         ) : <ul className="space-y-2.5">{usable.map((t) => <TutorialRow key={t.id} t={t} me={me} />)}</ul>}
+        {me.missions.length > 0 && <Missions d={me} />}
+        {gamified && <MyTimeline />}
       </div>
     </PageContainer>
   );
@@ -281,10 +301,11 @@ function TutorialView({ t, lib, me }: { t: Tutorial; lib: Tutorial[]; me: MyTrai
               <Card className="border-success/40 bg-success-soft/40 p-5 text-center sm:p-6">
                 <CheckCircle2 className="mx-auto size-10 text-success" />
                 <h2 className="mt-2 text-lg font-semibold">Tutorial done</h2>
-                <p className="mt-1 text-sm text-fg-muted">{result!.me.required ? (result!.me.pending ? `${result!.me.done} of ${result!.me.total} done.` : "That was the last one. Your training is done, and the whole CRM is open.") : "Nicely done."}</p>
+                <p className="mt-1 text-sm text-fg-muted">{result!.me.required ? (result!.me.pending ? (result!.me.done < result!.me.total ? `${result!.me.done} of ${result!.me.total} tutorials done.` : "All tutorials done. Now the practice tasks.") : result!.me.practice.inside ? "Everything is done. Finish your training to go to the real CRM." : "That was the last one. Your training is done, and the whole CRM is open.") : "Nicely done."}</p>
+                {(() => { const n = result!.me.new.find((x) => x.kind === "quiz_passed"); return n ? <p className="mt-2 text-sm font-semibold text-warning tabular">+{n.points} points</p> : null; })()}
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {nextT && result!.me.pending ? <Button asChild><Link href={`/app/training?t=${nextT.id}`}>Next: {nextT.title} <ArrowRight /></Link></Button>
-                    : <Button asChild><Link href={result!.me.required ? "/app" : "/app/training"}>{result!.me.required ? "Go to Home" : "All training"} <ArrowRight /></Link></Button>}
+                    : <Button asChild><Link href={result!.me.required && !result!.me.pending && !result!.me.practice.inside ? "/app" : "/app/training"}>{result!.me.required && !result!.me.pending && !result!.me.practice.inside ? "Go to Home" : "Back to training"} <ArrowRight /></Link></Button>}
                 </div>
               </Card>
             ) : (

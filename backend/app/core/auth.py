@@ -115,6 +115,8 @@ def _load_identity(require_workspace: bool) -> None:
     g.features = set()
 
     wid = claims.get("wid")
+    if wid and sess.workspace_id and str(sess.workspace_id) != wid and db.session.get(Workspace, uuid.UUID(wid)) is None:
+        wid = str(sess.workspace_id)  # their training workspace was deleted (finished on another device): the session already points home
     if wid:
         member = (
             db.session.query(WorkspaceMember).filter_by(workspace_id=uuid.UUID(wid), user_id=user.id, status="active").one_or_none()
@@ -124,6 +126,15 @@ def _load_identity(require_workspace: bool) -> None:
             raise forbidden("You no longer have access to this workspace", "workspace_access_revoked")
         g.workspace, g.member = ws, member
         g.permissions = set(member.role.permissions)
+        if ws.sandbox_of:  # a training workspace: only while they still belong to the company, and never with the risky permissions
+            home = db.session.get(Workspace, ws.sandbox_of)
+            if home is None or home.deleted_at is not None or not db.session.query(WorkspaceMember.id).filter_by(
+                    workspace_id=ws.sandbox_of, user_id=user.id, status="active").first():
+                raise forbidden("You no longer have access to this workspace", "workspace_access_revoked")
+            from app.core.permissions import ALL
+            from app.services.sandbox import BLOCKED
+
+            g.permissions = (set(ALL) if "*" in g.permissions else g.permissions) - BLOCKED
         set_tenant(ws.id)  # activates Postgres RLS for the rest of the request
     elif require_workspace:
         raise forbidden("No active workspace", "no_workspace")

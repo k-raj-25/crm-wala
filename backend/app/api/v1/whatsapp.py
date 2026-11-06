@@ -14,7 +14,7 @@ from app.core.tenant import bypass_scope, set_tenant
 from app.extensions import db, limiter
 from app.models import Contact, FileAsset, Integration, Lead, Unit, WhatsAppMessage
 from app.schemas.common import Schema, parse
-from app.services import audit, integrations, privacy, whatsapp as svc
+from app.services import audit, integrations, privacy, sandbox, whatsapp as svc
 
 bp = Blueprint("whatsapp", __name__, url_prefix="/api/v1/whatsapp")
 inbound_bp = Blueprint("whatsapp_inbound", __name__, url_prefix="/api/v1/inbound/whatsapp")
@@ -99,6 +99,8 @@ def update_settings():
 @protect()
 def templates():
     _feature()
+    if sandbox.current():
+        return ok([])
     return ok(svc.list_templates(svc.connection(g.workspace.id)))
 
 
@@ -126,6 +128,9 @@ def conversation():
     rows = db.session.query(WhatsAppMessage).filter(WhatsAppMessage.workspace_id == g.workspace.id, col == e.id) \
         .order_by(WhatsAppMessage.created_at.desc()).limit(100).all()
     phone = svc.normalize_phone(e.phone)
+    if sandbox.current():  # training workspace: practise freely, nothing leaves the CRM
+        return ok({"phone": privacy.mask_value(phone and f"+{phone}"), "connected": True, "practice": True, "window_open": bool(phone),
+                   "messages": _messages(list(reversed(rows)))})
     i = integrations.get(g.workspace.id, "whatsapp")
     return ok({"phone": privacy.mask_value(phone and f"+{phone}"), "connected": bool(i and i.status in ("connected", "error")),
                "window_open": bool(phone) and svc.window_open(g.workspace.id, phone), "messages": _messages(list(reversed(rows)))})
@@ -168,7 +173,9 @@ def send():
     d = parse(SendIn)
     if sum(bool(x) for x in (d.text, d.template, d.file_id)) != 1 and not (d.template and d.file_id):
         raise bad_request("Send a message, a template or a file")
-    i = svc.connection(g.workspace.id)
+    if sandbox.current() and d.template:
+        raise bad_request("Templates aren't part of practice. Send a message instead.", "practice_template")
+    i = None if sandbox.current() else svc.connection(g.workspace.id)
     etype, e = _recipient(d.lead_id, d.contact_id)
     unit = file = None
     if d.unit_id:
