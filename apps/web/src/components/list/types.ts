@@ -9,7 +9,7 @@ export type FilterDef =
   | { kind: "select"; param: string; label: string; options: { value: string; label: string }[] }
   | { kind: "place"; param: "place"; label: string }; // country → sector boxes + project (see lib/places)
 export type DefaultView = { id: string; name: string; params: Record<string, string> };
-export type BulkAction = "assign" | "tags" | "delete" | "status" | "priority";
+export type BulkAction = "assign" | "tags" | "delete" | "status" | "priority" | "consent";
 export type EntityConfig = {
   key: "leads" | "contacts" | "companies" | "deals";
   title: string; singular: string; entityType: "lead" | "contact" | "company" | "deal"; endpoint: string; perm: string; createKind: "lead" | "contact" | "company" | "deal";

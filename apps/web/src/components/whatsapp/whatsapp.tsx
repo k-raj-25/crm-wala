@@ -1,16 +1,17 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CheckCheck, Download, FileText, MessageCircle, Send, Trash2, UploadCloud, XCircle } from "lucide-react";
+import { Check, CheckCheck, Download, FileText, Megaphone, MessageCircle, Send, Trash2, UploadCloud, XCircle } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { ApiError, Button, ConfirmDialog, EmptyState, ErrorState, Field, Input, NativeSelect, Skeleton, Textarea, cn, formatDate, timeAgo, useToast } from "@crm/ui";
+import { ApiError, Badge, Button, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Field, Input, NativeSelect, Skeleton, Textarea, cn, formatDate, timeAgo, useToast } from "@crm/ui";
 import { AsyncSelect } from "@/components/forms/fields";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 
 export type WaTemplate = { name: string; language: string; category: string | null; body: string; body_params: number; param_names: string[]; header: string | null; supported: boolean };
-export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null };
-type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; messages: WaMessage[] };
+export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null; campaign?: { id: string; name: string } | null };
+export type Consent = { status: "allowed" | "stopped" | null; at: string | null; source: string | null };
+type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; messages: WaMessage[]; wa_marketing?: Consent };
 export type UnitDoc = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; scope: "unit" | "project"; created_at: string };
 
 export const DOC_KINDS: [string, string][] = [["brochure", "Brochure"], ["floor_plan", "Floor plan"], ["price_list", "Price list"], ["other", "Other"]];
@@ -50,6 +51,30 @@ function TemplateComposer({ templates, defaults, onSend, busy }: { templates: Wa
   );
 }
 
+const CONSENT_LABEL = { allowed: "Allowed", stopped: "Stopped", none: "Not asked yet" } as const;
+
+/** Whether this person may get WhatsApp campaigns: who recorded it and when, and a way to change it. */
+export function ConsentRow({ entity, id, consent, canEdit }: { entity: "lead" | "contact"; id: string; consent: Consent; canEdit: boolean }) {
+  const qc = useQueryClient(); const toast = useToast();
+  const set = async (status: Consent["status"]) => {
+    try { await api.post("/api/v1/wa-campaigns/consent", { entity_type: entity, ids: [id], status }); qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Saved"); }
+    catch (e) { toast.error("Couldn't save", errText(e)); }
+  };
+  const key = consent.status ?? "none";
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border px-3 py-2 text-xs">
+      <Megaphone className="size-3.5 text-fg-subtle" /><span className="text-fg-muted">WhatsApp offers</span>
+      <Badge tone={key === "allowed" ? "success" : key === "stopped" ? "danger" : "neutral"}>{CONSENT_LABEL[key]}</Badge>
+      {consent.source && <span className="min-w-0 truncate text-fg-subtle" title={consent.at ? formatDate(consent.at, "datetime") : undefined}>{consent.source}{consent.at ? ` · ${formatDate(consent.at)}` : ""}</span>}
+      {canEdit && <DropdownMenu><DropdownTrigger asChild><Button size="sm" variant="ghost" className="ml-auto h-7 px-2 text-xs">Change</Button></DropdownTrigger><DropdownContent>
+        <DropdownItem onSelect={() => set("allowed")}>Allowed: they said yes</DropdownItem>
+        <DropdownItem onSelect={() => set(null)}>Not asked yet</DropdownItem>
+        <DropdownItem onSelect={() => set("stopped")}>Stopped: don't send offers</DropdownItem>
+      </DropdownContent></DropdownMenu>}
+    </div>
+  );
+}
+
 /** WhatsApp conversation with a lead or contact: history, 24-hour window state, templates and free text. */
 export function WhatsAppTab({ entity, id, firstName }: { entity: "lead" | "contact"; id: string; firstName: string }) {
   const qc = useQueryClient(); const toast = useToast(); const { can, me } = useAccess();
@@ -77,12 +102,13 @@ export function WhatsAppTab({ entity, id, firstName }: { entity: "lead" | "conta
     <div className="space-y-4">
       {c.practice && <p className="rounded-lg bg-warning-soft px-3 py-2 text-[0.8125rem] text-warning">Practice: messages stay in the CRM. Nobody receives them.</p>}
       <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted"><span className="font-medium text-fg">{c.phone}</span><span className="ml-auto">{windowOpen ? "Replied in the last 24 hours: free messages allowed" : "Outside the 24-hour window: templates only"}</span></div>
+      {c.wa_marketing && <ConsentRow entity={entity} id={id} consent={c.wa_marketing} canEdit={can(entity === "lead" ? "leads.update" : "contacts.update")} />}
       <div className="max-h-[420px] space-y-2 overflow-y-auto rounded-xl border border-border bg-bg-subtle p-3">
         {!c.messages.length ? <p className="py-6 text-center text-sm text-fg-muted">No WhatsApp messages yet.</p> : c.messages.map((m) => (
           <div key={m.id} className={cn("flex", m.direction === "outbound" ? "justify-end" : "justify-start")}>
             {/* WhatsApp's own colours: green for ours, white (light) or dark grey (dark) for the client's. */}
             <div className={cn("max-w-[85%] rounded-2xl px-3 py-2 text-sm shadow-xs", m.direction === "outbound" ? "rounded-br-sm bg-[#dcf8c6] text-[#111b21] dark:bg-[#005c4b] dark:text-[#e9edef]" : "rounded-bl-sm bg-white text-[#111b21] dark:bg-[#202c33] dark:text-[#e9edef]")}>
-              {m.direction === "outbound" && <p className="mb-0.5 text-xs font-semibold text-[#027eb5] dark:text-[#53bdeb]">{!m.sender ? "Automation" : m.sender.id === me?.user.id ? "You" : m.sender.name}</p>}
+              {m.direction === "outbound" && <p className="mb-0.5 text-xs font-semibold text-[#027eb5] dark:text-[#53bdeb]">{m.campaign ? <>Campaign · <span translate="no">{m.campaign.name}</span></> : !m.sender ? "Automation" : m.sender.id === me?.user.id ? "You" : m.sender.name}</p>}
               {m.data?.filename && <p className="mb-1 flex items-center gap-1.5 font-medium"><FileText className="size-4 shrink-0" />{m.data.filename}</p>}
               {m.template_name && <p className="mb-0.5 text-[0.6875rem] uppercase tracking-wide opacity-60">Template · {m.template_name.replace(/_/g, " ")}</p>}
               {m.body && <p translate="no" className="whitespace-pre-line">{m.body}</p>}

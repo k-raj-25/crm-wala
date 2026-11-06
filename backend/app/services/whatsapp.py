@@ -156,8 +156,10 @@ def _shape_template(t: dict) -> dict:
     supported = fmt in (None, "TEXT", "DOCUMENT", "IMAGE") and not (fmt == "TEXT" and _vars(header.get("text", ""))) \
         and not any(_vars(b.get("url", "")) for b in buttons)
     names = _vars(body)
+    footer = next((c.get("text", "") for c in comps if c.get("type") == "FOOTER"), None)
     return {"name": t["name"], "language": t.get("language"), "category": t.get("category"), "body": body, "body_params": len(names),
-            "param_names": names, "header": fmt, "supported": supported}
+            "param_names": names, "header": fmt, "header_text": header.get("text") if fmt == "TEXT" else None, "footer": footer,
+            "buttons": [{"type": b.get("type"), "text": b.get("text")} for b in buttons], "supported": supported}
 
 
 def list_templates(i: Integration) -> list[dict]:
@@ -195,6 +197,8 @@ def _raise_for(i: Integration, r: httpx.Response) -> None:
         raise ApiError(409, "whatsapp_window_closed", "This client hasn't messaged you in the last 24 hours, so WhatsApp only allows an approved template.")
     if code == 132001:
         raise ApiError(422, "whatsapp_template_missing", "That template isn't approved for this number or language.")
+    if code in (4, 80007, 130429, 131048, 131056):
+        raise ApiError(429, "whatsapp_rate_limited", f"WhatsApp asked us to slow down: {detail}")
     raise ApiError(502, "whatsapp_failed", f"WhatsApp didn't accept the message: {detail}")
 
 
@@ -249,9 +253,11 @@ def recipient_phone(entity) -> str:
 
 def send(i: Integration, entity_type: str, entity, *, text: str | None = None, template: dict | None = None,
          file: FileAsset | None = None, caption: str | None = None, unit: Unit | None = None, automated: bool = False,
-         activity_title: str | None = None) -> WhatsAppMessage:
+         activity_title: str | None = None, header_media: tuple[str, dict] | None = None, campaign_id=None,
+         activity_data: dict | None = None) -> WhatsAppMessage:
     """Send one message to a lead or contact and log it on their timeline. Exactly one of text / template / file.
-    `automated` sends with no user (the chat shows "Automation") and leaves the record's last-contacted time alone."""
+    `automated` sends with no user (the chat shows "Automation") and leaves the record's last-contacted time alone.
+    `header_media` is a template header already uploaded to Meta (campaigns upload their brochure once, not per person)."""
     from app.services import sandbox
 
     ws_id = entity.workspace_id
@@ -262,7 +268,10 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
         params = [str(p)[:1000] for p in template.get("params") or []]
         names = template.get("param_names") or [str(n + 1) for n in range(len(params))]
         comps: list[dict] = []
-        if file is not None and not practice:
+        if header_media is not None and not practice:
+            kind_, media = header_media
+            comps.append({"type": "header", "parameters": [{"type": kind_, kind_: media}]})
+        elif file is not None and not practice:
             kind_, media = _media(i, file)
             comps.append({"type": "header", "parameters": [{"type": kind_, kind_: media}]})
         if params:
@@ -297,7 +306,7 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
     links = activities.links_for(entity_type, entity)
     m = WhatsAppMessage(workspace_id=ws_id, direction="outbound", status="sent", kind=kind, phone=phone, body=body,
                         template_name=template["name"] if template else None, template_language=template.get("language") if template else None,
-                        file_id=file.id if file else None, unit_id=unit.id if unit else None, user_id=user_id, wa_message_id=wamid,
+                        file_id=file.id if file else None, unit_id=unit.id if unit else None, user_id=user_id, wa_message_id=wamid, campaign_id=campaign_id,
                         data={**data, **({"filename": file.filename, "doc_kind": file.doc_kind} if file else {})}, **links)
     db.session.add(m)
     db.session.flush()
@@ -310,7 +319,7 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
         title = "WhatsApp message sent"
     a = activities.log_activity("whatsapp", activity_title or title, workspace_id=ws_id, body=body, user_id=user_id,
                                 data={"whatsapp_message_id": str(m.id), "direction": "outbound", **({"file_id": str(file.id)} if file else {}),
-                                      **({"auto_welcome": True} if automated else {})}, **links)
+                                      **(activity_data if activity_data is not None else {"auto_welcome": True} if automated else {})}, **links)
     if automated:
         a.user_id = None
     else:
@@ -321,6 +330,33 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
         inventory.log_event(unit, "whatsapp", note=f"{DOC_KINDS.get(file.doc_kind or 'other', 'Document') if file else 'Message'} sent to {entity.name} on WhatsApp",
                             lead_id=entity.id if entity_type == "lead" else None, contact_id=entity.id if entity_type == "contact" else None)
     return m
+
+
+def send_test(i: Integration, phone: str, template: dict, header_media: tuple[str, dict] | None = None) -> str:
+    """A template to a bare number (the owner's own phone, to check a campaign before launch). Not logged on any record."""
+    comps: list[dict] = []
+    if header_media is not None:
+        kind_, media = header_media
+        comps.append({"type": "header", "parameters": [{"type": kind_, kind_: media}]})
+    params = [str(p)[:1000] for p in template.get("params") or []]
+    if params:
+        comps.append({"type": "body", "parameters": _body_parameters(template.get("param_names") or [str(n + 1) for n in range(len(params))], params)})
+    return _post(i, {"to": phone, "type": "template", "template": {"name": template["name"], "language": {"code": template["language"]},
+                                                                    **({"components": comps} if comps else {})}})
+
+
+def upload_media(i: Integration, file: FileAsset) -> tuple[str, dict]:
+    return _media(i, file)
+
+
+def phone_health(i: Integration) -> dict:
+    """The number's quality rating and sending limit as Meta reports them. Missing fields come back as None."""
+    creds = integrations.get_creds(i)
+    r = _get(creds["phone_number_id"], creds["access_token"], fields="quality_rating,messaging_limit_tier,display_phone_number")
+    if r.status_code >= 400:
+        _raise_for(i, r)
+    j = r.json()
+    return {"quality": (j.get("quality_rating") or "").upper() or None, "limit_tier": j.get("messaging_limit_tier") or None}
 
 
 def unit_label(unit: Unit) -> str:
@@ -383,6 +419,11 @@ def handle_webhook(i: Integration, payload: dict) -> dict:
     for entry in payload.get("entry", []):
         for change in entry.get("changes", []):
             v = change.get("value") or {}
+            if change.get("field") == "message_template_status_update":
+                from app.services import wa_templates
+
+                stats["templates"] = stats.get("templates", 0) + wa_templates.on_status_webhook(ws_id, v)
+                continue
             if change.get("field") != "messages" or (phone_number_id and (v.get("metadata") or {}).get("phone_number_id") not in (None, phone_number_id)):
                 continue
             names = {c.get("wa_id"): (c.get("profile") or {}).get("name") for c in v.get("contacts", [])}
@@ -427,6 +468,9 @@ def _receive(i: Integration, m: dict, profile_name: str | None) -> bool:
     db.session.flush()
     activities.log_activity("whatsapp", f"WhatsApp reply from {entity.name}", workspace_id=ws_id, body=text[:2000], user_id=None, occurred_at=when,
                             data={"whatsapp_message_id": str(msg.id), "direction": "inbound"}, **links)
+    from app.services import wa_campaigns
+
+    wa_campaigns.on_inbound(ws_id, phone, text, etype, entity, button=m.get("type") in ("button", "interactive"))
     from app.services import notifications
 
     if created_lead:
@@ -449,6 +493,10 @@ def _status(ws_id, s: dict) -> int:
     if m is None or STATUS_RANK.get(new, 0) <= STATUS_RANK.get(m.status, 0):
         return 0
     m.status = new
+    if m.campaign_id is not None:
+        from app.services import wa_campaigns
+
+        wa_campaigns.on_status(m, new, s)
     if new == "failed":
         err = (s.get("errors") or [{}])[0]
         m.error = ((err.get("error_data") or {}).get("details") or err.get("title") or "Delivery failed")[:400]

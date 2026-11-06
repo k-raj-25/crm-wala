@@ -1,12 +1,15 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { AlertTriangle, Ban, CreditCard, Download, HelpCircle, LifeBuoy, MailWarning, Menu, MoreHorizontal, Search, ShieldAlert, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Ban, CreditCard, Download, HelpCircle, LifeBuoy, MailWarning, Menu, MoreHorizontal, Search, ShieldAlert, Smartphone, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { Button, Dialog, DialogContent, ErrorState, Kbd, Logo, Skeleton, cn, humanDuration, useChord, useHotkey, useLocalStorage, useModKey, useTheme, useToast, applyAppearance } from "@crm/ui";
 import { api } from "@/lib/api";
+import { signOut } from "@/lib/session";
+import { usePwa } from "@/lib/pwa";
+import { OfflineBanner } from "@/components/pwa/pwa";
 import { MOBILE_PRIMARY, NAV, navKey } from "@/lib/nav";
 import { useAccess, useAppearance, useMe } from "@/lib/queries";
 import { ComposeEmail } from "../forms/compose-email";
@@ -16,6 +19,7 @@ import { QuickCreateDrawer, QuickCreateMenu } from "./quick-create";
 import { CompareTray } from "@/components/compare/compare-tray";
 import { LiveCalls } from "@/components/calls/calling";
 import { ReminderPopups } from "@/components/reminders/reminders";
+import { Celebrations } from "@/components/motivation/celebration";
 import { CallNowPopup } from "@/components/leads/first-call";
 import { AttendanceChip } from "@/components/attendance/attendance";
 import { LocationTracker } from "@/components/attendance/location-tracker";
@@ -56,7 +60,7 @@ function TrialBanner() {
 function ImpersonationBanner() {
   const { data: me } = useMe();
   if (!me?.impersonating) return null;
-  return <div role="alert" className="flex items-center justify-center gap-3 bg-danger px-4 py-2 text-[0.8125rem] font-medium text-white"><ShieldAlert className="size-4" />You're viewing {me.user.name}'s workspace as support. Every action is logged.<button className="rounded bg-white/20 px-2.5 py-1 hover:bg-white/30" onClick={async () => { await api.post("/api/v1/auth/logout"); window.location.href = "/login"; }}>Exit</button></div>;
+  return <div role="alert" className="flex items-center justify-center gap-3 bg-danger px-4 py-2 text-[0.8125rem] font-medium text-white"><ShieldAlert className="size-4" />You're viewing {me.user.name}'s workspace as support. Every action is logged.<button className="rounded bg-white/20 px-2.5 py-1 hover:bg-white/30" onClick={() => signOut()}>Exit</button></div>;
 }
 
 function VerifyBanner() {
@@ -97,6 +101,7 @@ function ShortcutsDialog() {
 
 function MobileNav() {
   const current = usePathname(); const pathname = usePendingPath() ?? current; const items = useNavItems(); const [more, setMore] = React.useState(false);
+  const { standalone } = usePwa();
   const primary = items.filter((i) => MOBILE_PRIMARY.includes(i.href)); const rest = items.filter((i) => !MOBILE_PRIMARY.includes(i.href));
   const act = (h: string) => (h === "/app" ? pathname === "/app" : pathname.startsWith(h));
   React.useEffect(() => setMore(false), [pathname]);
@@ -112,10 +117,11 @@ function MobileNav() {
         {more && (
           <>
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-[var(--overlay)] md:hidden" onClick={() => setMore(false)} />
-            <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 420, damping: 38 }} className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto glass-pop rounded-t-2xl border-t border-border p-4 pb-8 shadow-lg md:hidden" role="dialog" aria-label="More">
+            <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 420, damping: 38 }} className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto glass-pop rounded-t-2xl border-t border-border p-4 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-lg md:hidden" role="dialog" aria-label="More">
               <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border-strong" />
               <div className="grid grid-cols-3 gap-2">{rest.map((i) => <Link key={i.href} href={i.href} className="flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-xs font-medium hover:bg-surface-hover"><i.icon className="size-5 text-primary" />{i.label}</Link>)}
-                <Link href="/app/help" data-tour="help" className="flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-xs font-medium hover:bg-surface-hover"><HelpCircle className="size-5 text-primary" />Help</Link></div>
+                <Link href="/app/help" data-tour="help" className="flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-xs font-medium hover:bg-surface-hover"><HelpCircle className="size-5 text-primary" />Help</Link>
+                {!standalone && <Link href="/app/settings/install" className="flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-xs font-medium hover:bg-surface-hover"><Smartphone className="size-5 text-primary" />Install app</Link>}</div>
               <div className="mt-4 space-y-1 border-t border-border pt-3"><WorkspaceSwitcher /><UserMenu /></div>
             </motion.div>
           </>
@@ -168,12 +174,12 @@ function Shell({ children }: { children: React.ReactNode }) {
   }
   if (isLoading || !me?.workspace) return <div className="flex min-h-dvh"><div className="glass my-3 ml-3 hidden w-[248px] rounded-2xl border border-border bg-surface p-4 md:block"><Skeleton className="h-8 w-32" /><div className="mt-8 space-y-3">{Array.from({ length: 9 }).map((_, i) => <Skeleton key={i} className="h-8" />)}</div></div><div className="flex-1 p-8"><Skeleton className="h-9 w-64" /><Skeleton className="mt-6 h-40" /><Skeleton className="mt-4 h-72" /></div></div>;
 
-  const allowedWhenRestricted = pathname.startsWith("/app/billing") || pathname.startsWith("/app/settings/profile") || pathname.startsWith("/app/settings/appearance") || pathname.startsWith("/app/settings/security") || pathname.startsWith("/app/help");
+  const allowedWhenRestricted = pathname.startsWith("/app/billing") || pathname.startsWith("/app/settings/profile") || pathname.startsWith("/app/settings/appearance") || pathname.startsWith("/app/settings/security") || pathname.startsWith("/app/settings/install") || pathname.startsWith("/app/help");
   return (
     <div className="flex min-h-dvh">
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <ImpersonationBanner /><VerifyBanner /><TrialBanner />
+        <ImpersonationBanner /><VerifyBanner /><TrialBanner /><OfflineBanner />
         <Topbar />
         <main className="min-w-0 flex-1 overflow-x-clip pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0" id="main">
           <AnimatePresence mode="wait" initial={false}>
@@ -189,6 +195,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <CompareTray />
       <LiveCalls />
       <ReminderPopups />
+      <Celebrations />
       <CallNowPopup />
       {!me.workspace.sandbox_of && <><LocationTracker /><PortalTime /></>}
       <PendingNavigation /><CommandPalette /><AiDock /><QuickCreateDrawer /><ShortcutsDialog />

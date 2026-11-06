@@ -98,6 +98,10 @@ class Contact(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     last_contacted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     last_activity_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     unsubscribed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    # WhatsApp marketing consent (campaigns): None = not asked, "allowed" or "stopped"; when and how it was recorded.
+    wa_marketing: Mapped[str | None] = mapped_column(String(10))
+    wa_marketing_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    wa_marketing_source: Mapped[str | None] = mapped_column(String(80))
 
     company: Mapped[Company | None] = relationship(lazy="joined")
 
@@ -183,6 +187,10 @@ class Lead(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     budget_max: Mapped[decimal.Decimal | None] = mapped_column(Numeric(16, 2))
     project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True)
     unit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("units.id", ondelete="SET NULL"), index=True)
+    # WhatsApp marketing consent (campaigns): None = not asked, "allowed" or "stopped"; when and how it was recorded.
+    wa_marketing: Mapped[str | None] = mapped_column(String(10))
+    wa_marketing_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    wa_marketing_source: Mapped[str | None] = mapped_column(String(80))
 
     @property
     def name(self) -> str:
@@ -535,6 +543,7 @@ class WhatsAppMessage(Base, UUIDPk, Timestamps, Tenant, Related, Serializable):
     wa_message_id: Mapped[str | None] = mapped_column(String(200))
     error: Mapped[str | None] = mapped_column(String(400))
     data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    campaign_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("whatsapp_campaigns.id", ondelete="SET NULL"), index=True)
 
 
 class ReminderLog(Base, UUIDPk, Tenant, Serializable):
@@ -724,3 +733,75 @@ class RentalAgreement(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable
 
 
 Index("ix_rental_agreements_ws_status_end", RentalAgreement.workspace_id, RentalAgreement.renewal_status, RentalAgreement.end_date)
+
+
+class WhatsAppTemplate(Base, UUIDPk, Timestamps, Tenant, Serializable):
+    """A WhatsApp message template written in the CRM and sent to Meta for approval. Templates made in Meta's WhatsApp
+    Manager aren't stored here; campaigns read approved ones straight from Meta. See services/wa_templates.py."""
+
+    __tablename__ = "whatsapp_templates"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", "language", name="uq_whatsapp_templates_name_lang"),)
+
+    name: Mapped[str] = mapped_column(String(512))  # Meta's name: lowercase letters, digits and underscores
+    language: Mapped[str] = mapped_column(String(15))
+    category: Mapped[str] = mapped_column(String(20))  # MARKETING|UTILITY
+    status: Mapped[str] = mapped_column(String(20), default="draft", server_default="draft")  # draft|pending|approved|rejected|paused|disabled
+    header_type: Mapped[str | None] = mapped_column(String(10))  # TEXT|IMAGE|DOCUMENT
+    header_text: Mapped[str | None] = mapped_column(String(60))
+    header_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("files.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(Text)
+    footer: Mapped[str | None] = mapped_column(String(60))
+    buttons: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # [{type, text, url?, phone?}]
+    examples: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # a sample value per {{n}}
+    meta_id: Mapped[str | None] = mapped_column(String(40))
+    rejected_reason: Mapped[str | None] = mapped_column(String(400))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    submitted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class WhatsAppCampaign(Base, UUIDPk, Timestamps, Tenant, Serializable):
+    """One bulk WhatsApp message: an approved template sent to a filtered group of leads and clients, now or later.
+    The audience is frozen into recipient rows at launch; see services/wa_campaigns.py."""
+
+    __tablename__ = "whatsapp_campaigns"
+
+    name: Mapped[str] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(12), default="draft", server_default="draft", index=True)  # draft|scheduled|sending|paused|done|cancelled
+    template: Mapped[dict | None] = mapped_column(JSONB)  # {name, language, category, body, header, body_params, param_names}
+    params: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # per variable: text with {{placeholders}}
+    header_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("files.id", ondelete="SET NULL"))
+    header_media: Mapped[dict | None] = mapped_column(JSONB)  # Meta media id uploaded once per campaign: {kind, part, uploaded_at}
+    audience: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    scheduled_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    paused_reason: Mapped[str | None] = mapped_column(String(300))
+    total: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    launched_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class WhatsAppCampaignRecipient(Base, UUIDPk, Timestamps, Tenant, Serializable):
+    """One person in a campaign. A phone number is in a campaign once. `status` drives the sending queue; the times
+    say how far the message got (read implies delivered), so the report counts them independently."""
+
+    __tablename__ = "whatsapp_campaign_recipients"
+    __table_args__ = (
+        UniqueConstraint("campaign_id", "phone", name="uq_wa_campaign_recipients_phone"),
+        Index("ix_wa_campaign_recipients_campaign_status", "campaign_id", "status"),
+        Index("ix_wa_campaign_recipients_ws_phone_sent", "workspace_id", "phone", "sent_at"),
+    )
+
+    campaign_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("whatsapp_campaigns.id", ondelete="CASCADE"))
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"))
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(200))
+    phone: Mapped[str] = mapped_column(String(20))  # E.164 digits without "+"
+    status: Mapped[str] = mapped_column(String(12), default="queued", server_default="queued")  # queued|sending|sent|failed|opted_out|skipped
+    detail: Mapped[str | None] = mapped_column(String(300))
+    error_code: Mapped[int | None] = mapped_column(Integer)
+    whatsapp_message_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
+    sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    delivered_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    read_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    replied_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))

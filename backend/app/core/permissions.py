@@ -43,6 +43,7 @@ PERMISSIONS.update(
         "phones.reveal": ("phones", "Reveal phone numbers one at a time (each reveal is logged)"),
         "calls.place": ("calls", "Call clients through the company number"),
         "calls.transfer_any": ("calls", "Hand a live call to anyone in the team (others can only hand it to their manager)"),
+        "campaigns.manage": ("campaigns", "Send WhatsApp campaigns (bulk messages) and write WhatsApp templates"),
     }
 )
 
@@ -67,7 +68,7 @@ SYSTEM_ROLES: dict[str, dict] = {
     },
     "admin": {
         "name": "Admin", "rank": 80, "description": "Manage everything except ownership and billing.",
-        "permissions": [p for p in ALL if p != "billing.manage"],
+        "permissions": [p for p in ALL if p not in ("billing.manage", "campaigns.manage")],  # campaigns: owner only for now
     },
     "manager": {
         "name": "Manager", "rank": 60, "description": "Manage the team's pipeline, automations and reports.",

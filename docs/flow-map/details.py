@@ -184,8 +184,19 @@ def pipeline():
             f.arrow([(x - 26, 50), (x - 2, 50)])
     f.box(10, 130, 330, 58, "Each move", ["can run automations; AI estimates the real chance"], "neutral")
     f.box(380, 130, 330, 58, "Lost (any stage)", ["reason saved; a held or booked flat is freed"], "lost")
-    f.box(750, 130, 340, 58, "When a deal is won", ["the flat on it becomes Sold or Rented"], "sale")
+    f.box(750, 130, 340, 58, "When a deal is won", ["flat becomes Sold or Rented; money celebration"], "sale")
     f.arrow([(1013, 80), (1013, 128)], cls="a2")
+    return f.render()
+
+
+def motivation():
+    f = Fig("mo", 1100, 250, "A won deal sets off a money celebration once, teammates get a pop-up, and Home shows each person's month against their target.")
+    chain(f, [("Deal marked won", ["pipeline or deal page"], "sale"), ("First time won?", ["reopened and won again:", "no repeat"], "neutral"),
+              ("Money celebration", ["notes and coins fall,", "cha-ching sound, amount card"], "sale"), ("Card lines", ["first sale of the day, target %,", "personal best, new badge"], "work"),
+              ("Teammates", ["small pop-up within", "a minute"], "work")], 10, 20, 190, 76, gap=37)
+    f.box(10, 140, 330, 76, "Home: My month button", ["progress bar; opens target, streak, badges;", "amounts hidden until the i is pressed"], "work")
+    f.box(380, 140, 330, 76, "Leaders this month", ["active leads, deals closed, hot leads;", "no money; owner can limit to managers"], "owner")
+    f.box(750, 140, 340, 76, "Settings, Motivation & targets", ["owner: targets per person, team switches;", "everyone: own sound, money, pop-up switches"], "owner")
     return f.render()
 
 
@@ -276,7 +287,7 @@ def ai():
 
 def clock():
     f = Fig("ck", 1100, 120, "Jobs the CRM runs on its own, by how often.")
-    items = [("Every minute", ["emails, automation waits,", "welcomes, first-call clocks"]), ("Every 5 min", ["meeting reminders"]),
+    items = [("Every minute", ["emails, automation waits, welcomes,", "call clocks, campaigns"]), ("Every 5 min", ["meeting reminders"]),
              ("Every 10 min", ["expired holds,", "billing checks"]), ("Every 15 min", ["99acres enquiries,", "first-call summaries"]),
              ("Every hour", ["scheduled reports,", "rent agreement reminders"]), ("3:30 at night", ["clean-up, old training", "workspaces"])]
     for i, (t, s) in enumerate(items):
@@ -327,6 +338,22 @@ def welcome():
     f.text(10, 140, "Off until the owner turns it on in Settings, Welcome messages. The message names the rep who was assigned.", "s")
     f.text(10, 160, "Leads in Awaiting review are held until someone accepts them. A failure (WhatsApp not connected, email not set up, Meta error) is", "s")
     f.text(10, 176, "shown as a failure, never as sent. A welcome doesn't count as the rep's first contact, so the first-call clock keeps running.", "s")
+    return f.render()
+
+
+def campaigns():
+    f = Fig("cp", 1100, 300, "WhatsApp campaigns: the owner writes a template, Meta approves it, the owner picks who gets it, and the CRM sends it a little at a time within the daily limit and sending hours.")
+    chain(f, [("Owner writes a template", ["in Campaigns, Templates;", "offer or update"], "owner"),
+              ("Meta approves it", ["usually minutes;", "rejections say why"], "warn"),
+              ("Pick who gets it", ["filters + WhatsApp offers", "allowed (or recent enquiry)"], "intake"),
+              ("Queued and sent", ["daily limit, sending hours,", "now or at a set time"], "work"),
+              ("Report", ["sent, delivered, read,", "replied, failed"], "sale")], 10, 20, 196, 80, gap=27)
+    f.box(10, 140, 330, 70, "Left out automatically", ["no phone, stopped offers, do-not-contact tags,", "had a campaign in the last few days, US numbers"], "neutral")
+    f.box(390, 140, 330, 70, "Buyer replies", ["lands in the buyer's chat for their rep;", "STOP or Stop promotions marks them stopped"], "work")
+    f.box(770, 140, 320, 70, "Pauses itself", ["WhatsApp disconnected, quality turns red,", "or 10 failures in a row; owner is told"], "lost")
+    f.text(10, 246, "Only the owner can send campaigns. Each person on a lead or client has a WhatsApp offers setting: allowed, stopped, or not asked yet;", "s")
+    f.text(10, 264, "reps can change it, and a buyer who sends STOP is marked stopped on their own. The cost estimate uses Meta's India price plus 18% GST.", "s")
+    f.text(10, 282, "The same number is never messaged twice in one campaign, and two sending runs can never pick the same person.", "s")
     return f.render()
 
 
@@ -407,4 +434,18 @@ def language():
     f.text(10, 160, "Every screen, the Help guide, the tour and the tutorials change; names, notes and what people typed stay as written.", "s")
     f.text(10, 180, "Dates keep the day, month, year order with English digits, and amounts keep ₹ and Indian grouping (₹1,25,000).", "s")
     f.text(10, 204, "Emails and WhatsApp messages to clients are never translated: they go out exactly as written.", "s")
+    return f.render()
+
+
+def phone_app():
+    f = Fig("pwa", 1100, 256, "Installing CRM Wala on a phone: open it in the browser, add it to the home screen, then it opens like an app and keeps itself up to date.")
+    chain(f, [("Open the CRM on the phone", ["in Chrome (Android)", "or Safari (iPhone)"], "neutral"),
+              ("Install it", ["Settings, Install the app:", "one button, or the iPhone steps"], "sale"),
+              ("Opens from the home screen", ["full screen, no address bar;", "same sign-in as the website"], "intake"),
+              ("New version deployed", ["a message says so;", "Refresh now switches over"], "owner")], 10, 20, 245, 80, gap=33)
+    f.text(10, 140, "Kept on the phone: only the app's own code, styles and icons (the same for everyone) and a \"You're offline\" page. Old versions are removed on update.", "s")
+    f.text(10, 160, "Never kept: leads, clients, phone numbers, photos, pages or anything from the server's data; those load fresh every time.", "s")
+    f.text(10, 180, "No internet: a bar says you're offline inside the app, and opening a page shows the offline page instead of a browser error.", "s")
+    f.text(10, 204, "Signing out clears what the phone was holding (the code cache and the compare lists), so the next person on a shared phone sees nothing.", "s")
+    f.text(10, 228, "Push notifications on the phone are not part of this yet: reminders and lead alerts still show inside the open app.", "s")
     return f.render()
