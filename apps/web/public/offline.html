@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050914">
+<title>You're offline · CRM Wala</title>
+<link rel="icon" href="/icons/icon-192.png">
+<!-- Shown by the service worker when a page can't load because there's no internet. Self-contained on purpose: it must
+     work with nothing else downloaded. Follows the light/dark pick and the language picked in the CRM. -->
+<script>
+(function () {
+  try {
+    var p = localStorage.getItem("theme") || "system";
+    var d = p === "dark" || (p === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.className = d ? "dark" : "";
+  } catch (e) {}
+})();
+</script>
+<style>
+  :root { color-scheme: light; --bg: #eef1f8; --surface: rgba(255,255,255,.62); --border: rgba(30,41,94,.1); --fg: #0c1024; --muted: #4f5672; --btn: #2a4fd6; --btn-fg: #fff;
+    --glow: radial-gradient(55% 45% at 12% 0%, rgba(96,135,255,.34), transparent 70%), radial-gradient(60% 50% at 55% 105%, rgba(70,170,255,.24), transparent 70%), linear-gradient(180deg,#f2f4fb 0%,#e9edf8 100%); }
+  .dark { color-scheme: dark; --bg: #050914; --surface: rgba(32,42,68,.45); --border: rgba(255,255,255,.09); --fg: #f2f4fb; --muted: #a4abc4; --btn: #eef1fb; --btn-fg: #070b18;
+    --glow: radial-gradient(50% 45% at 55% 78%, rgba(37,82,210,.42), transparent 72%), radial-gradient(40% 40% at 8% 4%, rgba(40,80,200,.22), transparent 70%), linear-gradient(180deg,#03060e 0%,#060b1a 100%); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { min-height: 100dvh; display: flex; align-items: center; justify-content: center; background: var(--bg); background-image: var(--glow); background-attachment: fixed;
+    color: var(--fg); font: 400 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Gurmukhi", sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  main { width: 100%; max-width: 28rem; text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 1.5rem; padding: 2rem 1.5rem;
+    -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); box-shadow: 0 24px 60px -12px rgba(0,0,0,.25); }
+  .brand { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; font-size: .875rem; margin-bottom: 1.75rem; }
+  .brand img { width: 24px; height: 24px; border-radius: 7px; }
+  .icon { width: 4rem; height: 4rem; margin: 0 auto 1.25rem; border-radius: 1rem; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); background: rgba(127,127,127,.08); }
+  .icon svg { width: 1.75rem; height: 1.75rem; }
+  h1 { font-size: 1.5rem; line-height: 1.25; margin: 0; letter-spacing: -.01em; }
+  p { margin: .6rem auto 0; color: var(--muted); font-size: .9375rem; max-width: 22rem; }
+  button { margin-top: 1.75rem; width: 100%; min-height: 3rem; border: 0; border-radius: 999px; background: var(--btn); color: var(--btn-fg); font: inherit; font-weight: 600; cursor: pointer; }
+  button:focus-visible { outline: 3px solid rgba(42,79,214,.4); outline-offset: 2px; }
+  .note { font-size: .8125rem; margin-top: 1rem; }
+  @media (min-width: 640px) { main { padding: 2.25rem; } button { width: auto; padding: 0 2rem; } }
+</style>
+</head>
+<body>
+<main role="alert">
+  <div class="brand"><img src="/icons/icon-192.png" alt="">CRM Wala</div>
+  <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M8.5 16.4a5 5 0 0 1 7 0"/><path d="M5 12.9a10 10 0 0 1 5.2-2.8"/><path d="M19 12.9a10 10 0 0 0-2.3-1.6"/><path d="M2 8.8a15 15 0 0 1 4.2-2.6"/><path d="M22 8.8A15 15 0 0 0 11.5 5"/><path d="m2 2 20 20"/></svg></div>
+  <h1 data-t="title">You're offline</h1>
+  <p data-t="body">CRM Wala needs the internet to show your leads and projects. Check your Wi-Fi or mobile data, then try again.</p>
+  <button type="button" data-t="retry" onclick="location.reload()">Try again</button>
+  <p class="note" data-t="note">Your data is never kept on this phone, so it stays safe even if the phone is lost.</p>
+</main>
+<script>
+(function () {
+  var T = {
+    hi: { title: "आप ऑफ़लाइन हैं", body: "आपकी लीड और प्रोजेक्ट दिखाने के लिए CRM Wala को इंटरनेट चाहिए। अपना वाई-फ़ाई या मोबाइल डेटा देखें, फिर दोबारा कोशिश करें।", retry: "दोबारा कोशिश करें", note: "आपका डेटा इस फ़ोन पर कभी नहीं रखा जाता, इसलिए फ़ोन खो जाने पर भी सुरक्षित रहता है।" },
+    "hi-Latn": { title: "Aap offline hain", body: "Aapki leads aur projects dikhane ke liye CRM Wala ko internet chahiye. Apna Wi-Fi ya mobile data check karein, phir dobara try karein.", retry: "Dobara try karein", note: "Aapka data is phone par kabhi nahi rakha jata, isliye phone kho jaye tab bhi safe rehta hai." },
+    pa: { title: "ਤੁਸੀਂ ਆਫ਼ਲਾਈਨ ਹੋ", body: "ਤੁਹਾਡੀਆਂ ਲੀਡਾਂ ਅਤੇ ਪ੍ਰੋਜੈਕਟ ਦਿਖਾਉਣ ਲਈ CRM Wala ਨੂੰ ਇੰਟਰਨੈੱਟ ਚਾਹੀਦਾ ਹੈ। ਆਪਣਾ ਵਾਈ-ਫ਼ਾਈ ਜਾਂ ਮੋਬਾਈਲ ਡਾਟਾ ਦੇਖੋ, ਫਿਰ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।", retry: "ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ", note: "ਤੁਹਾਡਾ ਡਾਟਾ ਇਸ ਫ਼ੋਨ 'ਤੇ ਕਦੇ ਨਹੀਂ ਰੱਖਿਆ ਜਾਂਦਾ, ਇਸ ਲਈ ਫ਼ੋਨ ਗੁੰਮ ਹੋਣ 'ਤੇ ਵੀ ਸੁਰੱਖਿਅਤ ਰਹਿੰਦਾ ਹੈ।" }
+  };
+  var HTML = { hi: "hi", "hi-Latn": "hi-Latn", pa: "pa" };
+  try {
+    var m = document.cookie.match(/(?:^|; )crm_lang=([^;]+)/), l = m ? decodeURIComponent(m[1]) : "en";
+    if (T[l]) {
+      document.documentElement.lang = HTML[l];
+      document.querySelectorAll("[data-t]").forEach(function (el) { el.textContent = T[l][el.getAttribute("data-t")]; });
+      document.title = T[l].title + " · CRM Wala";
+    }
+  } catch (e) {}
+  // back online: carry on where they were
+  window.addEventListener("online", function () { location.reload(); });
+})();
+</script>
+</body>
+</html>

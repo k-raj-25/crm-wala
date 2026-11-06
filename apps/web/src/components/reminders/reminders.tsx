@@ -7,6 +7,7 @@ import * as React from "react";
 import { Button, cn, formatDate, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
+import { audio, tone, useUnlockAudio } from "@/lib/sound";
 import { startNavigation } from "../shell/pending-nav";
 
 export type ReminderKind = "site_visit" | "meeting" | "follow_up" | "task" | "call";
@@ -31,31 +32,7 @@ const RECORD: Record<string, string> = { lead: "lead", contact: "client", compan
 
 /* ---------- the chime: made with Web Audio, so there is no sound file to load ---------- */
 
-let ctx: AudioContext | null = null;
-function audio(): AudioContext | null {
-  if (typeof window === "undefined") return null;
-  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AC) return null;
-  ctx ??= new AC();
-  return ctx;
-}
-/** Browsers only allow sound after the person has clicked or typed on the page once, so wake the audio on the first one. */
-export function useUnlockAudio() {
-  React.useEffect(() => {
-    const unlock = () => { void audio()?.resume().catch(() => {}); };
-    window.addEventListener("pointerdown", unlock, { once: true }); window.addEventListener("keydown", unlock, { once: true });
-    return () => { window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
-  }, []);
-}
-
-function tone(ac: AudioContext, out: AudioNode, freq: number, start: number, length: number, peak: number, type: OscillatorType = "sine", attack = 0.012) {
-  const o = ac.createOscillator(); const g = ac.createGain();
-  o.type = type; o.frequency.value = freq;
-  g.gain.setValueAtTime(0.0001, start);
-  g.gain.exponentialRampToValueAtTime(peak, start + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, start + length);
-  o.connect(g).connect(out); o.start(start); o.stop(start + length + 0.05);
-}
+export { useUnlockAudio };
 
 export function playReminderSound(name: ReminderSettings["sound_name"], volume: number) {
   const ac = audio(); if (!ac) return;

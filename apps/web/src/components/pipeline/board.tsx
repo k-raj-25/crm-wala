@@ -9,7 +9,7 @@ import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Input, NativeSelect, Segmented, Select, Skeleton, Tooltip, cn, formatMoney, formatMoneyCompact, useDebounce, useLocalStorage, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
-import { celebrate } from "@/lib/confetti";
+import { celebrateDeal, useMotivationPrefs } from "@/components/motivation/celebration";
 import { useAccess, useInvalidate, keys, usePipelines } from "@/lib/queries";
 import type { Deal, Pipeline } from "@/lib/types";
 import { useSearchParams } from "next/navigation";
@@ -70,7 +70,7 @@ function ColumnView({ col, ids, deals, onAdd, canCreate }: { col: Column; ids: s
 }
 
 export function PipelineBoard() {
-  const qc = useQueryClient(); const toast = useToast(); const ui = useUI(); const { can } = useAccess(); const inv = useInvalidate();
+  const qc = useQueryClient(); const toast = useToast(); const ui = useUI(); const { can } = useAccess(); const inv = useInvalidate(); const cheer = useMotivationPrefs();
   const pipelines = usePipelines();
   const sp = useSearchParams();
   const [mode, setMode] = useLocalStorage<"board" | "list">("pipeline-mode", "board"); // remembered between visits
@@ -100,7 +100,7 @@ export function PipelineBoard() {
   const persist = async (dealId: string, stageId: string, position?: number, lostReason?: string) => {
     try {
       const r = await api.post<Deal>(`/api/v1/deals/${dealId}/move`, { stage_id: stageId, position, lost_reason: lostReason });
-      if (r.status === "won") { celebrate(); toast.success("Deal won 🎉", `${r.name} — ${formatMoney(r.value, r.currency)}`); } else if (r.status === "lost") toast.toast({ tone: "info", title: "Deal marked as lost", description: r.name });
+      if (r.status === "won") celebrateDeal(r, cheer, toast); else if (r.status === "lost") toast.toast({ tone: "info", title: "Deal marked as lost", description: r.name });
       inv(["deals"], ["dashboard"], ["timeline"], ["record"]);
     } catch (e) { toast.error("Couldn't move deal", (e as Error).message); }
     qc.invalidateQueries({ queryKey: ["board"] });

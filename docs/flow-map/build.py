@@ -252,7 +252,7 @@ MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My D
         ("Campaigns", "Owner only, under More: WhatsApp campaigns to many buyers, templates, daily limit and sending hours."),
         ("Integrations", "WhatsApp, Exotel, 99acres, Google, Slack, webhooks and more."),
         ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide, a chat that answers how-to questions, the tour, try-its and Training."),
-        ("Settings", "Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, team, roles, lead assignment, welcome messages, first-call speed, training (owner), rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
+        ("Settings", "Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, welcome messages, first-call speed, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
 
 PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parking, discount); a manager approves; they print on the booking form PDF. Plugs into step 3 and Deals.", "PR #19"),
            ("Lead leakage radar", "Owner page that spots leads leaving with a rep (lost leads that came back, unusual number reveals) and a Monday report. Plugs into the owner band.", "PR #20"),
@@ -263,14 +263,22 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
-    ("5 Nov 2026", "WhatsApp campaigns: the owner writes templates in the CRM, sends Meta-approved offers to many buyers at once with filters, "
+    ("6 Nov 2026", "WhatsApp campaigns: the owner writes templates in the CRM, sends Meta-approved offers to many buyers at once with filters, "
                    "a daily limit, sending hours and a schedule, and sees sent, read and replied. Every lead and client has a WhatsApp offers setting; STOP replies are honoured."),
+    ("5 Nov 2026", "Phone app: the CRM can be installed on phones and computers (Settings, Install the app). It opens full screen from the home screen, "
+                   "shows a You're offline page with no internet, offers Refresh when a new version is out, never keeps client data on the phone, "
+                   "and signing out clears what the phone was holding."),
+    ("5 Nov 2026", "My month moved from a Home card to a gold button next to Customize, with a progress bar to the target. Amounts in it show as ₹ ••••• "
+                   "until the i is pressed, then for 5 seconds as the full figure. The leaders list shows active leads, deals closed and hot leads instead of money."),
     ("5 Nov 2026", "Training workspace: people the owner asks now train in their own practice copy of the CRM with made-up leads, flats and tasks, "
                    "opened by itself at first sign-in. They do the tutorials there plus practice tasks (add a lead, call, hold a flat and more) that tick "
                    "themselves; WhatsApp, calls and email there never reach anyone. Points, levels, badges and a day streak make it a game, every step goes "
                    "on a timeline the owner can open per person, and finishing deletes the training workspace with a celebration."),
     ("5 Nov 2026", "Country and State on New project and Edit project details are now dropdowns you can search: every country, and the states of India, "
                    "the UAE, the USA, the UK, Canada and Australia, with the ones the company already uses at the top. A name that isn't listed can still be used."),
+    ("29 Oct 2026", "Winning a deal now rains rupee notes and coins with a cash-register cha-ching and a card with the amount, target progress and any new badge, "
+                    "once per deal. Teammates get a small pop-up. Home has a Your month card (target, streak, badges) and this month's leaders. "
+                    "Owners set monthly targets and switches in Settings, Motivation & targets; each person can mute it for themselves."),
     ("29 Oct 2026", "Location: projects now have country, state, city, region, locality and sector (on New project, Edit project details and bulk upload). "
                     "Projects, Leads and a new Inventory page (every flat from every project) filter by those places and by project; a lead matches through its project "
                     "or a preferred area that names the place. The owner can add custom fields to projects; dropdown and yes/no ones become filters on Projects."),
@@ -329,9 +337,9 @@ def page():
 <a href="#overview">Big picture</a><a href="#roles">Who does what</a><a href="#setup">Getting set up</a><a href="#intake">Leads coming in</a>
 <a href="#routing">Who gets the lead</a><a href="#welcome">Welcome messages</a><a href="#campaigns">WhatsApp campaigns</a>
 <a href="#statuses">Lead statuses</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
-<a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#rentals">Rentals</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a>
+<a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#rentals">Rentals</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a><a href="#motivation">Motivation</a>
 <a href="#privacy">Phone privacy</a><a href="#attendance">Attendance</a><a href="#oversight">Owner's view</a><a href="#automations">Automations</a>
-<a href="#ai">AI assistant</a><a href="#help">Help</a><a href="#training">Tour and training</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#language">Language</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
+<a href="#ai">AI assistant</a><a href="#help">Help</a><a href="#training">Tour and training</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#language">Language</a><a href="#phone-app">Phone app</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
 <a href="#coming">Coming next</a><a href="#unverified">Not verified</a><a href="#changes">Change log</a></nav>
 </header>''')
 
@@ -401,6 +409,10 @@ def page():
     S.append(area("pipeline", "Deals and the pipeline",
                   "A deal is the sale itself, usually on one flat. The owner can rename stages and change the percentages in Settings, Pipelines.",
                   fig(D.pipeline(), "Default stages and what winning or losing does.")))
+    S.append(area("motivation", "Celebrations, targets and the leaderboard",
+                  "Winning a deal is celebrated with falling notes and coins and a cash-register sound, once per deal. Less motion keeps the card and sound but not the falling money. "
+                  "Each person can turn the sound, the money or teammates' pop-ups off for themselves; the owner can turn them off for everyone and sets monthly targets.",
+                  fig(D.motivation(), "Top: what happens when a deal is won. Bottom: where people see their progress and where it is set.")))
     S.append(area("privacy", "Phone privacy",
                   "On by default. Numbers are masked by the server itself, so they can't be read from the screen, an export or the browser.",
                   fig(D.privacy(), "Who sees what. Reps still call and message clients through the CRM.")))
@@ -446,6 +458,10 @@ def page():
                   "Every person picks the language their screens are in: English, Hindi, Hinglish or Punjabi. It is always their own choice; "
                   "the owner only sets the starting language for people who haven't picked one.",
                   fig(D.language(), "How the CRM decides which language to show.")))
+    S.append(area("phone-app", "Install it on a phone",
+                  "The CRM can be installed on a phone or computer like an app, without an app store. Settings, Install the app (More, then Install app on a phone, "
+                  "or Help, then Install the app) shows a one-tap Install button where the browser allows it and simple steps for iPhone, Android and computers.",
+                  fig(D.phone_app(), "From the browser to the home screen, and how updates reach the phone.")))
     S.append(area("billing", "Account and billing",
                   "Each company starts on a free trial with everything on. Customer data is never deleted, even when an account is restricted for non-payment.",
                   fig(D.billing(), "The account's states. Only the Owner can manage billing.")
