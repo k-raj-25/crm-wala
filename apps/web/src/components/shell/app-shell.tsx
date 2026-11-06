@@ -16,6 +16,7 @@ import { QuickCreateDrawer, QuickCreateMenu } from "./quick-create";
 import { CompareTray } from "@/components/compare/compare-tray";
 import { LiveCalls } from "@/components/calls/calling";
 import { ReminderPopups } from "@/components/reminders/reminders";
+import { Celebrations } from "@/components/motivation/celebration";
 import { CallNowPopup } from "@/components/leads/first-call";
 import { AttendanceChip } from "@/components/attendance/attendance";
 import { LocationTracker } from "@/components/attendance/location-tracker";
@@ -189,6 +190,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <CompareTray />
       <LiveCalls />
       <ReminderPopups />
+      <Celebrations />
       <CallNowPopup />
       {!me.workspace.sandbox_of && <><LocationTracker /><PortalTime /></>}
       <PendingNavigation /><CommandPalette /><AiDock /><QuickCreateDrawer /><ShortcutsDialog />

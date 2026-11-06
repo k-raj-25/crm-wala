@@ -17,7 +17,7 @@ from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, Pr
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.schemas.crm import DealIn, DealPatch
-from app.services import activities, analytics, audit, events, inventory, notifications, scoring
+from app.services import activities, analytics, audit, events, inventory, motivation, notifications, scoring
 from app.services.tags import ensure_tags
 
 bp = Blueprint("deals", __name__, url_prefix="/api/v1/deals")
@@ -216,8 +216,13 @@ def move(ident):
     b, a = audit.diff(before, deal.to_dict(), ignore=("updated_at", "position"))
     if a:
         audit.record("deal.stage_changed", entity_type="deal", entity_id=deal.id, summary=f"Moved deal “{deal.name}” to {stage.name}", before=b, after=a)
+    won_now = stage.kind == "won" and before.get("status") != "won"
+    party = motivation.celebration(g.workspace, deal, g.user) if won_now else None
     db.session.commit()
-    return ok(res.serialize(deal))
+    out = res.serialize(deal)
+    if won_now:
+        out["celebration"] = party  # None when the deal had been won before and was reopened
+    return ok(out)
 
 
 @bp.get("/<uuid:ident>/ai/probability")

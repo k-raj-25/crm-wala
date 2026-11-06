@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import * as React from "react";
 import { Avatar, Badge, Button, Card, CardBody, CardHeader, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, Drawer, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, ErrorState, Field, Input, Skeleton, Switch, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney, timeAgo, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
-import { celebrate } from "@/lib/confetti";
+import { celebrateDeal, useMotivationPrefs } from "@/components/motivation/celebration";
 import { INTENTS, PRIORITIES, SOURCES, label } from "@/lib/constants";
 import { BHK_OPTIONS } from "@/lib/realestate";
 import { MatchingFlats } from "../projects/matching";
@@ -78,7 +78,7 @@ function StageStepper({ deal, onMove }: { deal: Deal; onMove: (stageId: string, 
 }
 
 export function RecordPage({ entity }: { entity: Entity }) {
-  const { id } = useParams<{ id: string }>(); const router = useRouter(); const qc = useQueryClient(); const toast = useToast(); const ui = useUI();
+  const { id } = useParams<{ id: string }>(); const router = useRouter(); const qc = useQueryClient(); const toast = useToast(); const ui = useUI(); const cheer = useMotivationPrefs();
   const { can, has } = useAccess(); const canCall = useCanCall(); const { data: me } = useMe(); const pipelines = usePipelines(); const customDefs = useCustomFields(entity);
   const plural = PLURAL[entity]; const base = `/api/v1/${plural}`;
   const q = useQuery({ queryKey: ["record", entity, id], queryFn: () => api.get<Rec>(`${base}/${id}`), retry: (n, e) => (e as { status?: number }).status !== 404 && n < 1 });
@@ -95,7 +95,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
   });
   const save = (p: Record<string, unknown>) => patch.mutateAsync(p);
   const move = async (stageId: string, extra?: Record<string, unknown>) => {
-    try { const r = await api.post<Deal>(`/api/v1/deals/${id}/move`, { stage_id: stageId, ...extra }); qc.setQueryData(["record", entity, id], r); qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["deals"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); if (r.status === "won") { celebrate(); toast.success("Deal won 🎉", `${r.name} — ${formatMoney(r.value, r.currency)}`); } else toast.success(`Moved to ${r.stage.name}`); }
+    try { const r = await api.post<Deal>(`/api/v1/deals/${id}/move`, { stage_id: stageId, ...extra }); qc.setQueryData(["record", entity, id], r); qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["deals"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); if (r.status === "won") celebrateDeal(r, cheer, toast); else toast.success(`Moved to ${r.stage.name}`); }
     catch (e) { toast.error("Couldn't move deal", (e as Error).message); }
   };
   const runAi = async () => { setAiBusy(true); try { const r = await api.post<{ summary: string; ai: boolean }>("/api/v1/ai/summarize", { entity, id }); setAi(r); qc.invalidateQueries({ queryKey: ["ai-usage"] }); } catch (e) { toast.error("Couldn't summarize", (e as Error).message); } finally { setAiBusy(false); } };
