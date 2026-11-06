@@ -30,7 +30,7 @@ Business number through its **own** Meta app. Nothing is shared between workspac
    The CRM checks each value with Meta and subscribes your app to the WhatsApp account. If anything is wrong, it tells
    you which field.
 2. The dialog then shows a **Callback URL** and a **Verify token**. In Meta: *WhatsApp → Configuration → Webhook → Edit*,
-   paste both, click **Verify and save**, then under *Webhook fields* **subscribe to `messages`**.
+   paste both, click **Verify and save**, then under *Webhook fields* **subscribe to `messages`** (and to `message_template_status_update` if you send campaigns, so template approvals show up in the CRM straight away).
    Without this step messages still send, but replies and delivery ticks won't arrive.
 3. **Create templates** in [WhatsApp Manager → Message templates](https://business.facebook.com/wa/manage/message-templates/).
    They appear in the CRM once Meta approves them (usually minutes). Suggested ones:

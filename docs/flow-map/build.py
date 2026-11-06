@@ -208,6 +208,7 @@ ROLES = [
     ("Add and renew rent agreements", "y", "y", "y:their team's", "y:their own", "n"),
     ("Use the AI assistant", "y", "y", "y", "y", "n"),
     ("Change how the CRM looks for everyone", "y", "n:own view, if the owner allows", "n:own view, if the owner allows", "n:own view, if the owner allows", "n:own view, if the owner allows"),
+    ("Send WhatsApp campaigns, write templates", "y", "n", "n", "n", "n"),
     ("Billing and deleting the company", "y", "n", "n", "n", "n"),
 ]
 
@@ -248,6 +249,7 @@ MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My D
         ("Inbox", "Emails sent and received through the CRM."), ("Rentals", "Rent agreements, those ending soon first; renew or mark not renewing."), ("Reports", "13 reports, CSV and PDF export, scheduled emails."),
         ("Builders", "Companies: developers and firms linked to clients and deals."), ("Activities", "The full timeline of everything that happened."),
         ("Automations", "When X happens, do Y."), ("AI Assistant", "Chat that reads your data and proposes changes."),
+        ("Campaigns", "Owner only, under More: WhatsApp campaigns to many buyers, templates, daily limit and sending hours."),
         ("Integrations", "WhatsApp, Exotel, 99acres, Google, Slack, webhooks and more."),
         ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide, a chat that answers how-to questions, the tour, try-its and Training."),
         ("Settings", "Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, welcome messages, first-call speed, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
@@ -261,6 +263,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("6 Nov 2026", "WhatsApp campaigns: the owner writes templates in the CRM, sends Meta-approved offers to many buyers at once with filters, "
+                   "a daily limit, sending hours and a schedule, and sees sent, read and replied. Every lead and client has a WhatsApp offers setting; STOP replies are honoured."),
     ("5 Nov 2026", "Phone app: the CRM can be installed on phones and computers (Settings, Install the app). It opens full screen from the home screen, "
                    "shows a You're offline page with no internet, offers Refresh when a new version is out, never keeps client data on the phone, "
                    "and signing out clears what the phone was holding."),
@@ -307,6 +311,7 @@ UNVERIFIED = [
     "99acres pulling has not been tried with a real 99acres account yet; the 99acres feed format is unpublished, so the account manager may need to switch API access on.",
     "Several Integrations cards are demo-only (they never call the real service): Microsoft Teams, Zoom, Stripe and Razorpay on client records, Mailchimp, Meta Lead Ads and Google Analytics. They are not drawn as lead sources for that reason.",
     "Welcome messages on WhatsApp need an approved template on the company's number; they were read from the code, not sent to a real phone for this chart.",
+    "WhatsApp campaigns were tested against a stand-in for Meta, not sent from a real number yet; template approval times and Meta's daily limits come from Meta.",
     "There is no buyer payment schedule (instalments, demand letters, receipts) in the CRM today. A deal holds one value and the flat's status; \"payments\" in the app means your own subscription billing.",
     "Exotel calling, WhatsApp Business and company email were read from the code, not re-tested against live accounts for this chart.",
     "I did not trace which leads each role can see in lists (own vs team). Reports and reminder logs follow who reports to whom; the lead lists may differ.",
@@ -330,7 +335,7 @@ def page():
 <span><i class="sw ai"></i>AI</span><span><i class="sw pending"></i>Built, not live yet</span></div>
 <nav class="toc" aria-label="Sections">
 <a href="#overview">Big picture</a><a href="#roles">Who does what</a><a href="#setup">Getting set up</a><a href="#intake">Leads coming in</a>
-<a href="#routing">Who gets the lead</a><a href="#welcome">Welcome messages</a>
+<a href="#routing">Who gets the lead</a><a href="#welcome">Welcome messages</a><a href="#campaigns">WhatsApp campaigns</a>
 <a href="#statuses">Lead statuses</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
 <a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#rentals">Rentals</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a><a href="#motivation">Motivation</a>
 <a href="#privacy">Phone privacy</a><a href="#attendance">Attendance</a><a href="#oversight">Owner's view</a><a href="#automations">Automations</a>
@@ -364,6 +369,9 @@ def page():
     S.append(area("welcome", "Welcome messages",
                   "An optional hello on WhatsApp and email the moment a lead arrives, so the buyer hears from the company before a rep picks up the phone.",
                   fig(D.welcome(), "From a new lead to a logged welcome. One per channel, never twice.")))
+    S.append(area("campaigns", "WhatsApp campaigns",
+                  "The owner can send one approved WhatsApp message to many buyers at once: a launch, an offer, a price change. Replies land in each buyer's chat.",
+                  fig(D.campaigns(), "Top: a campaign from template to report. Bottom: who is left out, what replies do, and when sending stops on its own.")))
     S.append(area("statuses", "Lead statuses",
                   "A lead's status says where the conversation stands. Most changes are made by the rep; sending the first email moves a lead to Contacted on its own.",
                   fig(D.statuses(), "The happy path runs left to right. Any open lead can be marked Not interested or Lost.")))

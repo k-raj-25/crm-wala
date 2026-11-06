@@ -98,6 +98,12 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
     onError: (e) => toast.error("Bulk action failed", (e as Error).message),
   });
 
+  // WhatsApp offers consent: which selected people may get WhatsApp campaigns (only leads and clients have it)
+  const consent = useMutation({
+    mutationFn: (status: "allowed" | "stopped" | null) => api.post<{ changed: number }>("/api/v1/wa-campaigns/consent", { entity_type: cfg.entityType, ids: [...selected], status }),
+    onSuccess: (r) => { toast.success(`WhatsApp offers updated for ${r.changed}`); setSelected(new Set()); qc.invalidateQueries({ queryKey: [cfg.key] }); },
+    onError: (e) => toast.error("Couldn't update", (e as Error).message),
+  });
   const canEdit = can(`${cfg.key}.update`);
   const ctx = { update: (id: string, patch: Record<string, unknown>) => update.mutate({ id, patch }), canEdit };
   const allOn = rows.length > 0 && rows.every((r) => selected.has(r.id));
@@ -211,6 +217,10 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
               {cfg.bulk.includes("tags") && can(`${cfg.key}.update`) && <BulkTags onAdd={(t) => bulk.mutate({ action: "add_tags", value: t })} />}
               {cfg.bulk.includes("status") && can(`${cfg.key}.update`) && (
                 <DropdownMenu><DropdownTrigger asChild><Button size="sm" variant="ghost" className="text-bg hover:bg-white/10 hover:text-bg">Status</Button></DropdownTrigger><DropdownContent align="center" side="top">{(me?.workspace?.lead_statuses ?? []).filter((s) => s.key !== "converted").map((s) => <DropdownItem key={s.key} onSelect={() => bulk.mutate({ action: "set", value: { status: s.key } })}>{s.label}</DropdownItem>)}</DropdownContent></DropdownMenu>)}
+              {cfg.bulk.includes("consent") && can(`${cfg.key}.update`) && (
+                <DropdownMenu><DropdownTrigger asChild><Button size="sm" variant="ghost" className="text-bg hover:bg-white/10 hover:text-bg">WhatsApp offers</Button></DropdownTrigger><DropdownContent align="center" side="top">
+                  {([["allowed", "Allowed: they said yes"], [null, "Not asked yet"], ["stopped", "Stopped: don't send offers"]] as const).map(([v, l]) => <DropdownItem key={l} onSelect={() => consent.mutate(v)}>{l}</DropdownItem>)}
+                </DropdownContent></DropdownMenu>)}
               {can(`${cfg.key}.delete`) && <Button size="sm" variant="ghost" className="text-red-300 hover:bg-white/10 hover:text-red-200" onClick={() => setConfirmDelete(true)}><Trash2 /> Delete</Button>}
               <Button size="icon-sm" variant="ghost" className="text-bg hover:bg-white/10 hover:text-bg" onClick={() => setSelected(new Set())} aria-label="Clear selection"><X /></Button>
             </div>

@@ -28,7 +28,7 @@ from app.models.base import utcnow
 # Permissions nobody has in a practice workspace: they connect or change real things (integrations, the team, billing, settings)
 # or take data out. Everything else works as it does at work.
 BLOCKED = frozenset({"integrations.manage", "team.manage", "roles.manage", "billing.manage", "settings.manage", "data.import",
-                     "data.export", "audit.read", "automations.create", "automations.update", "automations.delete"})
+                     "data.export", "audit.read", "automations.create", "automations.update", "automations.delete", "campaigns.manage"})
 # Settings copied from the company so the practice workspace looks and reads the same (colours, text size, language, lead statuses).
 COPIED_SETTINGS = ("lead_statuses", "appearance", "language", "hide_phones")
 IDLE_AFTER = dt.timedelta(days=30)  # a practice workspace nobody opened for this long is cleared away (progress is kept)

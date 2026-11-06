@@ -287,7 +287,7 @@ def ai():
 
 def clock():
     f = Fig("ck", 1100, 120, "Jobs the CRM runs on its own, by how often.")
-    items = [("Every minute", ["emails, automation waits,", "welcomes, first-call clocks"]), ("Every 5 min", ["meeting reminders"]),
+    items = [("Every minute", ["emails, automation waits, welcomes,", "call clocks, campaigns"]), ("Every 5 min", ["meeting reminders"]),
              ("Every 10 min", ["expired holds,", "billing checks"]), ("Every 15 min", ["99acres enquiries,", "first-call summaries"]),
              ("Every hour", ["scheduled reports,", "rent agreement reminders"]), ("3:30 at night", ["clean-up, old training", "workspaces"])]
     for i, (t, s) in enumerate(items):
@@ -338,6 +338,22 @@ def welcome():
     f.text(10, 140, "Off until the owner turns it on in Settings, Welcome messages. The message names the rep who was assigned.", "s")
     f.text(10, 160, "Leads in Awaiting review are held until someone accepts them. A failure (WhatsApp not connected, email not set up, Meta error) is", "s")
     f.text(10, 176, "shown as a failure, never as sent. A welcome doesn't count as the rep's first contact, so the first-call clock keeps running.", "s")
+    return f.render()
+
+
+def campaigns():
+    f = Fig("cp", 1100, 300, "WhatsApp campaigns: the owner writes a template, Meta approves it, the owner picks who gets it, and the CRM sends it a little at a time within the daily limit and sending hours.")
+    chain(f, [("Owner writes a template", ["in Campaigns, Templates;", "offer or update"], "owner"),
+              ("Meta approves it", ["usually minutes;", "rejections say why"], "warn"),
+              ("Pick who gets it", ["filters + WhatsApp offers", "allowed (or recent enquiry)"], "intake"),
+              ("Queued and sent", ["daily limit, sending hours,", "now or at a set time"], "work"),
+              ("Report", ["sent, delivered, read,", "replied, failed"], "sale")], 10, 20, 196, 80, gap=27)
+    f.box(10, 140, 330, 70, "Left out automatically", ["no phone, stopped offers, do-not-contact tags,", "had a campaign in the last few days, US numbers"], "neutral")
+    f.box(390, 140, 330, 70, "Buyer replies", ["lands in the buyer's chat for their rep;", "STOP or Stop promotions marks them stopped"], "work")
+    f.box(770, 140, 320, 70, "Pauses itself", ["WhatsApp disconnected, quality turns red,", "or 10 failures in a row; owner is told"], "lost")
+    f.text(10, 246, "Only the owner can send campaigns. Each person on a lead or client has a WhatsApp offers setting: allowed, stopped, or not asked yet;", "s")
+    f.text(10, 264, "reps can change it, and a buyer who sends STOP is marked stopped on their own. The cost estimate uses Meta's India price plus 18% GST.", "s")
+    f.text(10, 282, "The same number is never messaged twice in one campaign, and two sending runs can never pick the same person.", "s")
     return f.render()
 
 
