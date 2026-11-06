@@ -39,7 +39,7 @@ function filterPanelWidth(count: number) {
 }
 
 function FilterField({ def, params, set, setMany }: { def: FilterDef; params: URLSearchParams; set: (k: string, v: string | null) => void; setMany: (p: Record<string, string | null>) => void }) {
-  if (def.kind === "place") return <div className="@lg:col-span-2"><PlaceFields sel={placeFrom((k) => params.get(k))} onChange={(next) => setMany(Object.fromEntries(PLACE_PARAMS.map((k) => [k, next[k] ?? null])))} /></div>;
+  if (def.kind === "place") return <div className="@lg:col-span-2 @4xl:col-span-4 @4xl:[&_.grid]:grid-cols-4"><PlaceFields sel={placeFrom((k) => params.get(k))} onChange={(next) => setMany(Object.fromEntries(PLACE_PARAMS.map((k) => [k, next[k] ?? null])))} /></div>;
   if (def.kind === "multi") return <MultiFilter def={def} value={(params.get(def.param) ?? "").split(",").filter(Boolean)} onChange={(v) => set(def.param, v.length ? v.join(",") : null)} />;
   if (def.kind === "select") return <div><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label><NativeSelect value={params.get(def.param) ?? ""} onChange={(e) => set(def.param, e.target.value || null)}><option value="">Any</option>{def.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect></div>;
   if (def.kind === "range") return <div><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label><div className="flex items-center gap-2 [&>div]:min-w-0"><Input type="number" placeholder="Min" value={params.get(def.param + "_min") ?? ""} onChange={(e) => set(def.param + "_min", e.target.value || null)} /><span className="text-fg-subtle">–</span><Input type="number" placeholder="Max" value={params.get(def.param + "_max") ?? ""} onChange={(e) => set(def.param + "_max", e.target.value || null)} /></div></div>;
@@ -153,7 +153,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
             <PopoverTrigger asChild><Button variant="secondary" size="md"><Filter /> Filters{activeFilters.length > 0 && <Badge tone="primary">{activeFilters.length}</Badge>}</Button></PopoverTrigger>
             <PopoverContent align="start" collisionPadding={12} className={cn("flex max-h-[min(80vh,var(--radix-popover-content-available-height))] max-w-[calc(100vw-24px)] flex-col p-0", filterPanelWidth(cfg.filters.length))}>
               <div data-testid="filter-grid" className="@container min-h-0 overflow-y-auto p-4">
-                <div className="grid grid-flow-row-dense grid-cols-1 gap-x-6 gap-y-4 @lg:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4">
+                <div className="grid grid-flow-row-dense grid-cols-1 gap-x-6 gap-y-3.5 @lg:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4">
                   {cfg.filters.map((f) => <FilterField key={f.param} def={f} params={params} set={setParam} setMany={setParams} />)}
                 </div>
               </div>
