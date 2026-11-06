@@ -14,7 +14,7 @@ import { UnitDocuments } from "@/components/whatsapp/whatsapp";
 import { useAiFeature, waLink } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { MAX_COMPARE, compare, useCompare } from "@/lib/compare";
-import { celebrate } from "@/lib/confetti";
+import { celebrate, useMotivationPrefs } from "@/components/motivation/celebration";
 import { BHK_OPTIONS, FACINGS, STATUS, STATUS_ORDER, UNIT_KINDS, holdLeft, money, priceLine } from "@/lib/realestate";
 import type { MatchLead, Unit, UnitEvent, UnitStatus } from "@/lib/realestate";
 import { CallButton, useCanCall } from "@/components/calls/calling";
@@ -31,7 +31,7 @@ function StatusPill({ status, big }: { status: UnitStatus; big?: boolean }) {
 
 export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null; onClose: () => void; canEdit: boolean }) {
   const qc = useQueryClient();
-  const toast = useToast();
+  const toast = useToast(); const cheer = useMotivationPrefs();
   const router = useRouter();
   const canCall = useCanCall();
   const { resolved } = useTheme();
@@ -64,7 +64,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
     try {
       await api.post(`/api/v1/units/${unitId}/status`, { status, ...extra });
       toast.success(`${u?.name ?? "Unit"} is now ${STATUS[status].label.toLowerCase()}`);
-      if (status === "sold" || status === "booked") celebrate();
+      if (status === "sold" || status === "booked") celebrate({ title: status === "sold" ? "Flat sold" : "Flat booked", value: u?.sale_price ?? null, currency: "INR", name: [u?.project_name, u?.name].filter(Boolean).join(" · "), lines: [], badges: [] }, cheer);
       setPending(null); setNote(""); setClientId(null); setLeadId(null);
       refresh();
     } catch (e) { fail(e); } finally { setBusy(false); }
