@@ -17,3 +17,10 @@ coverage/
 tsconfig.tsbuildinfo
 next-env.d.ts
 dump.rdb
+
+# end-to-end test output (e2e/README.md)
+e2e/.auth/
+e2e/results/
+e2e/report/
+e2e/screenshots/
+e2e/results.json

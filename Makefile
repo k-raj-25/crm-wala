@@ -1,4 +1,4 @@
-.PHONY: help install db migrate seed api web admin test typecheck build up down
+.PHONY: help install db migrate seed api web admin test e2e test-all typecheck build up down
 help: ## list targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 install: ## install JS + Python deps
@@ -15,6 +15,10 @@ admin: ## Super Admin app on :3001
 	npm run dev:admin
 test: ## backend tests (needs Postgres + Redis, see README)
 	cd backend && . .venv/bin/activate && python -m pytest -q
+e2e: ## browser tests (Playwright) on a throwaway crm_e2e database, see e2e/README.md
+	npm run e2e
+test-all: ## backend API tests + browser tests, one command
+	npm run test:all
 typecheck: ## TypeScript across all packages
 	npm run typecheck
 build: ## production builds of both apps
