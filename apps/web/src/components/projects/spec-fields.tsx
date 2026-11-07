@@ -2,12 +2,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import * as React from "react";
-import { Input, Textarea, cn } from "@crm/ui";
+import { Input, cn } from "@crm/ui";
 import { api } from "@/lib/api";
 
 export type SpecCatalog = {
   sections: { id: string; num: string; title: string; desc: string; fields: { key: string; label: string; hint?: string }[] }[];
-  notes: { key: string; label: string; hint?: string }[];
 };
 
 /** The fields shared by the project form, the details popup and the comparison PDF (kept on the server so they can't drift apart). */
@@ -49,14 +48,6 @@ export function SpecFields({ specs, onChange }: { specs: Record<string, string>;
           </div>
         );
       })}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {cat.data.notes.map((f) => (
-          <label key={f.key} className="block">
-            <span className="mb-1 block text-xs font-medium text-fg-muted">{f.label}</span>
-            <Textarea rows={3} value={specs[f.key] ?? ""} onChange={(e) => set(f.key, e.target.value)} maxLength={1000} placeholder={f.hint} />
-          </label>
-        ))}
-      </div>
     </div>
   );
 }
@@ -66,7 +57,6 @@ export function SpecList({ specs }: { specs: Record<string, string> | undefined 
   const cat = useSpecCatalog();
   if (!cat.data || !filledSpecs(specs)) return null;
   const blocks = cat.data.sections.map((s) => ({ ...s, rows: s.fields.filter((f) => specs?.[f.key]?.trim()) })).filter((s) => s.rows.length);
-  const notes = cat.data.notes.filter((f) => specs?.[f.key]?.trim());
   return (
     <>
       {blocks.map((s) => (
@@ -77,11 +67,6 @@ export function SpecList({ specs }: { specs: Record<string, string> | undefined 
           </dl>
         </div>
       ))}
-      {notes.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {notes.map((f) => <div key={f.key}><h2 className="mb-1 text-xs font-medium uppercase tracking-wide text-fg-muted">{f.label}</h2><p className="whitespace-pre-line text-sm [overflow-wrap:anywhere]">{specs![f.key]}</p></div>)}
-        </div>
-      )}
     </>
   );
 }

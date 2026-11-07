@@ -205,14 +205,14 @@ def test_project_specs_are_cleaned_and_listed(client):
     a, b, _ = _societies(client)
     cat = client.get("/api/v1/projects/spec-fields").get_json()["data"]
     keys = {f["key"] for s in cat["sections"] for f in s["fields"]}
-    assert {"metro", "gst", "rental_yield", "land_area", "pool"} <= keys and [n["key"] for n in cat["notes"]] == ["pros", "cons"]
+    assert {"metro", "gst", "rental_yield", "land_area", "pool"} <= keys and "notes" not in cat
     assert [s["num"] for s in cat["sections"]] == ["01", "02", "03", "04", "05"]
 
-    r = client.patch(f"/api/v1/projects/{a}", json={"specs": {"metro": "  1.5   km ", "gst": "", "nonsense": "x", "pros": "a\n\n  b ", "cons": "x" * 3000, "emi": None, "main_road": "y" * 500}})
+    r = client.patch(f"/api/v1/projects/{a}", json={"specs": {"metro": "  1.5   km ", "gst": "", "nonsense": "x", "pros": "gone", "emi": None, "main_road": "y" * 500}})
     assert r.status_code == 200, r.get_json()
     s = r.get_json()["data"]["specs"]
-    assert s["metro"] == "1.5 km" and s["pros"] == "a\nb" and len(s["cons"]) == 1000 and len(s["main_road"]) == 200
-    assert "gst" not in s and "nonsense" not in s and "emi" not in s
+    assert s["metro"] == "1.5 km" and len(s["main_road"]) == 200
+    assert "gst" not in s and "nonsense" not in s and "emi" not in s and "pros" not in s
     # saving other fields leaves the specs alone; sending an empty set clears them
     assert client.patch(f"/api/v1/projects/{a}", json={"developer": "Ireo"}).get_json()["data"]["specs"]["metro"] == "1.5 km"
     assert client.patch(f"/api/v1/projects/{a}", json={"specs": {}}).get_json()["data"]["specs"] == {}
@@ -223,7 +223,7 @@ def test_project_specs_are_cleaned_and_listed(client):
 
 def test_society_preview_carries_the_dossier_rows_in_order(client):
     a, b, _ = _societies(client)
-    client.patch(f"/api/v1/projects/{a}", json={"specs": {"metro": "1.5 km", "gst": "5%", "land_area": "12 acres", "pros": "Strong resale"}})
+    client.patch(f"/api/v1/projects/{a}", json={"specs": {"metro": "1.5 km", "gst": "5%", "land_area": "12 acres"}})
     client.patch(f"/api/v1/projects/{b}", json={"specs": {"metro": "900 m", "gst": "5%", "rental_yield": "3%"}})
     d = client.post("/api/v1/comparisons/societies/preview", json={"societies": [{"project_id": a}, {"project_id": b}]}).get_json()["data"]
     rows = {r["key"]: r for r in d["rows"]}
@@ -234,19 +234,18 @@ def test_society_preview_carries_the_dossier_rows_in_order(client):
     order = [r["group"] for r in d["rows"]]
     from app.services.society_comparison import GROUP_ORDER
     assert order == sorted(order, key=GROUP_ORDER.index)
-    assert d["notes"] == [{"id": a, "pros": "Strong resale", "cons": None}, {"id": b, "pros": None, "cons": None}]
-    # with no specs anywhere there are no notes and no dossier rows
+    # with no specs anywhere there are no dossier rows
     client.patch(f"/api/v1/projects/{a}", json={"specs": {}})
     client.patch(f"/api/v1/projects/{b}", json={"specs": {}})
     d = client.post("/api/v1/comparisons/societies/preview", json={"societies": [{"project_id": a}, {"project_id": b}]}).get_json()["data"]
-    assert d["notes"] == [] and not any(r["key"].startswith("spec:") for r in d["rows"])
+    assert not any(r["key"].startswith("spec:") for r in d["rows"])
 
 
 def test_society_pdf_follows_the_dossier_layout(client):
     from pypdf import PdfReader
 
     a, b, _ = _societies(client)
-    client.patch(f"/api/v1/projects/{a}", json={"specs": {"metro": "1.5 km", "gst": "5%", "pros": "Park-facing units", "cons": "High maintenance"}})
+    client.patch(f"/api/v1/projects/{a}", json={"specs": {"metro": "1.5 km", "gst": "5%"}})
     client.patch(f"/api/v1/projects/{b}", json={"specs": {"metro": "900 m", "rental_yield": "3%"}})
     body = {"societies": [{"project_id": a, "sizes": []}, {"project_id": b, "sizes": []}], "client_name": "Rohan & Priya"}
     r = client.post("/api/v1/comparisons/societies/pdf", json=body)
@@ -254,15 +253,15 @@ def test_society_pdf_follows_the_dossier_layout(client):
     text = "\n".join(p.extract_text() for p in PdfReader(io.BytesIO(r.data)).pages)
     assert "Compare projects side by side" in text and "Rohan & Priya" in text
     # sections are numbered in order and only the ones with content appear (no empty tables)
-    order = [text.index(t) for t in ("01", "Project Overview", "Location & Connectivity", "Lifestyle & Amenities", "Financial Breakdown", "Investment Outlook", "Pros & Cons")]
+    order = [text.index(t) for t in ("01", "Project Overview", "Location & Connectivity", "Lifestyle & Amenities", "Financial Breakdown", "Investment Outlook")]
     assert order == sorted(order)
-    assert "1.5 km" in text and "900 m" in text and "Park-facing units" in text and "High maintenance" in text
+    assert "1.5 km" in text and "900 m" in text
 
     # with nothing beyond the basics, the dossier still builds and skips the sections that have nothing in them
     client.patch(f"/api/v1/projects/{a}", json={"specs": {}})
     client.patch(f"/api/v1/projects/{b}", json={"specs": {}})
     text = "\n".join(p.extract_text() for p in PdfReader(io.BytesIO(client.post("/api/v1/comparisons/societies/pdf", json=body).data)).pages)
-    assert "Project Overview" in text and "Investment Outlook" not in text and "Pros & Cons" not in text and "Location & Connectivity" not in text
+    assert "Project Overview" in text and "Investment Outlook" not in text and "Pros" not in text and "Location & Connectivity" not in text
 
 
 def test_society_pdf_copes_with_four_full_societies_and_long_text(client):
@@ -277,7 +276,6 @@ def test_society_pdf_copes_with_four_full_societies_and_long_text(client):
     c = client.post("/api/v1/projects", json={"name": "Third Tower " + "Long Name " * 8, "city": "Gurgaon"}).get_json()["data"]["id"]
     d = client.post("/api/v1/projects", json={"name": "Fourth"}).get_json()["data"]["id"]
     every = {f["key"]: f"Value for {f['label']} " + "with a long explanation " * 6 for s in project_specs.SECTIONS for f in s["fields"]}
-    every["pros"], every["cons"] = "Pro line\n" * 40, "Con line\n" * 40
     amenities = [f"Amenity number {i}" for i in range(40)]
     for pid in (a, b, c, d):
         assert client.patch(f"/api/v1/projects/{pid}", json={"specs": every, "amenities": amenities}).status_code == 200
@@ -288,6 +286,6 @@ def test_society_pdf_copes_with_four_full_societies_and_long_text(client):
     reader = PdfReader(io.BytesIO(r.data))
     text = "\n".join(p.extract_text() for p in reader.pages)
     assert len(reader.pages) < 40 and len(r.data) < 2_000_000
-    for title in ("Project Overview", "Location & Connectivity", "Lifestyle & Amenities", "Financial Breakdown", "Investment Outlook", "Pros & Cons"):
+    for title in ("Project Overview", "Location & Connectivity", "Lifestyle & Amenities", "Financial Breakdown", "Investment Outlook"):
         assert title in text
     assert "Value for Metro distance" in text and "Amenity number 0" in text

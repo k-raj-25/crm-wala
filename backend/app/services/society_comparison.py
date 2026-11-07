@@ -165,8 +165,7 @@ def build(projects: list[Project], picks: dict[uuid.UUID, dict] | None = None) -
             winners = [i for i, v in enumerate(values) if v == target]
         texts = [fmt(v) if v is not None and v != "" else "—" for v in values]
         rows.append({"group": group, "key": key, "label": label, "values": texts, "best": winners, "same": len(set(texts)) == 1})
-    notes = [{"id": str(p.id), **{k: (p.specs or {}).get(k) or None for k in ("pros", "cons")}} for p in projects]
-    return {"societies": societies, "rows": rows, "notes": notes if any(n["pros"] or n["cons"] for n in notes) else []}
+    return {"societies": societies, "rows": rows}
 
 
 # ---- what goes into the PDF -------------------------------------------------------------------------------------------
@@ -226,8 +225,8 @@ def render_pdf(data: dict, extras: dict[uuid.UUID, dict], projects: list[Project
     from reportlab.platypus import CondPageBreak, Image, KeepInFrame, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     regular, bold = _fonts()
-    ink, ink_soft, muted, brand, bright, line, good, bad, band = (colors.HexColor(c) for c in (
-        "#0f172a", "#1e293b", "#64748b", "#4f46e5", "#a5b4fc", "#e2e8f0", "#15803d", "#b91c1c", "#eef2ff"))
+    ink, ink_soft, muted, brand, bright, line, good, band = (colors.HexColor(c) for c in (
+        "#0f172a", "#1e293b", "#64748b", "#4f46e5", "#a5b4fc", "#e2e8f0", "#15803d", "#eef2ff"))
     stripe, label_bg = colors.HexColor("#f8fafc"), colors.HexColor("#e0e7ff")
     st = {
         "eyebrow": ParagraphStyle("e", fontName=bold, fontSize=8.5, leading=11, textColor=bright),
@@ -248,8 +247,6 @@ def render_pdf(data: dict, extras: dict[uuid.UUID, dict], projects: list[Project
         "cell": ParagraphStyle("c", fontName=regular, fontSize=9, leading=12, textColor=ink),
         "no": ParagraphStyle("n", fontName=regular, fontSize=9, leading=12, textColor=colors.HexColor("#94a3b8")),
         "best": ParagraphStyle("b", fontName=bold, fontSize=9, leading=12, textColor=good),
-        "pros": ParagraphStyle("pr", fontName=bold, fontSize=7.5, leading=10, textColor=good),
-        "cons": ParagraphStyle("co", fontName=bold, fontSize=7.5, leading=10, textColor=bad),
         "caption": ParagraphStyle("cap", fontName=regular, fontSize=9, leading=12, textColor=muted),
         "foot": ParagraphStyle("f", fontName=regular, fontSize=8, leading=11, textColor=muted),
     }
@@ -300,7 +297,7 @@ def render_pdf(data: dict, extras: dict[uuid.UUID, dict], projects: list[Project
         s = min(max_w / w, max_h / h)
         return Image(io.BytesIO(raw), width=w * s, height=h * s)
 
-    # 1. the dossier: dark header with who it is for, numbered tables, then pros and cons
+    # 1. the dossier: dark header with who it is for, numbered tables
     socs, rows = data["societies"], data["rows"]
     n = len(socs)
     label_w = 150
@@ -321,10 +318,10 @@ def render_pdf(data: dict, extras: dict[uuid.UUID, dict], projects: list[Project
     top = KeepInFrame(body_w, BAND_H - margin - 16, hero, mode="shrink")
     els = [top, Spacer(1, BAND_H - margin + 26 - min(sum(f.wrap(body_w, 9999)[1] for f in hero), BAND_H - margin - 16))]  # the first section starts just under the dark header
 
-    def numbered(num, name, desc, need=110):
+    def numbered(num, name, desc):
         head = Table([[Paragraph(num, st["secnum"]), Paragraph(escape(name), st["sec"])]], colWidths=[26, body_w - 26])
         head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "BOTTOM"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
-        return [CondPageBreak(need), head, Paragraph(escape(desc), st["secdesc"]), Spacer(1, 8)]
+        return [CondPageBreak(110), head, Paragraph(escape(desc), st["secdesc"]), Spacer(1, 8)]
 
     def section_table(sec_rows):
         table = [[Paragraph("", st["label"])] + [Paragraph(f"{escape(s['name'])}<br/><font size=7.5 color='#a5b4fc'>{escape(s['subtitle'])}</font>", st["head"]) for s in socs]]
@@ -362,25 +359,6 @@ def render_pdf(data: dict, extras: dict[uuid.UUID, dict], projects: list[Project
             continue
         num += 1
         els += numbered(f"{num:02d}", sec["title"], sec["desc"]) + [section_table(sec_rows), Spacer(1, 22)]
-
-    notes = [x for x in data.get("notes") or []]
-    if notes:
-        num += 1
-        els += numbered(f"{num:02d}", "Pros & Cons", "The honest read on each project.", need=260)
-        by_id = {x["id"]: x for x in notes}
-        cards = []
-        for s in socs:
-            x = by_id.get(s["id"]) or {}
-            body = [[Paragraph(escape(s["name"]), st["head"])], [Paragraph("PROS", st["pros"])], [Paragraph(escape(x.get("pros") or "—").replace("\n", "<br/>"), st["cell"])],
-                    [Paragraph("CONS", st["cons"])], [Paragraph(escape(x.get("cons") or "—").replace("\n", "<br/>"), st["cell"])]]
-            c = Table(body, colWidths=[body_w / n - 10])
-            c.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), ink), ("BOX", (0, 0), (-1, -1), 0.5, line), ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 10),
-                                   ("TOPPADDING", (0, 0), (-1, 0), 9), ("BOTTOMPADDING", (0, 0), (-1, 0), 9), ("TOPPADDING", (0, 1), (-1, -1), 4), ("BOTTOMPADDING", (0, 1), (-1, -1), 4)]))
-            cards.append(c)
-        grid = Table([cards], colWidths=[body_w / n] * n)
-        grid.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 10)]))
-        # very long notes shrink to fit one page rather than failing the whole PDF
-        els += [KeepInFrame(body_w, body_h - 70, [grid], mode="shrink"), Spacer(1, 14)]
 
     sent = [p.name for p in projects if (x := extras.get(p.id)) and (x["photos"] or x["plans"])]
     els += [Paragraph("✓ marks the lowest starting price and rate, and the most flats available and amenities." + (" Photos and floor plans follow on the next pages." if sent else ""), st["foot"])]

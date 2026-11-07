@@ -1,5 +1,5 @@
 """The project-level facts a buyer compares societies on (the sheet brokers fill in by hand today): specs, distances, lifestyle,
-charges and investment outlook, plus a short pros and cons. Stored as plain text per field in projects.specs, so
+charges and investment outlook. Stored as plain text per field in projects.specs, so
 a broker can write "₹12,000 / sq ft" or "Yes, 25 m heated" just as they would say it. The same catalog drives the project form,
 the comparison and its PDF, so a new field is added in one place."""
 from __future__ import annotations
@@ -7,7 +7,6 @@ from __future__ import annotations
 from typing import Any
 
 MAX_VALUE = 200  # one line of a table cell
-MAX_LONG = 1000  # pros and cons
 
 # Each section: id, number shown in the PDF, title, one-line description, and its fields (key, label, optional hint/example).
 SECTIONS: list[dict[str, Any]] = [
@@ -75,16 +74,12 @@ SECTIONS: list[dict[str, Any]] = [
         {"key": "exit", "label": "Exit opportunity", "hint": "e.g. Hold 5 years"},
     ]},
 ]
-PROS_CONS = [{"key": "pros", "label": "Pros", "hint": "e.g. Strong resale demand, park-facing units"},
-             {"key": "cons", "label": "Cons", "hint": "e.g. High maintenance, tight parking"}]
-
 SHORT_KEYS = {f["key"] for s in SECTIONS for f in s["fields"]}
-LONG_KEYS = {f["key"] for f in PROS_CONS}
-ALL_KEYS = SHORT_KEYS | LONG_KEYS
+ALL_KEYS = SHORT_KEYS
 
 
 def catalog() -> dict:
-    return {"sections": SECTIONS, "notes": PROS_CONS}
+    return {"sections": SECTIONS}
 
 
 def clean(raw: Any) -> dict[str, str]:
@@ -96,7 +91,7 @@ def clean(raw: Any) -> dict[str, str]:
     for k, v in raw.items():
         if k not in ALL_KEYS or v is None:
             continue
-        text = " ".join(str(v).split()) if k in SHORT_KEYS else "\n".join(line.strip() for line in str(v).strip().splitlines() if line.strip())
+        text = " ".join(str(v).split())
         if text:
-            out[k] = text[: MAX_VALUE if k in SHORT_KEYS else MAX_LONG]
+            out[k] = text[:MAX_VALUE]
     return out

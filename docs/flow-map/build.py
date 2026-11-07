@@ -264,8 +264,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
 
 CHANGES = [
     ("6 Nov 2026", "Society comparison PDF is now a dossier: a dark header with the client's name, then numbered tables (overview, location and connectivity, lifestyle, "
-                   "financial breakdown, investment outlook) and pros and cons, in the CRM colours. Projects gained a Comparison details section (distances, club size, "
-                   "maintenance, GST and stamp duty, EMI, rental yield, pros and cons and more) that fills those tables; anything left empty is skipped."),
+                   "financial breakdown, investment outlook), in the CRM colours. Projects gained a Comparison details section (distances, club size, "
+                   "maintenance, GST and stamp duty, EMI, rental yield and more) that fills those tables; anything left empty is skipped."),
     ("6 Nov 2026", "WhatsApp campaigns: the owner writes templates in the CRM, sends Meta-approved offers to many buyers at once with filters, "
                    "a daily limit, sending hours and a schedule, and sees sent, read and replied. Every lead and client has a WhatsApp offers setting; STOP replies are honoured."),
     ("5 Nov 2026", "Phone app: the CRM can be installed on phones and computers (Settings, Install the app). It opens full screen from the home screen, "
