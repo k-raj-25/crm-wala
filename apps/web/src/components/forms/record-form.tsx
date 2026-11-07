@@ -85,6 +85,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const sending = React.useRef(false); // set at once, so a quick double-click cannot send the form twice before `busy` renders
   const [showAdvanced, setShowAdvanced] = React.useState(editing);
   const [dups, setDups] = React.useState<{ id: string; name: string; email: string }[]>([]);
   const set = (k: string, v: unknown) => { setValues((p) => ({ ...p, [k]: v })); if (errors[k]) setErrors((e) => { const n = { ...e }; delete n[k]; return n; }); };
@@ -92,7 +93,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
   const stageOptions = (pipelines.data ?? []).flatMap((p) => p.stages.map((s) => ({ value: s.id, label: <span>{pipelines.data!.length > 1 && <span className="text-fg-subtle">{p.name} · </span>}{s.name}</span> })));
   const defaultStage = pipelines.data?.find((p) => p.is_default)?.stages.find((s) => s.kind === "open");
   React.useEffect(() => { if (kind === "deal" && !editing && !values.stage_id && defaultStage) set("stage_id", defaultStage.id); }, [defaultStage?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  React.useEffect(() => { if (kind === "lead" && !values.status) set("status", "new"); if (kind === "meeting" && !values.kind) set("kind", "meeting"); if (kind === "call" && !values.status) { set("status", "completed"); set("direction", "outbound"); } if (kind === "task" && !values.priority) { set("priority", "medium"); set("kind", "task"); } if (kind === "meeting" && !values.duration) set("duration", "30"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { if (kind === "lead" && !values.status) set("status", "new"); if (kind === "meeting" && !values.kind) set("kind", "meeting"); if (kind === "call" && !values.status) { set("status", "completed"); set("direction", "outbound"); } if (kind === "deal" && !values.priority) set("priority", "medium"); if (kind === "task" && !values.priority) { set("priority", "medium"); set("kind", "task"); } if (kind === "meeting" && !values.duration) set("duration", "30"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const checkDup = async () => {
     if (editing || (kind !== "lead" && kind !== "contact") || !values.email) { setDups([]); return; }
@@ -160,6 +161,8 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
     if (kind === "call" && values.status === "scheduled" && !values.when) errs.when = "Choose when the call is scheduled";
     for (const d of customDefs.data ?? []) if (d.required && (custom[d.key] === undefined || custom[d.key] === "" || (Array.isArray(custom[d.key]) && !(custom[d.key] as unknown[]).length))) errs[`custom.${d.key}`] = `${d.label} is required`;
     if (Object.keys(errs).length) { setErrors(errs); setShowAdvanced(true); return; }
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true); setFormError(null);
     try {
       const rec = editing ? await api.patch<Record<string, unknown>>(`${cfg.endpoint}/${initial!.id}`, payload()) : await api.post<Record<string, unknown>>(cfg.endpoint, payload());
@@ -174,7 +177,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
         setFormError(err.code === "validation_error" && mapped ? null : err.message);
         if (err.code === "plan_limit_reached") setFormError(err.message);
       } else setFormError("Something went wrong. Please try again.");
-    } finally { setBusy(false); }
+    } finally { sending.current = false; setBusy(false); }
   };
 
   const main = cfg.fields.filter((f) => !f.advanced);
