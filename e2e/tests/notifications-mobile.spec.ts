@@ -24,8 +24,9 @@ for (const [phone, viewport] of Object.entries(PHONES)) {
           }, variant);
           await page.goto("/app");
           await settled(page);
-          await page.locator('header button[aria-label^="Notifications"], button[aria-label^="Notifications"]:visible').first().click();
-          const pop = page.locator('[role="dialog"]').filter({ hasText: /View all notifications|सभी/ }).first();
+          // Find the bell by its icon, and the pop-up by its "all notifications" link, so it works in any language.
+          await page.locator("button:has(svg.lucide-bell):visible").first().click();
+          const pop = page.locator('[role="dialog"]:has(a[href="/app/notifications"])').first();
           await expect(pop).toBeVisible();
           await page.waitForTimeout(400); // entrance animation
           const box = (await pop.boundingBox())!;
