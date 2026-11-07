@@ -43,7 +43,7 @@ jobs:
       - name: Type check
         run: npm run typecheck
       - name: Backend API tests
-        run: backend/.venv/bin/python -m pytest -q
+        run: .venv/bin/python -m pytest -q
         working-directory: backend
       - name: Browser tests (functional, light/dark + desktop/phone screenshots, scale)
         run: npm --prefix e2e test
