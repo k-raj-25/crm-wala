@@ -436,7 +436,7 @@ ARTICLES: list[dict] = [
     _a("your-month", "deals", "Your month, streak and badges",
        "The gold My month button next to Customize on Home opens what you sold this month against your target.",
        ["The button shows how close you are to your target. Press it to see your deals, streak and badges.",
-        "Your amounts show as ₹ ••••• until you press the i next to them; they show for 5 seconds and hide again.",
+        "Your amounts show as ₹ ••••• until you press the eye icon next to them; they show for 5 seconds and hide again.",
         "The streak counts the days in a row you did something in the CRM: a call, a note, a visit or an update.",
         "Badges are earned for good: first sale, 5, 10, 25 and 50 deals, and ₹1 crore and ₹10 crore sold.",
         "The leaders list shows each person's active leads, deals closed this month and hot leads, never their money."],
