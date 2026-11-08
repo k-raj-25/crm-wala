@@ -175,7 +175,7 @@ ARTICLES: list[dict] = [
        "/app/leads", keywords="lead page work note log call timeline follow up details edit budget", perm="leads.update"),
     _a("find-leads", "leads", "Find and filter leads",
        "Filter, sort and pick columns on the leads list, or search in plain words.",
-       ["Use the filters for status, owner, source and more; Columns lets you choose what shows.",
+       ["Press Filters to open one wide panel with every filter side by side (status, owner, size, budget, source, tags, follow-up and more); on a phone they stack in one list you scroll. Columns lets you choose what shows.",
         "Filters, Location and project: pick a country, state, city, region, locality, sector or project. A lead shows when its project is there, or when one of its preferred areas names that place.",
         "Tick several leads to change status, owner or tags in one go.",
         "Press Ask AI next to search and type, for example: 3BHK buyers in Baner under 1.5 Cr not contacted in 10 days."],
