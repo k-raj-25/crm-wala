@@ -4504,5 +4504,11 @@
 "“new”, “converted” and “lost” statuses are required": "“new”, “converted” ਅਤੇ “lost” ਸਟੇਟਸ ਜ਼ਰੂਰੀ ਹਨ",
 "“{0}” button": "“{0}” ਬਟਨ",
 "“{0}” isn't a valid public https endpoint": "“{0}” ਸਹੀ ਜਨਤਕ https ਪਤਾ ਨਹੀਂ ਹੈ",
-"••••{0} (paste a new key to replace it)": "••••{0} (ਬਦਲਣ ਲਈ ਨਵੀਂ ਕੀ ਪੇਸਟ ਕਰੋ)"
+"••••{0} (paste a new key to replace it)": "••••{0} (ਬਦਲਣ ਲਈ ਨਵੀਂ ਕੀ ਪੇਸਟ ਕਰੋ)",
+"Reset to default columns": "ਡਿਫ਼ਾਲਟ ਕਾਲਮਾਂ 'ਤੇ ਵਾਪਸ",
+"Select all columns": "ਸਾਰੇ ਕਾਲਮ ਚੁਣੋ",
+"Search columns...": "ਕਾਲਮ ਖੋਜੋ...",
+"Search columns": "ਕਾਲਮ ਖੋਜੋ",
+"No columns match": "ਕੋਈ ਕਾਲਮ ਨਹੀਂ ਮਿਲਿਆ",
+"Always shown": "ਹਮੇਸ਼ਾ ਦਿਸਦਾ ਹੈ"
 }

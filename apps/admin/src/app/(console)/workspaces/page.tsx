@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Badge, Card, EmptyState, ErrorState, Input, NativeSelect, SkeletonRows, Table, TBody, TD, TH, THead, TR, formatDate, useDebounce } from "@crm/ui";
+import { Badge, Card, EmptyState, ErrorState, Input, NativeSelect, SkeletonRows, Table, TBody, TD, TH, THead, TR, formatDate, useDebounce, ColumnsTable } from "@crm/ui";
 import { PageHeader, Pager, StatusBadge, inr } from "@/components/bits";
 import { A, api } from "@/lib/api";
 import type { Meta } from "@/lib/types";
@@ -28,18 +28,18 @@ export default function Page() {
           <NativeSelect className="w-44" value={sort} onChange={(e) => reset(() => setSort(e.target.value))} aria-label="Sort"><option value="created_at">Newest first</option><option value="last_activity">Last activity</option><option value="name">Name</option></NativeSelect>
         </div>
         {ws.isError ? <ErrorState compact kind="unavailable" onRetry={() => ws.refetch()} /> : ws.isLoading ? <div className="p-4"><SkeletonRows rows={8} /></div> : !ws.data?.data.length ? <EmptyState compact title="No workspaces match" description="Adjust the filters or search." /> : (
-          <div className="overflow-x-auto"><Table>
-            <THead><TR><TH>Workspace</TH><TH>Owner</TH><TH>Plan</TH><TH>Status</TH><TH className="text-right">Users</TH><TH className="text-right">Contacts</TH><TH className="text-right">Deals</TH><TH className="text-right">MRR</TH><TH>Last active</TH></TR></THead>
+          <div className="overflow-x-auto"><ColumnsTable id="admin-workspaces" columns={[{ key: "workspace", label: "Workspace", locked: true }, { key: "owner", label: "Owner" }, { key: "plan", label: "Plan" }, { key: "status", label: "Status" }, { key: "users", label: "Users" }, { key: "contacts", label: "Contacts" }, { key: "deals", label: "Deals" }, { key: "mrr", label: "MRR" }, { key: "last_active", label: "Last active" }]}><Table>
+            <THead><TR><TH col="workspace">Workspace</TH><TH col="owner">Owner</TH><TH col="plan">Plan</TH><TH col="status">Status</TH><TH col="users" className="text-right">Users</TH><TH col="contacts" className="text-right">Contacts</TH><TH col="deals" className="text-right">Deals</TH><TH col="mrr" className="text-right">MRR</TH><TH col="last_active">Last active</TH></TR></THead>
             <TBody>{ws.data.data.map((w) => (
               <TR key={w.id} className="hover:bg-surface-hover">
-                <TD><Link href={`/workspaces/${w.id}`} className="font-medium text-fg hover:text-primary">{w.name}</Link>{w.is_demo && <Badge className="ml-2" tone="outline">demo</Badge>}<p className="text-xs text-fg-subtle">Created {formatDate(w.created_at)}</p></TD>
-                <TD className="text-fg-muted">{w.owner ? <><span className="block text-fg">{w.owner.name}</span><span className="text-xs">{w.owner.email}</span></> : "—"}</TD>
-                <TD className="capitalize">{w.plan.replace(/_/g, " ")}</TD>
-                <TD><StatusBadge status={w.status} />{w.status === "trial" && w.trial_ends_at && <p className="mt-0.5 text-xs text-fg-subtle">ends {formatDate(w.trial_ends_at)}</p>}</TD>
-                <TD className="tabular text-right">{w.users}</TD><TD className="tabular text-right">{w.contacts}</TD><TD className="tabular text-right">{w.deals}</TD>
-                <TD className="tabular text-right">{w.mrr ? inr(w.mrr) : "—"}</TD>
-                <TD className="text-fg-muted">{w.last_activity ? formatDate(w.last_activity) : "—"}</TD>
-              </TR>))}</TBody></Table></div>
+                <TD col="workspace"><Link href={`/workspaces/${w.id}`} className="font-medium text-fg hover:text-primary">{w.name}</Link>{w.is_demo && <Badge className="ml-2" tone="outline">demo</Badge>}<p className="text-xs text-fg-subtle">Created {formatDate(w.created_at)}</p></TD>
+                <TD col="owner" className="text-fg-muted">{w.owner ? <><span className="block text-fg">{w.owner.name}</span><span className="text-xs">{w.owner.email}</span></> : "—"}</TD>
+                <TD col="plan" className="capitalize">{w.plan.replace(/_/g, " ")}</TD>
+                <TD col="status"><StatusBadge status={w.status} />{w.status === "trial" && w.trial_ends_at && <p className="mt-0.5 text-xs text-fg-subtle">ends {formatDate(w.trial_ends_at)}</p>}</TD>
+                <TD col="users" className="tabular text-right">{w.users}</TD><TD col="contacts" className="tabular text-right">{w.contacts}</TD><TD col="deals" className="tabular text-right">{w.deals}</TD>
+                <TD col="mrr" className="tabular text-right">{w.mrr ? inr(w.mrr) : "—"}</TD>
+                <TD col="last_active" className="text-fg-muted">{w.last_activity ? formatDate(w.last_activity) : "—"}</TD>
+              </TR>))}</TBody></Table></ColumnsTable></div>
         )}
         <Pager meta={ws.data?.meta as Meta | undefined} onPage={setPage} />
       </Card>

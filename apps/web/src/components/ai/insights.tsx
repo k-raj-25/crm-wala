@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Brain, Building2, GraduationCap, RefreshCw, TrendingDown, Wand2, Wrench, XCircle } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Badge, BarsChart, Button, Card, CardBody, CardHeader, ErrorState, Skeleton, cn, formatMoneyCompact } from "@crm/ui";
+import { Avatar, Badge, BarsChart, Button, Card, CardBody, CardHeader, ColumnsPicker, ColumnsScope, ErrorState, Skeleton, Td, Th, cn, formatMoneyCompact, useColumnPrefs } from "@crm/ui";
 import { Markdown } from "@/components/markdown";
 import { type AiProposal, useAiFeature } from "@/lib/ai";
 import { api } from "@/lib/api";
@@ -20,6 +20,18 @@ function Refresh({ q }: { q: { refetch: () => unknown; isFetching: boolean } }) 
 const Loading = () => <div className="space-y-2.5"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /><Skeleton className="h-4 w-2/3" /><Skeleton className="mt-4 h-32" /></div>;
 const Failed = ({ e }: { e: unknown }) => <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{(e as Error)?.message ?? "Couldn't load this right now."}</p>;
 const title = (Icon: React.ElementType, t: string, cls = "text-primary") => <span className="flex items-center gap-2"><Icon className={cn("size-4", cls)} /> {t}</span>;
+
+/** The weekly coaching numbers per agent, with the Columns picker. */
+function CoachTable({ team }: { team: TeamRow[] }) {
+  const prefs = useColumnPrefs("ai-coaching", [{ key: "name", label: "Agent", locked: true }, { key: "new", label: "New" }, { key: "uncontacted", label: "Not called" }, { key: "visits", label: "Visits" }, { key: "won", label: "Won" }, { key: "reply", label: "First reply" }]);
+  return (
+    <ColumnsScope prefs={prefs}>
+      <div className="min-w-0"><div className="mb-2 flex justify-end"><ColumnsPicker prefs={prefs} /></div>
+        <div className="overflow-x-auto"><table className="w-full text-[0.8125rem]"><thead><tr className="border-b border-border text-left text-xs text-fg-subtle"><Th col="name" className="px-2 py-1.5 font-medium">Agent</Th><Th col="new" className="px-2 py-1.5 text-right font-medium">New</Th><Th col="uncontacted" className="px-2 py-1.5 text-right font-medium">Not called</Th><Th col="visits" className="px-2 py-1.5 text-right font-medium">Visits</Th><Th col="won" className="px-2 py-1.5 text-right font-medium">Won</Th><Th col="reply" className="px-2 py-1.5 text-right font-medium">First reply</Th></tr></thead>
+          <tbody>{team.map((r) => <tr key={r.user_id} className="border-b border-border last:border-0"><Td col="name" className="px-2 py-1.5 font-medium">{r.name}</Td><Td col="new" className="tabular px-2 py-1.5 text-right">{r.new_leads}</Td><Td col="uncontacted" className={cn("tabular px-2 py-1.5 text-right", r.uncontacted > 0 && "font-semibold text-danger")}>{r.uncontacted}</Td><Td col="visits" className="tabular px-2 py-1.5 text-right">{r.visits}</Td><Td col="won" className="tabular px-2 py-1.5 text-right">{r.won}</Td><Td col="reply" className={cn("tabular px-2 py-1.5 text-right", (r.median_response_hours ?? 0) > 4 && "font-semibold text-danger")}>{r.median_response_hours == null ? "—" : `${r.median_response_hours}h`}</Td></tr>)}</tbody></table></div></div>
+    </ColumnsScope>
+  );
+}
 
 function AiInsights() {
   const { can } = useAccess();
@@ -40,8 +52,7 @@ function AiInsights() {
     {reports && <Card className="lg:col-span-2"><CardHeader title={title(GraduationCap, "Weekly coaching")} description="What to praise and what to fix for each agent, last 7 days" actions={<Refresh q={coach} />} />
       <CardBody className="grid gap-5 pt-3 lg:grid-cols-2">{coach.isLoading ? <><Loading /><Skeleton className="h-40" /></> : coach.isError ? <Failed e={coach.error} /> : coach.data && <>
         <Markdown>{coach.data.text}</Markdown>
-        <div className="overflow-x-auto"><table className="w-full text-[0.8125rem]"><thead><tr className="border-b border-border text-left text-xs text-fg-subtle"><th className="px-2 py-1.5 font-medium">Agent</th><th className="px-2 py-1.5 text-right font-medium">New</th><th className="px-2 py-1.5 text-right font-medium">Not called</th><th className="px-2 py-1.5 text-right font-medium">Visits</th><th className="px-2 py-1.5 text-right font-medium">Won</th><th className="px-2 py-1.5 text-right font-medium">First reply</th></tr></thead>
-          <tbody>{coach.data.team.map((r) => <tr key={r.user_id} className="border-b border-border last:border-0"><td className="px-2 py-1.5 font-medium">{r.name}</td><td className="tabular px-2 py-1.5 text-right">{r.new_leads}</td><td className={cn("tabular px-2 py-1.5 text-right", r.uncontacted > 0 && "font-semibold text-danger")}>{r.uncontacted}</td><td className="tabular px-2 py-1.5 text-right">{r.visits}</td><td className="tabular px-2 py-1.5 text-right">{r.won}</td><td className={cn("tabular px-2 py-1.5 text-right", (r.median_response_hours ?? 0) > 4 && "font-semibold text-danger")}>{r.median_response_hours == null ? "—" : `${r.median_response_hours}h`}</td></tr>)}</tbody></table></div></>}</CardBody></Card>}
+        <CoachTable team={coach.data.team} /></>}</CardBody></Card>}
     {can("leads.update") && <Card className="lg:col-span-2"><CardHeader title={title(Wrench, "One-click fixes")} description="Tidy phone numbers and fill requirements written in notes. Check each change, then approve." actions={<Refresh q={fixes} />} />
       <CardBody className="pt-3">{fixes.isLoading ? <Loading /> : fixes.isError ? <Failed e={fixes.error} /> : !fixes.data?.length ? <p className="py-6 text-center text-sm text-fg-muted">Nothing to fix right now.</p> : <ProposalList items={fixes.data} />}</CardBody></Card>}
   </>);

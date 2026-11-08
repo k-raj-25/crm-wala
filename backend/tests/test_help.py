@@ -101,3 +101,18 @@ def test_assistant_help_topics_uses_the_guide(app):
     with app.test_request_context():
         r = help_ai.search("hold a flat")
     assert r[0]["title"] == help_guide.BY_ID["flat-status"]["title"] and r[0]["url"].startswith("/app")
+
+
+def test_table_columns_article_is_found_and_translated(app):
+    """The Columns button is explained in Help, in every language, and plain questions land on it."""
+    owner, _ = signup(app)
+    for q in ("how do I hide a column in the table", "show or hide columns", "customize table columns"):
+        assert _ask(owner, q)["articles"][0] == "table-columns", q
+    en = help_guide.article("table-columns")
+    assert en["title"] == "Choose which columns a table shows" and len(en["steps"]) >= 4
+    for lang in ("hi", "hi-Latn", "pa"):
+        tr = help_guide.article("table-columns", lang)
+        assert tr["title"] != en["title"], lang  # translated, not left in English
+        assert all(s != e for s, e in zip(tr["steps"], en["steps"])), lang
+    # it is the same for every role: no permission is needed to choose your own columns
+    assert en["perm"] is None and en["roles"] is None

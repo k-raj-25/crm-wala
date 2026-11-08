@@ -19,6 +19,7 @@ export * from "./components/menus";
 export * from "./components/toggles";
 export * from "./components/toast";
 export * from "./components/states";
+export * from "./components/columns";
 export * from "./components/table";
 export * from "./components/theme";
 export * from "./components/confirm";

@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { BarsChart, Card, CardBody, CardHeader, ErrorState, FunnelBars, LineTrend, Skeleton, Table, TBody, TD, TH, THead, TR } from "@crm/ui";
+import { BarsChart, Card, CardBody, CardHeader, ErrorState, FunnelBars, LineTrend, Skeleton, Table, TBody, TD, TH, THead, TR, ColumnsTable } from "@crm/ui";
 import { PageHeader, Reveal, Stat, shortDay } from "@/components/bits";
 import { A, api } from "@/lib/api";
 
@@ -31,7 +31,7 @@ export default function Page() {
           <CardBody>{!te ? <Skeleton className="h-[200px]" /> : <ul className="space-y-3">{([["lead_created", "Created a lead"], ["deal_created", "Created a deal"], ["automation_created", "Built an automation"], ["ai_chat", "Used the AI assistant"]] as const).map(([k, l]) => (
             <li key={k}><div className="mb-1 flex justify-between text-sm"><span>{l}</span><span className="tabular text-fg-muted">{te[k]} · {pct(te[k])}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-bg-subtle"><div className="h-full rounded-full bg-primary" style={{ width: pct(te[k]) === "—" ? 0 : pct(te[k]) }} /></div></li>))}</ul>}</CardBody></Card>
         <Card><CardHeader title="Top AI consumers" description="This calendar month" />
-          <div className="overflow-x-auto p-2">{!d ? <Skeleton className="m-3 h-32" /> : d.ai_consumption.length ? <Table><THead><TR><TH>Workspace</TH><TH className="text-right">Actions</TH><TH className="text-right">Tokens</TH></TR></THead><TBody>{d.ai_consumption.map((r) => <TR key={r.workspace}><TD>{r.workspace}</TD><TD className="tabular text-right">{r.actions}</TD><TD className="tabular text-right">{r.tokens.toLocaleString()}</TD></TR>)}</TBody></Table> : <p className="p-3 text-sm text-fg-muted">No AI usage this month.</p>}</div></Card>
+          <div className="overflow-x-auto p-2">{!d ? <Skeleton className="m-3 h-32" /> : d.ai_consumption.length ? <ColumnsTable id="admin-ai-usage" columns={[{ key: "workspace", label: "Workspace", locked: true }, { key: "actions", label: "Actions" }, { key: "tokens", label: "Tokens" }]}><Table><THead><TR><TH col="workspace">Workspace</TH><TH col="actions" className="text-right">Actions</TH><TH col="tokens" className="text-right">Tokens</TH></TR></THead><TBody>{d.ai_consumption.map((r) => <TR key={r.workspace}><TD col="workspace">{r.workspace}</TD><TD col="actions" className="tabular text-right">{r.actions}</TD><TD col="tokens" className="tabular text-right">{r.tokens.toLocaleString()}</TD></TR>)}</TBody></Table></ColumnsTable> : <p className="p-3 text-sm text-fg-muted">No AI usage this month.</p>}</div></Card>
         <Card><CardHeader title="Connected integrations" /><CardBody>{!d ? <Skeleton className="h-[200px]" /> : d.integrations.length ? <BarsChart horizontal data={d.integrations.map((i) => ({ ...i, provider: label(i.provider) }))} xKey="provider" series={[{ key: "connected", label: "Workspaces" }]} height={Math.max(160, d.integrations.length * 34)} /> : <p className="text-sm text-fg-muted">No integrations connected yet.</p>}</CardBody></Card>
       </div>
     </>

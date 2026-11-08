@@ -4,10 +4,7 @@ import { CalendarCheck2, CalendarOff, Check, ChevronLeft, ChevronRight, Clock, D
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import {
-  Avatar, Badge, Button, Card, CardBody, CardHeader, Checkbox, Dialog, DialogContent, DialogFooter, Drawer, EmptyState, ErrorState, Field, Input, NativeSelect,
-  Popover, PopoverContent, PopoverTrigger, Segmented, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Tooltip, cn, formatDate, useToast,
-} from "@crm/ui";
+import { Avatar, Badge, Button, Card, CardBody, CardHeader, Checkbox, Dialog, DialogContent, DialogFooter, Drawer, EmptyState, ErrorState, Field, Input, NativeSelect, Popover, PopoverContent, PopoverTrigger, Segmented, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Tooltip, cn, formatDate, useToast, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs } from "@crm/ui";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
@@ -382,6 +379,7 @@ function TeamToday({ onOpenPerson, onEdit, canEdit }: { onOpenPerson: (p: { id: 
 /* ---------- managers: monthly register ---------- */
 function RegisterView({ onOpenPerson }: { onOpenPerson: (p: { id: string; name: string }) => void }) {
   const toast = useToast(); const [month, setMonth] = React.useState(() => iso(new Date()).slice(0, 7)); const [busy, setBusy] = React.useState(false); const tz = useTz();
+  const cols = useColumnPrefs("attendance-register", [{ key: "person", label: "Person", locked: true }, { key: "days", label: "Daily marks" }, { key: "present", label: "Present" }, { key: "late", label: "Late" }, { key: "absent", label: "Absent" }, { key: "leave", label: "Leave" }, { key: "hours", label: "Hours" }]);
   const q = useQuery({ queryKey: ["attendance", "register", month], queryFn: () => api.get<Register>("/api/v1/attendance/register", { month }) });
   const download = async () => {
     setBusy(true);
@@ -398,30 +396,31 @@ function RegisterView({ onOpenPerson }: { onOpenPerson: (p: { id: string; name: 
       <CardHeader title="Monthly register" description={q.data ? `${q.data.working_days} working days. P present · L late · H half day · A absent · LV leave · WO weekly off · HO holiday.` : undefined}
         actions={<div className="flex flex-wrap items-center gap-2"><MonthNav month={month} onChange={setMonth} max={monthOf(today)} /><Button size="sm" variant="secondary" loading={busy} onClick={download}><Download /> CSV for payroll</Button></div>} />
       {q.isError ? <ErrorState compact onRetry={() => q.refetch()} /> : !q.data ? <CardBody><Skeleton className="h-72" /></CardBody> : (
+        <ColumnsScope prefs={cols}><div className="flex justify-end px-4 pb-2"><ColumnsPicker prefs={cols} /></div>
         <div className="overflow-x-auto pb-2">
           <table className="w-full border-separate border-spacing-0 text-xs">
             <thead><tr>
-              <th className="sticky left-0 z-[1] min-w-44 bg-[var(--surface)] px-4 py-2 text-left font-medium text-fg-muted">Person</th>
-              {q.data.dates.map((d) => <th key={d.date} title={d.holiday ?? undefined} className={cn("min-w-8 px-0.5 py-2 text-center font-medium tabular", d.working ? "text-fg-muted" : "text-fg-subtle", d.date === today && "text-primary")}>
-                <span className="block text-[0.625rem] font-normal">{WEEK[(parse(d.date).getDay() + 6) % 7][0]}</span>{parse(d.date).getDate()}</th>)}
-              {["Present", "Late", "Absent", "Leave", "Hours"].map((h) => <th key={h} className="px-2.5 py-2 text-right font-medium text-fg-muted">{h}</th>)}
+              <Th col="person" className="sticky left-0 z-[1] min-w-44 bg-[var(--surface)] px-4 py-2 text-left font-medium text-fg-muted">Person</Th>
+              {q.data.dates.map((d) => <Th col="days" key={d.date} title={d.holiday ?? undefined} className={cn("min-w-8 px-0.5 py-2 text-center font-medium tabular", d.working ? "text-fg-muted" : "text-fg-subtle", d.date === today && "text-primary")}>
+                <span className="block text-[0.625rem] font-normal">{WEEK[(parse(d.date).getDay() + 6) % 7][0]}</span>{parse(d.date).getDate()}</Th>)}
+              {["Present", "Late", "Absent", "Leave", "Hours"].map((h) => <Th col={h.toLowerCase()} key={h} className="px-2.5 py-2 text-right font-medium text-fg-muted">{h}</Th>)}
             </tr></thead>
             <tbody>{q.data.people.map((p) => (
               <tr key={p.user_id} className="group">
-                <td className="sticky left-0 z-[1] border-t border-border bg-[var(--surface)] px-4 py-2"><button className="flex items-center gap-2 text-left hover:text-primary" onClick={() => onOpenPerson({ id: p.user_id, name: p.name })}><Avatar name={p.name} src={p.avatar_url} size={24} /><span className="truncate text-[0.8125rem] font-medium">{p.name}</span></button></td>
+                <Td col="person" className="sticky left-0 z-[1] border-t border-border bg-[var(--surface)] px-4 py-2"><button className="flex items-center gap-2 text-left hover:text-primary" onClick={() => onOpenPerson({ id: p.user_id, name: p.name })}><Avatar name={p.name} src={p.avatar_url} size={24} /><span className="truncate text-[0.8125rem] font-medium">{p.name}</span></button></Td>
                 {p.days.map((d) => {
                   const s = STATUS[d.status]; const blank = !d.code || d.status === "not_in";
                   const tip = [dayTitle(d.date), s.label, d.leave, d.check_in_at && `${formatDate(d.check_in_at, "time", tz)}–${d.check_out_at ? formatDate(d.check_out_at, "time", tz) : "?"} (${hoursLabel(d.hours)})`, d.site_visits ? `${d.site_visits} site visit(s)` : null, d.corrected ? "changed by a manager" : null].filter(Boolean).join(" · ");
-                  return <td key={d.date} className="border-t border-border p-0.5 text-center" title={tip}><span className={cn("relative grid h-7 place-items-center rounded-md text-[0.65625rem] font-semibold", blank ? "text-fg-subtle" : CELL[s.tone])}>{d.code}{d.missed_check_out && <span className="absolute right-0.5 top-0.5 size-1 rounded-full bg-warning" />}</span></td>;
+                  return <Td col="days" key={d.date} className="border-t border-border p-0.5 text-center" title={tip}><span className={cn("relative grid h-7 place-items-center rounded-md text-[0.65625rem] font-semibold", blank ? "text-fg-subtle" : CELL[s.tone])}>{d.code}{d.missed_check_out && <span className="absolute right-0.5 top-0.5 size-1 rounded-full bg-warning" />}</span></Td>;
                 })}
-                <td className="border-t border-border px-2.5 text-right font-semibold tabular">{p.summary.present % 1 ? p.summary.present.toFixed(1) : p.summary.present}</td>
-                <td className="border-t border-border px-2.5 text-right tabular text-warning">{p.summary.late || "–"}</td>
-                <td className="border-t border-border px-2.5 text-right tabular text-danger">{p.summary.absent || "–"}</td>
-                <td className="border-t border-border px-2.5 text-right tabular text-info">{p.summary.leave || "–"}</td>
-                <td className="border-t border-border px-2.5 text-right tabular">{p.summary.hours}</td>
+                <Td col="present" className="border-t border-border px-2.5 text-right font-semibold tabular">{p.summary.present % 1 ? p.summary.present.toFixed(1) : p.summary.present}</Td>
+                <Td col="late" className="border-t border-border px-2.5 text-right tabular text-warning">{p.summary.late || "–"}</Td>
+                <Td col="absent" className="border-t border-border px-2.5 text-right tabular text-danger">{p.summary.absent || "–"}</Td>
+                <Td col="leave" className="border-t border-border px-2.5 text-right tabular text-info">{p.summary.leave || "–"}</Td>
+                <Td col="hours" className="border-t border-border px-2.5 text-right tabular">{p.summary.hours}</Td>
               </tr>))}</tbody>
           </table>
-        </div>
+        </div></ColumnsScope>
       )}
     </Card>
   );

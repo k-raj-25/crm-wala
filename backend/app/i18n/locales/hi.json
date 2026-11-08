@@ -774,5 +774,13 @@
 "whatsapp connect setup meta business api token integration": "जोड़ें सेटअप मेटा बिज़नेस टोकन इंटीग्रेशन",
 "whatsapp message send template 24 hour window chat reply brochure": "संदेश भेजें टेम्पलेट 24 घंटे चैट जवाब ब्रोशर",
 "workspace switch company another create multiple": "वर्कस्पेस बदलें कंपनी दूसरी बनाएँ कई",
-"{reason}. Showing the closest guide article instead.": "{reason}। इसकी जगह सबसे करीबी गाइड लेख दिखा रहे हैं।"
+"{reason}. Showing the closest guide article instead.": "{reason}। इसकी जगह सबसे करीबी गाइड लेख दिखा रहे हैं।",
+"Choose which columns a table shows": "चुनें कि टेबल में कौन से कॉलम दिखें",
+"Every table has a Columns button, so you see only what you need.": "हर टेबल में एक कॉलम बटन है, ताकि आप सिर्फ़ वही देखें जो चाहिए।",
+"Press Columns above a table (on Leads, Clients, Builders, Deals, reports, attendance, team and more).": "टेबल के ऊपर कॉलम बटन दबाएँ (लीड, क्लाइंट, बिल्डर, डील, रिपोर्ट, हाज़िरी, टीम और बाकी जगह)।",
+"Tick a column to show it, untick to hide it. The first column (the name) always stays.": "कॉलम दिखाने के लिए टिक करें, छिपाने के लिए टिक हटाएँ। पहला कॉलम (नाम) हमेशा रहता है।",
+"Type in Search columns to find one in a long list. The reset arrow goes back to the usual columns; the tick-list icon shows all of them. Press Done to close.": "लंबी सूची में कॉलम ढूँढने के लिए कॉलम खोजें में लिखें। रीसेट तीर सामान्य कॉलम पर लौटाता है; टिक-सूची आइकन सभी कॉलम दिखाता है। बंद करने के लिए हो गया दबाएँ।",
+"The CRM remembers your choice for each table, on this device, for your login only. It changes nothing for anyone else and no records are touched.": "CRM हर टेबल के लिए आपकी पसंद इसी डिवाइस पर, सिर्फ़ आपके लॉगिन के लिए याद रखता है। इससे किसी और पर या किसी रिकॉर्ड पर कोई असर नहीं पड़ता।",
+"columns column show hide table choose pick customise customize view reset select all search list fields": "कॉलम दिखाना छिपाना टेबल चुनना कस्टमाइज़ रीसेट सभी चुनें खोज सूची फ़ील्ड",
+"Use the filters for status, owner, source and more; Columns lets you show or hide, search and reset the table columns.": "स्टेटस, मालिक, सोर्स आदि के लिए फ़िल्टर इस्तेमाल करें; कॉलम से टेबल के कॉलम दिखा/छिपा सकते हैं, खोज सकते हैं और रीसेट कर सकते हैं।"
 }

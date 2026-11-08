@@ -738,5 +738,13 @@
 "welcome message auto reply greeting new lead automatic whatsapp email": "welcome message auto reply greeting nayi lead apne aap whatsapp email",
 "whatsapp message send template 24 hour window chat reply brochure": "whatsapp message bhejna template 24 ghante chat reply brochure",
 "workspace switch company another create multiple": "workspace switch company doosri create multiple",
-"{reason}. Showing the closest guide article instead.": "{reason}. Iski jagah sabse kareebi guide article dikha rahe hain."
+"{reason}. Showing the closest guide article instead.": "{reason}. Iski jagah sabse kareebi guide article dikha rahe hain.",
+"Choose which columns a table shows": "Table mein kaun se columns dikhein, yeh chunein",
+"Every table has a Columns button, so you see only what you need.": "Har table mein ek Columns button hai, taaki aap sirf wahi dekhein jo chahiye.",
+"Press Columns above a table (on Leads, Clients, Builders, Deals, reports, attendance, team and more).": "Table ke upar Columns button dabayein (Leads, Clients, Builders, Deals, reports, attendance, team aur baaki jagah).",
+"Tick a column to show it, untick to hide it. The first column (the name) always stays.": "Column dikhane ke liye tick karein, chhupane ke liye tick hatayein. Pehla column (naam) hamesha rehta hai.",
+"Type in Search columns to find one in a long list. The reset arrow goes back to the usual columns; the tick-list icon shows all of them. Press Done to close.": "Lambi list mein column dhundhne ke liye Search columns mein likhein. Reset arrow usual columns par wapas le jata hai; tick-list icon sabhi columns dikhata hai. Band karne ke liye Done dabayein.",
+"The CRM remembers your choice for each table, on this device, for your login only. It changes nothing for anyone else and no records are touched.": "CRM har table ke liye aapki choice isi device par, sirf aapke login ke liye yaad rakhta hai. Isse kisi aur par ya kisi record par koi asar nahi padta.",
+"columns column show hide table choose pick customise customize view reset select all search list fields": "columns column dikhana chhupana table chunna customize reset sab chunein search list fields",
+"Use the filters for status, owner, source and more; Columns lets you show or hide, search and reset the table columns.": "Status, owner, source aadi ke liye filters use karein; Columns se table ke columns dikha/chhupa sakte hain, search aur reset kar sakte hain."
 }

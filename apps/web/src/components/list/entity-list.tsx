@@ -1,11 +1,11 @@
 "use client";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bookmark, ChevronLeft, ChevronRight, Columns3, Download, FileUp, Filter, Plus, Search, Sparkles, Tag, Trash2, UserCog, X } from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight, Download, FileUp, Filter, Plus, Search, Sparkles, Tag, Trash2, UserCog, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Badge, Button, Card, Checkbox, ConfirmDialog, DropdownCheckItem, DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, Popover, PopoverContent, PopoverTrigger, Select, SkeletonRows, Table, TD, TH, THead, TR, cn, useDebounce, useLocalStorage, useMediaQuery, useToast, type Page } from "@crm/ui";
+import { Badge, Button, Card, Checkbox, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, Popover, PopoverContent, PopoverTrigger, Select, SkeletonRows, ColumnsPicker, ColumnsScope, Table, TD, TH, THead, TR, cn, useColumnPrefs, useDebounce, useMediaQuery, useToast, type Page } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess, useMe, useMembers, usePipelines, useTags } from "@/lib/queries";
 import type { SavedView } from "@/lib/types";
@@ -60,9 +60,8 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
   const [search, setSearch] = React.useState(params.get("q") ?? "");
   const dsearch = useDebounce(search, 250);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
-  const [vis, setVis] = useLocalStorage<string[] | null>(`cols-${cfg.key}`, null);
+  const colPrefs = useColumnPrefs(cfg.key, cfg.columns.map((c, i) => ({ key: c.key, label: c.label, locked: i === 0, off: c.defaultVisible === false })), { legacyKey: `cols-${cfg.key}` });
   const [confirmDelete, setConfirmDelete] = React.useState(false);
-  const visible = cfg.columns.filter((c) => (vis ? vis.includes(c.key) : c.defaultVisible !== false));
 
   const push = React.useCallback((next: URLSearchParams) => { router.replace(`${pathname}${next.toString() ? "?" + next.toString() : ""}`, { scroll: false }); setSelected(new Set()); }, [router, pathname]);
   const setParam = (k: string, v: string | null) => { const n = new URLSearchParams(params.toString()); v ? n.set(k, v) : n.delete(k); if (k !== "page") n.delete("page"); push(n); };
@@ -155,10 +154,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
               <div className="flex justify-between border-t border-border pt-3"><Button variant="ghost" size="sm" onClick={() => { setSearch(""); push(new URLSearchParams()); }}>Clear all</Button><Button variant="soft" size="sm" onClick={() => saveView()}><Bookmark /> Save as view</Button></div>
             </PopoverContent>
           </Popover>
-          <DropdownMenu>
-            <DropdownTrigger asChild><Button variant="ghost" size="icon" aria-label="Customize columns"><Columns3 /></Button></DropdownTrigger>
-            <DropdownContent><DropdownLabel>Columns</DropdownLabel>{cfg.columns.map((c, i) => <DropdownCheckItem key={c.key} checked={visible.some((v) => v.key === c.key)} disabled={i === 0} onSelect={(e) => e.preventDefault()} onCheckedChange={(on) => setVis((cur) => { const base = cur ?? cfg.columns.filter((x) => x.defaultVisible !== false).map((x) => x.key); return on ? [...base, c.key] : base.filter((k) => k !== c.key); })}>{c.label}</DropdownCheckItem>)}</DropdownContent>
-          </DropdownMenu>
+          {!isMobile && <ColumnsPicker prefs={colPrefs} />}
           {hasFilters && !aiLabel && <Button variant="ghost" size="sm" onClick={() => saveView()}><Bookmark /> Save view</Button>}
           {embedded && <div className="ml-auto flex items-center gap-2">
             {can("data.import") && <Button variant="ghost" size="sm" asChild><Link href={`/app/settings/data?import=${cfg.importAs}`}><FileUp /> Import</Link></Button>}
@@ -185,15 +181,15 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
               <ul className="divide-y divide-border">{rows.map((r, i) => { const m = cfg.mobile(r); return <li key={r.id} data-tour={i === 0 ? "list-row" : undefined}><Link href={cfg.href(r)} className="flex items-center gap-3 px-4 py-3.5 active:bg-surface-hover"><div className="min-w-0 flex-1"><div className="truncate font-medium">{m.title}</div>{m.subtitle && <div className="truncate text-[0.8125rem] text-fg-muted">{m.subtitle}</div>}</div>{m.meta}<ChevronRight className="size-4 shrink-0 text-fg-subtle" /></Link></li>; })}</ul>
             ) : (
               <div className={cn("overflow-x-auto transition-opacity", list.isFetching && "opacity-60")}>
-                <Table>
+                <ColumnsScope prefs={colPrefs}><Table>
                   <THead><TR className="border-b-0"><TH className="w-10 pl-4"><Checkbox checked={allOn ? true : selected.size ? "indeterminate" : false} onCheckedChange={toggleAll} aria-label="Select all" /></TH>
-                    {visible.map((c) => <TH key={c.key} sortable={!!c.sort} sortDir={sortDir(c.sort)} onSort={() => toggleSort(c.sort!)} className={c.align === "right" ? "text-right" : undefined}>{c.label}</TH>)}</TR></THead>
+                    {cfg.columns.map((c) => <TH key={c.key} col={c.key} sortable={!!c.sort} sortDir={sortDir(c.sort)} onSort={() => toggleSort(c.sort!)} className={c.align === "right" ? "text-right" : undefined}>{c.label}</TH>)}</TR></THead>
                   <tbody>{rows.map((r, i) => (
                     <TR key={r.id} data-tour={i === 0 ? "list-row" : undefined} className={cn("group cursor-pointer hover:bg-surface-hover", selected.has(r.id) && "bg-primary-soft/40")} onMouseEnter={() => router.prefetch(cfg.href(r))} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a,input,[role=checkbox],[role=combobox],[role=menuitem]")) return; navigate(router, cfg.href(r)); }}>
                       <TD className="pl-4"><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label="Select row" /></TD>
-                      {visible.map((c) => <TD key={c.key} className={cn(c.align === "right" && "text-right", c.className)}>{c.render(r, ctx)}</TD>)}
+                      {cfg.columns.map((c) => <TD key={c.key} col={c.key} className={cn(c.align === "right" && "text-right", c.className)}>{c.render(r, ctx)}</TD>)}
                     </TR>))}</tbody>
-                </Table>
+                </Table></ColumnsScope>
               </div>
             )}
         </div>
