@@ -4,10 +4,34 @@ import * as React from "react";
 import { cn } from "@crm/ui";
 import { RecordPage } from "./record-page";
 
+/** The panel's left edge: on the last letter of the page title behind it ("Leads" -> the "s"), so it covers as much as it can
+    and still shows where you were. Falls back to a fixed gap when there is no title. Phones get the whole screen. */
+function useLeftEdge() {
+  const [left, setLeft] = React.useState<number | null>(null);
+  React.useLayoutEffect(() => {
+    const measure = () => {
+      if (!window.matchMedia("(min-width: 768px)").matches) { setLeft(0); return; }
+      const h1 = Array.from(document.querySelectorAll<HTMLElement>("#main h1")).find((h) => !h.closest("[data-lead-panel]"));
+      const text = h1 && Array.from(h1.childNodes).find((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim());
+      if (!text) { setLeft(window.innerWidth >= 1024 ? 360 : 120); return; }
+      const t = text as Text; const end = (t.textContent ?? "").replace(/\s+$/, "").length;
+      const r = document.createRange(); r.setStart(t, end - 1); r.setEnd(t, end);
+      const box = r.getBoundingClientRect();
+      // the middle of the last letter, never closer to the left than the menu's edge or wider than the screen allows
+      setLeft(Math.round(Math.min(window.innerWidth - 480, Math.max(160, box.left + box.width * 0.5))));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const ro = new ResizeObserver(measure); const main = document.getElementById("main"); if (main) ro.observe(main);
+    return () => { window.removeEventListener("resize", measure); ro.disconnect(); };
+  }, []);
+  return left;
+}
+
 /** A lead opened from inside the app: slides in from the right over whatever page you were on. A strip of the page stays visible on the left, greyed out.
     Close with ✕, Esc, or the browser's back button. A refresh or a pasted link shows the full lead page instead. */
 export function LeadPanel() {
-  const router = useRouter(); const [closing, setClosing] = React.useState(false);
+  const router = useRouter(); const [closing, setClosing] = React.useState(false); const left = useLeftEdge();
   const ref = React.useRef<HTMLDivElement>(null);
   // slide out first, then leave the route (the browser's own Back button closes at once)
   const close = React.useCallback(() => {
@@ -31,7 +55,8 @@ export function LeadPanel() {
     <div className="fixed inset-0 z-40 flex" data-lead-panel data-closing={closing ? "" : undefined}>
       <button type="button" tabIndex={-1} aria-hidden onClick={close} className="anim-panel-veil absolute inset-0 cursor-default bg-black/45" />
       <div ref={ref} role="dialog" aria-label="Lead" tabIndex={-1}
-        className={cn("anim-panel relative ml-auto h-full w-full overflow-hidden border-l border-border bg-bg shadow-lg outline-none md:w-[calc(100%-120px)] lg:w-[calc(100%-360px)] lg:max-w-[1320px]")}>
+        className={cn("anim-panel relative ml-auto h-full w-full overflow-hidden border-l border-border bg-bg shadow-lg outline-none ")}
+        style={left ? { width: `calc(100% - ${left}px)` } : undefined}>
         <RecordPage entity="lead" panel onClose={close} />
       </div>
     </div>

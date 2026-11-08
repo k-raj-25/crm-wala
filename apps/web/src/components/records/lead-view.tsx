@@ -39,7 +39,7 @@ const HEAT = (score: number) => (score >= 70 ? "Hot" : score >= 40 ? "Warm" : "C
 /** One value in the strip under the name: icon, the value, and what it is. */
 function Chip({ icon, caption, children, tone }: { icon: React.ReactNode; caption: string; children: React.ReactNode; tone?: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5 border-b border-border/50 px-3 py-2.5 @5xl:border-b-0" data-chip={caption}>
+    <div className="flex min-w-0 items-center gap-2.5 border-b border-border/50 px-3 py-2.5 @6xl:border-b-0" data-chip={caption}>
       <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg bg-bg-subtle text-fg-muted [&>svg]:size-4", tone)}>{icon}</span>
       <div className="min-w-0"><div className="truncate text-sm font-semibold leading-tight">{children}</div><p className="mt-0.5 truncate text-xs text-fg-subtle">{caption}</p></div>
     </div>
@@ -201,7 +201,7 @@ export function LeadView(p: LeadViewProps) {
             </div>
           </div>
           {/* key facts, always in view */}
-          <div className="-mx-4 grid grid-cols-2 border-t border-border/70 sm:-mx-5 @3xl:grid-cols-3 @5xl:grid-cols-[1.25fr_1.15fr_1fr_0.9fr_1.3fr_1.15fr] @5xl:divide-x [&>*]:min-w-0" data-strip="chips">
+          <div className="-mx-4 grid grid-cols-2 border-t border-border/70 sm:-mx-5 @3xl:grid-cols-3 @6xl:grid-cols-[1.25fr_1.15fr_1fr_0.9fr_1.3fr_1.15fr] @6xl:divide-x [&>*]:min-w-0" data-strip="chips">
             <Chip icon={<Phone />} caption="Mobile">{lead.phone ? <PhoneText value={lead.phone} className="hover:text-primary [&>svg]:hidden" /> : <span className="font-normal text-fg-subtle">—</span>}</Chip>
             <Chip icon={<Tag />} caption="Status">{st ? <ColorChip color={st.color}>{st.label}</ColorChip> : label(lead.status)}</Chip>
             <Chip icon={<Flame />} caption={`Score ${lead.score}/100`} tone={lead.score >= 70 ? "!bg-danger-soft !text-danger" : undefined}><span className="inline-flex items-center gap-2">{HEAT(lead.score)}<ScorePill score={lead.score} /></span></Chip>

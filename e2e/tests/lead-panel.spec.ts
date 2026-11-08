@@ -67,6 +67,16 @@ test.describe("lead panel (owner)", () => {
       expect(Math.round(box.x + box.width), "the panel should touch the right edge").toBe(vw);
       expect(box.x, "a strip of the page should stay visible on the left").toBeGreaterThanOrEqual(100);
       expect(box.x).toBeLessThan(vw / 2);
+      // the panel's edge sits on the last letter of the page title behind it: the "s" of "Leads"
+      const s = await page.evaluate(() => {
+        const h1 = Array.from(document.querySelectorAll("#main h1")).find((h) => !h.closest("[data-lead-panel]"))!;
+        const t = Array.from(h1.childNodes).find((n) => n.nodeType === 3) as Text;
+        const r = document.createRange(); r.setStart(t, t.length - 1); r.setEnd(t, t.length);
+        const b = r.getBoundingClientRect(); return { left: b.left, right: b.right, text: t.textContent };
+      });
+      expect(s.text).toBe("Leads");
+      expect(box.x).toBeGreaterThanOrEqual(s.left - 1);
+      expect(box.x).toBeLessThanOrEqual(s.right + 1);
       const shade = await page.locator(PANEL).locator("button[aria-hidden]").evaluate((el) => getComputedStyle(el).backgroundColor);
       expect(shade).toMatch(/rgba\(0, 0, 0, 0\.\d+\)|oklab|color\(/);   // a dark veil over what the panel does not cover
       await page.mouse.click(Math.max(10, box.x / 2), 400);                    // click the greyed strip
