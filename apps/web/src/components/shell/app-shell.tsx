@@ -145,7 +145,7 @@ function Topbar() {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, panel }: { children: React.ReactNode; panel?: React.ReactNode }) {
   const router = useRouter(); const pathname = usePathname(); const ui = useUI();
   const pendingPath = usePendingPath();
   const [collapsed, setCollapsed] = useLocalStorage("sidebar-collapsed", false);
@@ -189,6 +189,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           </AnimatePresence>
           {/* The clicked page's skeleton, shown at once while the route itself is still on its way. */}
           {pendingPath && <RouteSkeleton path={pendingPath} />}
+          {panel}
         </main>
       </div>
       <MobileNav />
@@ -230,7 +231,7 @@ function LanguageSync() {
   return null;
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
-  return <UIProvider><AppearanceSync><LanguageSync /><TourProvider><Shell>{children}</Shell></TourProvider></AppearanceSync></UIProvider>;
+export function AppShell({ children, panel }: { children: React.ReactNode; panel?: React.ReactNode }) {
+  return <UIProvider><AppearanceSync><LanguageSync /><TourProvider><Shell panel={panel}>{children}</Shell></TourProvider></AppearanceSync></UIProvider>;
 }
 export { Menu, AlertTriangle };

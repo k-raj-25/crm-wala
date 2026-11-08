@@ -9,7 +9,7 @@ from app.models import User, Workspace, WorkspaceMember
 
 # every setting and its allowed values; the first value is the default
 OPTIONS: dict[str, tuple] = {
-    "look": ("glass", "simple"),            # liquid glass (frosted, see-through) or simple (solid, no blur)
+    "look": ("glass", "simple", "default"),  # liquid glass (frosted), simple (solid, no blur) or default (clean white cards, dark buttons)
     "mode": ("system", "light", "dark"),
     "accent": ("blue", "violet", "teal", "rose", "amber"),
     "text": ("normal", "large", "xl"),      # text size across the CRM

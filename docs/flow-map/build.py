@@ -263,6 +263,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("8 Nov 2026", "Opening a lead now slides a panel in over the list instead of going to a new page, with the details, activity, follow-ups, visits and quick actions all in one view; "
+                   "Edit is a side drawer with three tabs. Direct links still open the full page. A new look called Default (clean white cards, dark buttons) joins liquid glass and simple in Settings, Appearance."),
     ("7 Nov 2026", "In My month, the small i that reveals the amounts is now an eye icon."),
     ("6 Nov 2026", "WhatsApp campaigns: the owner writes templates in the CRM, sends Meta-approved offers to many buyers at once with filters, "
                    "a daily limit, sending hours and a schedule, and sees sent, read and replied. Every lead and client has a WhatsApp offers setting; STOP replies are honoured."),
@@ -337,7 +339,7 @@ def page():
 <nav class="toc" aria-label="Sections">
 <a href="#overview">Big picture</a><a href="#roles">Who does what</a><a href="#setup">Getting set up</a><a href="#intake">Leads coming in</a>
 <a href="#routing">Who gets the lead</a><a href="#welcome">Welcome messages</a><a href="#campaigns">WhatsApp campaigns</a>
-<a href="#statuses">Lead statuses</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
+<a href="#statuses">Lead statuses</a><a href="#lead-view">Opening a lead</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
 <a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#rentals">Rentals</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a><a href="#motivation">Motivation</a>
 <a href="#privacy">Phone privacy</a><a href="#attendance">Attendance</a><a href="#oversight">Owner's view</a><a href="#automations">Automations</a>
 <a href="#ai">AI assistant</a><a href="#help">Help</a><a href="#training">Tour and training</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#language">Language</a><a href="#phone-app">Phone app</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
@@ -376,6 +378,14 @@ def page():
     S.append(area("statuses", "Lead statuses",
                   "A lead's status says where the conversation stands. Most changes are made by the rep; sending the first email moves a lead to Contacted on its own.",
                   fig(D.statuses(), "The happy path runs left to right. Any open lead can be marked Not interested or Lost.")))
+    S.append(area("lead-view", "Opening a lead",
+                  "Click a lead anywhere in the CRM and it slides in from the left on top of the page you were on (the list stays exactly as it was, with its search and filters). "
+                  "One view holds everything a rep needs: the name and a strip of the key facts (mobile, status, how hot, source, who it is assigned to, next follow-up), "
+                  "the lead's details and requirements you can edit in place, the activity feed with its tabs, and cards for Do this next, Follow-ups and Visits. "
+                  "A column of actions runs down the right edge (call, WhatsApp, email, edit, convert, delete); on a phone the same actions sit in a row under the name. "
+                  "Edit opens a side drawer with three tabs: Basic details, Contact info and Requirements. Close with the X, Esc or the Back button. "
+                  "A pasted link or a refresh shows the same lead as a full page, so shared links still work. The slide-in and the edit drawer are the same in every look.",
+                  ""))
     S.append(area("next", "Do this next",
                   "Every open lead gets one clear next step, shown on the lead page, the leads list and the home screen. It is worked out by fixed rules, not AI, so it is instant and the same for everyone. "
                   "The rules are checked in this order and the first one that fits wins.",
@@ -448,7 +458,7 @@ def page():
                   "These run on a timer in the background, so reminders, holds and portal leads keep moving even when nobody is signed in.",
                   fig(D.clock(), "Background jobs by how often they run.")))
     S.append(area("appearance", "How the CRM looks",
-                  "The owner sets one look in Settings, Appearance & language, and every employee's phone and computer follows it: liquid glass or a simple solid style, "
+                  "The owner sets one look in Settings, Appearance & language, and every employee's phone and computer follows it: Default (clean white cards with dark buttons), liquid glass or a simple solid style, "
                   "normal, large or extra large text, sunlight mode (darker text, solid cards), bold text, compact or roomy spacing, light or dark, the colour and less motion (which also hides the light that sweeps across a tower). "
                   "One button sets everything up for site visits in bright sun. The owner also decides whether employees may change their own view; "
                   "when that is off, everyone sees exactly what the owner chose, and a person's earlier changes come back if it is turned on again. "

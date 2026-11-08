@@ -25,7 +25,7 @@ export const useTheme = () => React.useContext(Ctx);
 /** How the app looks, set by the owner for everyone (Settings → Appearance). Light/dark and the colour go through the
     provider below; the rest are `data-*` attributes on <html>, styled in styles.css, and only apply inside the app. */
 export type Appearance = {
-  look: "glass" | "simple"; mode: Pref; accent: Accent; text: "normal" | "large" | "xl";
+  look: "glass" | "simple" | "default"; mode: Pref; accent: Accent; text: "normal" | "large" | "xl";
   density: "normal" | "compact" | "roomy"; contrast: "normal" | "high"; bold: boolean; motion: "full" | "reduced";
 };
 export const APPEARANCE_DEFAULTS: Appearance = { look: "glass", mode: "system", accent: "blue", text: "normal", density: "normal", contrast: "normal", bold: false, motion: "full" };
