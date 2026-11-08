@@ -75,6 +75,25 @@ test.describe("lead panel (owner)", () => {
     } finally { await remove(page, lead.id); }
   });
 
+  test("opening and closing slide smoothly: the panel animates in, and slides out before the list is back", async ({ page }) => {
+    const lead = await makeLead(page);
+    try {
+      await page.goto("/app/leads");
+      await page.getByPlaceholder(SEARCH).fill(lead.first);
+      await expect(page).toHaveURL(/[?&]q=/);
+      await page.getByRole("link", { name: new RegExp(lead.first) }).first().click();
+      const dlg = page.locator(PANEL).getByRole("dialog", { name: "Lead" });
+      await expect(dlg).toBeVisible();
+      expect(await dlg.evaluate((el) => getComputedStyle(el).animationName)).toBe("panel-in-right");
+      await page.waitForTimeout(500);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(`${PANEL}[data-closing]`)).toBeVisible();                       // sliding out, still on screen
+      expect(await dlg.evaluate((el) => getComputedStyle(el).animationName)).toBe("panel-out-right");
+      await expect(page.locator(PANEL)).toBeHidden();
+      await expect(page).toHaveURL(/\/app\/leads(\?|$)/);
+    } finally { await remove(page, lead.id); }
+  });
+
   test("Esc, the Close button and the browser Back all return to the list exactly as it was", async ({ page }) => {
     const lead = await makeLead(page);
     try {

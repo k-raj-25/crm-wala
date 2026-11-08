@@ -351,8 +351,14 @@
 .glass-pop[data-state="open"].anim-drawer { animation-name: drawer-in-glass; }
 .glass-pop[data-state="closed"].anim-pop, .glass-pop[data-state="closed"].anim-dialog, .glass-pop[data-state="closed"].anim-drawer { animation: none; }
 /* The lead panel slides in from the right. Movement only, so nothing half-faded can get stuck on screen. */
-.anim-panel { animation: panel-in-right 240ms cubic-bezier(0.16, 1, 0.3, 1); }
-@keyframes panel-in-right { from { transform: translateX(40px) } to { transform: none } }
+.anim-panel { animation: panel-in-right 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-panel-veil { animation: veil-in 320ms ease-out both; }
+[data-closing] .anim-panel { animation: panel-out-right 240ms cubic-bezier(0.4, 0, 1, 1) both; }
+[data-closing] .anim-panel-veil { animation: veil-out 240ms ease-in both; }
+@keyframes panel-in-right { from { transform: translateX(48px); opacity: 0.001 } to { transform: none; opacity: 1 } }
+@keyframes panel-out-right { from { transform: none; opacity: 1 } to { transform: translateX(48px); opacity: 0 } }
+@keyframes veil-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes veil-out { from { opacity: 1 } to { opacity: 0 } }
 @keyframes pop-in-glass { from { transform: translateY(4px) scale(0.97) } to { transform: none } }
 @keyframes dialog-in-glass { from { transform: translateY(8px) scale(0.97) } to { transform: none } }
 @keyframes drawer-in-glass { from { transform: translateX(24px) } to { transform: none } }
