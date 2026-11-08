@@ -263,9 +263,10 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("8 Nov 2026", "Columns button on every table: show or hide columns, search them, reset to the usual ones or select all. Remembered per person per table on that device; no records change."),
+    ("7 Nov 2026", "In My month, the small i that reveals the amounts is now an eye icon."),
     ("6 Nov 2026", "The Filters panel on Leads, Deals and Clients is now wide and short: filters sit side by side in columns so they all fit without scrolling, "
                    "and stack in one scrolling list on phones. Picking a Tag in Filters no longer shows an error."),
-    ("7 Nov 2026", "In My month, the small i that reveals the amounts is now an eye icon."),
     ("6 Nov 2026", "WhatsApp campaigns: the owner writes templates in the CRM, sends Meta-approved offers to many buyers at once with filters, "
                    "a daily limit, sending hours and a schedule, and sees sent, read and replied. Every lead and client has a WhatsApp offers setting; STOP replies are honoured."),
     ("5 Nov 2026", "Phone app: the CRM can be installed on phones and computers (Settings, Install the app). It opens full screen from the home screen, "
@@ -449,6 +450,13 @@ def page():
     S.append(area("clock", "Jobs that run on their own",
                   "These run on a timer in the background, so reminders, holds and portal leads keep moving even when nobody is signed in.",
                   fig(D.clock(), "Background jobs by how often they run.")))
+    S.append(area("columns", "Choosing table columns",
+                  "Every table in the CRM (leads, clients, builders, deals, flats in a project, reports, attendance register, team, training, billing, and the platform admin tables) "
+                  "has a Columns button. It opens a small panel with a search box, a tick for each column, a reset arrow back to the usual columns, a select-all button and Done. "
+                  "The name column always stays. The choice is remembered for each table on that device for that login only; it is never sent to the server and changes no records, "
+                  "so one person's view never affects anyone else's. A column added later shows by its own default. On phones the leads and clients lists are cards, so they have no Columns button; "
+                  "other tables scroll sideways and use the same panel.",
+                  ""))
     S.append(area("appearance", "How the CRM looks",
                   "The owner sets one look in Settings, Appearance & language, and every employee's phone and computer follows it: liquid glass or a simple solid style, "
                   "normal, large or extra large text, sunlight mode (darker text, solid cards), bold text, compact or roomy spacing, light or dark, the colour and less motion (which also hides the light that sweeps across a tower). "

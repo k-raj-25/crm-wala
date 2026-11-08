@@ -3480,5 +3480,11 @@
 "— they're lit up on the building": "— building par ye chamak rahe hain",
 "“new”, “converted” and “lost” statuses are required": "“new”, “converted” aur “lost” statuses zaroori hain",
 "“{0}” isn't a valid public https endpoint": "“{0}” valid public https endpoint nahi hai",
-"••••{0} (paste a new key to replace it)": "••••{0} (replace karne ke liye nayi key paste karein)"
+"••••{0} (paste a new key to replace it)": "••••{0} (replace karne ke liye nayi key paste karein)",
+"Reset to default columns": "Default columns par wapas",
+"Select all columns": "Saare columns chunein",
+"Search columns...": "Columns khojein...",
+"Search columns": "Columns khojein",
+"No columns match": "Koi column nahi mila",
+"Always shown": "Hamesha dikhta hai"
 }

@@ -5,7 +5,7 @@ import { BarChart3, ArrowDownRight, ChevronLeft, ChevronRight, ArrowUpRight, Boo
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { AreaTrend, Avatar, BarsChart, Button, Card, CardBody, CardHeader, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Field, FunnelBars, Input, LineTrend, NativeSelect, Segmented, Skeleton, Sparkline, cn, formatMoney, formatMoneyCompact, formatNumber, formatPercent, useTheme, useToast } from "@crm/ui";
+import { AreaTrend, Avatar, BarsChart, Button, Card, CardBody, CardHeader, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Field, FunnelBars, Input, LineTrend, NativeSelect, Segmented, Skeleton, Sparkline, cn, formatMoney, formatMoneyCompact, formatNumber, formatPercent, useTheme, useToast, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs } from "@crm/ui";
 import { MemberSelect } from "@/components/forms/fields";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
@@ -189,7 +189,7 @@ export default function ReportsPage() {
                 <CardHeader title={chartTitle(type, r.title)} description={`${fmtDate(r.range.from.slice(0, 10))} → ${fmtDate(r.range.to.slice(0, 10))}`} actions={<Segmented size="sm" value={tableView ? "t" : "c"} onChange={(v) => setTableView(v === "t")} options={[{ value: "c", label: "Chart", icon: <BarChart3 /> }, { value: "t", label: "Table", icon: <Table2 /> }]} />} />
                 <CardBody>
                   {!r.rows.length ? <EmptyState compact title="Nothing to show for these dates" description="Try a longer period, or choose the whole team." /> : tableView ? (
-                    <div className="max-h-[420px] overflow-auto rounded-lg border border-border"><table className="w-full text-sm"><thead className="sticky top-0 bg-surface-solid text-left text-xs text-fg-subtle"><tr>{r.columns.map((c) => <th key={c.key} className={cn("px-4 py-2.5 font-medium", c.type !== "text" && c.type !== "date" && "text-right")}>{c.label}</th>)}</tr></thead><tbody>{r.rows.map((row, i) => <tr key={i} className="border-t border-border even:bg-bg-subtle/40">{r.columns.map((c) => <td key={c.key} className={cn("tabular px-4 py-2.5", c.type !== "text" && c.type !== "date" && "text-right")}>{cell(c, row[c.key])}</td>)}</tr>)}</tbody></table></div>
+                    <ReportTable id={type} r={r} cell={cell} />
                   ) : isRanking ? <Leaderboard rows={r.rows} cur={cur} full={type === "team_performance"} />
                     : type === "conversion" ? <FunnelBars steps={r.rows.map((x) => ({ label: String(x.status), value: Number(x.count) }))} />
                     : Chart ? <Chart data={r.rows} xKey={r.chart.x} series={series} format={fmt(r.chart.series)} xFormat={fmtDate} height={320} {...(r.chart.type === "bar" ? { stacked: r.chart.stacked, horizontal: r.rows.length <= 8 && r.chart.x !== "period" && r.chart.x !== "stage" } : {})} /> : null}
@@ -201,6 +201,17 @@ export default function ReportsPage() {
       </div>
       <SaveDialog open={saveOpen} onOpenChange={setSaveOpen} type={type} params={params as Record<string, string>} />
     </PageContainer>
+  );
+}
+
+/** The report as a table. Each report has its own columns, so the Columns choice is kept per report type. */
+function ReportTable({ id, r, cell }: { id: string; r: Report; cell: (c: Col, v: unknown) => React.ReactNode }) {
+  const prefs = useColumnPrefs(`report-${id}`, r.columns.map((c, i) => ({ key: c.key, label: c.label, locked: i === 0 })));
+  return (
+    <ColumnsScope prefs={prefs}>
+      <div className="mb-2 flex justify-end"><ColumnsPicker prefs={prefs} /></div>
+      <div className="max-h-[420px] overflow-auto rounded-lg border border-border"><table className="w-full text-sm"><thead className="sticky top-0 bg-surface-solid text-left text-xs text-fg-subtle"><tr>{r.columns.map((c) => <Th key={c.key} col={c.key} className={cn("px-4 py-2.5 font-medium", c.type !== "text" && c.type !== "date" && "text-right")}>{c.label}</Th>)}</tr></thead><tbody>{r.rows.map((row, i) => <tr key={i} className="border-t border-border even:bg-bg-subtle/40">{r.columns.map((c) => <Td key={c.key} col={c.key} className={cn("tabular px-4 py-2.5", c.type !== "text" && c.type !== "date" && "text-right")}>{cell(c, row[c.key])}</Td>)}</tr>)}</tbody></table></div>
+    </ColumnsScope>
   );
 }
 

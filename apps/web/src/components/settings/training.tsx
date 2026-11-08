@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, BookOpen, Check, Eye, FlaskConical, History, Lock, Star } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Badge, Button, Card, Checkbox, Dialog, DialogContent, ErrorState, Progress, Segmented, Skeleton, Switch, Table, TBody, TD, TH, THead, TR, Tooltip, cn, useToast } from "@crm/ui";
+import { Avatar, Badge, Button, Card, Checkbox, Dialog, DialogContent, ErrorState, Progress, Segmented, Skeleton, Switch, Table, TBody, TD, TH, THead, TR, Tooltip, cn, useToast, ColumnsPicker, ColumnsScope, useColumnPrefs } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useMe, useRoles } from "@/lib/queries";
 import { ICONS, type Tutorial } from "@/components/training/training";
@@ -32,6 +32,7 @@ const HOUR = 3_600_000;
 
 /** Settings → Training (owner only): which tutorials the team must finish, who must, and how far each person is. */
 export function TrainingSettings() {
+  const cols = useColumnPrefs("training-team", [{ key: "person", label: "Person", locked: true }, { key: "status", label: "Status" }, { key: "done", label: "Done" }, { key: "points", label: "Points" }, { key: "finished", label: "Finished" }]);
   const { data: me } = useMe(); const owner = me?.role?.key === "owner";
   const qc = useQueryClient(); const toast = useToast(); const roles = useRoles();
   const q = useQuery({ queryKey: KEY, queryFn: () => api.get<View>("/api/v1/training/settings"), enabled: owner });
@@ -142,20 +143,20 @@ export function TrainingSettings() {
                   <div className="flex items-center justify-between gap-3 text-xs text-fg-muted"><span>{p.completed_at ? `Finished ${day(p.completed_at)}` : p.started_at ? `Started ${day(p.started_at)}` : `Joined ${day(p.joined_at)}`}</span>
                     <span className="flex items-center gap-2"><TimelineButton onClick={() => setTimelineOf(p)} />{p.status !== "done" && <RemindButton p={p} can={canRemind(p)} busy={busy === p.user_id} onClick={() => remind(p)} />}</span></div></>}
               </li>))}</ul>
-            <div className="hidden overflow-x-auto md:block">
+            <ColumnsScope prefs={cols}><div className="hidden md:block"><div className="flex justify-end border-b border-border px-5 py-2"><ColumnsPicker prefs={cols} /></div><div className="overflow-x-auto">
               <Table>
-                <THead><TR><TH className="pl-5">Person</TH><TH>Status</TH><TH className="min-w-[180px]">Done</TH><TH>Points</TH><TH>Finished</TH><TH className="pr-5 text-right"><span className="sr-only">Timeline and remind</span></TH></TR></THead>
+                <THead><TR><TH col="person" className="pl-5">Person</TH><TH col="status">Status</TH><TH col="done" className="min-w-[180px]">Done</TH><TH col="points">Points</TH><TH col="finished">Finished</TH><TH className="pr-5 text-right"><span className="sr-only">Timeline and remind</span></TH></TR></THead>
                 <TBody>{team.map((p) => (
                   <TR key={p.user_id}>
-                    <TD className="pl-5"><div className="flex items-center gap-3"><Avatar name={p.name} src={p.avatar_url} size={32} /><div className="min-w-0"><p className="truncate font-medium">{p.name}</p><p className="truncate text-xs text-fg-muted">{p.role.name}</p></div></div></TD>
-                    <TD><Badge tone={STATUS[p.status][1]}>{STATUS[p.status][0]}</Badge></TD>
-                    <TD>{p.required ? <div className="space-y-1.5"><div className="flex items-center gap-3"><Progress value={p.percent} tone={p.status === "done" ? "success" : "primary"} label={`${p.name}: ${p.percent}%`} /><span className="w-10 shrink-0 text-right text-xs font-medium tabular">{p.percent}%</span></div><Dots p={p} library={library} tutorials={s.tutorials} /></div> : <span className="text-xs text-fg-subtle">{NOT_ASKED[p.not_asked ?? "role"]}</span>}</TD>
-                    <TD>{p.required || p.points ? <Score p={p} /> : <span className="text-xs text-fg-subtle">–</span>}</TD>
-                    <TD className="text-fg-muted tabular">{day(p.completed_at)}</TD>
+                    <TD col="person" className="pl-5"><div className="flex items-center gap-3"><Avatar name={p.name} src={p.avatar_url} size={32} /><div className="min-w-0"><p className="truncate font-medium">{p.name}</p><p className="truncate text-xs text-fg-muted">{p.role.name}</p></div></div></TD>
+                    <TD col="status"><Badge tone={STATUS[p.status][1]}>{STATUS[p.status][0]}</Badge></TD>
+                    <TD col="done">{p.required ? <div className="space-y-1.5"><div className="flex items-center gap-3"><Progress value={p.percent} tone={p.status === "done" ? "success" : "primary"} label={`${p.name}: ${p.percent}%`} /><span className="w-10 shrink-0 text-right text-xs font-medium tabular">{p.percent}%</span></div><Dots p={p} library={library} tutorials={s.tutorials} /></div> : <span className="text-xs text-fg-subtle">{NOT_ASKED[p.not_asked ?? "role"]}</span>}</TD>
+                    <TD col="points">{p.required || p.points ? <Score p={p} /> : <span className="text-xs text-fg-subtle">–</span>}</TD>
+                    <TD col="finished" className="text-fg-muted tabular">{day(p.completed_at)}</TD>
                     <TD className="pr-5 text-right"><div className="flex items-center justify-end gap-2">{(p.required || p.points > 0) && <TimelineButton compact onClick={() => setTimelineOf(p)} />}{p.required && p.status !== "done" && <RemindButton p={p} can={canRemind(p)} busy={busy === p.user_id} onClick={() => remind(p)} />}</div></TD>
                   </TR>))}</TBody>
               </Table>
-            </div>
+            </div></div></ColumnsScope>
           </>
         )}
       </Card>
