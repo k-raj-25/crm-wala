@@ -6,6 +6,9 @@
     "dev:web": "npm run dev -w @crm/web",
     "dev:admin": "npm run dev -w @crm/admin",
     "build": "npm run build -w @crm/web && npm run build -w @crm/admin",
-    "typecheck": "npm run typecheck -w @crm/ui && npm run typecheck -w @crm/web && npm run typecheck -w @crm/admin"
+    "typecheck": "npm run typecheck -w @crm/ui && npm run typecheck -w @crm/web && npm run typecheck -w @crm/admin",
+    "e2e:install": "npm --prefix e2e install && npx --prefix e2e playwright install chromium",
+    "e2e": "npm --prefix e2e test",
+    "test:all": "node e2e/run-all.mjs"
   }
 }

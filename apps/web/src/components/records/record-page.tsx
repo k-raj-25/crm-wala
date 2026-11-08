@@ -80,7 +80,7 @@ function StageStepper({ deal, onMove }: { deal: Deal; onMove: (stageId: string, 
 export function RecordPage({ entity }: { entity: Entity }) {
   const { id } = useParams<{ id: string }>(); const router = useRouter(); const qc = useQueryClient(); const toast = useToast(); const ui = useUI(); const cheer = useMotivationPrefs();
   const { can, has } = useAccess(); const canCall = useCanCall(); const { data: me } = useMe(); const pipelines = usePipelines(); const customDefs = useCustomFields(entity);
-  const plural = PLURAL[entity]; const base = `/api/v1/${plural}`;
+  const plural = PLURAL[entity]; const base = `/api/v1/${plural}`; const listHref = entity === "deal" ? "/app/pipeline" : `/app/${plural}`; // deals live in Pipeline, which remembers board/list itself
   const q = useQuery({ queryKey: ["record", entity, id], queryFn: () => api.get<Rec>(`${base}/${id}`), retry: (n, e) => (e as { status?: number }).status !== 404 && n < 1 });
   const [tab, setTab] = React.useState("overview"); const [convert, setConvert] = React.useState(false); const [del, setDel] = React.useState(false); const [edit, setEdit] = React.useState(false); const [lostOpen, setLostOpen] = React.useState(false);
   const [ai, setAi] = React.useState<{ summary: string; ai: boolean } | null>(null); const [aiBusy, setAiBusy] = React.useState(false); const [aiSug, setAiSug] = React.useState<{ suggested: number; reasons: string[] } | null>(null);
@@ -102,7 +102,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
   React.useEffect(() => { if (entity === "deal" && has("ai_assistant")) api.get<{ suggested: number; reasons: string[] }>(`${base}/${id}/ai/probability`).then(setAiSug).catch(() => {}); }, [entity, id, base, has, (rec as Deal | undefined)?.stage_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (q.isLoading) return <PageContainer><Skeleton className="h-6 w-24" /><div className="mt-6 flex gap-4"><Skeleton className="size-14 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-8 w-72" /><Skeleton className="h-4 w-48" /></div></div><div className="mt-8 grid gap-6 lg:grid-cols-[1fr_380px]"><Skeleton className="h-96" /><Skeleton className="h-96" /></div></PageContainer>;
-  if (q.isError || !rec) return <PageContainer><ErrorState kind={(q.error as { status?: number })?.status === 404 ? "generic" : "unavailable"} title={(q.error as { status?: number })?.status === 404 ? `This ${entity} doesn't exist` : undefined} description={(q.error as { status?: number })?.status === 404 ? "It may have been deleted, or you may not have access." : undefined} onRetry={() => q.refetch()} action={<Button variant="secondary" asChild><Link href={`/app/${plural}`}>Back to {plural}</Link></Button>} /></PageContainer>;
+  if (q.isError || !rec) return <PageContainer><ErrorState kind={(q.error as { status?: number })?.status === 404 ? "generic" : "unavailable"} title={(q.error as { status?: number })?.status === 404 ? `This ${entity} doesn't exist` : undefined} description={(q.error as { status?: number })?.status === 404 ? "It may have been deleted, or you may not have access." : undefined} onRetry={() => q.refetch()} action={<Button variant="secondary" asChild><Link href={listHref}>Back to {plural}</Link></Button>} /></PageContainer>;
 
   const name: string = (rec as Contact).name ?? (rec as Lead).name ?? "";
   const scope: Scope = { entity, id, label: name };
@@ -119,7 +119,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
 
   return (
     <PageContainer wide>
-      <Link href={`/app/${plural}`} className="mb-4 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> {label(plural)}</Link>
+      <Link href={listHref} className="mb-4 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> {label(plural)}</Link>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
           <Avatar name={name} src={(rec as Contact).avatar_url} size={56} square={entity === "company" || entity === "deal"} />
@@ -258,7 +258,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
       </div>
 
       {entity === "lead" && <ConvertDialog lead={lead} open={convert} onOpenChange={setConvert} />}
-      <ConfirmDialog open={del} onOpenChange={setDel} title={`Delete ${name}?`} description={<>This {entity} and its place in reports will be removed. It's recorded in the audit log.</>} confirmLabel={`Delete ${entity}`} onConfirm={async () => { await api.delete(`${base}/${id}`); qc.invalidateQueries({ queryKey: [plural] }); toast.success(`${label(entity)} deleted`); router.replace(`/app/${plural}`); }} />
+      <ConfirmDialog open={del} onOpenChange={setDel} title={`Delete ${name}?`} description={<>This {entity} and its place in reports will be removed. It's recorded in the audit log.</>} confirmLabel={`Delete ${entity}`} onConfirm={async () => { await api.delete(`${base}/${id}`); qc.invalidateQueries({ queryKey: [plural] }); toast.success(`${label(entity)} deleted`); router.replace(listHref); }} />
       <ConfirmDialog open={lostOpen} onOpenChange={setLostOpen} title="Mark deal as lost?" description="Tell your team why — it makes win/loss reports far more useful." confirmLabel="Mark as lost" requireReason onConfirm={async ({ reason }) => { const l = pipelines.data?.find((p) => p.id === deal.pipeline_id)?.stages.find((s) => s.kind === "lost"); if (l) await move(l.id, { lost_reason: reason }); }} />
       <Drawer open={edit} onOpenChange={setEdit} title={`Edit ${entity}`} footer={<><Button variant="secondary" onClick={() => setEdit(false)}>Cancel</Button><Button type="submit" form={`form-${entity}`}>Save changes</Button></>}>
         <RecordForm kind={entity} initial={rec} hideActions onSaved={(r) => { qc.setQueryData(["record", entity, id], r); setEdit(false); }} />

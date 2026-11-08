@@ -142,7 +142,7 @@ export function PipelineBoard() {
         : board.data.columns.every((c) => c.count === 0) && !dsearch && !owner && !priority ? <EmptyState icon={<Trophy />} title="No deals yet" description="Create your first deal and start tracking your sales pipeline." action={can("deals.create") ? <Button onClick={() => ui.openCreate("deal")}><Plus /> Create Deal</Button> : undefined} />
         : (
           <DndContext sensors={sensors} collisionDetection={collide} autoScroll={{ acceleration: 2, interval: 14, threshold: { x: 0.035, y: 0.15 } }} onDragStart={onStart} onDragOver={onOver} onDragEnd={onEnd} onDragCancel={() => { setActive(null); qc.invalidateQueries({ queryKey: ["board"] }); }}>
-            <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-4 sm:-mx-8 sm:px-8" role="region" aria-label="Pipeline board">
+            <div className="-mx-4 flex snap-x gap-4 overflow-x-auto scroll-px-4 px-4 pb-4 sm:-mx-8 sm:scroll-px-8 sm:px-8" role="region" aria-label="Pipeline board">
               {board.data.columns.map((c) => <ColumnView key={c.stage.id} col={c} deals={cols[c.stage.id] ?? c.deals} ids={(cols[c.stage.id] ?? c.deals).map((d) => d.id)} canCreate={can("deals.create")} onAdd={() => ui.openCreate("deal", { stage_id: c.stage.id })} />)}
             </div>
             <DragOverlay dropAnimation={{ duration: 180 }}>{active ? <DealCard deal={active} overlay /> : null}</DragOverlay>

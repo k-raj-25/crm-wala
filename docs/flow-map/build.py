@@ -265,13 +265,14 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
 CHANGES = [
     ("6 Nov 2026", "The Filters panel on Leads, Deals and Clients is now wide and short: filters sit side by side in columns so they all fit without scrolling, "
                    "and stack in one scrolling list on phones. Picking a Tag in Filters no longer shows an error."),
+    ("7 Nov 2026", "In My month, the small i that reveals the amounts is now an eye icon."),
     ("6 Nov 2026", "WhatsApp campaigns: the owner writes templates in the CRM, sends Meta-approved offers to many buyers at once with filters, "
                    "a daily limit, sending hours and a schedule, and sees sent, read and replied. Every lead and client has a WhatsApp offers setting; STOP replies are honoured."),
     ("5 Nov 2026", "Phone app: the CRM can be installed on phones and computers (Settings, Install the app). It opens full screen from the home screen, "
                    "shows a You're offline page with no internet, offers Refresh when a new version is out, never keeps client data on the phone, "
                    "and signing out clears what the phone was holding."),
     ("5 Nov 2026", "My month moved from a Home card to a gold button next to Customize, with a progress bar to the target. Amounts in it show as ₹ ••••• "
-                   "until the i is pressed, then for 5 seconds as the full figure. The leaders list shows active leads, deals closed and hot leads instead of money."),
+                   "until the eye icon is pressed, then for 5 seconds as the full figure. The leaders list shows active leads, deals closed and hot leads instead of money."),
     ("5 Nov 2026", "Training workspace: people the owner asks now train in their own practice copy of the CRM with made-up leads, flats and tasks, "
                    "opened by itself at first sign-in. They do the tutorials there plus practice tasks (add a lead, call, hold a flat and more) that tick "
                    "themselves; WhatsApp, calls and email there never reach anyone. Points, levels, badges and a day streak make it a game, every step goes "
