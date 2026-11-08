@@ -57,6 +57,24 @@ test.describe("lead panel (owner)", () => {
     } finally { await remove(page, lead.id); }
   });
 
+  test("the panel comes in from the right, leaving a greyed-out strip of the page on the left that closes it when clicked", async ({ page }) => {
+    const lead = await makeLead(page);
+    try {
+      await openFromList(page, lead.first);
+      await page.waitForTimeout(500);                                          // let the slide-in finish
+      const vw = page.viewportSize()!.width;
+      const box = (await page.locator(PANEL).getByRole("dialog", { name: "Lead" }).boundingBox())!;
+      expect(Math.round(box.x + box.width), "the panel should touch the right edge").toBe(vw);
+      expect(box.x, "a strip of the page should stay visible on the left").toBeGreaterThanOrEqual(100);
+      expect(box.x).toBeLessThan(vw / 2);
+      const shade = await page.locator(PANEL).locator("button[aria-hidden]").evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(shade).toMatch(/rgba\(0, 0, 0, 0\.\d+\)|oklab|color\(/);   // a dark veil over what the panel does not cover
+      await page.mouse.click(Math.max(10, box.x / 2), 400);                    // click the greyed strip
+      await expect(page.locator(PANEL)).toBeHidden();
+      await expect(page.getByPlaceholder(SEARCH)).toHaveValue(lead.first);
+    } finally { await remove(page, lead.id); }
+  });
+
   test("Esc, the Close button and the browser Back all return to the list exactly as it was", async ({ page }) => {
     const lead = await makeLead(page);
     try {

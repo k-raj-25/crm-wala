@@ -4,23 +4,10 @@ import * as React from "react";
 import { cn } from "@crm/ui";
 import { RecordPage } from "./record-page";
 
-/** Where the page content starts (right of the sidebar), so the panel covers the list and not the menu. */
-function useContentLeft() {
-  const [left, setLeft] = React.useState(0);
-  React.useLayoutEffect(() => {
-    const main = document.getElementById("main"); if (!main) return;
-    const measure = () => setLeft(window.matchMedia("(min-width: 768px)").matches ? Math.round(main.getBoundingClientRect().left) : 0);
-    measure();
-    const ro = new ResizeObserver(measure); ro.observe(main); window.addEventListener("resize", measure);
-    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
-  }, []);
-  return left;
-}
-
-/** A lead opened from inside the app: slides in from the left over whatever page you were on (the list stays where it was).
+/** A lead opened from inside the app: slides in from the right over whatever page you were on. A strip of the page stays visible on the left, greyed out.
     Close with ✕, Esc, or the browser's back button. A refresh or a pasted link shows the full lead page instead. */
 export function LeadPanel() {
-  const router = useRouter(); const left = useContentLeft();
+  const router = useRouter();
   const ref = React.useRef<HTMLDivElement>(null);
   const close = React.useCallback(() => router.back(), [router]);
   React.useEffect(() => {
@@ -36,10 +23,10 @@ export function LeadPanel() {
     return () => { window.removeEventListener("keydown", onKey); if (prev?.isConnected) prev.focus({ preventScroll: true }); };
   }, [close]);
   return (
-    <div className="fixed inset-y-0 right-0 z-40 flex" style={{ left }} data-lead-panel>
-      <button type="button" tabIndex={-1} aria-hidden onClick={close} className="absolute inset-0 bg-[var(--overlay)]" />
+    <div className="fixed inset-0 z-40 flex" data-lead-panel>
+      <button type="button" tabIndex={-1} aria-hidden onClick={close} className="absolute inset-0 cursor-default bg-black/45" />
       <div ref={ref} role="dialog" aria-label="Lead" tabIndex={-1}
-        className={cn("anim-panel relative h-full w-full overflow-hidden bg-bg shadow-lg outline-none md:w-[calc(100%-12px)]")}>
+        className={cn("anim-panel relative ml-auto h-full w-full overflow-hidden border-l border-border bg-bg shadow-lg outline-none md:w-[calc(100%-120px)] lg:w-[calc(100%-360px)] lg:max-w-[1320px]")}>
         <RecordPage entity="lead" panel onClose={close} />
       </div>
     </div>

@@ -168,7 +168,7 @@ ARTICLES: list[dict] = [
        "/app", keywords="do this next next step action what should i do priority suggestion"),
     _a("work-a-lead", "leads", "Work a lead",
        "Click a lead and it slides in over the list. Everything about one buyer is in that one view, with no new page.",
-       ["Click a lead in any list. It opens from the left on top of the page you were on, so your search and filters are still there when you close it (X, Esc or the Back button).",
+       ["Click a lead in any list. It opens from the right on top of the page you were on, with a greyed-out strip of the list still showing on the left, so your search and filters are still there when you close it (X, Esc or the Back button).",
         "At the top: Status, Follow up and Create visit. Under the name: mobile, status, how hot the lead is, source, who it is assigned to and the next follow-up.",
         "On the left: Lead details and Requirements. Click any value to change it, or press Edit. In the middle: the Activity timeline with its tabs (Notes, Tasks, Emails, Calls, Site visits, WhatsApp, Files). On the right: Do this next, Follow-ups and Visits.",
         "The Actions column down the right edge has Log call (or Call), WhatsApp, Email, Edit, Convert and Delete. On a phone the same actions sit in a row under the name.",

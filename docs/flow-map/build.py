@@ -263,7 +263,7 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
-    ("8 Nov 2026", "Opening a lead now slides a panel in over the list instead of going to a new page, with the details, activity, follow-ups, visits and quick actions all in one view; "
+    ("8 Nov 2026", "Opening a lead now slides a panel in from the right over the list instead of going to a new page, with the details, activity, follow-ups, visits and quick actions all in one view; "
                    "Edit is a side drawer with three tabs. Direct links still open the full page. A new look called Default (clean white cards, dark buttons) joins liquid glass and simple in Settings, Appearance."),
     ("7 Nov 2026", "In My month, the small i that reveals the amounts is now an eye icon."),
     ("6 Nov 2026", "WhatsApp campaigns: the owner writes templates in the CRM, sends Meta-approved offers to many buyers at once with filters, "
@@ -379,7 +379,7 @@ def page():
                   "A lead's status says where the conversation stands. Most changes are made by the rep; sending the first email moves a lead to Contacted on its own.",
                   fig(D.statuses(), "The happy path runs left to right. Any open lead can be marked Not interested or Lost.")))
     S.append(area("lead-view", "Opening a lead",
-                  "Click a lead anywhere in the CRM and it slides in from the left on top of the page you were on (the list stays exactly as it was, with its search and filters). "
+                  "Click a lead anywhere in the CRM and it slides in from the right on top of the page you were on (a greyed-out strip of the list stays visible on the left, and the list keeps its search and filters). "
                   "One view holds everything a rep needs: the name and a strip of the key facts (mobile, status, how hot, source, who it is assigned to, next follow-up), "
                   "the lead's details and requirements you can edit in place, the activity feed with its tabs, and cards for Do this next, Follow-ups and Visits. "
                   "A column of actions runs down the right edge (call, WhatsApp, email, edit, convert, delete); on a phone the same actions sit in a row under the name. "
