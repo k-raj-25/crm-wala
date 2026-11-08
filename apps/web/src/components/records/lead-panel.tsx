@@ -18,7 +18,9 @@ function useLeftEdge() {
       const r = document.createRange(); r.setStart(t, end - 1); r.setEnd(t, end);
       const box = r.getBoundingClientRect();
       // the middle of the last letter, never closer to the left than the menu's edge or wider than the screen allows
-      setLeft(Math.round(Math.min(window.innerWidth - 480, Math.max(160, box.left + box.width * 0.5))));
+      // Static size: measured as if the menu were collapsed (68px), so an open menu does not change how wide the panel is.
+      const side = document.querySelector<HTMLElement>("aside[aria-label=Sidebar]"); const extra = side ? Math.max(0, side.getBoundingClientRect().width - 68) : 0;
+      setLeft(Math.round(Math.min(window.innerWidth - 480, Math.max(160, box.left + box.width * 0.5 - extra))));
     };
     measure();
     window.addEventListener("resize", measure);

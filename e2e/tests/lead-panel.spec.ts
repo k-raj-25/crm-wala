@@ -57,6 +57,35 @@ test.describe("lead panel (owner)", () => {
     } finally { await remove(page, lead.id); }
   });
 
+  test("the panel is a fixed width: it is the same with the menu open or collapsed, and with the menu collapsed its edge cuts the \"s\" of Leads in half", async ({ page }) => {
+    const widths: number[] = [];
+    for (const collapsed of [true, false]) {
+      await page.addInitScript((c) => { try { localStorage.setItem("sidebar-collapsed", String(c)); } catch {} }, collapsed);
+      await page.goto("/app/leads");
+      await settled(page);
+      await expect(page.locator("aside[aria-label=Sidebar]")).toBeVisible();
+      await page.waitForTimeout(400);
+      await page.locator("a[href^='/app/leads/']").first().click();
+      const dlg = page.locator(PANEL).getByRole("dialog", { name: "Lead" });
+      await expect(dlg).toBeVisible();
+      await page.waitForTimeout(500);
+      const box = (await dlg.boundingBox())!;
+      widths.push(Math.round(box.width));
+      if (collapsed) {
+        const s = await page.evaluate(() => {
+          const h1 = Array.from(document.querySelectorAll("#main h1")).find((h) => !h.closest("[data-lead-panel]"))!;
+          const t = Array.from(h1.childNodes).find((n) => n.nodeType === 3) as Text;
+          const r = document.createRange(); r.setStart(t, t.length - 1); r.setEnd(t, t.length);
+          const b = r.getBoundingClientRect(); return { mid: b.left + b.width / 2 };
+        });
+        expect(Math.abs(box.x - s.mid), "the edge should cut the s of Leads in half").toBeLessThanOrEqual(2);
+      }
+      await page.keyboard.press("Escape");
+      await expect(page.locator(PANEL)).toBeHidden();
+    }
+    expect(Math.abs(widths[0] - widths[1]), `widths ${widths}`).toBeLessThanOrEqual(2);
+  });
+
   test("the panel comes in from the right, leaving a greyed-out strip of the page on the left that closes it when clicked", async ({ page }) => {
     const lead = await makeLead(page);
     try {
@@ -67,16 +96,6 @@ test.describe("lead panel (owner)", () => {
       expect(Math.round(box.x + box.width), "the panel should touch the right edge").toBe(vw);
       expect(box.x, "a strip of the page should stay visible on the left").toBeGreaterThanOrEqual(100);
       expect(box.x).toBeLessThan(vw / 2);
-      // the panel's edge sits on the last letter of the page title behind it: the "s" of "Leads"
-      const s = await page.evaluate(() => {
-        const h1 = Array.from(document.querySelectorAll("#main h1")).find((h) => !h.closest("[data-lead-panel]"))!;
-        const t = Array.from(h1.childNodes).find((n) => n.nodeType === 3) as Text;
-        const r = document.createRange(); r.setStart(t, t.length - 1); r.setEnd(t, t.length);
-        const b = r.getBoundingClientRect(); return { left: b.left, right: b.right, text: t.textContent };
-      });
-      expect(s.text).toBe("Leads");
-      expect(box.x).toBeGreaterThanOrEqual(s.left - 1);
-      expect(box.x).toBeLessThanOrEqual(s.right + 1);
       const shade = await page.locator(PANEL).locator("button[aria-hidden]").evaluate((el) => getComputedStyle(el).backgroundColor);
       expect(shade).toMatch(/rgba\(0, 0, 0, 0\.\d+\)|oklab|color\(/);   // a dark veil over what the panel does not cover
       await page.mouse.click(Math.max(10, box.x / 2), 400);                    // click the greyed strip
