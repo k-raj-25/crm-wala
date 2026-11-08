@@ -104,6 +104,30 @@ test.describe("lead panel (owner)", () => {
     } finally { await remove(page, lead.id); }
   });
 
+  test("the page behind the panel does not scroll while the pointer is over the panel", async ({ page }) => {
+    await page.goto("/app/leads");
+    await settled(page);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 200), "the list should be taller than the screen").toBe(true);
+    await page.locator("a[href^='/app/leads/']").first().click();
+    const dlg = page.locator(PANEL).getByRole("dialog", { name: "Lead" });
+    await expect(dlg).toBeVisible();
+    await page.waitForTimeout(500);
+    const box = (await dlg.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + 400);                 // inside the panel, over the details
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 700);                // far more than the panel can scroll
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.scrollY), "the list scrolled behind the panel").toBe(0);
+    await page.mouse.move(box.x / 2, 400);                                       // over the greyed strip
+    await page.mouse.wheel(0, 700);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.scrollY), "the list scrolled from the greyed strip").toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(PANEL)).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.style.overflow), "the scroll lock should be released").toBe("");
+    await page.mouse.move(700, 500);                                             // scrolling works again once it is closed
+    await expect.poll(async () => { await page.mouse.wheel(0, 700); return page.evaluate(() => window.scrollY); }).toBeGreaterThan(0);
+  });
+
   test("Esc, the Close button and the browser Back all return to the list exactly as it was", async ({ page }) => {
     const lead = await makeLead(page);
     try {

@@ -33,6 +33,14 @@ function useLeftEdge() {
 export function LeadPanel() {
   const router = useRouter(); const [closing, setClosing] = React.useState(false); const left = useLeftEdge();
   const ref = React.useRef<HTMLDivElement>(null);
+  // The page behind must not scroll while the panel is open (mouse wheel, trackpad or touch over the panel). Hiding its
+  // scrollbar would shift the layout, so the width it took is kept as padding.
+  React.useLayoutEffect(() => {
+    const root = document.documentElement; const prev = { overflow: root.style.overflow, pad: root.style.paddingRight };
+    const bar = window.innerWidth - root.clientWidth;
+    root.style.overflow = "hidden"; if (bar > 0) root.style.paddingRight = `${bar}px`;
+    return () => { root.style.overflow = prev.overflow; root.style.paddingRight = prev.pad; };
+  }, []);
   // slide out first, then leave the route (the browser's own Back button closes at once)
   const close = React.useCallback(() => {
     if (closing) return;
@@ -55,7 +63,7 @@ export function LeadPanel() {
     <div className="fixed inset-0 z-40 flex" data-lead-panel data-closing={closing ? "" : undefined}>
       <button type="button" tabIndex={-1} aria-hidden onClick={close} className="anim-panel-veil absolute inset-0 cursor-default bg-black/45" />
       <div ref={ref} role="dialog" aria-label="Lead" tabIndex={-1}
-        className={cn("anim-panel relative ml-auto h-full w-full overflow-hidden border-l border-border bg-bg shadow-lg outline-none ")}
+        className={cn("anim-panel overscroll-contain relative ml-auto h-full w-full overflow-hidden border-l border-border bg-bg shadow-lg outline-none ")}
         style={left ? { width: `calc(100% - ${left}px)` } : undefined}>
         <RecordPage entity="lead" panel onClose={close} />
       </div>

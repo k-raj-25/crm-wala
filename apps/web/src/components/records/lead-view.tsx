@@ -171,7 +171,7 @@ export function LeadView(p: LeadViewProps) {
   );
 
   // Panel: each column scrolls by itself when there is room for three. Page: the whole page scrolls as usual.
-  const col = panel ? "@5xl:min-h-0 @5xl:overflow-y-auto @5xl:pr-1" : "";
+  const col = panel ? "@5xl:min-h-0 @5xl:overflow-y-auto @5xl:overscroll-contain @5xl:pr-1" : "";
   return (
     <div className={cn("@container flex min-h-0 flex-1 gap-3", panel ? "h-full" : "")} data-lead-view={panel ? "panel" : "page"}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
@@ -215,7 +215,7 @@ export function LeadView(p: LeadViewProps) {
         <div className="-mx-1 flex gap-1 overflow-x-auto rounded-xl border border-border bg-surface px-1 shadow-xs @3xl:hidden" data-rail="row">{rail}</div>
 
         {/* body: details | activity | follow-ups and visits */}
-        <div className={cn("grid min-h-0 flex-1 grid-cols-1 items-start gap-3 @3xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)] @5xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)_minmax(280px,340px)]", panel && "overflow-y-auto @5xl:grid-rows-[minmax(0,1fr)] @5xl:items-stretch @5xl:overflow-hidden")}>
+        <div className={cn("grid min-h-0 flex-1 grid-cols-1 items-start gap-3 @3xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)] @5xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)_minmax(280px,340px)]", panel && "overflow-y-auto overscroll-contain @5xl:grid-rows-[minmax(0,1fr)] @5xl:items-stretch @5xl:overflow-hidden")}>
           <div data-col="details" className={cn("order-3 @3xl:col-start-1 @3xl:row-span-2 @3xl:row-start-1 @5xl:row-span-1", col)}>{left}</div>
           <div data-tour="record-timeline" data-col="activity" className={cn("order-2 min-w-0 @3xl:col-start-2 @3xl:row-start-2 @5xl:row-start-1", col)}>
             <div className="rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">{p.activity}</div>
