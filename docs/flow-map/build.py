@@ -265,6 +265,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
 CHANGES = [
     ("8 Nov 2026", "Columns button on every table: show or hide columns, search them, reset to the usual ones or select all. Remembered per person per table on that device; no records change."),
     ("7 Nov 2026", "In My month, the small i that reveals the amounts is now an eye icon."),
+    ("6 Nov 2026", "The Filters panel on Leads, Deals and Clients is now wide and short: filters sit side by side in columns so they all fit without scrolling, "
+                   "and stack in one scrolling list on phones. Picking a Tag in Filters no longer shows an error."),
     ("6 Nov 2026", "WhatsApp campaigns: the owner writes templates in the CRM, sends Meta-approved offers to many buyers at once with filters, "
                    "a daily limit, sending hours and a schedule, and sees sent, read and replied. Every lead and client has a WhatsApp offers setting; STOP replies are honoured."),
     ("5 Nov 2026", "Phone app: the CRM can be installed on phones and computers (Settings, Install the app). It opens full screen from the home screen, "

@@ -32,18 +32,25 @@ function useFilterOptions(def: Extract<FilterDef, { kind: "multi" }>) {
   }
 }
 
+/** Filters sit side by side in a wide, short panel. The panel is as wide as the number of filters needs
+ *  (columns come from the panel's own width, so phones fall back to one scrolling column). */
+function filterPanelWidth(count: number) {
+  return count >= 9 ? "w-[1040px]" : count >= 5 ? "w-[820px]" : count >= 2 ? "w-[560px]" : "w-[340px]";
+}
+
 function FilterField({ def, params, set, setMany }: { def: FilterDef; params: URLSearchParams; set: (k: string, v: string | null) => void; setMany: (p: Record<string, string | null>) => void }) {
-  if (def.kind === "place") return <PlaceFields sel={placeFrom((k) => params.get(k))} onChange={(next) => setMany(Object.fromEntries(PLACE_PARAMS.map((k) => [k, next[k] ?? null])))} />;
+  if (def.kind === "place") return <div className="@lg:col-span-2 @4xl:col-span-4 @4xl:[&_.grid]:grid-cols-4"><PlaceFields sel={placeFrom((k) => params.get(k))} onChange={(next) => setMany(Object.fromEntries(PLACE_PARAMS.map((k) => [k, next[k] ?? null])))} /></div>;
   if (def.kind === "multi") return <MultiFilter def={def} value={(params.get(def.param) ?? "").split(",").filter(Boolean)} onChange={(v) => set(def.param, v.length ? v.join(",") : null)} />;
   if (def.kind === "select") return <div><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label><NativeSelect value={params.get(def.param) ?? ""} onChange={(e) => set(def.param, e.target.value || null)}><option value="">Any</option>{def.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect></div>;
-  if (def.kind === "range") return <div><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label><div className="flex items-center gap-2"><Input type="number" placeholder="Min" value={params.get(def.param + "_min") ?? ""} onChange={(e) => set(def.param + "_min", e.target.value || null)} /><span className="text-fg-subtle">–</span><Input type="number" placeholder="Max" value={params.get(def.param + "_max") ?? ""} onChange={(e) => set(def.param + "_max", e.target.value || null)} /></div></div>;
-  return <div><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label><div className="flex items-center gap-2"><Input type="date" value={params.get(def.param + "_from") ?? ""} onChange={(e) => set(def.param + "_from", e.target.value || null)} /><span className="text-fg-subtle">–</span><Input type="date" value={params.get(def.param + "_to") ?? ""} onChange={(e) => set(def.param + "_to", e.target.value || null)} /></div></div>;
+  if (def.kind === "range") return <div><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label><div className="flex items-center gap-2 [&>div]:min-w-0"><Input type="number" placeholder="Min" value={params.get(def.param + "_min") ?? ""} onChange={(e) => set(def.param + "_min", e.target.value || null)} /><span className="text-fg-subtle">–</span><Input type="number" placeholder="Max" value={params.get(def.param + "_max") ?? ""} onChange={(e) => set(def.param + "_max", e.target.value || null)} /></div></div>;
+  return <div className="@lg:col-span-2"><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label><div className="flex items-center gap-2 [&>div]:min-w-0"><Input type="date" value={params.get(def.param + "_from") ?? ""} onChange={(e) => set(def.param + "_from", e.target.value || null)} /><span className="text-fg-subtle">–</span><Input type="date" value={params.get(def.param + "_to") ?? ""} onChange={(e) => set(def.param + "_to", e.target.value || null)} /></div></div>;
 }
 
 function MultiFilter({ def, value, onChange }: { def: Extract<FilterDef, { kind: "multi" }>; value: string[]; onChange: (v: string[]) => void }) {
   const opts = useFilterOptions(def);
+  // A long chip list (Status, Owner, Source) takes two columns so it stays short instead of scrolling.
   return (
-    <div><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label>
+    <div className={cn(opts.length > 5 && "@lg:col-span-2")}><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label>
       <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">{opts.length === 0 && <span className="text-xs text-fg-subtle">No options yet</span>}{opts.map((o) => { const on = value.includes(o.value); return <button key={o.value} type="button" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== o.value) : [...value, o.value])} className={cn("rounded-full border px-2.5 py-1 text-xs font-medium transition-colors", on ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{o.label}</button>; })}</div></div>
   );
 }
@@ -149,9 +156,13 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
           {!embedded && cfg.key === "leads" && <AskAiSearch onApply={applyAi} />}
           <Popover>
             <PopoverTrigger asChild><Button variant="secondary" size="md"><Filter /> Filters{activeFilters.length > 0 && <Badge tone="primary">{activeFilters.length}</Badge>}</Button></PopoverTrigger>
-            <PopoverContent align="start" collisionPadding={12} className="max-h-[var(--radix-popover-content-available-height)] w-[340px] max-w-[calc(100vw-24px)] space-y-4 overflow-y-auto">
-              {cfg.filters.map((f) => <FilterField key={f.param} def={f} params={params} set={setParam} setMany={setParams} />)}
-              <div className="flex justify-between border-t border-border pt-3"><Button variant="ghost" size="sm" onClick={() => { setSearch(""); push(new URLSearchParams()); }}>Clear all</Button><Button variant="soft" size="sm" onClick={() => saveView()}><Bookmark /> Save as view</Button></div>
+            <PopoverContent align="start" collisionPadding={12} className={cn("flex max-h-[min(80vh,var(--radix-popover-content-available-height))] max-w-[calc(100vw-24px)] flex-col p-0", filterPanelWidth(cfg.filters.length))}>
+              <div data-testid="filter-grid" className="@container min-h-0 overflow-y-auto p-4">
+                <div className="grid grid-flow-row-dense grid-cols-1 gap-x-6 gap-y-3.5 @lg:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4">
+                  {cfg.filters.map((f) => <FilterField key={f.param} def={f} params={params} set={setParam} setMany={setParams} />)}
+                </div>
+              </div>
+              <div className="flex shrink-0 justify-between border-t border-border px-4 py-3"><Button variant="ghost" size="sm" onClick={() => { setSearch(""); push(new URLSearchParams()); }}>Clear all</Button><Button variant="soft" size="sm" onClick={() => saveView()}><Bookmark /> Save as view</Button></div>
             </PopoverContent>
           </Popover>
           {!isMobile && <ColumnsPicker prefs={colPrefs} />}
