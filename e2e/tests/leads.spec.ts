@@ -42,6 +42,44 @@ test.describe("leads", () => {
     await expect.poll(async () => page.getByText(/\d[\d,]* leads/).first().innerText()).not.toBe(before);
   });
 
+  test("the Filters panel is wide and short, and every kind of filter still narrows the list", async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto("/app/leads");
+    await settled(page);
+    const total = async () => page.getByText(/\d[\d,]* leads/).first().innerText();
+    const before = await total();
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    const grid = page.getByTestId("filter-grid");
+    await expect(grid).toBeVisible();
+    const box = (await page.locator("[data-radix-popper-content-wrapper]").last().boundingBox())!;
+    expect(box.width).toBeGreaterThan(900); // wide, not the old 340px column
+    expect(box.height).toBeLessThan(800); // and short
+    // a chip filter (Status), a tag chip (used to be a server error), a number range and a dropdown
+    await grid.getByRole("button", { name: "Contacted", exact: true }).click();
+    await expect.poll(total).not.toBe(before);
+    await grid.getByRole("button", { name: "Contacted", exact: true }).click();
+    await expect.poll(total).toBe(before);
+    const tag = grid.getByRole("button", { name: "hot", exact: true });
+    if (await tag.count()) { await tag.click(); await expect.poll(() => page.url()).toContain("tags=hot"); await tag.click(); }
+    await grid.locator("input[placeholder=Min]").nth(1).fill("60"); // lead score
+    await expect.poll(() => page.url()).toContain("score_min=60");
+    await page.getByRole("button", { name: "Clear all" }).click();
+    await expect.poll(total).toBe(before);
+    expect(errors).toEqual([]);
+  });
+
+  test("on a phone the Filters panel is one scrolling column inside the screen", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/app/leads");
+    await settled(page);
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    const box = (await page.locator("[data-radix-popper-content-wrapper]").last().boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible(); // footer stays in view
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
   test("a new lead can be created from the form and then found", async ({ page }) => {
     const name = uniq("Testlead");
     await page.goto("/app/leads");

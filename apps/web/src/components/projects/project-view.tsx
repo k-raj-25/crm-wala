@@ -5,7 +5,7 @@ import { ArrowRight, BarChart3, Building2, Check, ChevronRight, Download, FileTe
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { ApiError, Badge, BarsChart, Button, Card, ConfirmDialog, DonutChart, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, Segmented, Skeleton, Tooltip, cn, formatMoneyCompact, useTheme, useToast } from "@crm/ui";
+import { ApiError, Badge, BarsChart, Button, Card, ConfirmDialog, DonutChart, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, Segmented, Skeleton, Tooltip, cn, formatMoneyCompact, useTheme, useToast, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs } from "@crm/ui";
 import { ListingWriter } from "@/components/ai/listing-writer";
 import { SocietyCompareButton } from "@/components/compare/society-compare";
 import { ShareSocietyButton } from "@/components/society/share-society";
@@ -319,36 +319,37 @@ function SummaryCard({ b, tower }: { b: Building; tower?: string }) {
 
 function UnitTable({ b, spot, onOpen, picked }: { b: Building; spot: Spot; onOpen: (id: string) => void; picked?: Set<string> | null }) {
   const { resolved } = useTheme();
+  const prefs = useColumnPrefs("project-flats", [{ key: "number", label: "Flat", locked: true }, { key: "floor", label: "Floor" }, { key: "size", label: "Size" }, { key: "area", label: "Area" }, { key: "facing", label: "Facing" }, { key: "price", label: "Price" }, { key: "status", label: "Status" }]);
   const [sort, setSort] = React.useState<{ k: "number" | "floor" | "price" | "area"; dir: 1 | -1 }>({ k: "floor", dir: -1 });
   const rows = b.floors.flatMap((f) => f.units).filter((u) => !isSpotting(spot) || fitsSpot(u, spot));
   const val = (u: UnitMini) => (sort.k === "number" ? u.number : sort.k === "floor" ? u.floor * 100 + (u.position ?? 0) * -0.01 : sort.k === "area" ? (u.area_sqft ?? 0) : (u.sale_price ?? u.monthly_rent ?? 0));
   rows.sort((a, c) => (val(a) < val(c) ? -1 : val(a) > val(c) ? 1 : 0) * sort.dir);
-  const th = (k: typeof sort.k, label: string, right?: boolean) => <th scope="col" className={cn("px-4 py-2.5 font-medium", right && "text-right")}><button type="button" onClick={() => setSort({ k, dir: sort.k === k ? (sort.dir === 1 ? -1 : 1) : 1 })} className="inline-flex items-center gap-1 hover:text-fg">{label}{sort.k === k && <span aria-hidden>{sort.dir === 1 ? "↑" : "↓"}</span>}</button></th>;
+  const th = (k: typeof sort.k, label: string, right?: boolean) => <Th col={k} scope="col" className={cn("px-4 py-2.5 font-medium", right && "text-right")}><button type="button" onClick={() => setSort({ k, dir: sort.k === k ? (sort.dir === 1 ? -1 : 1) : 1 })} className="inline-flex items-center gap-1 hover:text-fg">{label}{sort.k === k && <span aria-hidden>{sort.dir === 1 ? "↑" : "↓"}</span>}</button></Th>;
   if (!rows.length) return <Card><EmptyState compact icon={<Search />} title="No flats match" description="Clear the filters to see every flat again." /></Card>;
   return (
-    <Card className="overflow-hidden">
+    <ColumnsScope prefs={prefs}><Card className="overflow-hidden">
+      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2"><p className="text-xs text-fg-muted">{rows.length} flat{rows.length === 1 ? "" : "s"}</p><ColumnsPicker prefs={prefs} /></div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="border-b border-border bg-surface-2 text-xs uppercase tracking-wide text-fg-muted"><tr>{th("number", "Flat")}{th("floor", "Floor")}<th scope="col" className="px-4 py-2.5 font-medium">Size</th>{th("area", "Area", true)}<th scope="col" className="px-4 py-2.5 font-medium">Facing</th>{th("price", "Price", true)}<th scope="col" className="px-4 py-2.5 font-medium">Status</th></tr></thead>
+        <table className="w-full min-w-[320px] text-left text-sm">
+          <thead className="border-b border-border bg-surface-2 text-xs uppercase tracking-wide text-fg-muted"><tr>{th("number", "Flat")}{th("floor", "Floor")}<Th col="size" scope="col" className="px-4 py-2.5 font-medium">Size</Th>{th("area", "Area", true)}<Th col="facing" scope="col" className="px-4 py-2.5 font-medium">Facing</Th>{th("price", "Price", true)}<Th col="status" scope="col" className="px-4 py-2.5 font-medium">Status</Th></tr></thead>
           <tbody className="divide-y divide-border">
             {rows.map((u) => {
               const m = STATUS[u.status]; const Icon = m.icon;
               return (
                 <tr key={u.id} onClick={() => onOpen(u.id)} className={cn("cursor-pointer transition-colors hover:bg-surface-hover", picked?.has(u.id) && "bg-primary-soft/60")}>
-                  <td className="px-4 py-2.5 font-semibold tabular-nums"><button className="inline-flex items-center gap-2 outline-none focus-visible:underline" aria-pressed={picked ? picked.has(u.id) : undefined} onClick={(e) => { e.stopPropagation(); onOpen(u.id); }}>
-                    {picked && <span className={cn("grid size-4 place-items-center rounded border", picked.has(u.id) ? "border-primary bg-primary text-primary-fg" : "border-border-strong")}>{picked.has(u.id) && <Check className="size-3" strokeWidth={3} />}</span>}{u.number}</button></td>
-                  <td className="px-4 py-2.5 text-fg-muted">{floorLabel(u.floor)}</td><td className="px-4 py-2.5">{u.bhk ?? "—"}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : "—"}</td><td className="px-4 py-2.5 text-fg-muted">{u.facing ?? "—"}</td>
-                  <td className="px-4 py-2.5 text-right font-medium tabular-nums">{priceLine(u)}</td>
-                  <td className="px-4 py-2.5"><span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink }}><Icon className="size-3" />{m.label}</span></td>
+                  <Td col="number" className="px-4 py-2.5 font-semibold tabular-nums"><button className="inline-flex items-center gap-2 outline-none focus-visible:underline" aria-pressed={picked ? picked.has(u.id) : undefined} onClick={(e) => { e.stopPropagation(); onOpen(u.id); }}>
+                    {picked && <span className={cn("grid size-4 place-items-center rounded border", picked.has(u.id) ? "border-primary bg-primary text-primary-fg" : "border-border-strong")}>{picked.has(u.id) && <Check className="size-3" strokeWidth={3} />}</span>}{u.number}</button></Td>
+                  <Td col="floor" className="px-4 py-2.5 text-fg-muted">{floorLabel(u.floor)}</Td><Td col="size" className="px-4 py-2.5">{u.bhk ?? "—"}</Td>
+                  <Td col="area" className="px-4 py-2.5 text-right tabular-nums">{u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : "—"}</Td><Td col="facing" className="px-4 py-2.5 text-fg-muted">{u.facing ?? "—"}</Td>
+                  <Td col="price" className="px-4 py-2.5 text-right font-medium tabular-nums">{priceLine(u)}</Td>
+                  <Td col="status" className="px-4 py-2.5"><span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink }}><Icon className="size-3" />{m.label}</span></Td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      <p className="border-t border-border px-4 py-2 text-xs text-fg-muted">{rows.length} flat{rows.length === 1 ? "" : "s"}</p>
-    </Card>
+    </Card></ColumnsScope>
   );
 }
 

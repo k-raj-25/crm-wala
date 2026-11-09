@@ -774,5 +774,13 @@
 "whatsapp connect setup meta business api token integration": "ਜੋੜੋ ਸੈੱਟਅੱਪ ਮੈਟਾ ਬਿਜ਼ਨਸ ਟੋਕਨ ਇੰਟੀਗ੍ਰੇਸ਼ਨ",
 "whatsapp message send template 24 hour window chat reply brochure": "ਸੁਨੇਹਾ ਭੇਜੋ ਟੈਂਪਲੇਟ 24 ਘੰਟੇ ਚੈਟ ਜਵਾਬ ਬਰੋਸ਼ਰ",
 "workspace switch company another create multiple": "ਵਰਕਸਪੇਸ ਬਦਲੋ ਕੰਪਨੀ ਦੂਜੀ ਬਣਾਓ ਕਈ",
-"{reason}. Showing the closest guide article instead.": "{reason}। ਇਸਦੀ ਥਾਂ ਸਭ ਤੋਂ ਨੇੜਲਾ ਗਾਈਡ ਲੇਖ ਵਿਖਾ ਰਹੇ ਹਾਂ।"
+"{reason}. Showing the closest guide article instead.": "{reason}। ਇਸਦੀ ਥਾਂ ਸਭ ਤੋਂ ਨੇੜਲਾ ਗਾਈਡ ਲੇਖ ਵਿਖਾ ਰਹੇ ਹਾਂ।",
+"Choose which columns a table shows": "ਚੁਣੋ ਕਿ ਟੇਬਲ ਵਿੱਚ ਕਿਹੜੇ ਕਾਲਮ ਦਿਸਣ",
+"Every table has a Columns button, so you see only what you need.": "ਹਰ ਟੇਬਲ ਵਿੱਚ ਇੱਕ ਕਾਲਮ ਬਟਨ ਹੈ, ਤਾਂ ਜੋ ਤੁਸੀਂ ਸਿਰਫ਼ ਉਹੀ ਵੇਖੋ ਜੋ ਚਾਹੀਦਾ ਹੈ।",
+"Press Columns above a table (on Leads, Clients, Builders, Deals, reports, attendance, team and more).": "ਟੇਬਲ ਦੇ ਉੱਪਰ ਕਾਲਮ ਬਟਨ ਦਬਾਓ (ਲੀਡ, ਕਲਾਇੰਟ, ਬਿਲਡਰ, ਡੀਲ, ਰਿਪੋਰਟ, ਹਾਜ਼ਰੀ, ਟੀਮ ਅਤੇ ਹੋਰ ਥਾਵਾਂ 'ਤੇ)।",
+"Tick a column to show it, untick to hide it. The first column (the name) always stays.": "ਕਾਲਮ ਦਿਖਾਉਣ ਲਈ ਟਿੱਕ ਕਰੋ, ਲੁਕਾਉਣ ਲਈ ਟਿੱਕ ਹਟਾਓ। ਪਹਿਲਾ ਕਾਲਮ (ਨਾਮ) ਹਮੇਸ਼ਾ ਰਹਿੰਦਾ ਹੈ।",
+"Type in Search columns to find one in a long list. The reset arrow goes back to the usual columns; the tick-list icon shows all of them. Press Done to close.": "ਲੰਬੀ ਸੂਚੀ ਵਿੱਚ ਕਾਲਮ ਲੱਭਣ ਲਈ ਕਾਲਮ ਖੋਜੋ ਵਿੱਚ ਲਿਖੋ। ਰੀਸੈੱਟ ਤੀਰ ਆਮ ਕਾਲਮਾਂ 'ਤੇ ਮੋੜਦਾ ਹੈ; ਟਿੱਕ-ਸੂਚੀ ਆਈਕਨ ਸਾਰੇ ਕਾਲਮ ਦਿਖਾਉਂਦਾ ਹੈ। ਬੰਦ ਕਰਨ ਲਈ ਹੋ ਗਿਆ ਦਬਾਓ।",
+"The CRM remembers your choice for each table, on this device, for your login only. It changes nothing for anyone else and no records are touched.": "CRM ਹਰ ਟੇਬਲ ਲਈ ਤੁਹਾਡੀ ਪਸੰਦ ਇਸੇ ਡਿਵਾਈਸ 'ਤੇ, ਸਿਰਫ਼ ਤੁਹਾਡੇ ਲੌਗਇਨ ਲਈ ਯਾਦ ਰੱਖਦਾ ਹੈ। ਇਸ ਨਾਲ ਕਿਸੇ ਹੋਰ ਜਾਂ ਕਿਸੇ ਰਿਕਾਰਡ 'ਤੇ ਕੋਈ ਅਸਰ ਨਹੀਂ ਪੈਂਦਾ।",
+"columns column show hide table choose pick customise customize view reset select all search list fields": "ਕਾਲਮ ਦਿਖਾਉਣਾ ਲੁਕਾਉਣਾ ਟੇਬਲ ਚੁਣਨਾ ਕਸਟਮਾਈਜ਼ ਰੀਸੈੱਟ ਸਾਰੇ ਚੁਣੋ ਖੋਜ ਸੂਚੀ ਫ਼ੀਲਡ",
+"Use the filters for status, owner, source and more; Columns lets you show or hide, search and reset the table columns.": "ਸਟੇਟਸ, ਮਾਲਕ, ਸੋਰਸ ਆਦਿ ਲਈ ਫ਼ਿਲਟਰ ਵਰਤੋ; ਕਾਲਮ ਨਾਲ ਟੇਬਲ ਦੇ ਕਾਲਮ ਦਿਖਾ/ਲੁਕਾ, ਖੋਜ ਅਤੇ ਰੀਸੈੱਟ ਕਰ ਸਕਦੇ ਹੋ।"
 }

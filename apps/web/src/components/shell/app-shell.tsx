@@ -5,7 +5,7 @@ import { AlertTriangle, Ban, CreditCard, Download, HelpCircle, LifeBuoy, MailWar
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
-import { Button, Dialog, DialogContent, ErrorState, Kbd, Logo, Skeleton, cn, humanDuration, useChord, useHotkey, useLocalStorage, useModKey, useTheme, useToast, applyAppearance } from "@crm/ui";
+import { Button, ColumnPrefsProvider, Dialog, DialogContent, ErrorState, Kbd, Logo, Skeleton, cn, humanDuration, useChord, useHotkey, useLocalStorage, useModKey, useTheme, useToast, applyAppearance } from "@crm/ui";
 import { api } from "@/lib/api";
 import { signOut } from "@/lib/session";
 import { usePwa } from "@/lib/pwa";
@@ -231,7 +231,10 @@ function LanguageSync() {
   return null;
 }
 
+/** Gives every table's Columns picker the signed-in person's id, so each person's choice is kept apart on a shared browser. */
+function ColumnsUser({ children }: { children: React.ReactNode }) { const { data: me } = useMe(); return <ColumnPrefsProvider userKey={me?.user?.id}>{children}</ColumnPrefsProvider>; }
+
 export function AppShell({ children, panel }: { children: React.ReactNode; panel?: React.ReactNode }) {
-  return <UIProvider><AppearanceSync><LanguageSync /><TourProvider><Shell panel={panel}>{children}</Shell></TourProvider></AppearanceSync></UIProvider>;
+  return <UIProvider><ColumnsUser><AppearanceSync><LanguageSync /><TourProvider><Shell panel={panel}>{children}</Shell></TourProvider></AppearanceSync></ColumnsUser></UIProvider>;
 }
 export { Menu, AlertTriangle };

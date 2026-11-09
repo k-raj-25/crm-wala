@@ -5,7 +5,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
-import { ApiError, Avatar, Badge, Button, DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, ErrorState, Logo, Skeleton, ThemeToggle, cn } from "@crm/ui";
+import { ApiError, Avatar, ColumnPrefsProvider, Badge, Button, DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, ErrorState, Logo, Skeleton, ThemeToggle, cn } from "@crm/ui";
 import { A, api } from "@/lib/api";
 import { useAdmin } from "@/lib/hooks";
 
@@ -70,6 +70,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const { admin } = data;
 
   return (
+    <ColumnPrefsProvider userKey={`admin-${admin.id}`}>
     <div className="flex min-h-dvh">
       <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col bg-[#0d0f1f] lg:flex"><Brand /><Nav role={admin.role} /></aside>
       {open && (
@@ -97,5 +98,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-8 sm:py-8">{children}</main>
       </div>
     </div>
+    </ColumnPrefsProvider>
   );
 }

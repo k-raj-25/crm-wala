@@ -3,9 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import {
-  Button, Card, CardHeader, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Field, Input, NativeSelect, Skeleton, SkeletonRows, Table, TBody, TD, TH, THead, TR, formatDate, useToast,
-} from "@crm/ui";
+import { Button, Card, CardHeader, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Field, Input, NativeSelect, Skeleton, SkeletonRows, Table, TBody, TD, TH, THead, TR, formatDate, useToast, ColumnsTable } from "@crm/ui";
 import { PageHeader, Pager, Reveal, Stat, StatusBadge, inr, minor } from "@/components/bits";
 import { useStepUp } from "@/components/step-up";
 import { A, api } from "@/lib/api";
@@ -36,13 +34,13 @@ export default function Page() {
           <CardHeader title="Payments" actions={<NativeSelect className="h-8 w-36 text-[13px]" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Payment status"><option value="">All</option>{["succeeded", "failed", "refunded", "pending"].map((s) => <option key={s} value={s}>{s}</option>)}</NativeSelect>} />
           <div className="mt-3 overflow-x-auto">
             {pays.isError ? <ErrorState compact kind="unavailable" onRetry={() => pays.refetch()} /> : pays.isLoading ? <div className="p-4"><SkeletonRows rows={6} /></div> : !pays.data?.data.length ? <EmptyState compact title="No payments yet" description="Payments appear here when customers subscribe." /> : (
-              <Table><THead><TR><TH>Date</TH><TH>Workspace</TH><TH>Status</TH><TH className="text-right">Amount</TH><TH className="text-right">Refunded</TH><TH /></TR></THead>
+              <ColumnsTable id="admin-payments" columns={[{ key: "date", label: "Date", locked: true }, { key: "workspace", label: "Workspace" }, { key: "status", label: "Status" }, { key: "amount", label: "Amount" }, { key: "refunded", label: "Refunded" }]}><Table><THead><TR><TH col="date">Date</TH><TH col="workspace">Workspace</TH><TH col="status">Status</TH><TH col="amount" className="text-right">Amount</TH><TH col="refunded" className="text-right">Refunded</TH><TH /></TR></THead>
                 <TBody>{pays.data.data.map((p) => (
-                  <TR key={p.id}><TD className="whitespace-nowrap">{formatDate(p.created_at, "datetime")}</TD>
-                    <TD><Link href={`/workspaces/${p.workspace_id}`} className="font-medium hover:text-primary">{p.workspace}</Link><p className="text-xs text-fg-subtle">{p.description ?? p.provider}</p></TD>
-                    <TD><StatusBadge status={p.status} />{p.failure_reason && <p className="mt-0.5 max-w-[200px] truncate text-xs text-danger" title={p.failure_reason}>{p.failure_reason}</p>}</TD>
-                    <TD className="tabular text-right">{minor(p.amount)}</TD><TD className="tabular text-right">{p.refunded_amount ? minor(p.refunded_amount) : "—"}</TD>
-                    <TD className="text-right">{can("finance") && (p.status === "succeeded" || p.status === "refunded") && p.refunded_amount < p.amount && <Button size="xs" variant="secondary" onClick={() => setRefund(p)}><RotateCcw /> Refund</Button>}</TD></TR>))}</TBody></Table>)}
+                  <TR key={p.id}><TD col="date" className="whitespace-nowrap">{formatDate(p.created_at, "datetime")}</TD>
+                    <TD col="workspace"><Link href={`/workspaces/${p.workspace_id}`} className="font-medium hover:text-primary">{p.workspace}</Link><p className="text-xs text-fg-subtle">{p.description ?? p.provider}</p></TD>
+                    <TD col="status"><StatusBadge status={p.status} />{p.failure_reason && <p className="mt-0.5 max-w-[200px] truncate text-xs text-danger" title={p.failure_reason}>{p.failure_reason}</p>}</TD>
+                    <TD col="amount" className="tabular text-right">{minor(p.amount)}</TD><TD col="refunded" className="tabular text-right">{p.refunded_amount ? minor(p.refunded_amount) : "—"}</TD>
+                    <TD className="text-right">{can("finance") && (p.status === "succeeded" || p.status === "refunded") && p.refunded_amount < p.amount && <Button size="xs" variant="secondary" onClick={() => setRefund(p)}><RotateCcw /> Refund</Button>}</TD></TR>))}</TBody></Table></ColumnsTable>)}
           </div>
           <Pager meta={pays.data?.meta as Meta | undefined} onPage={setPage} />
         </Card>

@@ -4,7 +4,7 @@ import { CalendarClock, ChevronRight, ExternalLink, Flame, Hourglass, ListChecks
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Segmented, Skeleton, cn } from "@crm/ui";
+import { Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Segmented, Skeleton, cn, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs } from "@crm/ui";
 import { useAiFeature, useAiStatus } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
@@ -34,19 +34,23 @@ function ItemActions({ i, size = "xs" }: { i: DayItem; size?: "xs" | "sm" }) {
 }
 
 function TeamTable({ rows }: { rows: TeamRow[] }) {
-  if (!rows.length) return <p className="py-6 text-center text-sm text-fg-muted">No team members yet.</p>;
   const cols: [keyof TeamRow, string][] = [["new_leads", "New leads"], ["uncontacted", "Not called"], ["overdue_follow_ups", "Overdue follow-ups"], ["visits", "Visits this week"], ["visits_today", "Visits today"], ["won", "Won"], ["median_response_hours", "First reply (median)"]];
+  const prefs = useColumnPrefs("my-day-team", [{ key: "name", label: "Agent", locked: true }, ...cols.map(([k, l]) => ({ key: k, label: l }))]);
+  if (!rows.length) return <p className="py-6 text-center text-sm text-fg-muted">No team members yet.</p>;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-sm">
-        <thead><tr className="border-b border-border text-left text-xs text-fg-subtle"><th className="px-3 py-2 font-medium">Agent</th>{cols.map(([k, l]) => <th key={k} className="px-3 py-2 text-right font-medium">{l}</th>)}</tr></thead>
-        <tbody>{rows.map((r) => <tr key={r.user_id} className="border-b border-border last:border-0">
-          <td className="px-3 py-2.5 font-medium">{r.name}</td>
-          {cols.map(([k]) => { const v = r[k] as number | null; const bad = (k === "median_response_hours" && v != null && v > 4) || ((k === "uncontacted" || k === "overdue_follow_ups") && !!v);
-            return <td key={k} className={cn("tabular px-3 py-2.5 text-right", bad && "font-semibold text-danger")}>{v == null ? "—" : k === "median_response_hours" ? `${v}h` : v}</td>; })}
-        </tr>)}</tbody>
-      </table>
-    </div>
+    <ColumnsScope prefs={prefs}>
+      <div className="mb-2 flex justify-end"><ColumnsPicker prefs={prefs} /></div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[320px] text-sm">
+          <thead><tr className="border-b border-border text-left text-xs text-fg-subtle"><Th col="name" className="px-3 py-2 font-medium">Agent</Th>{cols.map(([k, l]) => <Th key={k} col={k} className="px-3 py-2 text-right font-medium">{l}</Th>)}</tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.user_id} className="border-b border-border last:border-0">
+            <Td col="name" className="px-3 py-2.5 font-medium">{r.name}</Td>
+            {cols.map(([k]) => { const v = r[k] as number | null; const bad = (k === "median_response_hours" && v != null && v > 4) || ((k === "uncontacted" || k === "overdue_follow_ups") && !!v);
+              return <Td key={k} col={k} className={cn("tabular px-3 py-2.5 text-right", bad && "font-semibold text-danger")}>{v == null ? "—" : k === "median_response_hours" ? `${v}h` : v}</Td>; })}
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </ColumnsScope>
   );
 }
 
