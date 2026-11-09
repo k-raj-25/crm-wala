@@ -86,7 +86,7 @@ function LookForm({ value, onChange, note, modeHint }: { value: Appearance; onCh
   return (
     <Divided>
       {row("look", "Simple has no see-through glass or blur: clearer to read and lighter on older phones.",
-        <div role="radiogroup" aria-label="Style" className="grid grid-cols-2 gap-3">
+        <div role="radiogroup" aria-label="Style" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(["glass", "simple"] as const).map((l) => (
             <Choice key={l} on={value.look === l} onClick={() => onChange({ look: l })}>
               <StylePreview look={l} />

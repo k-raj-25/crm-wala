@@ -60,3 +60,11 @@ def test_company_colour_starts_from_the_owners_old_pick(app):
     owner, _ = signup(app)
     owner.patch("/api/v1/me/preferences", json={"accent": "teal"})
     assert owner.get("/api/v1/appearance").get_json()["data"]["company"]["accent"] == "teal"
+
+
+def test_only_glass_and_simple_looks_are_accepted(app):
+    owner, _ = signup(app)
+    for look in ("glass", "simple"):
+        assert owner.put("/api/v1/appearance", json={"look": look}).status_code == 200
+    assert owner.put("/api/v1/appearance", json={"look": "default"}).status_code == 422
+    assert owner.put("/api/v1/appearance", json={"look": "neon"}).status_code == 422

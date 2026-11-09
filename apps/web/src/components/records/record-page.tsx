@@ -17,11 +17,13 @@ import { LeadWhatsApp } from "../ai/lead-whatsapp";
 import { useAccess, useCustomFields, useMe, usePipelines } from "@/lib/queries";
 import type { Company, Contact, Deal, Lead } from "@/lib/types";
 import { AreaInput, AsyncSelect, MemberSelect, TagInput, fromLocalInput, toLocalInput } from "../forms/fields";
-import { FORMS, RecordForm } from "../forms/record-form";
+import { FORMS, LEAD_EDIT_GROUPS, RecordForm } from "../forms/record-form";
 import { Markdown } from "../markdown";
 import { PageContainer } from "../shell/page";
+import { LeadView } from "./lead-view";
 import { useUI } from "../shell/ui-context";
 import { InlineField } from "./inline-field";
+import { CustomRow, InlineTitle, Row } from "./record-bits";
 import { PhoneField, isMasked } from "./phone-field";
 import { CallButton, useCanCall } from "../calls/calling";
 import { CallsTab, ContactsTab, DealsTab, EmailsTab, FilesTab, MeetingsTab, NotesTab, TasksTab, type Scope } from "./related";
@@ -77,7 +79,7 @@ function StageStepper({ deal, onMove }: { deal: Deal; onMove: (stageId: string, 
   );
 }
 
-export function RecordPage({ entity }: { entity: Entity }) {
+export function RecordPage({ entity, panel = false, onClose }: { entity: Entity; panel?: boolean; onClose?: () => void }) {
   const { id } = useParams<{ id: string }>(); const router = useRouter(); const qc = useQueryClient(); const toast = useToast(); const ui = useUI(); const cheer = useMotivationPrefs();
   const { can, has } = useAccess(); const canCall = useCanCall(); const { data: me } = useMe(); const pipelines = usePipelines(); const customDefs = useCustomFields(entity);
   const plural = PLURAL[entity]; const base = `/api/v1/${plural}`; const listHref = entity === "deal" ? "/app/pipeline" : `/app/${plural}`; // deals live in Pipeline, which remembers board/list itself
@@ -117,6 +119,59 @@ export function RecordPage({ entity }: { entity: Entity }) {
   const companyCall = canCall && (entity === "lead" || entity === "contact") && !!(rec.phone as string | null);
   const tabs: [string, string][] = [["overview", "Activity"], ["notes", "Notes"], ["tasks", "Tasks"], ["emails", "Emails"], ["calls", "Calls"], ["meetings", "Site visits"], ...(wa ? [["whatsapp", "WhatsApp"] as [string, string]] : []), ...(entity === "contact" || entity === "company" ? [["deals", "Deals"] as [string, string]] : []), ...(entity === "company" ? [["contacts", "Contacts"] as [string, string]] : []), ["files", "Files"]];
 
+  const activityTabs = (
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList>{tabs.map(([k, l]) => <TabsTrigger key={k} value={k}>{l}</TabsTrigger>)}</TabsList>
+            <div className="pt-6">
+              <TabsContent value="overview"><Timeline entity={entity} id={id} /></TabsContent>
+              <TabsContent value="notes"><NotesTab scope={scope} /></TabsContent>
+              <TabsContent value="tasks"><TasksTab scope={scope} /></TabsContent>
+              <TabsContent value="emails"><EmailsTab scope={scope} defaults={composeDefaults} /></TabsContent>
+              <TabsContent value="calls"><CallsTab scope={scope} /></TabsContent>
+              <TabsContent value="meetings"><MeetingsTab scope={scope} /></TabsContent>
+              {wa && <TabsContent value="whatsapp"><WhatsAppTab entity={entity as "lead" | "contact"} id={id} firstName={rec.first_name as string} /></TabsContent>}
+              {(entity === "contact" || entity === "company") && <TabsContent value="deals"><DealsTab scope={scope} /></TabsContent>}
+              {entity === "company" && <TabsContent value="contacts"><ContactsTab companyId={id} companyName={name} /></TabsContent>}
+              <TabsContent value="files"><FilesTab scope={scope} /></TabsContent>
+            </div>
+          </Tabs>
+  );
+  const aiCard = has("ai_assistant") && can("ai.use") ? (
+
+            <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary-soft/60 to-surface">
+              <div className="p-4">
+                <div className="flex items-center justify-between"><p className="flex items-center gap-2 text-sm font-semibold">{ai?.ai ? <Sparkles className="size-4 text-primary" /> : <StickyNote className="size-4 text-primary" />}{ai?.ai ? "AI summary" : `${entity[0].toUpperCase()}${entity.slice(1)} summary`}</p>{!ai && <Button size="xs" variant="soft" onClick={runAi} loading={aiBusy}>Summarize</Button>}</div>
+                {ai ? <div className="mt-3 animate-fade-in"><Markdown>{ai.summary}</Markdown>{!ai.ai && <p className="mt-2 text-xs text-fg-subtle">Put together from this record&apos;s details by fixed rules, since no AI provider is connected.</p>}<Button size="xs" variant="ghost" className="mt-2" onClick={runAi} loading={aiBusy}>Refresh</Button></div> : <p className="mt-1.5 text-[0.8125rem] text-fg-muted">Get the story so far and a suggested next step.</p>}
+                {entity === "deal" && aiSug && <div className="mt-3 rounded-lg bg-surface/80 p-3 text-[0.8125rem]"><p className="font-medium">Suggested probability: <span className="tabular text-primary">{aiSug.suggested}%</span>{aiSug.suggested !== deal.probability && <button onClick={() => save({ probability: aiSug.suggested })} className="ml-2 text-xs font-medium text-primary hover:underline">Apply</button>}</p><ul className="mt-1 list-disc pl-4 text-xs text-fg-muted">{aiSug.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>}
+                {entity === "lead" && lead.score_reasons?.length > 0 && <details className="mt-3 text-[0.8125rem]"><summary className="cursor-pointer font-medium text-fg-muted">Why score {lead.score}?</summary><ul className="mt-2 space-y-1">{lead.score_reasons.map((r) => <li key={r.label} className="flex justify-between"><span className="text-fg-muted">{r.label}</span><span className={cn("tabular font-medium", r.points < 0 ? "text-danger" : "text-success")}>{r.points > 0 ? "+" : ""}{r.points}</span></li>)}</ul></details>}
+              </div>
+            </Card>
+          
+  ) : null;
+
+  const dialogs = (
+    <>
+      {entity === "lead" && <ConvertDialog lead={lead} open={convert} onOpenChange={setConvert} />}
+      <ConfirmDialog open={del} onOpenChange={setDel} title={`Delete ${name}?`} description={<>This {entity} and its place in reports will be removed. It's recorded in the audit log.</>} confirmLabel={`Delete ${entity}`} onConfirm={async () => { await api.delete(`${base}/${id}`); qc.invalidateQueries({ queryKey: [plural] }); toast.success(`${label(entity)} deleted`); router.replace(listHref); }} />
+      <ConfirmDialog open={lostOpen} onOpenChange={setLostOpen} title="Mark deal as lost?" description="Tell your team why — it makes win/loss reports far more useful." confirmLabel="Mark as lost" requireReason onConfirm={async ({ reason }) => { const l = pipelines.data?.find((p) => p.id === deal.pipeline_id)?.stages.find((s) => s.kind === "lost"); if (l) await move(l.id, { lost_reason: reason }); }} />
+      <Drawer open={edit} onOpenChange={setEdit} title={entity === "lead" ? `Edit lead: ${name}` : `Edit ${entity}`} description={entity === "lead" ? "Update the details of this lead" : undefined} width={entity === "lead" ? 720 : 480} footer={<><Button variant="secondary" onClick={() => setEdit(false)}>Cancel</Button><Button type="submit" form={`form-${entity}`}>Save changes</Button></>}>
+        <RecordForm kind={entity} initial={rec} groups={entity === "lead" ? LEAD_EDIT_GROUPS : undefined} hideActions onSaved={(r) => { qc.setQueryData(["record", entity, id], r); setEdit(false); }} />
+      </Drawer>
+    </>
+  );
+  if (entity === "lead") {
+    const view = <LeadView id={id} lead={lead as Lead & Record<string, any>} save={save} canEdit={canEdit} panel={panel} onClose={onClose} // eslint-disable-line @typescript-eslint/no-explicit-any
+      setTab={setTab} setEdit={setEdit} setConvert={setConvert} setDel={setDel} wa={wa} companyCall={companyCall}
+      refresh={() => { qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["tasks"] }); qc.invalidateQueries({ queryKey: ["meetings"] }); qc.invalidateQueries({ queryKey: ["next-action"] }); q.refetch(); }} refreshing={q.isFetching}
+      headerExtras={<><LeadVoiceLog leadId={id} phone={lead.phone} /><LeadWhatsApp leadId={id} phone={lead.phone} /></>}
+      activity={activityTabs} aiCard={aiCard}
+      matches={<>{lead.status !== "converted" && lead.status !== "lost" && <MatchingFlats leadId={id} hasRequirement={!!(lead.bhk || lead.budget_max || lead.intent)} firstName={lead.first_name ?? name.split(" ")[0]} phone={lead.phone} />}
+        {lead.status !== "converted" && lead.status !== "lost" && <MatchingSocieties leadId={id} version={`${lead.bhk}|${lead.budget_min}|${lead.budget_max}|${(lead.locations ?? []).join(";")}|${lead.intent}|${lead.project_id}`} currency={me?.workspace?.currency} />}</>} />;
+    return panel
+      ? <div className="flex h-full min-h-0 flex-col p-2 pb-24 sm:p-3 md:pb-3">{view}{dialogs}</div>
+      : <PageContainer wide><Link href={listHref} className="mb-4 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> {label(plural)}</Link>{view}{dialogs}</PageContainer>;
+  }
+
   return (
     <PageContainer wide>
       <Link href={listHref} className="mb-4 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> {label(plural)}</Link>
@@ -126,7 +181,6 @@ export function RecordPage({ entity }: { entity: Entity }) {
           <div className="min-w-0">
             <h1 className="line-clamp-2 break-words text-2xl font-semibold tracking-tight sm:text-[28px]">{canEdit ? <InlineTitle value={name} onSave={nameSave} /> : name}</h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-              {entity === "lead" && <><ColorChip color={statuses.find((s) => s.key === lead.status)?.color}>{statuses.find((s) => s.key === lead.status)?.label ?? label(lead.status)}</ColorChip><ScorePill score={lead.score} />{lead.company_name && <span>{lead.job_title ? `${lead.job_title} · ` : ""}{lead.company_name}</span>}</>}
               {entity === "contact" && <>{contact.job_title}{contact.company && <> · <Link className="hover:text-primary" href={`/app/companies/${contact.company.id}`}>{contact.company.name}</Link></>}</>}
               {entity === "company" && <>{[company.industry, company.location].filter(Boolean).join(" · ")}{company.website && <a href={company.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-primary"><Link2 className="size-3.5" />{company.website.replace(/^https?:\/\//, "")}</a>}</>}
               {entity === "deal" && <><span className="tabular text-lg font-semibold text-fg">{formatMoney(deal.value, deal.currency)}</span><Badge tone={deal.status === "won" ? "success" : deal.status === "lost" ? "danger" : "primary"} dot>{label(deal.status)}</Badge>{deal.company && <Link className="hover:text-primary" href={`/app/companies/${deal.company.id}`}>{deal.company.name}</Link>}</>}
@@ -135,9 +189,6 @@ export function RecordPage({ entity }: { entity: Entity }) {
           </div>
         </div>
         <div data-tour="record-actions" className="flex flex-wrap items-center gap-2">
-          {entity === "lead" && lead.status !== "converted" && can("leads.convert") && <Button onClick={() => setConvert(true)}><UserCheck /> Convert to client</Button>}
-          {entity === "lead" && <><LeadVoiceLog leadId={id} phone={lead.phone} /><LeadWhatsApp leadId={id} phone={lead.phone} /></>}
-          {entity === "lead" && lead.converted_contact_id && <Button variant="secondary" asChild><Link href={`/app/contacts/${lead.converted_contact_id}`}>View contact <ChevronRight /></Link></Button>}
           {entity === "deal" && deal.status === "open" && can("deals.close") && <><Button variant="soft" onClick={() => { const w = pipelines.data?.find((p) => p.id === deal.pipeline_id)?.stages.find((s) => s.kind === "won"); w && move(w.id); }}><Trophy /> Won</Button><Button variant="secondary" onClick={() => setLostOpen(true)}><XCircle /> Lost</Button></>}
           {entity === "deal" && deal.status !== "open" && canEdit && <Button variant="secondary" onClick={() => { const s = pipelines.data?.find((p) => p.id === deal.pipeline_id)?.stages.find((x) => x.kind === "open"); s && move(s.id); }}>Reopen</Button>}
           {e && can("emails.create") && <Button variant="secondary" onClick={() => ui.openCompose(composeDefaults)}><Mail /> Email</Button>}
@@ -159,62 +210,12 @@ export function RecordPage({ entity }: { entity: Entity }) {
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div data-tour="record-timeline" className="min-w-0 order-2 lg:order-1">
-          <Tabs value={tab} onValueChange={setTab}>
-            <TabsList>{tabs.map(([k, l]) => <TabsTrigger key={k} value={k}>{l}</TabsTrigger>)}</TabsList>
-            <div className="pt-6">
-              <TabsContent value="overview"><Timeline entity={entity} id={id} /></TabsContent>
-              <TabsContent value="notes"><NotesTab scope={scope} /></TabsContent>
-              <TabsContent value="tasks"><TasksTab scope={scope} /></TabsContent>
-              <TabsContent value="emails"><EmailsTab scope={scope} defaults={composeDefaults} /></TabsContent>
-              <TabsContent value="calls"><CallsTab scope={scope} /></TabsContent>
-              <TabsContent value="meetings"><MeetingsTab scope={scope} /></TabsContent>
-              {wa && <TabsContent value="whatsapp"><WhatsAppTab entity={entity as "lead" | "contact"} id={id} firstName={rec.first_name as string} /></TabsContent>}
-              {(entity === "contact" || entity === "company") && <TabsContent value="deals"><DealsTab scope={scope} /></TabsContent>}
-              {entity === "company" && <TabsContent value="contacts"><ContactsTab companyId={id} companyName={name} /></TabsContent>}
-              <TabsContent value="files"><FilesTab scope={scope} /></TabsContent>
-            </div>
-          </Tabs>
+          {activityTabs}
         </div>
 
         <aside data-tour="record-side" className="order-1 space-y-4 lg:sticky lg:top-20 lg:order-2">
-          {entity === "lead" && <FirstCallBanner fc={rec.first_call as FirstCall | null | undefined}
-            call={companyCall ? <CallButton entity="lead" id={id} name={name} size="sm" variant="primary" /> : <Button size="sm" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call</Button>} />}
-          {entity === "lead" && <NextActionCard leadId={id} version={`${rec.updated_at}|${rec.last_activity_at ?? ""}`} h={{
-            call: companyCall ? <CallButton entity="lead" id={id} name={name} size="sm" variant="primary" /> : <Button size="sm" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call</Button>,
-            whatsapp: wa && lead.phone ? () => setTab("whatsapp") : undefined,
-            visit: () => ui.openCreate("meeting", { lead_id: id, kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) }),
-            tab: setTab, edit: () => setEdit(true), followUp: (iso) => save({ next_follow_up_at: iso }),
-          }} />}
-          {has("ai_assistant") && can("ai.use") && (
-            <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary-soft/60 to-surface">
-              <div className="p-4">
-                <div className="flex items-center justify-between"><p className="flex items-center gap-2 text-sm font-semibold">{ai?.ai ? <Sparkles className="size-4 text-primary" /> : <StickyNote className="size-4 text-primary" />}{ai?.ai ? "AI summary" : `${entity[0].toUpperCase()}${entity.slice(1)} summary`}</p>{!ai && <Button size="xs" variant="soft" onClick={runAi} loading={aiBusy}>Summarize</Button>}</div>
-                {ai ? <div className="mt-3 animate-fade-in"><Markdown>{ai.summary}</Markdown>{!ai.ai && <p className="mt-2 text-xs text-fg-subtle">Put together from this record&apos;s details by fixed rules, since no AI provider is connected.</p>}<Button size="xs" variant="ghost" className="mt-2" onClick={runAi} loading={aiBusy}>Refresh</Button></div> : <p className="mt-1.5 text-[0.8125rem] text-fg-muted">Get the story so far and a suggested next step.</p>}
-                {entity === "deal" && aiSug && <div className="mt-3 rounded-lg bg-surface/80 p-3 text-[0.8125rem]"><p className="font-medium">Suggested probability: <span className="tabular text-primary">{aiSug.suggested}%</span>{aiSug.suggested !== deal.probability && <button onClick={() => save({ probability: aiSug.suggested })} className="ml-2 text-xs font-medium text-primary hover:underline">Apply</button>}</p><ul className="mt-1 list-disc pl-4 text-xs text-fg-muted">{aiSug.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>}
-                {entity === "lead" && lead.score_reasons?.length > 0 && <details className="mt-3 text-[0.8125rem]"><summary className="cursor-pointer font-medium text-fg-muted">Why score {lead.score}?</summary><ul className="mt-2 space-y-1">{lead.score_reasons.map((r) => <li key={r.label} className="flex justify-between"><span className="text-fg-muted">{r.label}</span><span className={cn("tabular font-medium", r.points < 0 ? "text-danger" : "text-success")}>{r.points > 0 ? "+" : ""}{r.points}</span></li>)}</ul></details>}
-              </div>
-            </Card>
-          )}
-          {entity === "lead" && lead.status !== "converted" && lead.status !== "lost" && <MatchingFlats leadId={id} hasRequirement={!!(lead.bhk || lead.budget_max || lead.intent)} firstName={lead.first_name ?? name.split(" ")[0]} phone={lead.phone} />}
-          {entity === "lead" && lead.status !== "converted" && lead.status !== "lost" && <MatchingSocieties leadId={id} version={`${lead.bhk}|${lead.budget_min}|${lead.budget_max}|${(lead.locations ?? []).join(";")}|${lead.intent}|${lead.project_id}`} currency={me?.workspace?.currency} />}
+          {aiCard}
           <Section title="Details" actions={canEdit && <Button variant="ghost" size="xs" onClick={() => setEdit(true)}><Pencil /> Edit all</Button>}>
-            {entity === "lead" && <>
-              <InlineField label="Email" type="email" value={lead.email} onSave={(v) => save({ email: v })} editable={canEdit} />
-              <PhoneField plural="leads" id={id} value={lead.phone} onSave={(v) => save({ phone: v })} editable={canEdit} />
-              <InlineField label="Looking to" value={lead.intent} display={lead.intent && INTENTS.find((i) => i[0] === lead.intent)?.[1].replace("Wants to ", "")} options={INTENTS.map(([k, l]) => [k, l.replace("Wants to ", "").replace(/^\w/, (c) => c.toUpperCase())])} onSave={(v) => save({ intent: v })} editable={canEdit} placeholder="Buy, rent, invest…" />
-              <InlineField label="Size" value={lead.bhk} options={BHK_OPTIONS.map((b) => [b, b])} onSave={(v) => save({ bhk: v })} editable={canEdit} placeholder="3 BHK…" />
-              <InlineField label="Budget from" type="number" value={lead.budget_min} display={lead.budget_min ? formatMoney(lead.budget_min) : undefined} onSave={(v) => save({ budget_min: v === null ? null : Number(v) })} editable={canEdit} mono placeholder="Add minimum" />
-              <InlineField label="Budget up to" type="number" value={lead.budget_max} display={lead.budget_max ? formatMoney(lead.budget_max) : undefined} onSave={(v) => save({ budget_max: v === null ? null : Number(v) })} editable={canEdit} mono placeholder="Add maximum" />
-              <Row label="Project"><AsyncSelect endpoint="/api/v1/projects" value={lead.project_id} initialLabel={(lead as Rec).project_name} onChange={(c) => save(c ? { project_id: c } : { project_id: null, unit_id: null })} placeholder="Interested in…" /></Row>
-              <Row label="Flat"><AsyncSelect endpoint="/api/v1/units" labelKey="label" params={lead.project_id ? { project_id: lead.project_id } : undefined} value={lead.unit_id} initialLabel={(lead as Rec).unit_label} onChange={(c) => save({ unit_id: c })} placeholder="A specific flat…" /></Row>
-              <InlineField label="Status" value={lead.status} display={<ColorChip color={statuses.find((s) => s.key === lead.status)?.color}>{statuses.find((s) => s.key === lead.status)?.label ?? lead.status}</ColorChip>} options={statuses.filter((s) => s.key !== "converted").map((s) => [s.key, s.label])} onSave={(v) => v && save({ status: v })} editable={canEdit && lead.status !== "converted"} />
-              <InlineField label="Source" value={lead.source} display={lead.source && label(lead.source)} options={SOURCES.map((s) => [s, label(s)])} onSave={(v) => save({ source: v })} editable={canEdit} />
-              <InlineField label="Follow-up" type="datetime-local" value={toLocalInput(lead.next_follow_up_at)} display={lead.next_follow_up_at && formatDate(lead.next_follow_up_at, "datetime")} onSave={(v) => save({ next_follow_up_at: fromLocalInput(v ?? "") })} editable={canEdit} placeholder="Schedule…" />
-              <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2 text-sm"><dt className="pt-1.5 text-[0.8125rem] text-fg-muted">Preferred areas</dt><dd className="min-w-0">{canEdit
-                ? <AreaInput value={lead.locations ?? []} onChange={(a) => save({ locations: a })} placeholder="Add areas…" />
-                : lead.locations?.length ? <div className="flex flex-wrap gap-1.5 pt-1">{lead.locations.map((a) => <span key={a} className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium">{a}</span>)}</div> : <span className="text-fg-subtle">—</span>}</dd></div>
-              <Row label="Last contacted">{lead.last_contacted_at ? timeAgo(lead.last_contacted_at) : "Never"}</Row>
-            </>}
             {entity === "contact" && <>
               <InlineField label="Email" type="email" value={contact.email} onSave={(v) => save({ email: v })} editable={canEdit} />
               <PhoneField plural="contacts" id={id} value={contact.phone} onSave={(v) => save({ phone: v })} editable={canEdit} />
@@ -257,29 +258,9 @@ export function RecordPage({ entity }: { entity: Entity }) {
         </aside>
       </div>
 
-      {entity === "lead" && <ConvertDialog lead={lead} open={convert} onOpenChange={setConvert} />}
-      <ConfirmDialog open={del} onOpenChange={setDel} title={`Delete ${name}?`} description={<>This {entity} and its place in reports will be removed. It's recorded in the audit log.</>} confirmLabel={`Delete ${entity}`} onConfirm={async () => { await api.delete(`${base}/${id}`); qc.invalidateQueries({ queryKey: [plural] }); toast.success(`${label(entity)} deleted`); router.replace(listHref); }} />
-      <ConfirmDialog open={lostOpen} onOpenChange={setLostOpen} title="Mark deal as lost?" description="Tell your team why — it makes win/loss reports far more useful." confirmLabel="Mark as lost" requireReason onConfirm={async ({ reason }) => { const l = pipelines.data?.find((p) => p.id === deal.pipeline_id)?.stages.find((s) => s.kind === "lost"); if (l) await move(l.id, { lost_reason: reason }); }} />
-      <Drawer open={edit} onOpenChange={setEdit} title={`Edit ${entity}`} footer={<><Button variant="secondary" onClick={() => setEdit(false)}>Cancel</Button><Button type="submit" form={`form-${entity}`}>Save changes</Button></>}>
-        <RecordForm kind={entity} initial={rec} hideActions onSaved={(r) => { qc.setQueryData(["record", entity, id], r); setEdit(false); }} />
-      </Drawer>
+      {dialogs}
     </PageContainer>
   );
 }
 
-function InlineTitle({ value, onSave }: { value: string; onSave: (v: string | null) => Promise<unknown> }) {
-  const [edit, setEdit] = React.useState(false); const [v, setV] = React.useState(value);
-  React.useEffect(() => setV(value), [value]);
-  if (!edit) return <button onClick={() => setEdit(true)} className="-mx-2 max-w-full rounded-lg px-2 text-left transition-colors hover:bg-bg-subtle" aria-label="Edit name">{value}</button>;
-  return <Input autoFocus value={v} onChange={(e) => setV(e.target.value)} onBlur={async () => { setEdit(false); if (v.trim() && v !== value) await onSave(v.trim()).catch(() => setV(value)); else setV(value); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setV(value); setEdit(false); } }} className="h-11 text-2xl font-semibold" />;
-}
-const Row = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="grid grid-cols-[110px_1fr] items-center gap-3 py-2 text-sm"><dt className="text-[0.8125rem] text-fg-muted">{label}</dt><dd className="min-w-0">{children}</dd></div>;
-
-function CustomRow({ def, value, canEdit, onSave }: { def: { label: string; field_type: string; options: string[]; key: string }; value: unknown; canEdit: boolean; onSave: (v: unknown) => Promise<unknown> }) {
-  const t = def.field_type;
-  if (t === "checkbox") return <Row label={def.label}><Switch checked={!!value} onCheckedChange={(c) => onSave(c)} disabled={!canEdit} aria-label={def.label} /></Row>;
-  if (t === "multi_select") { const cur = (value as string[]) ?? []; return <Row label={def.label}><div className="flex flex-wrap gap-1.5">{def.options.map((o) => <button key={o} disabled={!canEdit} onClick={() => onSave(cur.includes(o) ? cur.filter((x) => x !== o) : [...cur, o])} className={cn("rounded-full border px-2.5 py-0.5 text-xs", cur.includes(o) ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-subtle")}>{o}</button>)}</div></Row>; }
-  const type = { number: "number", currency: "number", date: "date", url: "url", email: "email", phone: "tel" }[t] ?? "text";
-  return <InlineField label={def.label} type={type} value={value as string} options={t === "dropdown" ? def.options.map((o) => [o, o]) : undefined} onSave={(v) => onSave(v === null ? null : type === "number" ? Number(v) : v)} editable={canEdit && !(t === "phone" && isMasked(value))} />;
-}
 export { Building2, Handshake, FORMS };
