@@ -62,21 +62,9 @@ def test_company_colour_starts_from_the_owners_old_pick(app):
     assert owner.get("/api/v1/appearance").get_json()["data"]["company"]["accent"] == "teal"
 
 
-def test_default_look_reaches_everyone_and_old_looks_still_work(app):
+def test_only_glass_and_simple_looks_are_accepted(app):
     owner, _ = signup(app)
-    rep = _member(app, owner, "sales_rep", "ravi@acme.io")
-    # nothing changes for a company that has not chosen: still liquid glass
-    assert _me(rep)["effective"]["look"] == "glass"
-    r = owner.put("/api/v1/appearance", json={"look": "default"})
-    assert r.status_code == 200, r.get_json()
-    assert _me(rep)["effective"]["look"] == "default"
-    # an employee may pick their own while the owner allows it, and go back to the company's look
-    assert rep.put("/api/v1/appearance/me", json={"look": "simple"}).get_json()["data"]["effective"]["look"] == "simple"
-    assert rep.put("/api/v1/appearance/me", json={"look": None}).get_json()["data"]["effective"]["look"] == "default"
-    owner.put("/api/v1/appearance", json={"allow_personal": False})
-    rep.put("/api/v1/appearance/me", json={"look": "glass"})
-    assert _me(rep)["effective"]["look"] == "default"          # locked: the company look wins
-    # the three styles are all accepted, anything else is not
-    for look in ("glass", "simple", "default"):
+    for look in ("glass", "simple"):
         assert owner.put("/api/v1/appearance", json={"look": look}).status_code == 200
+    assert owner.put("/api/v1/appearance", json={"look": "default"}).status_code == 422
     assert owner.put("/api/v1/appearance", json={"look": "neon"}).status_code == 422

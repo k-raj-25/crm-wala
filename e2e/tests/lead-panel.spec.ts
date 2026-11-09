@@ -4,7 +4,7 @@ import { test, expect, devices, type Page } from "@playwright/test";
 import { api, authFile, settled, uniq, watchErrors, type Role } from "./helpers";
 
 /**
- * The lead slide-in panel, the tabbed edit drawer and the "Default" look.
+ * The lead slide-in panel, the tabbed edit drawer.
  *  - opening a lead from the list slides a panel in over the list (the list stays where it was)
  *  - a pasted link / refresh still shows the full lead page
  *  - one view shows details, activity, follow-ups, visits and the quick actions
@@ -322,7 +322,7 @@ const SCREENS = {
   laptop: { viewport: { width: 1180, height: 800 }, isMobile: false, hasTouch: false },
   phone: { viewport: devices["Pixel 7"].viewport, isMobile: true, hasTouch: true, userAgent: devices["Pixel 7"].userAgent, deviceScaleFactor: 1 },
 } as const;
-for (const look of ["default", "glass", "simple"] as const) {
+for (const look of ["glass", "simple"] as const) {
   for (const theme of ["light", "dark"] as const) {
     for (const [screen, opts] of Object.entries(SCREENS)) {
       test.describe(`panel look · ${look} · ${theme} · ${screen}`, () => {
@@ -355,28 +355,3 @@ for (const look of ["default", "glass", "simple"] as const) {
     }
   }
 }
-
-test.describe("the Default look in Settings", () => {
-  test.use({ storageState: authFile("owner") });
-  test("the owner can pick Default, the whole app changes, and Liquid glass brings the old look back", async ({ page }) => {
-    await page.goto("/app/settings/appearance");
-    await settled(page);
-    const style = page.getByRole("radiogroup", { name: "Style" });
-    await expect(style.getByRole("radio", { name: /Default/ })).toBeVisible();
-    await expect(style.getByRole("radio", { name: /Liquid glass/ })).toBeVisible();
-    await expect(style.getByRole("radio", { name: /Simple/ })).toBeVisible();
-    try {
-      await style.getByRole("radio", { name: /Default/ }).click();
-      await expect(page.locator("html")).toHaveAttribute("data-look", "default");
-      expect((await api(page, "GET", "/api/v1/appearance")).data.company.look).toBe("default");
-      await page.reload();
-      await expect(page.locator("html")).toHaveAttribute("data-look", "default");        // remembered
-      const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-      expect(bg).not.toBe("rgba(0, 0, 0, 0)");
-    } finally {
-      await api(page, "PUT", "/api/v1/appearance", { look: "glass" });
-    }
-    await page.reload();
-    await expect(page.locator("html")).not.toHaveAttribute("data-look", /.+/);
-  });
-});

@@ -264,7 +264,7 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
 
 CHANGES = [
     ("8 Nov 2026", "Opening a lead now slides a panel in from the right over the list instead of going to a new page, with the details, activity, follow-ups, visits and quick actions all in one view; "
-                   "Edit is a side drawer with three tabs. Direct links still open the full page. A new look called Default (clean white cards, dark buttons) joins liquid glass and simple in Settings, Appearance."),
+                   "Edit is a side drawer with three tabs. Direct links still open the full page."),
     ("7 Nov 2026", "In My month, the small i that reveals the amounts is now an eye icon."),
     ("6 Nov 2026", "WhatsApp campaigns: the owner writes templates in the CRM, sends Meta-approved offers to many buyers at once with filters, "
                    "a daily limit, sending hours and a schedule, and sees sent, read and replied. Every lead and client has a WhatsApp offers setting; STOP replies are honoured."),
@@ -458,7 +458,7 @@ def page():
                   "These run on a timer in the background, so reminders, holds and portal leads keep moving even when nobody is signed in.",
                   fig(D.clock(), "Background jobs by how often they run.")))
     S.append(area("appearance", "How the CRM looks",
-                  "The owner sets one look in Settings, Appearance & language, and every employee's phone and computer follows it: Default (clean white cards with dark buttons), liquid glass or a simple solid style, "
+                  "The owner sets one look in Settings, Appearance & language, and every employee's phone and computer follows it: liquid glass or a simple solid style, "
                   "normal, large or extra large text, sunlight mode (darker text, solid cards), bold text, compact or roomy spacing, light or dark, the colour and less motion (which also hides the light that sweeps across a tower). "
                   "One button sets everything up for site visits in bright sun. The owner also decides whether employees may change their own view; "
                   "when that is off, everyone sees exactly what the owner chose, and a person's earlier changes come back if it is turned on again. "

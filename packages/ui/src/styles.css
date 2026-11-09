@@ -204,32 +204,6 @@
 :root[data-look="simple"] .lg-glass { --surface: inherit; --surface-2: inherit; --surface-pop: inherit; --glass-btn: inherit; }
 :root[data-look="simple"] .lg-on::before, :root[data-look="simple"] body::after, :root[data-look="simple"] .display-word { display: none; }
 
-/* Default: a clean, organised look. White cards with fine borders on a pale grey page, dark buttons, tidy corners. No glass, blur or glow.
-   Shares Simple's solid surfaces, then sets its own greys and a near-black primary so the layout (not decoration) carries the page. */
-:root[data-look="default"] {
-  --bg: #f4f5f7; --bg-subtle: #eef0f3;
-  --surface: #ffffff; --surface-2: #f8f9fb; --surface-solid: #ffffff; --surface-pop: #ffffff; --surface-hover: #f1f3f6;
-  --border: #e3e6ec; --border-strong: #cdd2dc;
-  --fg: #111827; --fg-muted: #4b5563; --fg-subtle: #6b7280;
-  --primary: #111827; --primary-hover: #000000; --primary-soft: #eef1f6; --primary-fg: #ffffff; --toggle: #111827; --ring: rgba(17, 24, 39, 0.25);
-  --glass-edge: 0 0 0 transparent; --glass-btn: #ffffff; --glass-btn-hover: #f3f5f9;
-  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04); --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.07);
-  --shadow-md: 0 8px 20px -6px rgba(16, 24, 40, 0.12); --shadow-lg: 0 18px 40px -10px rgba(16, 24, 40, 0.2);
-  --glow: var(--bg); --display: transparent;
-}
-:root.dark[data-look="default"] {
-  --bg: #0d1117; --bg-subtle: #151b25;
-  --surface: #161c27; --surface-2: #12171f; --surface-solid: #161c27; --surface-pop: #1b2230; --surface-hover: #1f2735;
-  --border: #272f3f; --border-strong: #38425a;
-  --fg: #f3f4f6; --fg-muted: #b4bbc9; --fg-subtle: #8791a5;
-  --primary: #f3f4f6; --primary-hover: #ffffff; --primary-soft: rgba(255, 255, 255, 0.09); --primary-fg: #0d1117; --toggle: #3355d1; --ring: rgba(255, 255, 255, 0.3);
-  --glass-btn: #1b2230; --glass-btn-hover: #242d3f;
-  --shadow-xs: none; --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4); --shadow-md: 0 8px 20px -6px rgba(0, 0, 0, 0.6); --shadow-lg: 0 18px 40px -10px rgba(0, 0, 0, 0.7);
-}
-:root[data-look="default"] .glass, :root[data-look="default"] .glass-pop { -webkit-backdrop-filter: none; backdrop-filter: none; }
-:root[data-look="default"] .lg-glass { --surface: inherit; --surface-2: inherit; --surface-pop: inherit; --glass-btn: inherit; }
-:root[data-look="default"] .lg-on::before, :root[data-look="default"] body::after, :root[data-look="default"] .display-word { display: none; }
-
 /* Sunlight (high contrast): near-black text, firmer edges and cards you can't see through, so pages stay readable outdoors. */
 :root[data-contrast="high"] {
   --fg: #000000; --fg-muted: #1f2433; --fg-subtle: #3a4052;
@@ -243,8 +217,8 @@
   --surface: rgba(20, 27, 44, 0.94); --surface-2: rgba(20, 27, 44, 0.88); --surface-pop: #121a2c;
   --success: #4be3a0; --warning: #ffbf4d; --danger: #ff8a8a; --info: #7ccfff;
 }
-:root[data-look="simple"][data-contrast="high"], :root[data-look="default"][data-contrast="high"] { --surface: #ffffff; --surface-2: #ffffff; }
-:root.dark[data-look="simple"][data-contrast="high"], :root.dark[data-look="default"][data-contrast="high"] { --surface: #121827; --surface-2: #121827; }
+:root[data-look="simple"][data-contrast="high"] { --surface: #ffffff; --surface-2: #ffffff; }
+:root.dark[data-look="simple"][data-contrast="high"] { --surface: #121827; --surface-2: #121827; }
 
 /* Text size. Every font size is in rem, so it follows <html>; spacing is in px (`--spacing` below), so layouts hold their shape. */
 :root[data-text="large"] { font-size: 112.5%; }
