@@ -246,7 +246,7 @@ function Spotlight({ run, onNext, onBack, onClose }: { run: Running; onNext: () 
   const from = last_.current;
   const shape = lit ?? (from ? { top: from.top + from.height / 2, left: from.left + from.width / 2, width: 0, height: 0 } : { top: vw.h / 2, left: vw.w / 2, width: 0, height: 0 });
   const ring = !!lit && lit.width * lit.height < vw.w * vw.h * 0.35; // a big panel (the add-lead form) is just left undimmed
-  const radius = lit ? Math.min(16, Math.max(10, Math.min(lit.width, lit.height) / 4)) : 16;
+  const radius = lit ? Math.min(8, Math.max(5, Math.min(lit.width, lit.height) / 8)) : 8;
   const pass = !!hole && (step.click || step.practice); // only these let the highlighted thing be pressed
 
   // The card's spot is worked out once the highlight has settled, so it doesn't flip about while the page scrolls.
@@ -269,7 +269,7 @@ function Spotlight({ run, onNext, onBack, onClose }: { run: Running; onNext: () 
       {block({ top: g.top, left: g.left + g.width, width: Math.max(0, vw.w - g.left - g.width), height: g.height })}
       {!pass && hole && block({ ...hole })}
 
-      {/* One soft cut-out: a rounded window in the dimmed page, with a thin ring and a faint glow. */}
+      {/* One soft cut-out: a rounded-[2px] window in the dimmed page, with a thin ring and a faint glow. */}
       <div aria-hidden className="fixed" style={{
         ...shape, borderRadius: radius, pointerEvents: "none",
         boxShadow: `0 0 0 200vmax var(--tour-dim)${ring ? ", 0 0 0 2px var(--tour-ring), 0 0 0 7px var(--tour-glow)" : ""}`,

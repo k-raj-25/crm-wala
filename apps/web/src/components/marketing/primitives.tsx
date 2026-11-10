@@ -42,7 +42,7 @@ export function CountUp({ to, prefix = "", suffix = "", duration = 1.4, decimals
 /** Window chrome used for product mockups. */
 export function Window({ children, className, title = "app.crmwala.com" }: { children: React.ReactNode; className?: string; title?: string }) {
   return (
-    <div className={cn("glass overflow-hidden rounded-[18px] border border-border bg-surface shadow-lg", className)}>
+    <div className={cn("glass overflow-hidden rounded-[9px] border border-border bg-surface shadow-lg", className)}>
       <div className="flex items-center gap-2 border-b border-border bg-surface-2 px-4 py-2.5">
         <span className="size-2.5 shrink-0 rounded-full bg-[#ff5f57]" /><span className="size-2.5 shrink-0 rounded-full bg-[#febc2e]" /><span className="size-2.5 shrink-0 rounded-full bg-[#28c840]" />
         <span className="mx-auto min-w-0 truncate rounded-full bg-bg-subtle px-4 py-1 text-[0.6875rem] text-fg-subtle sm:px-12">{title}</span><span className="hidden w-12 sm:block" />

@@ -98,7 +98,7 @@ export function SearchSelect({ value, onChange, options, top = [], placeholder, 
           <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder={searchPlaceholder} maxLength={80} autoComplete="off"
             role="combobox" aria-expanded aria-controls={listId} aria-activedescendant={flat.length ? `${listId}-${active}` : undefined} aria-label={searchPlaceholder}
             className="h-10 w-full bg-transparent pl-9 pr-9 text-sm text-fg placeholder:text-fg-subtle focus:outline-none" />
-          {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded text-fg-subtle hover:text-fg"><X className="size-3.5" /></button>}
+          {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-[2px] text-fg-subtle hover:text-fg"><X className="size-3.5" /></button>}
         </div>
         <div ref={listRef} id={listId} role="listbox" aria-label={ariaLabel} className="max-h-64 overflow-y-auto overscroll-contain p-1.5">
           {groups.map((g, gi) => (

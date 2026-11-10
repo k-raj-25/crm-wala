@@ -37,7 +37,7 @@ export function Hero() {
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35 }} className="mt-4 text-sm text-fg-subtle">3-day free trial <span className="mx-1.5">•</span> No long-term commitment</motion.p>
         </div>
         <motion.div initial={{ opacity: 0, y: 40, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.3, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="relative mx-auto mt-14 max-w-5xl sm:mt-20">
-          <div className="absolute -inset-x-10 -top-10 bottom-1/3 -z-10 rounded-[3rem] bg-[radial-gradient(60%_60%_at_50%_30%,rgba(45,90,230,0.38),transparent_70%)] blur-2xl" aria-hidden />
+          <div className="absolute -inset-x-10 -top-10 bottom-1/3 -z-10 rounded-[1.5rem] bg-[radial-gradient(60%_60%_at_50%_30%,rgba(45,90,230,0.38),transparent_70%)] blur-2xl" aria-hidden />
           <BuildingHero />
         </motion.div>
       </Container>

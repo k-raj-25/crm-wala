@@ -52,7 +52,7 @@ function TrialBanner() {
   if (!msg || dismissed[key]) return null;
   return (
     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} className={cn("glass mx-3 mt-3 overflow-hidden rounded-2xl border border-border text-[0.8125rem] sm:mx-8 sm:rounded-full", tone)} role="status">
-      <div className="mx-auto flex max-w-[1600px] items-center justify-center gap-3 px-4 py-1.5"><Sparkles className="hidden size-4 shrink-0 sm:block" /><span className="text-center">{msg}</span><Link href="/app/billing" className="shrink-0 rounded-full bg-current/10 px-2.5 py-1 font-semibold hover:bg-current/20"><span className="text-inherit">{cta} →</span></Link><button aria-label="Dismiss" onClick={() => setDismissed({ ...dismissed, [key]: true })} className="shrink-0 rounded p-1 opacity-70 hover:opacity-100"><X className="size-3.5" /></button></div>
+      <div className="mx-auto flex max-w-[1600px] items-center justify-center gap-3 px-4 py-1.5"><Sparkles className="hidden size-4 shrink-0 sm:block" /><span className="text-center">{msg}</span><Link href="/app/billing" className="shrink-0 rounded-full bg-current/10 px-2.5 py-1 font-semibold hover:bg-current/20"><span className="text-inherit">{cta} →</span></Link><button aria-label="Dismiss" onClick={() => setDismissed({ ...dismissed, [key]: true })} className="shrink-0 rounded-[2px] p-1 opacity-70 hover:opacity-100"><X className="size-3.5" /></button></div>
     </motion.div>
   );
 }
@@ -60,7 +60,7 @@ function TrialBanner() {
 function ImpersonationBanner() {
   const { data: me } = useMe();
   if (!me?.impersonating) return null;
-  return <div role="alert" className="flex items-center justify-center gap-3 bg-danger px-4 py-2 text-[0.8125rem] font-medium text-white"><ShieldAlert className="size-4" />You're viewing {me.user.name}'s workspace as support. Every action is logged.<button className="rounded bg-white/20 px-2.5 py-1 hover:bg-white/30" onClick={() => signOut()}>Exit</button></div>;
+  return <div role="alert" className="flex items-center justify-center gap-3 bg-danger px-4 py-2 text-[0.8125rem] font-medium text-white"><ShieldAlert className="size-4" />You're viewing {me.user.name}'s workspace as support. Every action is logged.<button className="rounded-[2px] bg-white/20 px-2.5 py-1 hover:bg-white/30" onClick={() => signOut()}>Exit</button></div>;
 }
 
 function VerifyBanner() {

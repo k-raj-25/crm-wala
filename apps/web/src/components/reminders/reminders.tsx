@@ -41,7 +41,7 @@ export function playReminderSound(name: ReminderSettings["sound_name"], volume: 
   const t = ac.currentTime + 0.02;
   if (name === "bell") { // one soft bell strike with two quiet overtones
     tone(ac, out, 784, t, 1.9, 1); tone(ac, out, 1568, t, 1.1, 0.25); tone(ac, out, 2352, t, 0.6, 0.1);
-  } else if (name === "soft") { // a single low, rounded note
+  } else if (name === "soft") { // a single low, rounded-[2px] note
     tone(ac, out, 523, t, 1.1, 0.9, "triangle", 0.06);
   } else { // chime: two rising notes
     tone(ac, out, 659, t, 1.2, 0.9); tone(ac, out, 880, t + 0.18, 1.5, 0.8);

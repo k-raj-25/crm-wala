@@ -101,7 +101,7 @@ function TileMap({ pins, trail, height = 380, selected, onSelect }: { pins: Pin[
         <button type="button" aria-label="Zoom in" className="grid size-8 place-items-center hover:bg-bg-subtle" onClick={() => zoom(1)}><Plus className="size-4" /></button>
         <button type="button" aria-label="Zoom out" className="grid size-8 place-items-center border-t border-border hover:bg-bg-subtle" onClick={() => zoom(-1)}><Minus className="size-4" /></button>
       </div>
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="absolute bottom-1 right-1.5 rounded bg-surface-solid/80 px-1.5 py-0.5 text-[0.625rem] text-fg-muted">© OpenStreetMap</a>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="absolute bottom-1 right-1.5 rounded-[2px] bg-surface-solid/80 px-1.5 py-0.5 text-[0.625rem] text-fg-muted">© OpenStreetMap</a>
     </div>
   );
 }

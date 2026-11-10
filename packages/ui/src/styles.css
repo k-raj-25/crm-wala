@@ -245,7 +245,8 @@
   --color-primary: var(--primary); --color-primary-hover: var(--primary-hover); --color-primary-soft: var(--primary-soft); --color-primary-fg: var(--primary-fg); --color-toggle: var(--toggle);
   --color-success: var(--success); --color-success-soft: var(--success-soft); --color-warning: var(--warning); --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger); --color-danger-soft: var(--danger-soft); --color-info: var(--info); --color-info-soft: var(--info-soft);
-  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 18px; --radius-xl: 22px;
+  /* every corner is half of what it was; the Tailwind defaults for xs, 2xl and 3xl are halved here too */
+  --radius-xs: 1px; --radius-sm: 4px; --radius-md: 6px; --radius-lg: 9px; --radius-xl: 11px; --radius-2xl: 8px; --radius-3xl: 12px;
   --shadow-xs: var(--shadow-xs); --shadow-sm: var(--shadow-sm); --shadow-md: var(--shadow-md); --shadow-lg: var(--shadow-lg);
   --animate-fade-in: fade-in 160ms ease-out;
   --animate-pop-in: pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -300,7 +301,7 @@
   /* the landing page has its own backdrop and moving artwork */
   body:has(.noir)::after { display: none; }
   ::selection { background: var(--primary-soft); color: var(--fg); }
-  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 3px; }
   button, [role="button"], a { -webkit-tap-highlight-color: transparent; }
   .tabular { font-variant-numeric: tabular-nums; }
   /* thin, quiet scrollbars */
@@ -344,7 +345,7 @@
 
 .skeleton {
   background: linear-gradient(90deg, var(--bg-subtle) 25%, var(--surface-hover) 50%, var(--bg-subtle) 75%);
-  background-size: 200% 100%; animation: var(--animate-shimmer); border-radius: 8px;
+  background-size: 200% 100%; animation: var(--animate-shimmer); border-radius: 4px;
 }
 /* Glass that refracts (Chromium, see liquid-glass.tsx) can be clearer: the bending carries the effect, not the tint. */
 .lg-glass { --surface: rgba(255, 255, 255, 0.36); --surface-2: rgba(255, 255, 255, 0.26); --surface-pop: rgba(250, 251, 255, 0.62); --glass-btn: rgba(255, 255, 255, 0.45); }

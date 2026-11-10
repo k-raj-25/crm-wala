@@ -26,8 +26,8 @@ export function InlineField({ label, value, display, onSave, type = "text", opti
             {options ? <NativeSelect autoFocus defaultOpen value={v} onChange={(e) => { setV(e.target.value); commit(e.target.value); }} onKeyDown={key} disabled={busy}><option value="">—</option>{options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</NativeSelect>
               : multiline ? <Textarea autoFocus rows={3} value={v} onChange={(e) => setV(e.target.value)} onKeyDown={key} onBlur={() => commit()} disabled={busy} />
               : <Input autoFocus type={type} value={v} onChange={(e) => setV(e.target.value)} onKeyDown={key} onBlur={() => commit()} disabled={busy} className="h-8" />}
-            <button onMouseDown={(e) => e.preventDefault()} onClick={() => commit()} aria-label="Save" className="mt-1 rounded p-1 text-success hover:bg-success-soft"><Check className="size-4" /></button>
-            <button onMouseDown={(e) => e.preventDefault()} onClick={() => { setEditing(false); setV(String(value ?? "")); }} aria-label="Cancel" className="mt-1 rounded p-1 text-fg-subtle hover:bg-surface-hover"><X className="size-4" /></button>
+            <button onMouseDown={(e) => e.preventDefault()} onClick={() => commit()} aria-label="Save" className="mt-1 rounded-[2px] p-1 text-success hover:bg-success-soft"><Check className="size-4" /></button>
+            <button onMouseDown={(e) => e.preventDefault()} onClick={() => { setEditing(false); setV(String(value ?? "")); }} aria-label="Cancel" className="mt-1 rounded-[2px] p-1 text-fg-subtle hover:bg-surface-hover"><X className="size-4" /></button>
           </div>
         ) : (
           <button type="button" disabled={!editable} onClick={() => setEditing(true)} className={cn("-mx-2 flex min-h-8 w-[calc(100%+16px)] items-center justify-between gap-2 rounded-md px-2 py-1 text-left transition-colors", editable && "hover:bg-bg-subtle")} aria-label={`Edit ${label}`}>

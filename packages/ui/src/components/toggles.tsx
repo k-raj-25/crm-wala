@@ -6,7 +6,7 @@ import { cn } from "../lib/cn";
 
 export function Checkbox({ checked, onCheckedChange, className, ...p }: { checked: boolean | "indeterminate"; onCheckedChange?: (c: boolean) => void; className?: string; "aria-label"?: string; disabled?: boolean; id?: string }) {
   return (
-    <C.Root checked={checked} onCheckedChange={(v) => onCheckedChange?.(v === true)} className={cn("flex size-[1.125rem] shrink-0 items-center justify-center rounded-[0.3125rem] border border-border-strong bg-surface transition-all hover:border-toggle data-[state=checked]:border-toggle data-[state=checked]:bg-toggle data-[state=indeterminate]:border-toggle data-[state=indeterminate]:bg-toggle", className)} {...p}>
+    <C.Root checked={checked} onCheckedChange={(v) => onCheckedChange?.(v === true)} className={cn("flex size-[1.125rem] shrink-0 items-center justify-center rounded-[0.15625rem] border border-border-strong bg-surface transition-all hover:border-toggle data-[state=checked]:border-toggle data-[state=checked]:bg-toggle data-[state=indeterminate]:border-toggle data-[state=indeterminate]:bg-toggle", className)} {...p}>
       <C.Indicator className="text-white">{checked === "indeterminate" ? <Minus className="size-[0.75rem]" strokeWidth={3} /> : <Check className="size-[0.75rem]" strokeWidth={3} />}</C.Indicator>
     </C.Root>
   );

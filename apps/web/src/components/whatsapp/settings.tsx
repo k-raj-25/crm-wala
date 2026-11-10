@@ -24,7 +24,7 @@ export function WhatsAppConnectFields({ value, onChange, reconnect }: { value: W
   const set = (k: keyof WaCreds) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [k]: e.target.value });
   return (
     <div className="space-y-3">
-      <p className="text-sm text-fg-muted">Copy these from your app in <b className="text-fg">Meta for Developers → WhatsApp → API Setup</b>. Use a permanent System User token with the <code className="rounded bg-bg-subtle px-1">whatsapp_business_messaging</code> and <code className="rounded bg-bg-subtle px-1">whatsapp_business_management</code> permissions.{reconnect && " Leave a field empty to keep the saved value."}</p>
+      <p className="text-sm text-fg-muted">Copy these from your app in <b className="text-fg">Meta for Developers → WhatsApp → API Setup</b>. Use a permanent System User token with the <code className="rounded-[2px] bg-bg-subtle px-1">whatsapp_business_messaging</code> and <code className="rounded-[2px] bg-bg-subtle px-1">whatsapp_business_management</code> permissions.{reconnect && " Leave a field empty to keep the saved value."}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Phone number ID"><Input value={value.phone_number_id} onChange={set("phone_number_id")} inputMode="numeric" autoComplete="off" /></Field>
         <Field label="WhatsApp Business Account ID"><Input value={value.waba_id} onChange={set("waba_id")} inputMode="numeric" autoComplete="off" /></Field>
@@ -38,7 +38,7 @@ export function WhatsAppConnectFields({ value, onChange, reconnect }: { value: W
 export function WhatsAppWebhook({ hook, intro }: { hook: WaWebhook; intro?: boolean }) {
   return (
     <div className="space-y-3">
-      {intro && <p className="text-sm">Connected. To get client replies on the timeline, open <b>WhatsApp → Configuration</b> in your Meta app, paste these as the webhook, and subscribe to the <code className="rounded bg-bg-subtle px-1">messages</code> field.</p>}
+      {intro && <p className="text-sm">Connected. To get client replies on the timeline, open <b>WhatsApp → Configuration</b> in your Meta app, paste these as the webhook, and subscribe to the <code className="rounded-[2px] bg-bg-subtle px-1">messages</code> field.</p>}
       <CopyRow label="Callback URL" text={hook.url} />
       <CopyRow label="Verify token" text={hook.verify_token} />
     </div>

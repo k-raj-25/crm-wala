@@ -71,7 +71,7 @@ export function DetailsFields({ v, onChange }: { v: DetailsDraft; onChange: (v: 
               <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-sm shadow-xs">
                 <FileText className="size-4 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{nameOf(v.brochure)}</span>
                 <button type="button" onClick={() => brochureInput.current?.click()} className="text-xs font-medium text-primary hover:underline">Replace</button>
-                <button type="button" aria-label="Remove brochure" onClick={() => set("brochure", null)} className="rounded p-0.5 text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-3.5" /></button>
+                <button type="button" aria-label="Remove brochure" onClick={() => set("brochure", null)} className="rounded-[2px] p-0.5 text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-3.5" /></button>
               </div>
             ) : <Button type="button" variant="secondary" className="w-full justify-start" onClick={() => brochureInput.current?.click()}><Upload /> Upload brochure</Button>}
             <input ref={brochureInput} type="file" accept="application/pdf" hidden onChange={(e) => pickBrochure(e.target.files?.[0])} />
@@ -145,9 +145,9 @@ function SizeRow({ z, onChange, onRemove }: { z: SizeDraft; onChange: (patch: Pa
       <div className="col-span-2 sm:col-span-1">
         {z.plan ? (
           <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-sm shadow-xs">
-            {z.plan.preview ? <img src={z.plan.preview} alt="" className="size-6 rounded object-cover" /> : <LayoutTemplate className="size-4 shrink-0 text-primary" />}
+            {z.plan.preview ? <img src={z.plan.preview} alt="" className="size-6 rounded-[2px] object-cover" /> : <LayoutTemplate className="size-4 shrink-0 text-primary" />}
             <span className="min-w-0 flex-1 truncate text-[0.8125rem]">{nameOf(z.plan)}</span>
-            <button type="button" aria-label="Remove floor plan" onClick={() => onChange({ plan: null })} className="rounded p-0.5 text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-3.5" /></button>
+            <button type="button" aria-label="Remove floor plan" onClick={() => onChange({ plan: null })} className="rounded-[2px] p-0.5 text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-3.5" /></button>
           </div>
         ) : <Button type="button" variant="ghost" className="w-full justify-start border border-dashed border-border" onClick={() => input.current?.click()}><Upload /> Floor plan</Button>}
         <input ref={input} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden onChange={(e) => pick(e.target.files?.[0])} />

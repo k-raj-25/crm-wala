@@ -39,7 +39,7 @@ export function Benefits() {
             return (
               <button key={b.title} type="button" aria-expanded={on} aria-label={`${b.title}. ${b.body}`}
                 onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onClick={() => setActive(i)}
-                className="group relative min-h-0 min-w-0 basis-0 overflow-hidden rounded-[18px] border border-white/[0.09] bg-[#070c19] text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[flex-grow] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-offset-4"
+                className="group relative min-h-0 min-w-0 basis-0 overflow-hidden rounded-[9px] border border-white/[0.09] bg-[#070c19] text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[flex-grow] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-offset-4"
                 style={{ flexGrow: on ? 6 : 1 }}>
                 <div className={cn("absolute inset-0 transition-[opacity,filter,transform] duration-700", on ? "scale-100 opacity-100" : "scale-[1.04] opacity-50 saturate-[0.7] group-hover:opacity-70")}><b.art /></div>
                 <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[#060a16] via-[#060a16]/80 to-transparent" />

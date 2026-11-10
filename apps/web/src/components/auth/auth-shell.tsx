@@ -39,7 +39,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, React.InputHTMLA
   return (
     <div className="relative">
       <Input ref={ref} {...props} type={show ? "text" : "password"} className="pr-10" />
-      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-fg-subtle hover:text-fg">{show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button>
+      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-[2px] p-1 text-fg-subtle hover:text-fg">{show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button>
     </div>
   );
 });
