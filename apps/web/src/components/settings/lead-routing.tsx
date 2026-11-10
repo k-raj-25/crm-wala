@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Inbox, UserCheck } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Badge, Checkbox, Skeleton, cn, useToast } from "@crm/ui";
+import { Avatar, Badge, Checkbox, Radio, Skeleton, cn, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { Divided, FieldRow, SettingsSection } from "./ui";
 
@@ -45,7 +45,7 @@ export function LeadRoutingSettings() {
         <div role="radiogroup" aria-label="New leads" className="grid gap-3 sm:grid-cols-2">
           {MODES.map(({ key, icon: I, title, body }) => (
             <label key={key} className={cn("flex cursor-pointer gap-3 rounded-xl border p-4 transition-colors", s.mode === key ? "border-primary bg-primary-soft" : "border-border hover:bg-surface-hover", off && "cursor-default opacity-80")}>
-              <input type="radio" name="lead-routing-mode" checked={s.mode === key} disabled={off} onChange={() => save({ mode: key })} className="mt-1 accent-[var(--toggle)]" />
+              <Radio name="lead-routing-mode" checked={s.mode === key} disabled={off} onChange={() => save({ mode: key })} className="mt-0.5" />
               <span><span className="flex items-center gap-2 text-sm font-medium"><I className="size-4" />{title}{key === "auto" && <Badge tone="neutral">Default</Badge>}</span>
                 <span className="mt-1 block text-[0.8125rem] text-fg-muted">{body}</span></span>
             </label>))}
