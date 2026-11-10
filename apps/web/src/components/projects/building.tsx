@@ -27,7 +27,7 @@ export function useSky(): SkyMode {
   return resolved === "dark" ? "night" : "day";
 }
 
-const STARS = Array.from({ length: 22 }, (_, i) => { const r = (n: number) => { const x = Math.sin(i * 91.7 + n * 12.3) * 10000; return x - Math.floor(x); }; const f = (n: number) => Math.round(n * 10) / 10; /* rounded so server and browser print identical numbers */ return { x: f(r(1) * 100), y: f(r(2) * 60), s: f(0.8 + r(3) * 1.4), d: f(r(4) * 3) }; });
+const STARS = Array.from({ length: 22 }, (_, i) => { const r = (n: number) => { const x = Math.sin(i * 91.7 + n * 12.3) * 10000; return x - Math.floor(x); }; const f = (n: number) => Math.round(n * 10) / 10; /* rounded-[2px] so server and browser print identical numbers */ return { x: f(r(1) * 100), y: f(r(2) * 60), s: f(0.8 + r(3) * 1.4), d: f(r(4) * 3) }; });
 
 function Cloud({ top, size, delay, opacity }: { top: string; size: number; delay: number; opacity: number }) {
   return (
@@ -119,11 +119,11 @@ const UnitTile = React.memo(function UnitTile({ u, dark, dim, hit, delay, animat
       data-unit={u.id}
       data-dim={dim ? "1" : undefined}
       style={{ ...tileStyle(u.status, dark), ...(animate ? { ["--d" as string]: `${delay + 0.35}s` } : null) }}
-      className={cn("unit-tile @container/tile relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[7px] text-left outline-none focus-visible:ring-2 focus-visible:ring-primary",
+      className={cn("unit-tile @container/tile relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[3.5px] text-left outline-none focus-visible:ring-2 focus-visible:ring-primary",
         `unit-${u.status}`, "h-[60px] px-2 py-1.5", animate && "tile-wave", u.status === "on_hold" && "unit-hold", hit && "tile-hit z-10",
         picking && !picked && "opacity-80", picked && "tile-picked z-10", locked && "opacity-60")}>
-      {shaping && !locked && <span aria-hidden className="absolute bottom-0 right-0 z-10 grid size-5 place-items-center rounded-tl-[7px] bg-danger text-white"><Minus className="size-3.5" strokeWidth={3} /></span>}
-      {picked && <span aria-hidden className="pick-badge absolute bottom-0 right-0 z-10 grid size-5 place-items-center rounded-tl-[7px] bg-primary text-primary-fg"><Check className="size-3.5" strokeWidth={3} /></span>}
+      {shaping && !locked && <span aria-hidden className="absolute bottom-0 right-0 z-10 grid size-5 place-items-center rounded-tl-[3.5px] bg-danger text-white"><Minus className="size-3.5" strokeWidth={3} /></span>}
+      {picked && <span aria-hidden className="pick-badge absolute bottom-0 right-0 z-10 grid size-5 place-items-center rounded-tl-[3.5px] bg-primary text-primary-fg"><Check className="size-3.5" strokeWidth={3} /></span>}
       <span className="flex items-start justify-between gap-1">
         <span className="text-[0.8125rem] font-semibold tabular-nums leading-none">{u.number}</span>
         <Icon className={cn("size-3.5 shrink-0 opacity-90", `ico-${u.status}`)} aria-hidden />
@@ -281,7 +281,7 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
                   })}
                   {shaping && f.units.length < 24 && (
                     <button type="button" onClick={() => onAddFlat(f.floor)} disabled={adding != null} aria-label={`Add a flat to ${floorLabel(f.floor)}`}
-                      className="grid h-[60px] place-items-center rounded-[7px] border-2 border-dashed border-[var(--facade-ink)]/35 text-[color:var(--facade-ink)] opacity-70 outline-none transition hover:opacity-100 focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait">
+                      className="grid h-[60px] place-items-center rounded-[3.5px] border-2 border-dashed border-[var(--facade-ink)]/35 text-[color:var(--facade-ink)] opacity-70 outline-none transition hover:opacity-100 focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait">
                       <span className="flex items-center gap-1 text-xs font-semibold"><Plus className={cn("size-4", adding === f.floor && "animate-spin")} />Flat</span>
                     </button>
                   )}

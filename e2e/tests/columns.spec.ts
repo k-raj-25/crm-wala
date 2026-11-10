@@ -92,6 +92,7 @@ test.describe("Columns picker on the leads table", () => {
 
   test("select all shows every column, reset goes back to the default ones", async ({ page }) => {
     await page.goto("/app/leads"); await settled(page);
+    await expect(page.locator("thead th[data-col]").first()).toBeVisible(); // wait for the table before counting (slow runners)
     const defaults = await page.locator("thead th[data-col]").count();
     const p = await openPicker(page, "leads");
     await expect(p.getByRole("button", { name: "Reset to default columns" })).toBeDisabled(); // nothing changed yet

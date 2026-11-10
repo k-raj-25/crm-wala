@@ -50,7 +50,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 {t.description && <p className="mt-0.5 text-[0.8125rem] text-fg-muted">{t.description}</p>}
                 {t.action && <button className="mt-1.5 text-[0.8125rem] font-medium text-primary hover:underline" onClick={() => { t.action!.onClick(); dismiss(t.id); }}>{t.action.label}</button>}
               </div>
-              <button aria-label="Dismiss" onClick={() => dismiss(t.id)} className="-mr-1 rounded p-1 text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-4" /></button>
+              <button aria-label="Dismiss" onClick={() => dismiss(t.id)} className="-mr-1 rounded-[2px] p-1 text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-4" /></button>
             </motion.div>
           ))}
         </AnimatePresence>

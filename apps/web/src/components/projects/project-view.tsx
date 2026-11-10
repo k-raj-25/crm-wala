@@ -338,7 +338,7 @@ function UnitTable({ b, spot, onOpen, picked }: { b: Building; spot: Spot; onOpe
               return (
                 <tr key={u.id} onClick={() => onOpen(u.id)} className={cn("cursor-pointer transition-colors hover:bg-surface-hover", picked?.has(u.id) && "bg-primary-soft/60")}>
                   <Td col="number" className="px-4 py-2.5 font-semibold tabular-nums"><button className="inline-flex items-center gap-2 outline-none focus-visible:underline" aria-pressed={picked ? picked.has(u.id) : undefined} onClick={(e) => { e.stopPropagation(); onOpen(u.id); }}>
-                    {picked && <span className={cn("grid size-4 place-items-center rounded border", picked.has(u.id) ? "border-primary bg-primary text-primary-fg" : "border-border-strong")}>{picked.has(u.id) && <Check className="size-3" strokeWidth={3} />}</span>}{u.number}</button></Td>
+                    {picked && <span className={cn("grid size-4 place-items-center rounded-[2px] border", picked.has(u.id) ? "border-primary bg-primary text-primary-fg" : "border-border-strong")}>{picked.has(u.id) && <Check className="size-3" strokeWidth={3} />}</span>}{u.number}</button></Td>
                   <Td col="floor" className="px-4 py-2.5 text-fg-muted">{floorLabel(u.floor)}</Td><Td col="size" className="px-4 py-2.5">{u.bhk ?? "—"}</Td>
                   <Td col="area" className="px-4 py-2.5 text-right tabular-nums">{u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : "—"}</Td><Td col="facing" className="px-4 py-2.5 text-fg-muted">{u.facing ?? "—"}</Td>
                   <Td col="price" className="px-4 py-2.5 text-right font-medium tabular-nums">{priceLine(u)}</Td>

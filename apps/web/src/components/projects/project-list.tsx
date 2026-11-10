@@ -68,7 +68,7 @@ function ProjectCard({ p, i }: { p: Project; i: number }) {
   // the folder-tab step (22px down on the right) so a long name is never clipped by it.
   return (
     <Link href={`/app/projects/${p.id}`} style={{ background: c.art }} title={`${s.available} of ${s.total} flats free`}
-      className="group relative flex flex-col overflow-hidden rounded-[22px] shadow-md ring-1 ring-black/5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)] dark:ring-white/10">
+      className="group relative flex flex-col overflow-hidden rounded-[11px] shadow-md ring-1 ring-black/5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)] dark:ring-white/10">
       <div aria-hidden className="h-[170px] shrink-0 overflow-hidden">
         {p.cover_url ? <img src={p.cover_url} alt="" loading="lazy" className="size-full object-cover" /> : <ProjectSkyline wide towers={p.towers} counts={s.counts} className="h-full" />}
       </div>
@@ -206,7 +206,7 @@ export function ProjectList() {
           </div>
         </div>
       )}
-      {list.isLoading ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[300px] rounded-[22px]" />)}</div>
+      {list.isLoading ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[300px] rounded-[11px]" />)}</div>
         : list.isError ? <ErrorState kind="unavailable" onRetry={() => list.refetch()} />
         : !items.length ? <Card><EmptyState icon={<Building2 />} title={narrowed ? "No projects match" : "Add your first project"}
             description={narrowed ? "Try a different search, or loosen a filter." : "Create a project, tell us how many floors and flats it has, and we'll draw the building for you."}

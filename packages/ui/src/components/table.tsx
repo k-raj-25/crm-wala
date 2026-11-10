@@ -17,7 +17,7 @@ export function TH({ className, children, sortable, sortDir: dir, onSort, col, .
   return (
     <th data-col={col} className={cn("whitespace-nowrap border-b border-border px-4 py-2.5 text-xs font-medium uppercase tracking-wide text-fg-subtle", className)} aria-sort={dir ? (dir === "asc" ? "ascending" : "descending") : undefined} {...p}>
       {sortable ? (
-        <button onClick={onSort} className="group -mx-1 inline-flex items-center gap-1 rounded px-1 uppercase tracking-wide hover:text-fg">
+        <button onClick={onSort} className="group -mx-1 inline-flex items-center gap-1 rounded-[2px] px-1 uppercase tracking-wide hover:text-fg">
           {children}
           {dir === "asc" ? <ArrowUp className="size-3 text-primary" /> : dir === "desc" ? <ArrowDown className="size-3 text-primary" /> : <ChevronsUpDown className="size-3 opacity-0 transition-opacity group-hover:opacity-60" />}
         </button>

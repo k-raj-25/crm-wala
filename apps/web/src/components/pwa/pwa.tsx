@@ -108,7 +108,7 @@ export function InstallAppSettings() {
       </SettingsSection>
       <SettingsSection title="Version" description="The app updates itself. When a new version is ready you'll see a Refresh button at the bottom of the screen.">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm"><span className="text-fg-muted">This version: </span><code className="rounded bg-bg-subtle px-1.5 py-0.5 text-xs" translate="no">{pwa.version ?? "development"}</code>{pwa.updateReady && <Badge tone="primary" className="ml-2">Update ready</Badge>}</p>
+          <p className="text-sm"><span className="text-fg-muted">This version: </span><code className="rounded-[2px] bg-bg-subtle px-1.5 py-0.5 text-xs" translate="no">{pwa.version ?? "development"}</code>{pwa.updateReady && <Badge tone="primary" className="ml-2">Update ready</Badge>}</p>
           {pwa.updateReady ? <Button onClick={applyUpdate}><RefreshCw /> Refresh now</Button> : <Button variant="secondary" loading={checking} onClick={check}><RefreshCw /> Check for updates</Button>}
         </div>
       </SettingsSection>

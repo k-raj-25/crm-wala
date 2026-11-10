@@ -52,7 +52,7 @@ export function WelcomeSettings() {
         actions={s && <Switch checked={s.enabled} onCheckedChange={(x) => save({ enabled: x })} aria-label="Welcome messages on" />}>
         {!s || !v ? <Skeleton className="h-72" /> : <Divided>
           <FieldRow label="Placeholders" hint="Use these in the email and in the WhatsApp variables. Blank values are filled in so a message never looks broken.">
-            <ul className="grid gap-1 text-[0.8125rem] sm:grid-cols-2">{Object.entries(v.placeholders).map(([k, l]) => <li key={k}><code className="rounded bg-bg-subtle px-1 py-0.5 text-[0.75rem]">{`{{${k}}}`}</code> <span className="text-fg-muted">{l}{v.fallbacks[k] ? ` (or “${v.fallbacks[k]}”)` : ""}</span></li>)}</ul>
+            <ul className="grid gap-1 text-[0.8125rem] sm:grid-cols-2">{Object.entries(v.placeholders).map(([k, l]) => <li key={k}><code className="rounded-[2px] bg-bg-subtle px-1 py-0.5 text-[0.75rem]">{`{{${k}}}`}</code> <span className="text-fg-muted">{l}{v.fallbacks[k] ? ` (or “${v.fallbacks[k]}”)` : ""}</span></li>)}</ul>
           </FieldRow>
           <FieldRow label="Daily limit" hint="Most welcome messages sent in any 24 hours. Leads over the limit are skipped and listed below.">
             <NativeSelect value={String(s.daily_limit)} onChange={(e) => save({ daily_limit: Number(e.target.value) })} aria-label="Daily limit">{[...new Set([...LIMITS, s.daily_limit])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n} a day</option>)}</NativeSelect>

@@ -85,7 +85,7 @@ function LiveCallCard({ c, onHide }: { c: LiveCall; onHide: () => void }) {
           <p className="tabular text-[0.8125rem] text-fg-muted">{what}</p>
           {c.transferred_from && <p className="mt-0.5 text-xs text-fg-subtle">Handed over by {c.transferred_from}</p>}
         </div>
-        <button onClick={onHide} aria-label="Hide" title="Hide this card (the call isn't affected)" className="rounded p-1 text-fg-subtle hover:text-fg"><X className="size-4" /></button>
+        <button onClick={onHide} aria-label="Hide" title="Hide this card (the call isn't affected)" className="rounded-[2px] p-1 text-fg-subtle hover:text-fg"><X className="size-4" /></button>
       </div>
       {c.pending_transfer ? (
         <div className="mt-3 rounded-xl bg-warning-soft p-3 text-[0.8125rem] text-warning">

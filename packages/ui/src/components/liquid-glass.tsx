@@ -4,7 +4,7 @@ import * as React from "react";
 /* Liquid glass refraction. Every `.glass` / `.glass-pop` bar marked `data-refract` gets an SVG displacement filter as its backdrop-filter
    (drawn on its `::before`, see `.lg-on` in styles.css),
    so whatever sits behind it bends like light through a water droplet: strongly pulled and magnified in a band along the
-   rounded edge, with a slight lens magnification in the middle. Red, green and blue are displaced by slightly different
+   rounded-[2px] edge, with a slight lens magnification in the middle. Red, green and blue are displaced by slightly different
    amounts, so the edges fringe with colour. `.glass` stays fairly clear, while `.glass-pop` (menus, dialogs) is frosted over.
 
    The map depends on the element's size and corner radius, so filters are generated per size bucket and shared by every
@@ -12,7 +12,7 @@ import * as React from "react";
    styles.css. */
 
 const NS = "http://www.w3.org/2000/svg";
-const BUCKET = 4; // px; sizes are rounded so near-identical cards share a filter
+const BUCKET = 4; // px; sizes are rounded-[2px] so near-identical cards share a filter
 const MAX_FILTERS = 120;
 
 type Entry = { id: string; refs: number; node: SVGFilterElement; ready: boolean };
@@ -34,7 +34,7 @@ function makeMap(w: number, h: number, radius: number, band: number, maxShift: n
   const hw = w / 2, hh = h / 2, r = Math.min(radius, hw, hh);
   for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) {
     const x = (i + 0.5) / s - PAD - hw, y = (j + 0.5) / s - PAD - hh; // centred coordinates
-    // signed distance to the rounded rectangle and the outward normal there
+    // signed distance to the rounded-[2px] rectangle and the outward normal there
     const qx = Math.abs(x) - (hw - r), qy = Math.abs(y) - (hh - r);
     let dist: number, nx: number, ny: number;
     if (qx > 0 && qy > 0) { const l = Math.hypot(qx, qy) || 1; dist = r - l; nx = (qx / l) * Math.sign(x); ny = (qy / l) * Math.sign(y); }

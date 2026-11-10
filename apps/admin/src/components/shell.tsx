@@ -77,7 +77,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
           <aside className="relative flex h-full w-[272px] flex-col bg-[#0d0f1f]"><Brand /><Nav role={admin.role} onNavigate={() => setOpen(false)} />
-            <button onClick={() => setOpen(false)} aria-label="Close menu" className="absolute right-3 top-3 rounded p-1 text-white/70"><X className="size-5" /></button></aside>
+            <button onClick={() => setOpen(false)} aria-label="Close menu" className="absolute right-3 top-3 rounded-[2px] p-1 text-white/70"><X className="size-5" /></button></aside>
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">

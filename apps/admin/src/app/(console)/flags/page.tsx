@@ -38,7 +38,7 @@ function FlagRow({ f, editable, onPatch, onAdd }: { f: Flag; editable: boolean; 
   return (
     <Card className="p-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0"><p className="font-medium">{f.name} <code className="ml-1 rounded bg-bg-subtle px-1.5 py-0.5 text-xs text-fg-muted">{f.key}</code></p>{f.description && <p className="text-sm text-fg-muted">{f.description}</p>}</div>
+        <div className="min-w-0"><p className="font-medium">{f.name} <code className="ml-1 rounded-[2px] bg-bg-subtle px-1.5 py-0.5 text-xs text-fg-muted">{f.key}</code></p>{f.description && <p className="text-sm text-fg-muted">{f.description}</p>}</div>
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2 text-sm text-fg-muted"><label htmlFor={`pct-${f.key}`}>Rollout</label>
             <Input id={`pct-${f.key}`} type="number" min={0} max={100} className="h-8 w-20" value={pct} disabled={!editable} onChange={(e) => setPct(e.target.value)} />%

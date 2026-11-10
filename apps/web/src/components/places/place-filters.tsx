@@ -6,7 +6,7 @@ import type { PlaceFacets, PlaceLevel, PlaceSelection } from "@/lib/places";
 
 const ALL = "all"; // a Radix Select can't hold "", so "any" is spelled out
 
-/** A rounded filter dropdown for a row of filters. It turns blue once something is picked. */
+/** A rounded-[2px] filter dropdown for a row of filters. It turns blue once something is picked. */
 export function FilterPill({ label, value, onChange, options, all, className }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string; hint?: string }[]; all: string; className?: string }) {
   return (
     <Select size="sm" ariaLabel={label} value={value || ALL} onValueChange={(v) => onChange(v === ALL ? "" : v)} options={[{ value: ALL, label: all }, ...options]}

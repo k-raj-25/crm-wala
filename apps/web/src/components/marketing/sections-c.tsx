@@ -67,7 +67,7 @@ export function Pricing() {
           const price = annual ? p.price_annual : p.price_monthly;
           return (
             <Reveal key={p.key} delay={i * 0.06}>
-              <Card className={cn("relative flex h-full flex-col rounded-[22px] p-6", featured && "border-border-strong bg-[radial-gradient(90%_70%_at_50%_100%,rgba(48,98,240,0.38),transparent_72%)] shadow-md")}>
+              <Card className={cn("relative flex h-full flex-col rounded-[11px] p-6", featured && "border-border-strong bg-[radial-gradient(90%_70%_at_50%_100%,rgba(48,98,240,0.38),transparent_72%)] shadow-md")}>
                 {featured && <Badge tone="primary" className="absolute -top-3 left-6 bg-primary text-primary-fg">Most popular</Badge>}
                 <h3 className="text-lg font-semibold">{p.name}</h3><p className="mt-1 min-h-10 text-sm text-fg-muted">{p.tagline}</p>
                 <div className="my-5 h-14">
@@ -102,7 +102,7 @@ export function FAQ() {
   const [open, setOpen] = useState<number | null>(0);
   return (
     <Section display="FAQ" id="faq" index="10" eyebrow="FAQ" title="Questions, answered">
-      <div className="mx-auto max-w-3xl glass divide-y divide-border overflow-hidden rounded-[22px] border border-border bg-surface">
+      <div className="mx-auto max-w-3xl glass divide-y divide-border overflow-hidden rounded-[11px] border border-border bg-surface">
         {FAQS.map(([q, a], i) => (
           <div key={q}>
             <h3><button className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-medium hover:bg-surface-hover" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{q}{open === i ? <Minus className="size-4 shrink-0 text-fg-subtle" /> : <Plus className="size-4 shrink-0 text-fg-subtle" />}</button></h3>
@@ -119,7 +119,7 @@ export function FinalCTA() {
     <section className="py-20 sm:py-28">
       <Container>
         <Reveal>
-          <div className="relative overflow-hidden glass rounded-[22px] border border-border bg-surface px-6 pb-16 pt-32 text-center sm:px-16 sm:pt-36">
+          <div className="relative overflow-hidden glass rounded-[11px] border border-border bg-surface px-6 pb-16 pt-32 text-center sm:px-16 sm:pt-36">
             <div className="pointer-events-none absolute left-1/2 top-[-140px] size-[420px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(242,200,121,0.28),rgba(124,108,240,0.16)_42%,transparent_70%)] blur-2xl" aria-hidden />
             <div className="pointer-events-none absolute left-1/2 top-12 size-14 -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_40%_35%,#fffaf0,#ecd3a2_55%,#a2814f)] shadow-[0_0_70px_14px_rgba(243,194,122,0.3)]" aria-hidden />
             <h2 className="relative text-balance text-3xl font-semibold tracking-[-0.02em] sm:text-5xl">See your first tower in two minutes</h2>

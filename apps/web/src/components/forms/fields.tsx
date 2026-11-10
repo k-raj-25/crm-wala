@@ -26,7 +26,7 @@ export function AsyncSelect({ value, onChange, endpoint, labelKey = "name", plac
       <PopoverTrigger asChild>
         <button id={id} type="button" aria-invalid={invalid} className={cn("flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-left text-sm shadow-xs transition-[border-color,box-shadow] hover:border-border-strong focus:border-primary focus:outline-none focus:ring-4 focus:ring-[var(--ring)]", invalid && "border-danger")}>
           <span className={cn("truncate", !label && "text-fg-subtle")}>{label ?? placeholder}</span>
-          <span className="flex items-center gap-1">{clearable && value && <span role="button" aria-label="Clear" onClick={(e) => { e.stopPropagation(); onChange(null); setLabel(null); }} className="rounded p-0.5 text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-3.5" /></span>}<ChevronsUpDown className="size-4 text-fg-subtle" /></span>
+          <span className="flex items-center gap-1">{clearable && value && <span role="button" aria-label="Clear" onClick={(e) => { e.stopPropagation(); onChange(null); setLabel(null); }} className="rounded-[2px] p-0.5 text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-3.5" /></span>}<ChevronsUpDown className="size-4 text-fg-subtle" /></span>
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[260px] p-2" align="start">

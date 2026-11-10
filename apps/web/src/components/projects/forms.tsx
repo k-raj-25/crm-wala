@@ -38,7 +38,7 @@ export function GridPreview({ floors, perFloor, ground, odd = [] }: { floors: nu
       <div className="mx-auto flex w-full max-w-[260px] flex-col-reverse gap-[3px] rounded-md border border-border-strong bg-surface p-1.5">
         {shown.map((f, r) => (
           <motion.div key={f.floor} layout initial={{ opacity: 0, scaleY: 0.4 }} animate={{ opacity: 1, scaleY: 1 }} transition={{ delay: r * 0.02 }} className="grid min-h-3.5 gap-[3px]" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
-            {Array.from({ length: Math.min(f.n, cols) }).map((__, c) => <span key={c} className={cn("h-3.5 rounded-[3px]", f.n !== perFloor ? "bg-primary/45" : "bg-[#dfe5ee] dark:bg-[#2b3140]")} />)}
+            {Array.from({ length: Math.min(f.n, cols) }).map((__, c) => <span key={c} className={cn("h-3.5 rounded-[1.5px]", f.n !== perFloor ? "bg-primary/45" : "bg-[#dfe5ee] dark:bg-[#2b3140]")} />)}
           </motion.div>
         ))}
       </div>
