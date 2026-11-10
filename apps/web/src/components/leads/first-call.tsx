@@ -4,7 +4,7 @@ import { ChevronDown, ChevronUp, PhoneCall, PhoneMissed, Timer, UserX } from "lu
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
-import { Avatar, Button, Card, CardBody, CardHeader, EmptyState, NativeSelect, Segmented, Skeleton, Switch, cn, formatDate, timeAgo, useToast } from "@crm/ui";
+import { Avatar, Button, Card, CardBody, CardHeader, EmptyState, NativeSelect, Segmented, Skeleton, Switch, cn, formatDate, timeAgo, useToast, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 import { CallButton, useCanCall } from "../calls/calling";
@@ -145,6 +145,7 @@ export function FirstCallReport({ compact }: { compact?: boolean }) {
   const [days, setDays] = React.useState("7");
   const q = useQuery({ queryKey: ["first-call-report", days], queryFn: () => api.get<Report>("/api/v1/first-call/report", { days }), refetchInterval: 60_000 });
   const r = q.data; const t = r?.totals;
+  const cols = useColumnPrefs("first-call-report", [{ key: "person", label: "Person", locked: true }, { key: "leads", label: "Leads" }, { key: "in_time", label: "In time" }, { key: "missed", label: "Missed" }, { key: "avg", label: "Avg first call" }]);
   const title = <span className="flex items-center gap-2"><Timer className="size-4 text-primary" /> First-call speed</span>;
   const desc = !r ? "How fast fresh leads get their first call" : !r.settings.enabled ? "Switched off in Settings → First-call speed" : `Called within ${dur(r.settings.seconds)} of coming in, last ${r.days} day${r.days === 1 ? "" : "s"}`;
   return (
@@ -157,19 +158,20 @@ export function FirstCallReport({ compact }: { compact?: boolean }) {
             <Stat label="Avg first call" value={t.avg_seconds == null ? "—" : dur(t.avg_seconds)} sub={`${t.leads} fresh lead${t.leads === 1 ? "" : "s"}`} />
             <Stat label="Never called" value={String(t.not_called)} tone={t.not_called ? "text-danger" : "text-success"} sub={`${t.missed} missed in all`} />
           </div>
-          <div className="-mx-1 mt-4 overflow-x-auto px-1">
-            <table className="w-full min-w-[460px] text-[0.8125rem]">
-              <thead><tr className="text-left text-[0.71875rem] text-fg-subtle"><th className="pb-2 font-medium">Person</th><th className="pb-2 text-right font-medium">Leads</th><th className="pb-2 text-right font-medium">In time</th><th className="pb-2 text-right font-medium">Missed</th><th className="pb-2 text-right font-medium">Avg first call</th></tr></thead>
+          <div className="mt-4 flex justify-end"><ColumnsPicker prefs={cols} /></div>
+          <ColumnsScope prefs={cols}><div className="-mx-1 mt-2 overflow-x-auto px-1">
+            <table className="w-full min-w-[300px] text-[0.8125rem]">
+              <thead><tr className="text-left text-[0.71875rem] text-fg-subtle"><Th col="person" className="pb-2 font-medium">Person</Th><Th col="leads" className="pb-2 text-right font-medium">Leads</Th><Th col="in_time" className="pb-2 text-right font-medium">In time</Th><Th col="missed" className="pb-2 text-right font-medium">Missed</Th><Th col="avg" className="pb-2 text-right font-medium">Avg first call</Th></tr></thead>
               <tbody className="divide-y divide-border">{r.people.map((p) => (
                 <tr key={p.user_id ?? p.name}>
-                  <td className="py-2"><span className="flex items-center gap-2"><Avatar name={p.name} size={24} /><span className="truncate font-medium">{p.name}</span></span></td>
-                  <td className="tabular py-2 text-right text-fg-muted">{p.leads}</td>
-                  <td className={cn("tabular py-2 text-right font-semibold", pctTone(p.within_pct))}>{p.within_pct == null ? "—" : `${p.within_pct}%`}</td>
-                  <td className="tabular py-2 text-right">{p.missed ? <span className="text-danger">{p.missed}{p.not_called ? ` (${p.not_called} never)` : ""}</span> : <span className="text-fg-subtle">0</span>}</td>
-                  <td className="tabular py-2 text-right text-fg-muted">{p.avg_seconds == null ? "—" : dur(p.avg_seconds)}</td>
+                  <Td col="person" className="py-2"><span className="flex items-center gap-2"><Avatar name={p.name} size={24} /><span className="truncate font-medium">{p.name}</span></span></Td>
+                  <Td col="leads" className="tabular py-2 text-right text-fg-muted">{p.leads}</Td>
+                  <Td col="in_time" className={cn("tabular py-2 text-right font-semibold", pctTone(p.within_pct))}>{p.within_pct == null ? "—" : `${p.within_pct}%`}</Td>
+                  <Td col="missed" className="tabular py-2 text-right">{p.missed ? <span className="text-danger">{p.missed}{p.not_called ? ` (${p.not_called} never)` : ""}</span> : <span className="text-fg-subtle">0</span>}</Td>
+                  <Td col="avg" className="tabular py-2 text-right text-fg-muted">{p.avg_seconds == null ? "—" : dur(p.avg_seconds)}</Td>
                 </tr>))}</tbody>
             </table>
-          </div>
+          </div></ColumnsScope>
           {r.missed.length > 0 && <div className="mt-4">
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-fg-subtle">Latest misses</p>
             <ul className="divide-y divide-border">{r.missed.slice(0, compact ? 4 : 15).map((m) => (

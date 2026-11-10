@@ -5,7 +5,7 @@ import { AlertTriangle, Ban, CreditCard, Download, HelpCircle, LifeBuoy, MailWar
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
-import { Button, Dialog, DialogContent, ErrorState, Kbd, Logo, Skeleton, cn, humanDuration, useChord, useHotkey, useLocalStorage, useModKey, useTheme, useToast, applyAppearance } from "@crm/ui";
+import { Button, ColumnPrefsProvider, Dialog, DialogContent, ErrorState, Kbd, Logo, Skeleton, cn, humanDuration, useChord, useHotkey, useLocalStorage, useModKey, useTheme, useToast, applyAppearance } from "@crm/ui";
 import { api } from "@/lib/api";
 import { signOut } from "@/lib/session";
 import { usePwa } from "@/lib/pwa";
@@ -140,12 +140,12 @@ function Topbar() {
       <button data-tour="search" onClick={() => ui.openCommand()} className="group flex h-9 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-full border border-transparent bg-bg-subtle px-3.5 text-sm text-fg-subtle transition-colors hover:border-border-strong" aria-label="Search or run a command">
         <Search className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate text-left"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search or jump to…</span></span><span className="hidden gap-1 sm:flex"><Kbd>{mod}</Kbd><Kbd>K</Kbd></span>
       </button>
-      <div className="ml-auto flex items-center gap-2">{!practice && <AttendanceChip />}<div className="md:hidden"><NotificationsPopover collapsed /></div><QuickCreateMenu /></div>
+      <div className="ml-auto flex items-center gap-2">{!practice && <AttendanceChip />}<div className="md:hidden"><NotificationsPopover collapsed mobile /></div><QuickCreateMenu /></div>
     </header>
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, panel }: { children: React.ReactNode; panel?: React.ReactNode }) {
   const router = useRouter(); const pathname = usePathname(); const ui = useUI();
   const pendingPath = usePendingPath();
   const [collapsed, setCollapsed] = useLocalStorage("sidebar-collapsed", false);
@@ -189,6 +189,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           </AnimatePresence>
           {/* The clicked page's skeleton, shown at once while the route itself is still on its way. */}
           {pendingPath && <RouteSkeleton path={pendingPath} />}
+          {panel}
         </main>
       </div>
       <MobileNav />
@@ -230,7 +231,10 @@ function LanguageSync() {
   return null;
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
-  return <UIProvider><AppearanceSync><LanguageSync /><TourProvider><Shell>{children}</Shell></TourProvider></AppearanceSync></UIProvider>;
+/** Gives every table's Columns picker the signed-in person's id, so each person's choice is kept apart on a shared browser. */
+function ColumnsUser({ children }: { children: React.ReactNode }) { const { data: me } = useMe(); return <ColumnPrefsProvider userKey={me?.user?.id}>{children}</ColumnPrefsProvider>; }
+
+export function AppShell({ children, panel }: { children: React.ReactNode; panel?: React.ReactNode }) {
+  return <UIProvider><ColumnsUser><AppearanceSync><LanguageSync /><TourProvider><Shell panel={panel}>{children}</Shell></TourProvider></AppearanceSync></ColumnsUser></UIProvider>;
 }
 export { Menu, AlertTriangle };

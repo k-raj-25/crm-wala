@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { Avatar, Badge, Button, Card, Dialog, DialogContent, DialogFooter, ErrorState, Field, Input, NativeSelect, SkeletonRows, Table, TBody, TD, TH, THead, TR, formatDate, useToast } from "@crm/ui";
+import { Avatar, Badge, Button, Card, Dialog, DialogContent, DialogFooter, ErrorState, Field, Input, NativeSelect, SkeletonRows, Table, TBody, TD, TH, THead, TR, formatDate, useToast, ColumnsTable } from "@crm/ui";
 import { PageHeader, StatusBadge } from "@/components/bits";
 import { useStepUp } from "@/components/step-up";
 import { A, api } from "@/lib/api";
@@ -21,8 +21,8 @@ export default function Page() {
       <PageHeader title="Admin team" description="People with access to this console." actions={<Button onClick={() => setOpen(true)}><Plus /> Add admin</Button>} />
       <div className="mb-4 grid gap-3 md:grid-cols-3">{Object.entries(ROLES).map(([r, d]) => <Card key={r} className="p-4"><p className="flex items-center gap-2 text-sm font-medium capitalize"><ShieldCheck className="size-4 text-primary" />{r}</p><p className="mt-1 text-[13px] text-fg-muted">{d}</p></Card>)}</div>
       <Card className="overflow-x-auto">{q.isError ? <ErrorState compact kind="unavailable" onRetry={() => q.refetch()} /> : q.isLoading ? <div className="p-4"><SkeletonRows rows={3} /></div> : (
-        <Table><THead><TR><TH>Admin</TH><TH>Role</TH><TH>2FA</TH><TH>Status</TH><TH>Last login</TH></TR></THead>
-          <TBody>{q.data?.map((a) => <TR key={a.id}><TD><div className="flex items-center gap-3"><Avatar name={a.name} size={30} /><div><p className="font-medium">{a.name}</p><p className="text-xs text-fg-muted">{a.email}</p></div></div></TD><TD className="capitalize">{a.role}</TD><TD>{a.mfa_enabled ? <Badge tone="success">Enabled</Badge> : <Badge tone="warning">Not set up</Badge>}</TD><TD><StatusBadge status={a.status} /></TD><TD className="text-fg-muted">{a.last_login_at ? formatDate(a.last_login_at, "datetime") : "Never"}</TD></TR>)}</TBody></Table>)}</Card>
+        <ColumnsTable id="admin-admins" columns={[{ key: "admin", label: "Admin", locked: true }, { key: "role", label: "Role" }, { key: "2fa", label: "2FA" }, { key: "status", label: "Status" }, { key: "last_login", label: "Last login" }]}><Table><THead><TR><TH col="admin">Admin</TH><TH col="role">Role</TH><TH col="2fa">2FA</TH><TH col="status">Status</TH><TH col="last_login">Last login</TH></TR></THead>
+          <TBody>{q.data?.map((a) => <TR key={a.id}><TD col="admin"><div className="flex items-center gap-3"><Avatar name={a.name} size={30} /><div><p className="font-medium">{a.name}</p><p className="text-xs text-fg-muted">{a.email}</p></div></div></TD><TD col="role" className="capitalize">{a.role}</TD><TD col="2fa">{a.mfa_enabled ? <Badge tone="success">Enabled</Badge> : <Badge tone="warning">Not set up</Badge>}</TD><TD col="status"><StatusBadge status={a.status} /></TD><TD col="last_login" className="text-fg-muted">{a.last_login_at ? formatDate(a.last_login_at, "datetime") : "Never"}</TD></TR>)}</TBody></Table></ColumnsTable>)}</Card>
       <AddDialog open={open} onClose={() => setOpen(false)} />
     </>
   );

@@ -33,7 +33,7 @@ export function useOpenNotification() {
   };
 }
 
-export function NotificationsPopover({ collapsed }: { collapsed?: boolean }) {
+export function NotificationsPopover({ collapsed, mobile }: { collapsed?: boolean; mobile?: boolean }) {
   const q = useNotifications();
   const qc = useQueryClient();
   const [open, setOpen] = React.useState(false);
@@ -50,7 +50,7 @@ export function NotificationsPopover({ collapsed }: { collapsed?: boolean }) {
           </Button>
         </PopoverTrigger>
       </Tooltip>
-      <PopoverContent side="right" align="end" sideOffset={12} className="w-[380px] max-w-[calc(100vw-24px)] overflow-hidden p-0">
+      <PopoverContent side={mobile ? "bottom" : "right"} align="end" sideOffset={mobile ? 8 : 12} collisionPadding={12} className="w-[380px] max-w-[calc(100vw-24px)] overflow-hidden p-0">
         <div className="flex items-center justify-between border-b border-border px-4 py-3"><h2 className="text-sm font-semibold">Notifications</h2>{unread > 0 && <button onClick={markAll} className="text-xs font-medium text-primary hover:underline">Mark all read</button>}</div>
         <div className="max-h-[420px] divide-y divide-border overflow-y-auto">
           {q.isLoading ? <div className="space-y-3 p-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>

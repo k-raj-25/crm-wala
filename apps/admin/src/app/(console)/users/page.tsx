@@ -2,10 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, KeyRound, LogIn, Search, Trash2, UserCheck } from "lucide-react";
 import { useState } from "react";
-import {
-  Avatar, Badge, Button, Card, ConfirmDialog, Dialog, DialogContent, DialogFooter, Drawer, EmptyState, ErrorState, Field, Input, NativeSelect, SkeletonRows,
-  Table, TBody, TD, TH, THead, TR, Textarea, formatDate, timeAgo, useDebounce, useToast,
-} from "@crm/ui";
+import { Avatar, Badge, Button, Card, ConfirmDialog, Dialog, DialogContent, DialogFooter, Drawer, EmptyState, ErrorState, Field, Input, NativeSelect, SkeletonRows, Table, TBody, TD, TH, THead, TR, Textarea, formatDate, timeAgo, useDebounce, useToast, ColumnsTable } from "@crm/ui";
 import { Pager, PageHeader, StatusBadge } from "@/components/bits";
 import { useStepUp } from "@/components/step-up";
 import { A, api } from "@/lib/api";
@@ -40,18 +37,18 @@ export default function Page() {
         </div>
         {users.isError ? <ErrorState compact kind="unavailable" onRetry={() => users.refetch()} /> : users.isLoading ? <div className="p-4"><SkeletonRows rows={8} /></div> : !users.data?.data.length ? <EmptyState compact title="No users match" description="Try a different search or clear the filters." /> : (
           <div className="overflow-x-auto">
-            <Table>
-              <THead><TR><TH>User</TH><TH>Company</TH><TH>Plan</TH><TH>Trial / status</TH><TH>Signed up</TH><TH>Last login</TH></TR></THead>
+            <ColumnsTable id="admin-users" columns={[{ key: "user", label: "User", locked: true }, { key: "company", label: "Company" }, { key: "plan", label: "Plan" }, { key: "trial_status", label: "Trial / status" }, { key: "signed_up", label: "Signed up" }, { key: "last_login", label: "Last login" }]}><Table>
+              <THead><TR><TH col="user">User</TH><TH col="company">Company</TH><TH col="plan">Plan</TH><TH col="trial_status">Trial / status</TH><TH col="signed_up">Signed up</TH><TH col="last_login">Last login</TH></TR></THead>
               <TBody>{users.data.data.map((u) => (
                 <TR key={u.id} className="cursor-pointer hover:bg-surface-hover" onClick={() => setOpen(u.id)}>
-                  <TD><button className="flex items-center gap-3 text-left" onClick={(e) => { e.stopPropagation(); setOpen(u.id); }}><Avatar name={u.name} size={32} /><span><span className="block font-medium">{u.name}</span><span className="block text-xs text-fg-muted">{u.email}</span></span></button></TD>
-                  <TD className="text-fg-muted">{u.company ?? "—"}</TD>
-                  <TD className="capitalize">{u.plan?.replace(/_/g, " ") ?? "—"}</TD>
-                  <TD>{u.status === "suspended" ? <StatusBadge status="suspended" /> : <StatusBadge status={u.trial_status ?? u.subscription_status} />}</TD>
-                  <TD className="text-fg-muted">{formatDate(u.created_at)}</TD>
-                  <TD className="text-fg-muted">{u.last_login_at ? timeAgo(u.last_login_at) : "Never"}</TD>
+                  <TD col="user"><button className="flex items-center gap-3 text-left" onClick={(e) => { e.stopPropagation(); setOpen(u.id); }}><Avatar name={u.name} size={32} /><span><span className="block font-medium">{u.name}</span><span className="block text-xs text-fg-muted">{u.email}</span></span></button></TD>
+                  <TD col="company" className="text-fg-muted">{u.company ?? "—"}</TD>
+                  <TD col="plan" className="capitalize">{u.plan?.replace(/_/g, " ") ?? "—"}</TD>
+                  <TD col="trial_status">{u.status === "suspended" ? <StatusBadge status="suspended" /> : <StatusBadge status={u.trial_status ?? u.subscription_status} />}</TD>
+                  <TD col="signed_up" className="text-fg-muted">{formatDate(u.created_at)}</TD>
+                  <TD col="last_login" className="text-fg-muted">{u.last_login_at ? timeAgo(u.last_login_at) : "Never"}</TD>
                 </TR>))}</TBody>
-            </Table>
+            </Table></ColumnsTable>
           </div>
         )}
         <Pager meta={users.data?.meta as Meta | undefined} onPage={setPage} />

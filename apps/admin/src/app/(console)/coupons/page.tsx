@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, Card, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Field, Input, NativeSelect, SkeletonRows, Switch, Table, TBody, TD, TH, THead, TR, formatDate, useToast } from "@crm/ui";
+import { Badge, Button, Card, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Field, Input, NativeSelect, SkeletonRows, Switch, Table, TBody, TD, TH, THead, TR, formatDate, useToast, ColumnsTable } from "@crm/ui";
 import { PageHeader, inr } from "@/components/bits";
 import { A, api } from "@/lib/api";
 import { useCan } from "@/lib/hooks";
@@ -20,15 +20,15 @@ export default function Page() {
       <PageHeader title="Coupons" description="Discount codes customers can apply at checkout." actions={can("finance") && <Button onClick={() => setOpen(true)}><Plus /> New coupon</Button>} />
       <Card className="overflow-x-auto">
         {q.isError ? <ErrorState compact kind="unavailable" onRetry={() => q.refetch()} /> : q.isLoading ? <div className="p-4"><SkeletonRows rows={5} /></div> : !q.data?.length ? <EmptyState compact title="No coupons yet" description="Create a code to offer a discount." action={can("finance") && <Button onClick={() => setOpen(true)}><Plus /> New coupon</Button>} /> : (
-          <Table><THead><TR><TH>Code</TH><TH>Discount</TH><TH>Duration</TH><TH>Redeemed</TH><TH>Valid until</TH><TH>Plans</TH><TH>Active</TH></TR></THead>
+          <ColumnsTable id="admin-coupons" columns={[{ key: "code", label: "Code", locked: true }, { key: "discount", label: "Discount" }, { key: "duration", label: "Duration" }, { key: "redeemed", label: "Redeemed" }, { key: "valid_until", label: "Valid until" }, { key: "plans", label: "Plans" }, { key: "active", label: "Active" }]}><Table><THead><TR><TH col="code">Code</TH><TH col="discount">Discount</TH><TH col="duration">Duration</TH><TH col="redeemed">Redeemed</TH><TH col="valid_until">Valid until</TH><TH col="plans">Plans</TH><TH col="active">Active</TH></TR></THead>
             <TBody>{q.data.map((c) => (
-              <TR key={c.id}><TD><span className="font-mono font-medium">{c.code}</span>{c.description && <p className="text-xs text-fg-subtle">{c.description}</p>}</TD>
-                <TD className="tabular font-medium">{c.percent_off ? `${c.percent_off}% off` : inr((c.amount_off ?? 0) / 100) + " off"}</TD>
-                <TD className="capitalize">{c.duration === "repeating" ? `${c.duration_months} months` : c.duration}</TD>
-                <TD className="tabular">{c.times_redeemed}{c.max_redemptions ? ` / ${c.max_redemptions}` : ""}</TD>
-                <TD>{c.valid_until ? formatDate(c.valid_until) : "No expiry"}</TD>
-                <TD>{c.plan_keys.length ? c.plan_keys.map((k) => <Badge key={k} className="mr-1" tone="outline">{k}</Badge>) : <span className="text-fg-subtle">All paid</span>}</TD>
-                <TD><Switch checked={c.is_active} disabled={!can("finance")} onCheckedChange={() => toggle.mutate(c)} aria-label={`${c.code} active`} /></TD></TR>))}</TBody></Table>)}
+              <TR key={c.id}><TD col="code"><span className="font-mono font-medium">{c.code}</span>{c.description && <p className="text-xs text-fg-subtle">{c.description}</p>}</TD>
+                <TD col="discount" className="tabular font-medium">{c.percent_off ? `${c.percent_off}% off` : inr((c.amount_off ?? 0) / 100) + " off"}</TD>
+                <TD col="duration" className="capitalize">{c.duration === "repeating" ? `${c.duration_months} months` : c.duration}</TD>
+                <TD col="redeemed" className="tabular">{c.times_redeemed}{c.max_redemptions ? ` / ${c.max_redemptions}` : ""}</TD>
+                <TD col="valid_until">{c.valid_until ? formatDate(c.valid_until) : "No expiry"}</TD>
+                <TD col="plans">{c.plan_keys.length ? c.plan_keys.map((k) => <Badge key={k} className="mr-1" tone="outline">{k}</Badge>) : <span className="text-fg-subtle">All paid</span>}</TD>
+                <TD col="active"><Switch checked={c.is_active} disabled={!can("finance")} onCheckedChange={() => toggle.mutate(c)} aria-label={`${c.code} active`} /></TD></TR>))}</TBody></Table></ColumnsTable>)}
       </Card>
       <CouponDialog open={open} onClose={() => setOpen(false)} plans={(plans.data?.plans ?? []).filter((p) => !p.is_trial)} />
     </>

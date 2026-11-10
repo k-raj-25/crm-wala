@@ -263,16 +263,22 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
-    ("6 Nov 2026", "Society comparison PDF is now a dossier: a dark header with the client's name, then numbered tables (overview, location and connectivity, lifestyle, "
+    ("10 Nov 2026", "Society comparison PDF is now a dossier: a dark header with the client's name, then numbered tables (overview, location and connectivity, lifestyle, "
                    "financial breakdown, investment outlook), in the CRM colours. Projects gained a Comparison details section (distances, club size, "
                    "maintenance, GST and stamp duty, EMI, rental yield and more) that fills those tables; anything left empty is skipped."),
+    ("8 Nov 2026", "Opening a lead now slides a panel in from the right over the list instead of going to a new page, with the details, activity, follow-ups, visits and quick actions all in one view; "
+                   "Edit is a side drawer with three tabs. Direct links still open the full page."),
+    ("8 Nov 2026", "Columns button on every table: show or hide columns, search them, reset to the usual ones or select all. Remembered per person per table on that device; no records change."),
+    ("7 Nov 2026", "In My month, the small i that reveals the amounts is now an eye icon."),
+    ("6 Nov 2026", "The Filters panel on Leads, Deals and Clients is now wide and short: filters sit side by side in columns so they all fit without scrolling, "
+                   "and stack in one scrolling list on phones. Picking a Tag in Filters no longer shows an error."),
     ("6 Nov 2026", "WhatsApp campaigns: the owner writes templates in the CRM, sends Meta-approved offers to many buyers at once with filters, "
                    "a daily limit, sending hours and a schedule, and sees sent, read and replied. Every lead and client has a WhatsApp offers setting; STOP replies are honoured."),
     ("5 Nov 2026", "Phone app: the CRM can be installed on phones and computers (Settings, Install the app). It opens full screen from the home screen, "
                    "shows a You're offline page with no internet, offers Refresh when a new version is out, never keeps client data on the phone, "
                    "and signing out clears what the phone was holding."),
     ("5 Nov 2026", "My month moved from a Home card to a gold button next to Customize, with a progress bar to the target. Amounts in it show as ₹ ••••• "
-                   "until the i is pressed, then for 5 seconds as the full figure. The leaders list shows active leads, deals closed and hot leads instead of money."),
+                   "until the eye icon is pressed, then for 5 seconds as the full figure. The leaders list shows active leads, deals closed and hot leads instead of money."),
     ("5 Nov 2026", "Training workspace: people the owner asks now train in their own practice copy of the CRM with made-up leads, flats and tasks, "
                    "opened by itself at first sign-in. They do the tutorials there plus practice tasks (add a lead, call, hold a flat and more) that tick "
                    "themselves; WhatsApp, calls and email there never reach anyone. Points, levels, badges and a day streak make it a game, every step goes "
@@ -339,7 +345,7 @@ def page():
 <nav class="toc" aria-label="Sections">
 <a href="#overview">Big picture</a><a href="#roles">Who does what</a><a href="#setup">Getting set up</a><a href="#intake">Leads coming in</a>
 <a href="#routing">Who gets the lead</a><a href="#welcome">Welcome messages</a><a href="#campaigns">WhatsApp campaigns</a>
-<a href="#statuses">Lead statuses</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
+<a href="#statuses">Lead statuses</a><a href="#lead-view">Opening a lead</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
 <a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#rentals">Rentals</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a><a href="#motivation">Motivation</a>
 <a href="#privacy">Phone privacy</a><a href="#attendance">Attendance</a><a href="#oversight">Owner's view</a><a href="#automations">Automations</a>
 <a href="#ai">AI assistant</a><a href="#help">Help</a><a href="#training">Tour and training</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#language">Language</a><a href="#phone-app">Phone app</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
@@ -378,6 +384,14 @@ def page():
     S.append(area("statuses", "Lead statuses",
                   "A lead's status says where the conversation stands. Most changes are made by the rep; sending the first email moves a lead to Contacted on its own.",
                   fig(D.statuses(), "The happy path runs left to right. Any open lead can be marked Not interested or Lost.")))
+    S.append(area("lead-view", "Opening a lead",
+                  "Click a lead anywhere in the CRM and it slides in from the right on top of the page you were on (a greyed-out strip of the list stays visible on the left, and the list keeps its search and filters). "
+                  "One view holds everything a rep needs: the name and a strip of the key facts (mobile, status, how hot, source, who it is assigned to, next follow-up), "
+                  "the lead's details and requirements you can edit in place, the activity feed with its tabs, and cards for Do this next, Follow-ups and Visits. "
+                  "A column of actions runs down the right edge (call, WhatsApp, email, edit, convert, delete); on a phone the same actions sit in a row under the name. "
+                  "Edit opens a side drawer with three tabs: Basic details, Contact info and Requirements. Close with the X, Esc or the Back button. "
+                  "A pasted link or a refresh shows the same lead as a full page, so shared links still work. The slide-in and the edit drawer are the same in every look.",
+                  ""))
     S.append(area("next", "Do this next",
                   "Every open lead gets one clear next step, shown on the lead page, the leads list and the home screen. It is worked out by fixed rules, not AI, so it is instant and the same for everyone. "
                   "The rules are checked in this order and the first one that fits wins.",
@@ -449,6 +463,13 @@ def page():
     S.append(area("clock", "Jobs that run on their own",
                   "These run on a timer in the background, so reminders, holds and portal leads keep moving even when nobody is signed in.",
                   fig(D.clock(), "Background jobs by how often they run.")))
+    S.append(area("columns", "Choosing table columns",
+                  "Every table in the CRM (leads, clients, builders, deals, flats in a project, reports, attendance register, team, training, billing, and the platform admin tables) "
+                  "has a Columns button. It opens a small panel with a search box, a tick for each column, a reset arrow back to the usual columns, a select-all button and Done. "
+                  "The name column always stays. The choice is remembered for each table on that device for that login only; it is never sent to the server and changes no records, "
+                  "so one person's view never affects anyone else's. A column added later shows by its own default. On phones the leads and clients lists are cards, so they have no Columns button; "
+                  "other tables scroll sideways and use the same panel.",
+                  ""))
     S.append(area("appearance", "How the CRM looks",
                   "The owner sets one look in Settings, Appearance & language, and every employee's phone and computer follows it: liquid glass or a simple solid style, "
                   "normal, large or extra large text, sunlight mode (darker text, solid cards), bold text, compact or roomy spacing, light or dark, the colour and less motion (which also hides the light that sweeps across a tower). "

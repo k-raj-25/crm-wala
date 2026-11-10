@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Download, Search } from "lucide-react";
 import { Fragment, useState } from "react";
-import { Badge, Button, Card, EmptyState, ErrorState, Input, NativeSelect, SkeletonRows, Table, TBody, TD, TH, THead, TR, formatDate, useDebounce } from "@crm/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Input, NativeSelect, SkeletonRows, Table, TBody, TD, TH, THead, TR, formatDate, useDebounce, ColumnsTable } from "@crm/ui";
 import { PageHeader, Pager } from "@/components/bits";
 import { A, api } from "@/lib/api";
 import type { Meta } from "@/lib/types";
@@ -30,25 +30,25 @@ export default function Page() {
           <Input type="date" className="w-40" value={to} onChange={(e) => reset(() => setTo(e.target.value))} aria-label="To date" />
         </div>
         {logs.isError ? <ErrorState compact kind="unavailable" onRetry={() => logs.refetch()} /> : logs.isLoading ? <div className="p-4"><SkeletonRows rows={10} /></div> : !logs.data?.data.length ? <EmptyState compact title="No log entries" description="Nothing matches those filters." /> : (
-          <div className="overflow-x-auto"><Table>
-            <THead><TR><TH className="w-8" /><TH>Time</TH><TH>Actor</TH><TH>Action</TH><TH>Summary</TH><TH>Workspace</TH></TR></THead>
+          <div className="overflow-x-auto"><ColumnsTable id="admin-audit" columns={[{ key: "time", label: "Time", locked: true }, { key: "actor", label: "Actor" }, { key: "action", label: "Action" }, { key: "summary", label: "Summary" }, { key: "workspace", label: "Workspace" }]}><Table>
+            <THead><TR><TH className="w-8" /><TH col="time">Time</TH><TH col="actor">Actor</TH><TH col="action">Action</TH><TH col="summary">Summary</TH><TH col="workspace">Workspace</TH></TR></THead>
             <TBody>{logs.data.data.map((l) => {
               const has = !!(l.before || l.after); const isOpen = open === l.id;
               return (
                 <Fragment key={l.id}>
                   <TR className={has ? "cursor-pointer hover:bg-surface-hover" : ""} onClick={() => has && setOpen(isOpen ? null : l.id)}>
                     <TD>{has && <ChevronRight className={`size-4 text-fg-subtle transition-transform ${isOpen ? "rotate-90" : ""}`} />}</TD>
-                    <TD className="whitespace-nowrap text-fg-muted">{formatDate(l.created_at, "datetime")}</TD>
-                    <TD><Badge tone={TONE[l.actor_type as keyof typeof TONE] ?? "neutral"}>{l.actor_type}</Badge> <span className="text-sm">{l.actor_label}</span></TD>
-                    <TD className="font-mono text-xs">{l.action}</TD>
-                    <TD className="max-w-[420px] text-fg-muted"><span className="line-clamp-2">{l.summary}</span></TD>
-                    <TD className="text-fg-muted">{l.workspace_name ?? "—"}</TD>
+                    <TD col="time" className="whitespace-nowrap text-fg-muted">{formatDate(l.created_at, "datetime")}</TD>
+                    <TD col="actor"><Badge tone={TONE[l.actor_type as keyof typeof TONE] ?? "neutral"}>{l.actor_type}</Badge> <span className="text-sm">{l.actor_label}</span></TD>
+                    <TD col="action" className="font-mono text-xs">{l.action}</TD>
+                    <TD col="summary" className="max-w-[420px] text-fg-muted"><span className="line-clamp-2">{l.summary}</span></TD>
+                    <TD col="workspace" className="text-fg-muted">{l.workspace_name ?? "—"}</TD>
                   </TR>
                   {isOpen && <tr className="bg-bg-subtle"><td colSpan={6} className="px-6 py-3"><div className="grid gap-3 md:grid-cols-2">
                     {([["Before", l.before], ["After", l.after]] as const).map(([t, v]) => <div key={t}><p className="mb-1 text-xs font-medium uppercase text-fg-subtle">{t}</p><pre className="max-h-56 overflow-auto rounded-lg border border-border bg-surface p-3 text-xs">{v ? JSON.stringify(v, null, 2) : "—"}</pre></div>)}
                     <p className="text-xs text-fg-subtle md:col-span-2">IP {l.ip ?? "—"} · entity {l.entity_type ?? "—"} {l.entity_id ?? ""}</p></div></td></tr>}
                 </Fragment>);
-            })}</TBody></Table></div>)}
+            })}</TBody></Table></ColumnsTable></div>)}
         <Pager meta={logs.data?.meta as Meta | undefined} onPage={setPage} />
       </Card>
     </>

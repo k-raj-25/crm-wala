@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Crown, Flame, Info, Medal, Settings2, Target, TrendingUp, Trophy, UserCheck, Handshake, X } from "lucide-react";
+import { Award, Crown, Eye, EyeOff, Flame, Medal, Settings2, Target, TrendingUp, Trophy, UserCheck, Handshake, X } from "lucide-react";
 import Link from "next/link";
 import { Dialog as D } from "radix-ui";
 import * as React from "react";
@@ -27,7 +27,7 @@ const HIDDEN = "₹ •••••";
 const useMyMonth = () => useQuery({ queryKey: ["my-month"], queryFn: () => api.get<MyMonth>("/api/v1/motivation/my-month"), staleTime: 60_000, refetchInterval: 300_000 });
 const pctOf = (m?: MyMonth) => (m ? (m.value_pct ?? m.deals_pct) : null);
 
-/** Amounts start hidden; the i shows them for five seconds, then they hide again. */
+/** Amounts start hidden; the eye shows them for five seconds, then they hide again. */
 function useReveal() {
   const [left, setLeft] = React.useState(0);
   React.useEffect(() => {
@@ -105,8 +105,8 @@ function MyMonthCard({ m, loading, onNavigate }: { m?: MyMonth; loading: boolean
               <div className="flex items-center gap-2">
                 <p className={cn("tabular text-[1.75rem] font-bold leading-none tracking-tight sm:text-[2rem]", !reveal.shown && "tracking-[0.12em] text-fg-muted")} aria-live="polite">{money(m.value)}</p>
                 <button type="button" onClick={reveal.show} className="relative grid size-8 shrink-0 place-items-center rounded-full text-fg-muted hover:bg-surface-hover hover:text-fg"
-                  aria-label={reveal.shown ? `Showing for ${reveal.left} more seconds` : "Show the amounts for 5 seconds"}>
-                  <Info className="size-[1.125rem]" />
+                  title="Show for 5 seconds" aria-label={reveal.shown ? `Showing for ${reveal.left} more seconds` : "Show the amounts for 5 seconds"}>
+                  {reveal.shown ? <EyeOff className="size-[1.125rem]" /> : <Eye className="size-[1.125rem]" />}
                   {reveal.shown && <span className="tabular absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-success text-[0.5625rem] font-bold text-white">{reveal.left}</span>}
                 </button>
               </div>

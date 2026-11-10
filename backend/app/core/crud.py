@@ -157,7 +157,7 @@ class CrudResource:
             elif kind == "array":
                 vals = csv_list(param)
                 if vals:
-                    q = q.where(col.overlap(cast(vals, PG_ARRAY(String))))
+                    q = q.where(col.op("&&")(cast(vals, PG_ARRAY(String))))  # generic ARRAY has no .overlap()
             elif kind == "like":
                 v = request.args.get(param)
                 if v:
