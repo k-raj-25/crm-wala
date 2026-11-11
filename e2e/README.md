@@ -47,6 +47,8 @@ When it ends, open the report: `npm --prefix e2e run report`. Screenshots are in
 
 **Functional** (`tests/*.spec.ts`): sign in and out, who is allowed to do what, leads (search, filters, pages, create, open), pipeline (board, list, new deal, moving and winning a deal), projects and inventory, attendance (team board, register, leave request and approval), calendar (day/week/month, stepping, event types), help (search, open an article, ask a question), settings (every section opens, profile saves, light/dark remembered).
 
+**Lead at a glance** (`tests/lead-glance.spec.ts`): the lead view shows short summaries first and opens the rest with one click. Checked with a heavy lead (12 to-dos, 9 visits), an empty lead and a very long name, in glass, simple, sunlight, extra-large text and compact spacing, light and dark, on a desktop, a laptop and two phones, plus Hindi.
+
 **Look and feel** (`tests/visual.spec.ts`): every main page, for the owner and a rep, in **light and dark**, on a **desktop and a phone** (72 screenshots). Besides taking the pictures it checks that nothing runs off the side of the screen, that dark mode really is dark, and that no page shows an error.
 
 **Scale** (`tests/scale.spec.ts`): with the big data above it times the main lists, search, deep pages, the pipeline board and the dashboard, fires 40 requests at once, creates 25 leads at once, signs in 10 people at once, and measures how fast each page becomes usable. The time limits are generous. They exist to catch "this page just got 10 times slower". On a slow computer: `E2E_BUDGET_FACTOR=2 npm run e2e`.

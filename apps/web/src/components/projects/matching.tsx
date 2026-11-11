@@ -3,11 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Sparkles } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Button, Card, CardBody, CardHeader, Segmented, Skeleton, useTheme } from "@crm/ui";
+import { Button, Segmented, Skeleton, useTheme } from "@crm/ui";
 import { type AiProposal, useAiFeature } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { WaMessage } from "../ai/lead-ai-bits";
 import { ProposalCard } from "../ai/proposal-card";
+import { FoldCard } from "../records/record-bits";
 import { useAccess } from "@/lib/queries";
 import { STATUS, priceLine } from "@/lib/realestate";
 import type { Unit } from "@/lib/realestate";
@@ -20,10 +21,10 @@ export function MatchingFlats({ leadId, hasRequirement, firstName, phone }: { le
   const q = useQuery({ queryKey: ["lead-matches", leadId, hasRequirement], enabled: can("units.read"), queryFn: () => api.get<Unit[]>(`/api/v1/leads/${leadId}/matches`) });
   if (!can("units.read")) return null;
   return (
-    <Card>
-      <CardHeader title={<span className="flex items-center gap-2"><Sparkles className="size-4 text-primary" /> Flats that fit</span>} description={mode === "ai" ? `The assistant's best 3 for ${firstName || "this lead"}, with reasons` : "Based on their budget, size and what they're looking to do"} className="!pt-4"
-        actions={aiOn && hasRequirement ? <Segmented size="sm" value={mode} onChange={setMode} options={[{ value: "all", label: "All" }, { value: "ai", label: "Best 3", icon: <Sparkles /> }]} /> : undefined} />
-      <CardBody className="pt-2">
+    <FoldCard fold="lead-flats" card="flats" icon={<Sparkles />} title="Flats that fit" count={q.data?.length} peek="Based on their budget, size and what they're looking to do">
+      <div>
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2"><p className="min-w-0 text-[0.8125rem] text-fg-muted">{mode === "ai" ? `The assistant's best 3 for ${firstName || "this lead"}, with reasons` : "Based on their budget, size and what they're looking to do"}</p>
+          {aiOn && hasRequirement && <Segmented size="sm" value={mode} onChange={setMode} options={[{ value: "all", label: "All" }, { value: "ai", label: "Best 3", icon: <Sparkles /> }]} />}</div>
         {mode === "ai" && aiOn ? <SmartMatches leadId={leadId} firstName={firstName} phone={phone} /> : q.isLoading ? <Skeleton className="h-24" /> : !q.data?.length ? (
           <p className="py-3 text-[0.8125rem] text-fg-muted">{hasRequirement ? "Nothing in your inventory fits right now. Try widening the budget." : "Add what they're looking for (size and budget) and matching flats will show up here."}</p>
         ) : (
@@ -41,8 +42,8 @@ export function MatchingFlats({ leadId, hasRequirement, firstName, phone }: { le
             })}
           </ul>
         )}
-      </CardBody>
-    </Card>
+      </div>
+    </FoldCard>
   );
 }
 

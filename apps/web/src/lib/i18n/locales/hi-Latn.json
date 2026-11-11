@@ -3486,5 +3486,19 @@
 "Search columns...": "Columns khojein...",
 "Search columns": "Columns khojein",
 "No columns match": "Koi column nahi mila",
-"Always shown": "Hamesha dikhta hai"
+"Always shown": "Hamesha dikhta hai",
+"Show all": "Sab dikhayein",
+"+{0} more": "+{0} aur",
+"+{0} more in the Tasks tab": "+{0} aur Tasks tab mein",
+"Next: {0}": "Agli: {0}",
+"Last: {0}": "Pichhli: {0}",
+"See all {0}": "Sabhi {0} dekhein",
+"Interested in": "Kismein interest hai",
+"Score {0}/100": "Score {0}/100",
+"the story so far and why": "ab tak ki kahani aur wajah",
+"Nothing noted yet. Add the size, budget and areas to see flats that fit.": "Abhi kuch note nahi hai. Fit hone wale flats dekhne ke liye size, budget aur areas add karein.",
+"New follow-up": "Naya follow-up",
+"New visit": "Nayi visit",
+"Assigned to": "Kise assign hai",
+"No follow-ups yet. Schedule the next step so this lead never goes cold.": "Abhi koi follow-up nahi hai. Agla step schedule karein taaki yeh lead thandi na pade."
 }

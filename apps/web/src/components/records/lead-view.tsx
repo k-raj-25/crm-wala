@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Calendar, CheckSquare, ChevronDown, ExternalLink, Flame, Home, Link2, Mail, MessageCircle, Pencil, Phone, Plus, RefreshCw, Tag, Trash2, User, UserCheck, X } from "lucide-react";
+import { ArrowLeft, Calendar, CheckSquare, ChevronDown, ClipboardList, ExternalLink, Flame, Home, Link2, ListPlus, Mail, MapPin, MessageCircle, Pencil, Phone, Plus, RefreshCw, Tag, Trash2, User, UserCheck, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, Button, ColorChip, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, SkeletonRows, cn, formatDate, formatMoney, timeAgo } from "@crm/ui";
@@ -17,7 +17,7 @@ import { ScorePill } from "../list/cells";
 import { useUI } from "../shell/ui-context";
 import { InlineField } from "./inline-field";
 import { PhoneField, PhoneText } from "./phone-field";
-import { Collapse, CustomRow, InlineTitle, Row } from "./record-bits";
+import { CustomRow, Fact, Glance, InlineTitle, Row, FoldCard } from "./record-bits";
 import { useToggleTask, TaskRow } from "./related";
 import { isMasked } from "./phone-field";
 
@@ -37,11 +37,11 @@ export type LeadViewProps = {
 const HEAT = (score: number) => (score >= 70 ? "Hot" : score >= 40 ? "Warm" : "Cold");
 
 /** One value in the strip under the name: icon, the value, and what it is. */
-function Chip({ icon, caption, children, tone }: { icon: React.ReactNode; caption: string; children: React.ReactNode; tone?: string }) {
+function Chip({ icon, caption, children, tone, note }: { icon: React.ReactNode; caption: string; children: React.ReactNode; tone?: string; note?: string }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5 border-b border-border/50 px-3 py-2.5 @6xl:border-b-0" data-chip={caption}>
-      <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg bg-bg-subtle text-fg-muted [&>svg]:size-4", tone)}>{icon}</span>
-      <div className="min-w-0"><div className="truncate text-sm font-semibold leading-tight">{children}</div><p className="mt-0.5 truncate text-xs text-fg-subtle">{caption}</p></div>
+      <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary [&>svg]:size-4", tone)}>{icon}</span>
+      <div className="min-w-0"><div className="truncate text-sm font-semibold leading-tight">{children}</div><p className="mt-0.5 truncate text-xs text-fg-subtle">{note ? `${caption} · ${note}` : caption}</p></div>
     </div>
   );
 }
@@ -52,24 +52,24 @@ function RailBtn({ icon, text, onClick, danger, href, title, tour }: { icon: Rea
   return href ? <a href={href} title={title} data-tour={tour} className={cls}>{icon}<span>{text}</span></a> : <button type="button" onClick={onClick} title={title} data-tour={tour} className={cls}>{icon}<span>{text}</span></button>;
 }
 
-function FollowUps({ id, lead, name }: { id: string; lead: Rec; name: string }) {
+function FollowUps({ id, lead, name, onAll }: { id: string; lead: Rec; name: string; onAll: () => void }) {
   const { can } = useAccess(); const ui = useUI(); const toggle = useToggleTask();
   const q = useQuery({ queryKey: ["tasks", "lead", id, { sort: "due_at" }], queryFn: () => api.page<Task>("/api/v1/tasks", { lead_id: id, per_page: 50, sort: "due_at" }) });
   const open = (q.data?.data ?? []).filter((t) => t.status !== "completed");
   const next = lead.next_follow_up_at; const late = next && new Date(next) < new Date();
   return (
     <div className="rounded-xl border border-border bg-surface shadow-xs" data-card="follow-ups">
-      <div className="flex items-center justify-between gap-2 px-4 py-3"><h3 className="text-[0.9375rem] font-semibold">Follow-ups <span className="text-fg-subtle">({open.length + (next ? 1 : 0)})</span></h3>
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-4 py-2.5"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><CheckSquare className="size-4" /></span><h3 className="flex-1 whitespace-nowrap text-[0.9375rem] font-semibold">Follow-ups <span className="font-normal text-fg-subtle">({open.length + (next ? 1 : 0)})</span></h3>
         {can("tasks.create") && <Button size="xs" variant="secondary" onClick={() => ui.openCreate("task", { lead_id: id, kind: "follow_up", title: `Follow up: ${name}` })}><Plus /> New follow-up</Button>}</div>
       <div className="border-t border-border/60 px-2 pb-2 pt-1">
         {next && <div className={cn("mx-2 my-2 rounded-lg border-l-4 bg-bg-subtle px-3 py-2.5", late ? "border-danger" : "border-primary")}>
           {late && <Badge tone="danger">Overdue</Badge>}
-          <p className="mt-1 text-sm font-medium">Next follow-up with {name}</p>
+          <p className="mt-1 line-clamp-2 break-words text-sm font-medium">Next follow-up with {name}</p>
           <p className={cn("mt-0.5 flex items-center gap-1.5 text-xs", late ? "font-medium text-danger" : "text-fg-muted")}><Calendar className="size-3.5" />{formatDate(next, "datetime")} · {timeAgo(next)}</p>
         </div>}
-        {q.isLoading ? <div className="p-2"><SkeletonRows rows={2} /></div> : open.length > 0 ? <ul>{open.slice(0, 6).map((t) => <TaskRow key={t.id} t={t} onToggle={(x) => toggle.mutate(x)} />)}</ul>
-          : !next && <EmptyState compact icon={<CheckSquare />} title="No follow-ups" description="Schedule the next step so this lead never goes cold." />}
-        {open.length > 6 && <p className="px-3 pb-1 text-xs text-fg-subtle">+{open.length - 6} more in the Tasks tab</p>}
+        {q.isLoading ? <div className="p-2"><SkeletonRows rows={2} /></div> : open.length > 0 ? <ul>{open.slice(0, 3).map((t) => <TaskRow key={t.id} t={t} onToggle={(x) => toggle.mutate(x)} />)}</ul>
+          : !next && <p className="px-2 py-2 text-[0.8125rem] text-fg-muted">No follow-ups yet. Schedule the next step so this lead never goes cold.</p>}
+        {open.length > 3 && <button type="button" onClick={onAll} data-more className="mx-3 mb-1 mt-1 text-xs font-medium text-primary hover:underline">{`+${open.length - 3} more in the Tasks tab`}</button>}
       </div>
     </div>
   );
@@ -79,19 +79,20 @@ function Visits({ id, name, lead, onAll }: { id: string; name: string; lead: Rec
   const { can } = useAccess(); const ui = useUI();
   const q = useQuery({ queryKey: ["meetings", "lead", id, { sort: "-starts_at" }], queryFn: () => api.page<Meeting>("/api/v1/meetings", { lead_id: id, per_page: 50, sort: "-starts_at" }) });
   const all = q.data?.data ?? []; const shown = all.slice(0, 4);
+  // closed, the card still says the one thing that matters: the visit coming up, or else the last one
+  const now = Date.now(); const live = (m: Meeting) => m.status !== "completed" && m.status !== "canceled" && new Date(m.starts_at).getTime() >= now;
+  const coming = all.filter(live).sort((x, y) => +new Date(x.starts_at) - +new Date(y.starts_at))[0]; const last = all.find((m) => !live(m));
+  const peek = q.isLoading ? "Loading…" : coming ? <span className="font-medium text-primary">{`Next: ${formatDate(coming.starts_at, "datetime")}`}</span> : last ? `Last: ${formatDate(last.starts_at, "datetime")} · ${label(last.status)}` : "No visits scheduled";
   return (
-    <div className="rounded-xl border border-border bg-surface shadow-xs" data-card="visits">
-      <div className="flex items-center justify-between gap-2 px-4 py-3"><h3 className="text-[0.9375rem] font-semibold">Visits <span className="text-fg-subtle">({all.length})</span></h3>
-        {can("meetings.create") && <Button size="xs" variant="secondary" onClick={() => ui.openCreate("meeting", { lead_id: id, kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) })}><Plus /> New visit</Button>}</div>
-      <div className="border-t border-border/60 px-4 pb-3 pt-2">
-        {q.isLoading ? <SkeletonRows rows={2} /> : !shown.length ? <EmptyState compact icon={<Home />} title="No visits scheduled" /> : (
-          <ul className="space-y-2">{shown.map((m) => (
-            <li key={m.id} className="flex items-start gap-3"><span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><Calendar className="size-4" /></span>
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{m.title}</p><p className="text-xs text-fg-muted">{formatDate(m.starts_at, "datetime")}</p></div>
-              <Badge tone={m.status === "completed" ? "success" : m.status === "canceled" ? "neutral" : "primary"}>{label(m.status)}</Badge></li>))}</ul>)}
-        {all.length > shown.length && <button onClick={onAll} className="mt-2 text-xs font-medium text-primary hover:underline">See all {all.length}</button>}
-      </div>
-    </div>
+    <FoldCard fold="lead-visits" card="visits" icon={<Home />} title="Visits" count={all.length} peek={peek}
+      actions={can("meetings.create") && <Button size="xs" variant="secondary" onClick={() => ui.openCreate("meeting", { lead_id: id, kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) })}><Plus /> New visit</Button>}>
+      {q.isLoading ? <SkeletonRows rows={2} /> : !shown.length ? <EmptyState compact icon={<Home />} title="No visits scheduled" /> : (
+        <ul className="space-y-2">{shown.map((m) => (
+          <li key={m.id} className="flex items-start gap-3"><span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><Calendar className="size-4" /></span>
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium" title={m.title}>{m.title}</p><p className="text-xs text-fg-muted">{formatDate(m.starts_at, "datetime")}</p></div>
+            <Badge tone={m.status === "completed" ? "success" : m.status === "canceled" ? "neutral" : "primary"}>{label(m.status)}</Badge></li>))}</ul>)}
+      {all.length > shown.length && <button type="button" onClick={onAll} data-more className="mt-2 text-xs font-medium text-primary hover:underline">{`See all ${all.length}`}</button>}
+    </FoldCard>
   );
 }
 
@@ -108,7 +109,7 @@ export function LeadView(p: LeadViewProps) {
   const nameSave = (v: string | null) => save({ first_name: (v ?? "").split(" ")[0], last_name: (v ?? "").split(" ").slice(1).join(" ") || null });
   const custom = lead.custom as Record<string, unknown>;
   const callEl = p.companyCall ? <CallButton entity="lead" id={id} name={name} size="sm" variant="primary" /> : <Button size="sm" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call</Button>;
-  const e = lead.email;
+  const e = lead.email; const late = !!lead.next_follow_up_at && new Date(lead.next_follow_up_at) < new Date();
   const reqSummary = [lead.bhk, lead.intent && INTENTS.find((i) => i[0] === lead.intent)?.[1].replace("Wants to ", ""), lead.budget_max ? `up to ${formatMoney(lead.budget_max)}` : null].filter(Boolean).join(" · ");
 
   const rail = (
@@ -123,9 +124,24 @@ export function LeadView(p: LeadViewProps) {
     </>
   );
 
+  const intent = lead.intent ? (INTENTS.find((i) => i[0] === lead.intent)?.[1] ?? label(lead.intent)).replace("Wants to ", "").replace(/^\w/, (c) => c.toUpperCase()) : null;
+  const budget = lead.budget_min && lead.budget_max ? `${formatMoney(lead.budget_min)} – ${formatMoney(lead.budget_max)}` : lead.budget_max ? `Up to ${formatMoney(lead.budget_max)}` : lead.budget_min ? `From ${formatMoney(lead.budget_min)}` : null;
+  const areas: string[] = lead.locations ?? []; const tags: string[] = lead.tags ?? [];
+  const pill = "max-w-full truncate rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium";
+  const noDetails = !lead.email && !tags.length && !lead.description;
+  const noReq = !intent && !lead.bhk && !budget && !lead.project_name && !lead.unit_label && !areas.length;
+
   const left = (
     <div className="space-y-3">
-      <Collapse title="Lead details" actions={canEdit && <Button variant="ghost" size="xs" onClick={() => p.setEdit(true)}>Edit</Button>}>
+      {/* phone, source and the follow-up are already in the strip above, so the summary leaves them out */}
+      <Glance fold="lead-details" title="Lead details" icon={<User />} empty={noDetails && canEdit} actions={canEdit && <Button variant="ghost" size="xs" onClick={() => p.setEdit(true)}>Edit</Button>}
+        summary={<dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+          <Fact label="Email" wide>{lead.email ? <span className="block truncate" title={lead.email} translate="no">{lead.email}</span> : <span className="font-normal text-fg-subtle">—</span>}</Fact>
+          <Fact label="Last contacted">{lead.last_contacted_at ? timeAgo(lead.last_contacted_at) : "Never"}</Fact>
+          <Fact label="Created">{formatDate(lead.created_at)}</Fact>
+          {tags.length > 0 && <Fact label="Tags" wide><span className="flex flex-wrap gap-1.5 pt-0.5" translate="no">{tags.slice(0, 3).map((t) => <span key={t} className={pill} title={t}>{t}</span>)}{tags.length > 3 && <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-fg-muted">{`+${tags.length - 3} more`}</span>}</span></Fact>}
+          {lead.description && <Fact label="Notes" wide><span className="line-clamp-2 whitespace-pre-line font-normal text-fg-muted" translate="no">{lead.description}</span></Fact>}
+        </dl>}>
         <dl className="divide-y divide-border/60">
           <InlineField label="Email" type="email" value={lead.email} onSave={(v) => save({ email: v })} editable={canEdit} />
           <PhoneField plural="leads" id={id} value={lead.phone} onSave={(v) => save({ phone: v })} editable={canEdit} />
@@ -135,8 +151,15 @@ export function LeadView(p: LeadViewProps) {
           <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2 text-sm"><dt className="pt-1.5 text-[0.8125rem] text-fg-muted">Tags</dt><dd className="min-w-0"><TagInput value={lead.tags ?? []} onChange={(t) => save({ tags: t })} /></dd></div>
           <InlineField label="Notes" multiline value={lead.description} onSave={(v) => save({ description: v })} editable={canEdit} placeholder="Add a description…" />
         </dl>
-      </Collapse>
-      <Collapse title="Requirements">
+      </Glance>
+      <Glance fold="lead-requirements" title="Requirements" icon={<ClipboardList />} empty={noReq && canEdit}
+        summary={noReq ? <p className="text-[0.8125rem] text-fg-muted">Nothing noted yet. Add the size, budget and areas to see flats that fit.</p> : <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+          <Fact label="Looking to">{intent ?? <span className="font-normal text-fg-subtle">—</span>}</Fact>
+          <Fact label="Size">{lead.bhk ?? <span className="font-normal text-fg-subtle">—</span>}</Fact>
+          <Fact label="Budget" wide><span className="tabular">{budget ?? <span className="font-normal text-fg-subtle">—</span>}</span></Fact>
+          {(lead.project_name || lead.unit_label) && <Fact label="Interested in" wide><span className="block truncate" title={[lead.project_name, lead.unit_label].filter(Boolean).join(" · ")}>{[lead.project_name, lead.unit_label].filter(Boolean).join(" · ")}</span></Fact>}
+          {areas.length > 0 && <Fact label="Preferred areas" wide><span className="flex flex-wrap items-center gap-1.5 pt-0.5" data-areas>{areas.slice(0, 3).map((a) => <span key={a} className={cn(pill, "inline-flex items-center gap-1")} title={a}><MapPin className="size-3 shrink-0 text-primary" /><span className="truncate">{a}</span></span>)}{areas.length > 3 && <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-fg-muted" title={areas.slice(3).join(", ")}>{`+${areas.length - 3} more`}</span>}</span></Fact>}
+        </dl>}>
         <dl className="divide-y divide-border/60">
           <InlineField label="Looking to" value={lead.intent} display={lead.intent && INTENTS.find((i) => i[0] === lead.intent)?.[1].replace("Wants to ", "")} options={INTENTS.map(([k, l]) => [k, l.replace("Wants to ", "").replace(/^\w/, (c) => c.toUpperCase())])} onSave={(v) => save({ intent: v })} editable={canEdit} placeholder="Buy, rent, invest…" />
           <InlineField label="Size" value={lead.bhk} options={BHK_OPTIONS.map((b) => [b, b])} onSave={(v) => save({ bhk: v })} editable={canEdit} placeholder="3 BHK…" />
@@ -148,11 +171,11 @@ export function LeadView(p: LeadViewProps) {
             ? <AreaInput value={lead.locations ?? []} onChange={(a) => save({ locations: a })} placeholder="Add areas…" />
             : lead.locations?.length ? <div className="flex flex-wrap gap-1.5 pt-1">{lead.locations.map((a) => <span key={a} className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium">{a}</span>)}</div> : <span className="text-fg-subtle">—</span>}</dd></div>
         </dl>
-      </Collapse>
+      </Glance>
       {(customDefs.data?.length ?? 0) > 0 && has("custom_fields") && (
-        <Collapse title="Custom fields" defaultOpen={false}><dl className="divide-y divide-border/60">{customDefs.data!.map((d) => <CustomRow key={d.id} def={d} value={custom?.[d.key]} canEdit={canEdit} onSave={(v) => save({ custom: { [d.key]: v } })} />)}</dl></Collapse>
+        <FoldCard fold="lead-custom" icon={<ListPlus />} title="Custom fields" count={customDefs.data!.length}><dl className="-my-2 divide-y divide-border/60">{customDefs.data!.map((d) => <CustomRow key={d.id} def={d} value={custom?.[d.key]} canEdit={canEdit} onSave={(v) => save({ custom: { [d.key]: v } })} />)}</dl></FoldCard>
       )}
-      <p className="px-1 text-xs text-fg-subtle">Created {formatDate(lead.created_at, "datetime")}{lead.last_activity_at && <> · Last activity {timeAgo(lead.last_activity_at)}</>}</p>
+      {lead.last_activity_at && <p className="px-1 text-xs text-fg-subtle">Last activity {timeAgo(lead.last_activity_at)}</p>}
     </div>
   );
 
@@ -165,7 +188,7 @@ export function LeadView(p: LeadViewProps) {
         visit: () => ui.openCreate("meeting", { lead_id: id, kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) }),
         tab: p.setTab, edit: () => p.setEdit(true), followUp: (iso) => save({ next_follow_up_at: iso }),
       }} />
-      <FollowUps id={id} lead={lead} name={name} />
+      <FollowUps id={id} lead={lead} name={name} onAll={() => p.setTab("tasks")} />
       <Visits id={id} name={name} lead={lead} onAll={() => p.setTab("meetings")} />
     </div>
   );
@@ -204,10 +227,10 @@ export function LeadView(p: LeadViewProps) {
           <div className="-mx-4 grid grid-cols-2 border-t border-border/70 sm:-mx-5 @3xl:grid-cols-3 @6xl:grid-cols-[1.25fr_1.15fr_1fr_0.9fr_1.3fr_1.15fr] @6xl:divide-x [&>*]:min-w-0" data-strip="chips">
             <Chip icon={<Phone />} caption="Mobile">{lead.phone ? <PhoneText value={lead.phone} className="hover:text-primary [&>svg]:hidden" /> : <span className="font-normal text-fg-subtle">—</span>}</Chip>
             <Chip icon={<Tag />} caption="Status">{st ? <ColorChip color={st.color}>{st.label}</ColorChip> : label(lead.status)}</Chip>
-            <Chip icon={<Flame />} caption={`Score ${lead.score}/100`} tone={lead.score >= 70 ? "!bg-danger-soft !text-danger" : undefined}><span className="inline-flex items-center gap-2">{HEAT(lead.score)}<ScorePill score={lead.score} /></span></Chip>
+            <Chip icon={<Flame />} caption={`Score ${lead.score}/100`} tone={lead.score >= 70 ? "!bg-danger-soft !text-danger" : lead.score >= 40 ? "!bg-warning-soft !text-warning" : "!bg-bg-subtle !text-fg-muted"}><span className="inline-flex items-center gap-2">{HEAT(lead.score)}<ScorePill score={lead.score} /></span></Chip>
             <Chip icon={<Link2 />} caption="Source">{lead.source ? label(lead.source) : <span className="font-normal text-fg-subtle">—</span>}</Chip>
             <Chip icon={<User />} caption="Assigned to">{canEdit ? <MemberSelect size="sm" value={lead.owner_id} onChange={(v) => save({ owner_id: v })} /> : lead.owner?.name ?? "Unassigned"}</Chip>
-            <Chip icon={<Calendar />} caption="Next follow-up"><span className={cn(lead.next_follow_up_at && new Date(lead.next_follow_up_at) < new Date() && "text-danger")}>{lead.next_follow_up_at ? formatDate(lead.next_follow_up_at, "datetime") : <span className="font-normal text-fg-subtle">Not set</span>}</span></Chip>
+            <Chip icon={<Calendar />} caption="Next follow-up" tone={late ? "!bg-danger-soft !text-danger" : undefined} note={late ? "Overdue" : undefined}><span className={cn(late && "text-danger")}>{lead.next_follow_up_at ? formatDate(lead.next_follow_up_at, "datetime") : <span className="font-normal text-fg-subtle">Not set</span>}</span></Chip>
           </div>
         </section>
 
@@ -216,8 +239,8 @@ export function LeadView(p: LeadViewProps) {
 
         {/* body: details | activity | follow-ups and visits */}
         <div className={cn("grid min-h-0 flex-1 grid-cols-1 items-start gap-3 @3xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)] @5xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)_minmax(280px,340px)]", panel && "overflow-y-auto overscroll-contain @5xl:grid-rows-[minmax(0,1fr)] @5xl:items-stretch @5xl:overflow-hidden")}>
-          <div data-col="details" className={cn("order-3 @3xl:col-start-1 @3xl:row-span-2 @3xl:row-start-1 @5xl:row-span-1", col)}>{left}</div>
-          <div data-tour="record-timeline" data-col="activity" className={cn("order-2 min-w-0 @3xl:col-start-2 @3xl:row-start-2 @5xl:row-start-1", col)}>
+          <div data-col="details" className={cn("order-2 @3xl:col-start-1 @3xl:row-span-2 @3xl:row-start-1 @5xl:row-span-1", col)}>{left}</div>
+          <div data-tour="record-timeline" data-col="activity" className={cn("order-3 min-w-0 @3xl:col-start-2 @3xl:row-start-2 @5xl:row-start-1", col)}>
             <div className="rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">{p.activity}</div>
           </div>
           <div data-tour="record-side" data-col="next" className={cn("order-1 space-y-3 @3xl:col-start-2 @3xl:row-start-1 @5xl:col-start-3", col)}>

@@ -4510,5 +4510,22 @@
 "Search columns...": "कॉलम खोजें...",
 "Search columns": "कॉलम खोजें",
 "No columns match": "कोई कॉलम नहीं मिला",
-"Always shown": "हमेशा दिखता है"
+"Always shown": "हमेशा दिखता है",
+"Show all": "सब दिखाएँ",
+"+{0} more": "+{0} और",
+"+{0} more in the Tasks tab": "+{0} और Tasks टैब में",
+"Next: {0}": "अगली: {0}",
+"Last: {0}": "पिछली: {0}",
+"See all {0}": "सभी {0} देखें",
+"Interested in": "किसमें रुचि है",
+"Score {0}/100": "स्कोर {0}/100",
+"the story so far and why": "अब तक की कहानी और कारण",
+"Nothing noted yet. Add the size, budget and areas to see flats that fit.": "अभी कुछ दर्ज नहीं है। फिट होने वाले फ्लैट देखने के लिए साइज़, बजट और इलाके जोड़ें।",
+"Lead details": "लीड की जानकारी",
+"Requirements": "ज़रूरतें",
+"Lead summary": "लीड सार",
+"New follow-up": "नया फ़ॉलो-अप",
+"New visit": "नई विज़िट",
+"Assigned to": "किसे सौंपा गया",
+"No follow-ups yet. Schedule the next step so this lead never goes cold.": "अभी कोई फ़ॉलो-अप नहीं है। अगला कदम तय करें ताकि यह लीड ठंडी न पड़े।"
 }

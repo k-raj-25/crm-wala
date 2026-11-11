@@ -6,6 +6,7 @@ import * as React from "react";
 import { Button, Card, CardBody, CardHeader, Skeleton, cn, formatMoneyCompact } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
+import { FoldCard } from "../records/record-bits";
 
 export type NextAction = {
   kind: string; title: string; reason: string; urgency: "now" | "overdue" | "today" | "soon" | "later" | "none";
@@ -53,7 +54,7 @@ export function NextActionCard({ leadId, version, h }: { leadId: string; version
   const t = TONE[a.urgency]; const Icon = ICON[a.cta];
   const plan = a.cta === "follow_up" || a.kind === "follow_up" || a.kind === "re_engage" || a.kind === "retry";
   return (
-    <Card data-tour="lead-next" className={cn("overflow-hidden", a.urgency === "now" || a.urgency === "overdue" ? "border-danger/25" : a.urgency === "today" ? "border-warning/25" : "border-primary/20")}>
+    <Card data-tour="lead-next" data-card="next" className={cn("overflow-hidden bg-gradient-to-br from-primary-soft/50 to-surface", a.urgency === "now" || a.urgency === "overdue" ? "border-danger/25" : a.urgency === "today" ? "border-warning/25" : "border-primary/20")}>
       <div className="p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="flex items-center gap-2 text-sm font-semibold"><Zap className="size-4 text-primary" /> Do this next</p>
@@ -144,9 +145,8 @@ export function MatchingSocieties({ leadId, version, currency = "INR" }: { leadI
   if (!can("projects.read") || (!q.isLoading && !q.data?.length)) return null;
   const price = (p: SocietyMatch) => p.price_from == null ? null : `${formatMoneyCompact(p.price_from, currency)}${p.price_to && p.price_to !== p.price_from ? ` – ${formatMoneyCompact(p.price_to, currency)}` : ""}${p.rent ? " /mo" : ""}`;
   return (
-    <Card>
-      <CardHeader title={<span className="flex items-center gap-2"><Building2 className="size-4 text-primary" /> Societies to suggest</span>} description="From their budget, size and preferred area" className="!pt-4" />
-      <CardBody className="pt-2">
+    <FoldCard fold="lead-societies" card="societies" icon={<Building2 />} title="Societies to suggest" count={q.data?.length} peek="From their budget, size and preferred area">
+      <div>
         {q.isLoading ? <Skeleton className="h-24" /> : (
           <ul className="space-y-2">{q.data!.map((p) => (
             <li key={p.id}>
@@ -162,7 +162,7 @@ export function MatchingSocieties({ leadId, version, currency = "INR" }: { leadI
             </li>
           ))}</ul>
         )}
-      </CardBody>
-    </Card>
+      </div>
+    </FoldCard>
   );
 }
