@@ -199,7 +199,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
                   <li key={m.id} className="flex items-center gap-3 px-3 py-2.5">
                     <div className="min-w-0 flex-1">
                       <Link href={`/app/leads/${m.id}`} className="block truncate text-sm font-medium hover:text-primary">{m.name}</Link>
-                      <p className="truncate text-xs text-fg-muted">{[m.intent, m.bhk, m.budget_max ? `up to ${money(m.budget_max)}` : null].filter(Boolean).join(" · ")}{m.reasons.length ? ` — ${m.reasons.join(", ")}` : ""}</p>
+                      <p className="truncate text-xs text-fg-muted">{[m.intent ? m.intent.charAt(0).toUpperCase() + m.intent.slice(1) : null, m.bhk, m.budget_max ? `up to ${money(m.budget_max)}` : null].filter(Boolean).join(" · ")}{m.reasons.length ? ` — ${m.reasons.join(", ")}` : ""}</p>
                     </div>
                     {canCall ? <CallButton entity="lead" id={m.id} name={m.name} size="sm" variant="ghost" iconOnly /> : m.phone && !isMasked(m.phone) && <a href={`tel:${m.phone}`} aria-label={`Call ${m.name}`} className="grid size-8 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"><Phone className="size-4" /></a>}
                     {canEdit && u.status !== "on_hold" && <Button variant="secondary" size="sm" onClick={() => holdFor(m)} disabled={busy}>Hold</Button>}

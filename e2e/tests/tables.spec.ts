@@ -78,6 +78,24 @@ test.describe("tables fill the page width", () => {
     });
   }
 
+  test("Projects cards keep their size on a wide screen; extra room makes more cards in a row instead of stretching them", async ({ page }) => {
+    await page.addInitScript(() => { try { localStorage.setItem("projects-view", "grid"); } catch { /* private window */ } });
+    const widths: Record<number, number[]> = {};
+    for (const width of [1440, 1920, 2560]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto("/app/projects"); await settled(page);
+      const cards = page.locator("[data-page-width] a[href^='/app/projects/']");
+      await expect(cards.first()).toBeVisible();
+      widths[width] = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
+      expect(Math.max(...widths[width]), `cards stretched at ${width}px`).toBeLessThanOrEqual(381);
+      expect(Math.min(...widths[width])).toBeGreaterThanOrEqual(330);
+      await noSideScroll(page);
+    }
+    // on a screen wide enough for more than one row's worth, all demo projects sit in a single row
+    const tops = await page.locator("[data-page-width] a[href^='/app/projects/']").evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+    expect(tops, "cards should share one row at 2560px").toBe(1);
+  });
+
   test("the team table in Settings uses the whole width; Settings forms keep their reading width and the menu stays put", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1000 });
     await page.goto("/app/settings/team"); await settled(page);
@@ -125,6 +143,15 @@ test.describe("tables with odd data", () => {
       await nothingClipped(page);
       await noSideScroll(page);
     } finally { await api(page, "DELETE", `/api/v1/leads/${r.data.id}`); }
+  });
+
+  test("Looking for starts with a capital letter (Buy, Rent, Invest), not buy / rent", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/app/leads?per_page=100"); await settled(page);
+    const cells = await page.locator('tbody td[data-col="wants"] > div > div:first-child').allInnerTexts();
+    expect(cells.length).toBeGreaterThan(10);
+    expect(cells.filter((t) => /^[a-z]/.test(t)), "lowercase values").toEqual([]);
+    expect(cells.some((t) => /^(Buy|Rent|Invest)\b/.test(t))).toBe(true);
   });
 
   test("a search with no results keeps the full-width card and shows the empty message", async ({ page }) => {
