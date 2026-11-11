@@ -316,7 +316,7 @@ function HoverCard({ u, hint }: { u: UnitMini; hint: string }) {
     <div className="text-sm">
       <div className="flex items-center justify-between gap-2">
         <span className="text-base font-semibold tracking-tight">Unit {u.number}</span>
-        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: s.bg, color: s.ink }}><Icon className="size-3" />{s.label}</span>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: s.bg, color: s.ink }}><Icon className="size-3" />{s.label}</span>
       </div>
       <p className="mt-1 text-[0.8125rem] text-fg-muted">{[u.bhk, u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : null, u.facing ? `${u.facing} facing` : null].filter(Boolean).join(" · ") || "No details yet"}</p>
       <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-[0.8125rem]">
