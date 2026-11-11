@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Building2, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Clock, ListChecks, MessageCircle, Pencil, Phone, Zap } from "lucide-react";
+import { ArrowRight, Building2, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Clock, ListChecks, Mail, MessageCircle, Pencil, Phone, Zap } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Button, Card, CardBody, CardHeader, Skeleton, cn, formatMoneyCompact } from "@crm/ui";
@@ -14,25 +14,46 @@ export type NextAction = {
   meeting_id?: string; task_id?: string; unit_id?: string; project_id?: string;
 };
 
-const TONE: Record<NextAction["urgency"], { label: string; dot: string; chip: string }> = {
-  now: { label: "Now", dot: "bg-danger", chip: "border-danger/30 bg-danger-soft/60 text-danger" },
-  overdue: { label: "Overdue", dot: "bg-danger", chip: "border-danger/30 bg-danger-soft/60 text-danger" },
-  today: { label: "Today", dot: "bg-warning", chip: "border-warning/30 bg-warning-soft/60 text-warning" },
-  soon: { label: "Soon", dot: "bg-primary", chip: "border-primary/25 bg-primary-soft/60 text-primary" },
-  later: { label: "Planned", dot: "bg-fg-subtle", chip: "border-border bg-surface-2 text-fg-muted" },
-  none: { label: "On track", dot: "bg-success", chip: "border-success/30 bg-success-soft/60 text-success" },
+// How soon, in words only. No red or amber dots or fills: a screen full of those pulls the eye away from the work itself,
+// so the kind of step is shown by its icon (below) and the urgency by a quiet label.
+const TONE: Record<NextAction["urgency"], { label: string; chip: string }> = {
+  now: { label: "Now", chip: "border-border bg-surface-2 text-fg" },
+  overdue: { label: "Overdue", chip: "border-border bg-surface-2 text-fg" },
+  today: { label: "Today", chip: "border-border bg-surface-2 text-fg-muted" },
+  soon: { label: "Soon", chip: "border-border bg-surface-2 text-fg-muted" },
+  later: { label: "Planned", chip: "border-border bg-surface-2 text-fg-muted" },
+  none: { label: "On track", chip: "border-border bg-surface-2 text-fg-muted" },
 };
 const ICON: Record<NextAction["cta"], React.ComponentType<{ className?: string }>> = {
   call: Phone, whatsapp: MessageCircle, visit: CalendarPlus, visit_log: ClipboardCheck, task: ListChecks, edit: Pencil, follow_up: Clock, open: ArrowRight, none: CheckCircle2,
 };
 
-/** Small coloured chip for the leads list. */
+/** The icon for a step: what the step is about, not just which button it carries. A to-do the rep wrote ("Call Darkstar within the hour")
+    has the generic to-do button, but a phone says more. So a to-do (or any step) whose words name a call, WhatsApp, an email or a visit
+    gets that icon, whichever word comes first; the button type is the fallback. */
+const WORDS: [RegExp, NextAction["cta"] | "email"][] = [
+  [/\b(call|calls|calling|phone|ring|dial)\b/i, "call"], [/\bwhats\s?app\b/i, "whatsapp"], [/\b(e-?mail|mail)\b/i, "email"],
+  [/\b(site visit|visit|meeting|meet|viewing)\b/i, "visit"],
+];
+const ICONS: Record<NextAction["cta"] | "email", React.ComponentType<{ className?: string }>> = { ...ICON, email: Mail };
+export function actionIcon(a: Pick<NextAction, "cta" | "title" | "kind">): { key: NextAction["cta"] | "email"; Icon: React.ComponentType<{ className?: string }> } {
+  // steps the CRM wrote itself already carry the right button; only a to-do (written by a person) is read for its words
+  if (a.kind === "task") {
+    let best: { at: number; key: NextAction["cta"] | "email" } | null = null;
+    for (const [re, key] of WORDS) { const m = re.exec(a.title ?? ""); if (m && (!best || m.index < best.at)) best = { at: m.index, key }; }
+    if (best) return { key: best.key, Icon: ICONS[best.key] };
+  }
+  const key = a.cta in ICON ? a.cta : "open";
+  return { key, Icon: ICONS[key] };
+}
+
+/** One line for the leads list: a small icon for the kind of step (phone for a call, chat bubble for WhatsApp, and so on) and the step. */
 export function NextActionChip({ a }: { a?: NextAction | null }) {
   if (!a) return <span className="text-[0.8125rem] text-fg-subtle">—</span>;
-  const t = TONE[a.urgency];
+  const { key, Icon } = actionIcon(a);
   return (
     <span className="flex min-w-[170px] max-w-[260px] items-center gap-2" title={a.reason}>
-      <span className={cn("size-2 shrink-0 rounded-full", t.dot)} />
+      <Icon aria-hidden className="size-3.5 shrink-0 text-fg-muted" data-action-icon={key} />
       <span className="truncate text-[0.8125rem]">{a.kind === "on_track" ? <span className="text-fg-muted">On track</span> : a.title}</span>
     </span>
   );
@@ -51,17 +72,17 @@ export function NextActionCard({ leadId, version, h }: { leadId: string; version
   if (q.isLoading) return <Skeleton className="h-28" />;
   const a = q.data;
   if (!a) return null;
-  const t = TONE[a.urgency]; const Icon = ICON[a.cta];
+  const t = TONE[a.urgency]; const { key: iconKey, Icon } = actionIcon(a);
   const plan = a.cta === "follow_up" || a.kind === "follow_up" || a.kind === "re_engage" || a.kind === "retry";
   return (
-    <Card data-tour="lead-next" data-card="next" className={cn("overflow-hidden bg-gradient-to-br from-primary-soft/50 to-surface", a.urgency === "now" || a.urgency === "overdue" ? "border-danger/25" : a.urgency === "today" ? "border-warning/25" : "border-primary/20")}>
+    <Card data-tour="lead-next" data-card="next" className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary-soft/50 to-surface">
       <div className="p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="flex items-center gap-2 text-sm font-semibold"><Zap className="size-4 text-primary" /> Do this next</p>
-          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium", t.chip)}><span className={cn("size-1.5 rounded-full", t.dot)} />{t.label}</span>
+          <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium", t.chip)}>{t.label}</span>
         </div>
         <div className="mt-3 flex gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"><Icon className="size-4" /></span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary" data-action-icon={iconKey}><Icon className="size-4" /></span>
           <div className="min-w-0">
             <p className="text-[0.9375rem] font-semibold leading-snug">{a.title}</p>
             <p className="mt-1 text-[0.8125rem] text-fg-muted">{a.reason}</p>
@@ -114,10 +135,10 @@ export function DoThisNext({ scope = "mine" }: { scope?: "mine" | "team" }) {
           <p className="py-6 text-center text-sm text-fg-muted">Nothing waiting. Every lead has its next step planned. 🎉</p>
         ) : (
           <ul ref={row} onScroll={measure} className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-1 px-1 pb-2">{items.map((a) => {
-            const t = TONE[a.urgency]; const Icon = ICON[a.cta];
+            const t = TONE[a.urgency]; const { key: iconKey, Icon } = actionIcon(a);
             return (
               <li key={a.lead.id} className={cn("min-w-0", tile)}><Link href={`/app/leads/${a.lead.id}`} className="flex h-full items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:border-primary/40 hover:bg-primary-soft/40">
-                <span className="relative mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"><Icon className="size-3.5" /><span className={cn("absolute -right-0.5 -top-0.5 size-2.5 rounded-full ring-2 ring-surface", t.dot)} /></span>
+                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary" data-action-icon={iconKey}><Icon className="size-3.5" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-start justify-between gap-2">
                     <span className="min-w-0 truncate text-[0.84375rem] font-medium">{a.title}</span>

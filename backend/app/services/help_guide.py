@@ -171,6 +171,7 @@ ARTICLES: list[dict] = [
         "Urgent steps come first: accept a review lead, reply on WhatsApp, call back a missed call, call a new enquiry.",
         "Then visits and holds: confirm today's visit, note how a visit went, get a decision before a hold ends.",
         "Then follow-ups and to-dos, and finally re-engaging leads nobody has spoken to for 7 days.",
+        "A small icon shows the kind of step: a phone for a call, a chat bubble for WhatsApp, a calendar for a visit, a clock for a follow-up and a tick list for a to-do. There are no red dots; the word beside it (Now, Overdue, Today) says how soon.",
         "On Home, the card follows the Team or Me switch on the dashboard."],
        "/app", keywords="do this next next step action what should i do priority suggestion"),
     _a("work-a-lead", "leads", "Work a lead",

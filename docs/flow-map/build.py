@@ -263,6 +263,7 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("11 Nov 2026", "Do this next no longer uses red dots or red and amber colours. Each step has a small icon for its kind (phone for a call, chat bubble for WhatsApp, calendar for a visit, clock for a follow-up, tick list for a to-do) on the leads list, the lead page and Home. A to-do whose words say call, WhatsApp, email or visit gets that icon too, so \"Call Priya within the hour\" shows a phone. Nothing about how steps are picked has changed."),
     ("11 Nov 2026", "The lead view now shows only what matters at a glance: Lead details and Requirements are short summaries with Show all, long lists of areas and tags show three and a +more count, "
                     "and Visits, Lead summary, Flats that fit and Societies to suggest start closed and open with one click. Nothing was removed and no records change."),
     ("8 Nov 2026", "Opening a lead now slides a panel in from the right over the list instead of going to a new page, with the details, activity, follow-ups, visits and quick actions all in one view; "
@@ -394,7 +395,7 @@ def page():
                   ""))
     S.append(area("next", "Do this next",
                   "Every open lead gets one clear next step, shown on the lead page, the leads list and the home screen. It is worked out by fixed rules, not AI, so it is instant and the same for everyone. "
-                  "The rules are checked in this order and the first one that fits wins.",
+                  "The rules are checked in this order and the first one that fits wins. A small icon shows the kind of step (phone for a call, chat bubble for WhatsApp, calendar for a visit, clock for a follow-up, tick list for a to-do); there are no red dots, and a quiet word (Now, Overdue, Today) says how soon.",
                   ladder()))
     S.append(area("first-call", "First-call speed",
                   "Fresh leads go cold fast, so the CRM times the first call. On by default with a 60-second limit; the owner can change it.",
