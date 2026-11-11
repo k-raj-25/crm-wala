@@ -260,6 +260,32 @@ test.describe("Do this next uses icons, not red dots (owner)", () => {
     } finally { await remove(page, lead.id); }
   });
 
+  test("a to-do the rep wrote gets the icon of what it says: Call... shows a phone, not the to-do tick list", async ({ page }) => {
+    const errors = watchErrors(page);
+    const cases: [string, string][] = [["Call {n} within the hour", "call"], ["Ring {n} and confirm the budget", "call"], ["WhatsApp {n} the floor plan", "whatsapp"], ["Email {n} the price sheet", "email"],
+      ["Take {n} for a site visit", "visit"], ["Send brochure and price sheet to {n}", "task"]];
+    for (const [pattern, icon] of cases) {
+      const lead = await makeLead(page, { status: "contacted" });          // not "new", so the first-call step does not come first
+      try {
+        const title = pattern.replace("{n}", lead.first);
+        expect((await api(page, "POST", "/api/v1/tasks", { title, lead_id: lead.id, kind: "task", due_at: at(-1).toISOString() })).status).toBe(201);
+        await openLead(page, lead.id);
+        const next = card(page, "next");
+        await expect(next).toContainText(title);
+        await expect(next.locator("[data-action-icon]").first(), `"${title}" should show the ${icon} icon`).toHaveAttribute("data-action-icon", icon);
+        if (icon === "call" && pattern.startsWith("Call")) { fs.mkdirSync(OUT, { recursive: true }); await next.screenshot({ path: path.join(OUT, "next-call-todo-lead.png") }); }
+        if (icon === "call") {                                              // and the leads list agrees
+          await page.goto("/app/leads");
+          await page.getByPlaceholder("Search leads by name, phone or email…").fill(lead.first);
+          await expect(page).toHaveURL(/[?&]q=/);
+          await expect(page.locator("tr", { hasText: lead.first }).first().locator('td[data-col="next_action"] [data-action-icon]')).toHaveAttribute("data-action-icon", "call");
+          if (pattern.startsWith("Call")) await page.screenshot({ path: path.join(OUT, "next-call-todo-list.png"), clip: { x: 280, y: 280, width: 700, height: 300 } });
+        }
+      } finally { await remove(page, lead.id); }
+    }
+    expect(errors).toEqual([]);
+  });
+
   test("Home's Do this next has an icon per step and no dots", async ({ page }) => {
     await page.goto("/app");
     const home = page.locator('[data-tour="do-this-next"]');
