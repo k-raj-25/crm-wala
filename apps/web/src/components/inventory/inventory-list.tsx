@@ -32,16 +32,13 @@ function StatusChip({ s }: { s: UnitStatus }) {
 /** One flat per line: what it is, where it is, its price and its status. Opens the flat on its project's building. */
 function FlatRow({ u }: { u: Unit }) {
   return (
-    <Link href={`/app/projects/${u.project_id}?tower=${u.tower_id}&unit=${u.id}`}
-      className="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.8fr)_minmax(0,1fr)_7rem_7rem_8.5rem]">
+    <Link data-row href={`/app/projects/${u.project_id}?tower=${u.tower_id}&unit=${u.id}`}
+      className="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 transition-colors md:py-2 hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.8fr)_minmax(0,1fr)_7rem_7rem_8.5rem]">
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold group-hover:text-primary">{u.number}<span className="font-normal text-fg-muted"> · {u.floor_label}</span></p>
         <p className="truncate text-xs text-fg-muted md:hidden">{u.project_name} · {u.tower_name}</p>
       </div>
-      <div className="hidden min-w-0 md:block">
-        <p className="truncate text-[0.8125rem] font-medium">{u.project_name} <span className="font-normal text-fg-muted">· {u.tower_name}</span></p>
-        <p className="truncate text-xs text-fg-muted">{u.project_where || "—"}</p>
-      </div>
+      <p className="hidden min-w-0 truncate text-[0.8125rem] font-medium md:block" title={[u.project_name, u.tower_name, u.project_where].filter(Boolean).join(" · ")}>{u.project_name} <span className="font-normal text-fg-muted">· {u.tower_name}</span>{u.project_where && <span className="text-xs font-normal text-fg-subtle"> · {u.project_where}</span>}</p>
       <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-2 text-xs text-fg-muted md:col-start-auto md:row-start-auto">
         <span className="truncate">{[u.bhk, u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : null].filter(Boolean).join(" · ") || "—"}</span>
         <span className="truncate md:hidden">{u.project_where ? `· ${u.project_where}` : ""}</span>
@@ -88,7 +85,7 @@ export function InventoryList() {
   const clear = () => { setF({}); setQ(""); setPage(1); };
 
   return (
-    <PageContainer wide>
+    <PageContainer full>
       <PageHeader title="Inventory" description="Every flat in every project. Narrow it down by place, project, status, size or budget, then open a flat to act on it." />
       <div className="mb-5 space-y-3">
         <div className="min-w-0 sm:max-w-80"><Input icon={<Search />} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by flat number or size" aria-label="Search flats" /></div>
@@ -108,7 +105,7 @@ export function InventoryList() {
             description={narrowed ? "Try a different search, or loosen a filter." : "Add a project and build its towers. Every flat shows up here."}
             action={narrowed ? <Button variant="secondary" onClick={clear}><X /> Clear filters</Button> : <Button asChild variant="secondary"><Link href="/app/projects">Open projects</Link></Button>} /></Card>
         : (
-          <Card className={cn("overflow-hidden p-0 transition-opacity", list.isPlaceholderData && "opacity-60")}>
+          <Card data-table="inventory" className={cn("overflow-hidden p-0 transition-opacity", list.isPlaceholderData && "opacity-60")}>
             <div className="hidden grid-cols-[minmax(0,0.9fr)_minmax(0,1.8fr)_minmax(0,1fr)_7rem_7rem_8.5rem] gap-x-4 border-b border-border px-4 py-2 text-[0.6875rem] font-medium uppercase tracking-wide text-fg-subtle md:grid">
               <span>Flat</span><span>Project</span><span>Size</span><span className="text-right">Price</span><span>Status</span><span />
             </div>

@@ -148,7 +148,7 @@ export function TrainingSettings() {
                 <THead><TR><TH col="person" className="pl-5">Person</TH><TH col="status">Status</TH><TH col="done" className="min-w-[180px]">Done</TH><TH col="points">Points</TH><TH col="finished">Finished</TH><TH className="pr-5 text-right"><span className="sr-only">Timeline and remind</span></TH></TR></THead>
                 <TBody>{team.map((p) => (
                   <TR key={p.user_id}>
-                    <TD col="person" className="pl-5"><div className="flex items-center gap-3"><Avatar name={p.name} src={p.avatar_url} size={32} /><div className="min-w-0"><p className="truncate font-medium">{p.name}</p><p className="truncate text-xs text-fg-muted">{p.role.name}</p></div></div></TD>
+                    <TD col="person" className="pl-5"><div className="flex items-center gap-2.5"><Avatar name={p.name} src={p.avatar_url} size={30} /><div className="min-w-0"><p className="truncate font-medium">{p.name}</p><p className="truncate text-xs text-fg-muted">{p.role.name}</p></div></div></TD>
                     <TD col="status"><Badge tone={STATUS[p.status][1]}>{STATUS[p.status][0]}</Badge></TD>
                     <TD col="done">{p.required ? <div className="space-y-1.5"><div className="flex items-center gap-3"><Progress value={p.percent} tone={p.status === "done" ? "success" : "primary"} label={`${p.name}: ${p.percent}%`} /><span className="w-10 shrink-0 text-right text-xs font-medium tabular">{p.percent}%</span></div><Dots p={p} library={library} tutorials={s.tutorials} /></div> : <span className="text-xs text-fg-subtle">{NOT_ASKED[p.not_asked ?? "role"]}</span>}</TD>
                     <TD col="points">{p.required || p.points ? <Score p={p} /> : <span className="text-xs text-fg-subtle">–</span>}</TD>

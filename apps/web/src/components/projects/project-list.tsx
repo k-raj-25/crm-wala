@@ -103,7 +103,7 @@ function ProjectRow({ p }: { p: Project }) {
   const s = p.summary;
   const bhks = bhksOf(p).sort(byBhk);
   return (
-    <Link href={`/app/projects/${p.id}`} className="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none md:grid-cols-[minmax(0,2.2fr)_9.5rem_minmax(0,1.4fr)_minmax(0,1.1fr)_6.5rem_1rem]">
+    <Link data-row href={`/app/projects/${p.id}`} className="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 px-4 py-2.5 transition-colors md:py-2 hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none md:grid-cols-[minmax(0,2.2fr)_9.5rem_minmax(0,1.4fr)_minmax(0,1.1fr)_6.5rem_1rem]">
       <div className="min-w-0">
         <div className="flex items-center gap-2"><span className={`size-2 shrink-0 rounded-full md:hidden ${stageDot(p.stage)}`} /><h2 className="truncate text-sm font-semibold group-hover:text-primary">{p.name}</h2></div>
         <p className="mt-0.5 truncate text-xs text-fg-muted">{where(p) || "No address yet"}{p.developer ? ` · ${p.developer}` : ""}</p>
@@ -174,7 +174,7 @@ export function ProjectList() {
   const hasAny = (anyProjects.data?.meta.total ?? 0) > 0;
 
   return (
-    <PageContainer wide>
+    <PageContainer full>
       <PageHeader title="Projects" description="Pick a project and see every tower, every floor and every flat — what's free, held, sold or rented — at a glance."
         actions={can("projects.create") ? <div className="flex gap-2">{can("data.import") && <Button variant="secondary" asChild><Link href="/app/settings/data?import=projects"><FileUp /> Import</Link></Button>}<Button onClick={() => setOpen(true)}><Plus /> New project</Button></div> : undefined} />
       {(hasAny || narrowed) && (
@@ -206,20 +206,20 @@ export function ProjectList() {
           </div>
         </div>
       )}
-      {list.isLoading ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[300px] rounded-[11px]" />)}</div>
+      {list.isLoading ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:[grid-template-columns:repeat(auto-fill,minmax(340px,380px))]">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[300px] rounded-[11px]" />)}</div>
         : list.isError ? <ErrorState kind="unavailable" onRetry={() => list.refetch()} />
         : !items.length ? <Card><EmptyState icon={<Building2 />} title={narrowed ? "No projects match" : "Add your first project"}
             description={narrowed ? "Try a different search, or loosen a filter." : "Create a project, tell us how many floors and flats it has, and we'll draw the building for you."}
             action={narrowed ? <Button variant="secondary" onClick={clear}><X /> Clear filters</Button> : can("projects.create") ? <Button onClick={() => setOpen(true)}><Plus /> New project</Button> : undefined}
             secondary={!narrowed && can("projects.create") && can("data.import") ? <Button variant="secondary" asChild><Link href="/app/settings/data?import=projects"><FileUp /> Import from a spreadsheet</Link></Button> : undefined} /></Card>
         : view === "list"
-          ? <Card className="overflow-hidden p-0">
+          ? <Card className="overflow-hidden p-0" data-table="projects">
               <div className="hidden grid-cols-[minmax(0,2.2fr)_9.5rem_minmax(0,1.4fr)_minmax(0,1.1fr)_6.5rem_1rem] gap-x-4 border-b border-border px-4 py-2 text-[0.6875rem] font-medium uppercase tracking-wide text-fg-subtle md:grid">
                 <span>Project</span><span>Stage</span><span>Flats</span><span>Types free</span><span className="text-right">From</span><span />
               </div>
               <div className="divide-y divide-border">{items.map((p) => <ProjectRow key={p.id} p={p} />)}</div>
             </Card>
-          : <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1800px]:grid-cols-5">{items.map((p, i) => <ProjectCard key={p.id} p={p} i={i} />)}</div>}
+          : <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:[grid-template-columns:repeat(auto-fill,minmax(340px,380px))]">{items.map((p, i) => <ProjectCard key={p.id} p={p} i={i} />)}</div>}
       {list.hasNextPage && (
         <div className="mt-5 flex flex-col items-center gap-1.5">
           <Button variant="secondary" loading={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>Show more projects</Button>

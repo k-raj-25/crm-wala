@@ -264,6 +264,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("11 Nov 2026", "Tables now use the full width of the screen (Leads, Clients, Builders, Inventory, Projects list, Reports, Attendance, the Team and other table pages in Settings, and every table in the admin console) and their rows are shorter, "
+                    "so more fit on screen without looking cramped. Long names are cut short instead of making a row taller. No records change."),
     ("11 Nov 2026", "AI assistant errors are now honest. When a company's own AI key is connected and the provider's reply can't be used (empty answer, blocked answer, a model that isn't available), the assistant says which provider and model had the problem and what to do, instead of a bare \"Something went wrong\". A saved key that can't be read is reported the same way, never quietly answered in basic mode. Basic mode appears only when no key is connected."),
     ("11 Nov 2026", "Who sees which lead: a rep now sees only the leads assigned to them plus the unassigned ones. The owner chooses in Settings, Lead visibility how much managers and sales reps see "
                     "(own and unassigned, their team and unassigned, or every lead); the owner and admins always see everything. It holds on the Leads list, search, exports, reports, the lead page and direct links, "

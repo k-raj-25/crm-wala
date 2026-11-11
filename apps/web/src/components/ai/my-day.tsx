@@ -44,9 +44,9 @@ function TeamTable({ rows }: { rows: TeamRow[] }) {
         <table className="w-full min-w-[320px] text-sm">
           <thead><tr className="border-b border-border text-left text-xs text-fg-subtle"><Th col="name" className="px-3 py-2 font-medium">Agent</Th>{cols.map(([k, l]) => <Th key={k} col={k} className="px-3 py-2 text-right font-medium">{l}</Th>)}</tr></thead>
           <tbody>{rows.map((r) => <tr key={r.user_id} className="border-b border-border last:border-0">
-            <Td col="name" className="px-3 py-2.5 font-medium">{r.name}</Td>
+            <Td col="name" className="px-3 py-2 font-medium">{r.name}</Td>
             {cols.map(([k]) => { const v = r[k] as number | null; const bad = (k === "median_response_hours" && v != null && v > 4) || ((k === "uncontacted" || k === "overdue_follow_ups") && !!v);
-              return <Td key={k} col={k} className={cn("tabular px-3 py-2.5 text-right", bad && "font-semibold text-danger")}>{v == null ? "—" : k === "median_response_hours" ? `${v}h` : v}</Td>; })}
+              return <Td key={k} col={k} className={cn("tabular px-3 py-2 text-right", bad && "font-semibold text-danger")}>{v == null ? "—" : k === "median_response_hours" ? `${v}h` : v}</Td>; })}
           </tr>)}</tbody>
         </table>
       </div>

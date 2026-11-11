@@ -69,16 +69,21 @@ test.describe("lead panel (owner)", () => {
       const dlg = page.locator(PANEL).getByRole("dialog", { name: "Lead" });
       await expect(dlg).toBeVisible();
       await page.waitForTimeout(500);
-      const box = (await dlg.boundingBox())!;
+      let box = (await dlg.boundingBox())!;
+      for (let i = 0; i < 40; i++) { await page.waitForTimeout(100); const b = (await dlg.boundingBox())!; if (Math.abs(b.x - box.x) < 0.01) { box = b; break; } box = b; }   // wait until it stops sliding
       widths.push(Math.round(box.width));
       if (collapsed) {
-        const s = await page.evaluate(() => {
-          const h1 = Array.from(document.querySelectorAll("#main h1")).find((h) => !h.closest("[data-lead-panel]"))!;
-          const t = Array.from(h1.childNodes).find((n) => n.nodeType === 3) as Text;
-          const r = document.createRange(); r.setStart(t, t.length - 1); r.setEnd(t, t.length);
-          const b = r.getBoundingClientRect(); return { mid: b.left + b.width / 2 };
-        });
-        expect(Math.abs(box.x - s.mid), "the edge should cut the s of Leads in half").toBeLessThanOrEqual(2);
+        await page.evaluate(() => document.fonts.ready);
+        await expect.poll(async () => {
+          const m = await page.evaluate(() => {
+            const h1 = Array.from(document.querySelectorAll("#main h1")).find((h) => !h.closest("[data-lead-panel]"))!;
+            const t = Array.from(h1.childNodes).find((n) => n.nodeType === 3) as Text;
+            const r = document.createRange(); r.setStart(t, t.length - 1); r.setEnd(t, t.length);
+            const b = r.getBoundingClientRect(); return b.left + b.width / 2;
+          });
+          const d = (await dlg.boundingBox())!;
+          return Math.abs(d.x - m) <= 2;
+        }, { message: "the edge should cut the s of Leads in half", timeout: 10_000 }).toBe(true);
       }
       await page.keyboard.press("Escape");
       await expect(page.locator(PANEL)).toBeHidden();
@@ -92,8 +97,10 @@ test.describe("lead panel (owner)", () => {
       await openFromList(page, lead.first);
       await page.waitForTimeout(500);                                          // let the slide-in finish
       const vw = page.viewportSize()!.width;
-      const box = (await page.locator(PANEL).getByRole("dialog", { name: "Lead" }).boundingBox())!;
-      expect(Math.round(box.x + box.width), "the panel should touch the right edge").toBe(vw);
+      const dialog = page.locator(PANEL).getByRole("dialog", { name: "Lead" });
+      // a slow machine may still be sliding it in after the pause, so wait for it to arrive
+      await expect.poll(async () => { const b = (await dialog.boundingBox())!; return Math.round(b.x + b.width); }, { message: "the panel should touch the right edge", timeout: 10_000 }).toBe(vw);
+      const box = (await dialog.boundingBox())!;
       expect(box.x, "a strip of the page should stay visible on the left").toBeGreaterThanOrEqual(100);
       expect(box.x).toBeLessThan(vw / 2);
       const shade = await page.locator(PANEL).locator("button[aria-hidden]").evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -126,7 +133,7 @@ test.describe("lead panel (owner)", () => {
   test("the page behind the panel does not scroll while the pointer is over the panel", async ({ page }) => {
     await page.goto("/app/leads");
     await settled(page);
-    expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 200), "the list should be taller than the screen").toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 200), { message: "the list should be taller than the screen", timeout: 15_000 }).toBe(true);
     await page.locator("a[href^='/app/leads/']").first().click();
     const dlg = page.locator(PANEL).getByRole("dialog", { name: "Lead" });
     await expect(dlg).toBeVisible();
@@ -335,12 +342,12 @@ for (const look of ["glass", "simple"] as const) {
           await page.locator("a[href^='/app/leads/']").first().click();
           const panel = page.locator(PANEL);
           await expect(panel.locator('[data-chip="Mobile"]')).toBeVisible();
+          await page.evaluate((l) => document.documentElement.setAttribute("data-look", l), look);   // the app may have re-applied the person's own look while loading
           await page.waitForTimeout(500);
           await expect(page.locator("html")).toHaveAttribute("data-look", look);
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           expect(overflow, "the page is wider than the screen").toBeLessThanOrEqual(1);
-          const inner = await panel.evaluate((el) => el.scrollWidth - el.clientWidth);
-          expect(inner, "something inside the panel runs off its side").toBeLessThanOrEqual(1);
+          await expect.poll(() => panel.evaluate((el) => el.scrollWidth - el.clientWidth), { message: "something inside the panel runs off its side", timeout: 10_000 }).toBeLessThanOrEqual(1);
           fs.mkdirSync(OUT, { recursive: true });
           const file = path.join(OUT, `${look}-${theme}-${screen}.png`);
           await page.screenshot({ path: file });

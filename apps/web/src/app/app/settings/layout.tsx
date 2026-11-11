@@ -12,12 +12,15 @@ const GROUPS = [
 ] as const;
 /** Sections that also need a plan feature. */
 const FEATURE: Record<string, string> = { ai: "ai_assistant" };
+/** Sections built around a table use the whole screen width; the rest keep a comfortable reading width. The page itself is always full width so the menu never jumps between sections. */
+const TABLE_SECTIONS = new Set(["team", "roles", "training", "data", "audit"]);
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname(); const { can, has, me } = useAccess();
   const allowed = (perm?: string) => !perm || (perm === "owner" ? me?.role?.key === "owner" : can(perm));
+  const full = TABLE_SECTIONS.has(path.split("/")[3] ?? "");
   return (
-    <PageContainer>
+    <PageContainer full>
       <PageHeader title="Settings" description="Manage your profile, workspace and billing." />
       <div className="grid gap-8 lg:grid-cols-[230px_1fr]">
         <nav aria-label="Settings" className="hide-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
@@ -25,7 +28,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
             {g.items.filter((i) => allowed(i[3]) && (!FEATURE[i[0]] || has(FEATURE[i[0]]))).map(([k, l, I]) => <Link key={k} href={`/app/settings/${k}`} aria-current={path === `/app/settings/${k}` ? "page" : undefined} className={cn("flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-[0.84375rem] font-medium transition-colors", path === `/app/settings/${k}` ? "bg-primary-soft text-primary" : "text-fg-muted hover:bg-surface-hover hover:text-fg")}><I className="size-4" />{l}</Link>)}</div>)}
           {can("billing.manage") && <Link href="/app/billing" className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-[0.84375rem] font-medium text-fg-muted hover:bg-surface-hover hover:text-fg lg:mt-2"><CreditCard className="size-4" />Billing & plan</Link>}
         </nav>
-        <div className="min-w-0">{children}</div>
+        <div className={cn("min-w-0", !full && "max-w-[960px]")}>{children}</div>
       </div>
     </PageContainer>
   );
