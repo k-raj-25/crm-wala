@@ -35,6 +35,7 @@ test.describe("API speed with a big book of data", () => {
   for (const [label, url, budget] of LISTS) {
     test(`${label} answers in under ${budget} ms (95th percentile)`, async ({ page }) => {
       await page.goto("/app");
+      await page.waitForLoadState("networkidle").catch(() => {});   // the saved login may be older than the access token's lifetime on a long run; let the app refresh it before calling the API directly
       const r = await p95(async () => { const x = await api(page, "GET", url); expect(x.status).toBe(200); });
       console.log(`${label}: median ${r.median} ms, p95 ${r.p95} ms`);
       expect(r.p95).toBeLessThan(ms(budget));

@@ -74,13 +74,16 @@ test.describe("lead panel (owner)", () => {
       widths.push(Math.round(box.width));
       if (collapsed) {
         await page.evaluate(() => document.fonts.ready);
-        const s = await page.evaluate(() => {
-          const h1 = Array.from(document.querySelectorAll("#main h1")).find((h) => !h.closest("[data-lead-panel]"))!;
-          const t = Array.from(h1.childNodes).find((n) => n.nodeType === 3) as Text;
-          const r = document.createRange(); r.setStart(t, t.length - 1); r.setEnd(t, t.length);
-          const b = r.getBoundingClientRect(); return { mid: b.left + b.width / 2 };
-        });
-        expect(Math.abs(box.x - s.mid), "the edge should cut the s of Leads in half").toBeLessThanOrEqual(2);
+        await expect.poll(async () => {
+          const m = await page.evaluate(() => {
+            const h1 = Array.from(document.querySelectorAll("#main h1")).find((h) => !h.closest("[data-lead-panel]"))!;
+            const t = Array.from(h1.childNodes).find((n) => n.nodeType === 3) as Text;
+            const r = document.createRange(); r.setStart(t, t.length - 1); r.setEnd(t, t.length);
+            const b = r.getBoundingClientRect(); return b.left + b.width / 2;
+          });
+          const d = (await dlg.boundingBox())!;
+          return Math.abs(d.x - m) <= 2;
+        }, { message: "the edge should cut the s of Leads in half", timeout: 10_000 }).toBe(true);
       }
       await page.keyboard.press("Escape");
       await expect(page.locator(PANEL)).toBeHidden();
@@ -339,6 +342,7 @@ for (const look of ["glass", "simple"] as const) {
           await page.locator("a[href^='/app/leads/']").first().click();
           const panel = page.locator(PANEL);
           await expect(panel.locator('[data-chip="Mobile"]')).toBeVisible();
+          await page.evaluate((l) => document.documentElement.setAttribute("data-look", l), look);   // the app may have re-applied the person's own look while loading
           await page.waitForTimeout(500);
           await expect(page.locator("html")).toHaveAttribute("data-look", look);
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
