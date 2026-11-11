@@ -4527,5 +4527,17 @@
 "New follow-up": "ਨਵਾਂ ਫਾਲੋ-ਅੱਪ",
 "New visit": "ਨਵੀਂ ਵਿਜ਼ਿਟ",
 "Assigned to": "ਕਿਸ ਨੂੰ ਸੌਂਪਿਆ",
-"No follow-ups yet. Schedule the next step so this lead never goes cold.": "ਹਾਲੇ ਕੋਈ ਫਾਲੋ-ਅੱਪ ਨਹੀਂ ਹੈ। ਅਗਲਾ ਕਦਮ ਤੈਅ ਕਰੋ ਤਾਂ ਜੋ ਇਹ ਲੀਡ ਠੰਢੀ ਨਾ ਪਵੇ।"
+"No follow-ups yet. Schedule the next step so this lead never goes cold.": "ਹਾਲੇ ਕੋਈ ਫਾਲੋ-ਅੱਪ ਨਹੀਂ ਹੈ। ਅਗਲਾ ਕਦਮ ਤੈਅ ਕਰੋ ਤਾਂ ਜੋ ਇਹ ਲੀਡ ਠੰਢੀ ਨਾ ਪਵੇ।",
+"Lead visibility": "ਲੀਡ ਦੀ ਦਿੱਖ",
+"Who gets to see which leads. A lead belongs to the person it is assigned to; leads nobody has been given yet are open to everyone, so anyone can pick one up.": "ਕੌਣ ਕਿਹੜੀਆਂ ਲੀਡਾਂ ਵੇਖ ਸਕਦਾ ਹੈ। ਲੀਡ ਉਸੇ ਦੀ ਹੁੰਦੀ ਹੈ ਜਿਸਨੂੰ ਦਿੱਤੀ ਗਈ ਹੈ; ਜੋ ਲੀਡ ਹਾਲੇ ਕਿਸੇ ਨੂੰ ਨਹੀਂ ਦਿੱਤੀ ਗਈ, ਉਹ ਸਭ ਨੂੰ ਦਿਸਦੀ ਹੈ, ਤਾਂ ਜੋ ਕੋਈ ਵੀ ਉਸਨੂੰ ਚੁੱਕ ਸਕੇ।",
+"Always see every lead.": "ਹਮੇਸ਼ਾ ਹਰ ਲੀਡ ਵੇਖਦੇ ਹਨ।",
+"Every lead": "ਹਰ ਲੀਡ",
+"Own and unassigned leads": "ਆਪਣੀਆਂ ਅਤੇ ਬਿਨਾਂ-ਸੌਂਪੀਆਂ ਲੀਡਾਂ",
+"Only the leads assigned to them, plus every lead nobody has been given yet. They can't see anyone else's leads.": "ਸਿਰਫ਼ ਉਨ੍ਹਾਂ ਨੂੰ ਸੌਂਪੀਆਂ ਲੀਡਾਂ, ਅਤੇ ਉਹ ਸਾਰੀਆਂ ਲੀਡਾਂ ਜੋ ਹਾਲੇ ਕਿਸੇ ਨੂੰ ਨਹੀਂ ਦਿੱਤੀਆਂ ਗਈਆਂ। ਉਹ ਕਿਸੇ ਹੋਰ ਦੀਆਂ ਲੀਡਾਂ ਨਹੀਂ ਵੇਖ ਸਕਦੇ।",
+"Their team and unassigned leads": "ਉਨ੍ਹਾਂ ਦੀ ਟੀਮ ਦੀਆਂ ਅਤੇ ਬਿਨਾਂ-ਸੌਂਪੀਆਂ ਲੀਡਾਂ",
+"Their own leads and the leads of the people who report to them (or are on their team), plus unassigned leads.": "ਉਨ੍ਹਾਂ ਦੀਆਂ ਆਪਣੀਆਂ ਲੀਡਾਂ ਅਤੇ ਉਨ੍ਹਾਂ ਦੇ ਹੇਠਾਂ ਕੰਮ ਕਰਨ ਵਾਲਿਆਂ (ਜਾਂ ਉਨ੍ਹਾਂ ਦੀ ਟੀਮ) ਦੀਆਂ ਲੀਡਾਂ, ਨਾਲ ਬਿਨਾਂ-ਸੌਂਪੀਆਂ ਲੀਡਾਂ।",
+"Their own leads and their teammates' (people under the same manager or on the same team), plus unassigned leads.": "ਉਨ੍ਹਾਂ ਦੀਆਂ ਆਪਣੀਆਂ ਲੀਡਾਂ ਅਤੇ ਟੀਮ ਦੇ ਸਾਥੀਆਂ ਦੀਆਂ ਲੀਡਾਂ (ਇੱਕੋ ਮੈਨੇਜਰ ਜਾਂ ਇੱਕੋ ਟੀਮ ਦੇ ਲੋਕ), ਨਾਲ ਬਿਨਾਂ-ਸੌਂਪੀਆਂ ਲੀਡਾਂ।",
+"All the company's leads, whoever they are assigned to.": "ਕੰਪਨੀ ਦੀਆਂ ਸਾਰੀਆਂ ਲੀਡਾਂ, ਭਾਵੇਂ ਉਹ ਕਿਸੇ ਨੂੰ ਵੀ ਸੌਂਪੀਆਂ ਗਈਆਂ ਹੋਣ।",
+"Good to know": "ਧਿਆਨ ਰੱਖਣ ਵਾਲੀਆਂ ਗੱਲਾਂ",
+"Contacts, companies and deals are not affected.": "ਕਾਂਟੈਕਟ, ਕੰਪਨੀਆਂ ਅਤੇ ਡੀਲਾਂ ਉੱਤੇ ਇਸਦਾ ਅਸਰ ਨਹੀਂ ਪੈਂਦਾ।"
 }

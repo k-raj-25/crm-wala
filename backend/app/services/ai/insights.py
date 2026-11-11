@@ -12,6 +12,7 @@ from sqlalchemy import func, or_
 
 from app.extensions import db
 from app.models import Activity, Company, Contact, Deal, Lead, Task
+from app.services import lead_visibility
 from app.models.base import utcnow
 from app.services import reporting
 
@@ -29,7 +30,7 @@ def next_best_actions(limit: int = 8) -> list[dict]:
                                             or_(Deal.last_activity_at < now - dt.timedelta(days=7), Deal.last_activity_at.is_(None))).order_by(Deal.value.desc()).limit(3):
         days = (now - d.last_activity_at).days if d.last_activity_at else None
         out.append({"priority": 2, "kind": "deal_stalled", "title": f"Re-engage {d.name}", "reason": f"No activity {'for ' + str(days) + ' days' if days else 'recorded'}. A quick check-in keeps the deal moving.", "url": f"/app/deals/{d.id}", "cta": "Send follow-up"})
-    for l in db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.status == "new", mine(Lead.owner_id), Lead.score >= 60).order_by(Lead.score.desc()).limit(3):
+    for l in db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.status == "new", mine(Lead.owner_id), Lead.score >= 60).order_by(Lead.score.desc()).limit(3):
         out.append({"priority": 2, "kind": "hot_lead", "title": f"Contact {l.name} — hot lead", "reason": f"Score {l.score}/100 and not contacted yet.", "url": f"/app/leads/{l.id}", "cta": "Open lead"})
     overdue = db.session.query(func.count(Task.id)).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.status != "completed", mine(Task.assignee_id), Task.due_at < reporting.day_start(now)).scalar()
     if overdue:
@@ -71,10 +72,10 @@ def data_cleanup() -> list[dict]:
     n = c(s.query(func.count(Contact.id)).filter(Contact.workspace_id == ws, Contact.deleted_at.is_(None), Contact.email.is_(None), Contact.phone.is_(None)))
     if n:
         out.append({"kind": "missing_contact_info", "count": n, "title": "Contacts with no email or phone", "detail": "They can't be reached — add details or remove them.", "url": "/app/contacts?q="})
-    n = c(s.query(func.count(Lead.id)).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.owner_id.is_(None)))
+    n = c(s.query(func.count(Lead.id)).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.owner_id.is_(None)))
     if n:
         out.append({"kind": "unassigned_leads", "count": n, "title": "Leads without an owner", "detail": "Assign them so nobody falls through the cracks.", "url": "/app/leads"})
-    n = c(s.query(func.count(Lead.id)).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.status.in_(("new", "contacted")), Lead.created_at < utcnow() - dt.timedelta(days=60)))
+    n = c(s.query(func.count(Lead.id)).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.status.in_(("new", "contacted")), Lead.created_at < utcnow() - dt.timedelta(days=60)))
     if n:
         out.append({"kind": "stale_leads", "count": n, "title": "Leads older than 60 days still open", "detail": "Qualify, follow up, or mark them lost to keep your pipeline honest.", "url": "/app/leads?stale_days=60"})
     n = c(s.query(func.count(Deal.id)).filter(Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "open", Deal.expected_close_date.is_(None)))
@@ -116,8 +117,8 @@ def pipeline_diagnosis(days: int = 30) -> dict:
     pl, _ = closed(prev_start, cur_start, "lost")
     stalled = s.query(func.count(), func.coalesce(func.sum(Deal.value), 0)).filter(Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "open",
                                                                                      or_(Deal.last_activity_at < now - dt.timedelta(days=14), Deal.last_activity_at.is_(None))).one()
-    new_leads = s.query(func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.created_at >= cur_start).scalar()
-    prev_leads = s.query(func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.created_at >= prev_start, Lead.created_at < cur_start).scalar()
+    new_leads = s.query(func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.created_at >= cur_start).scalar()
+    prev_leads = s.query(func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.created_at >= prev_start, Lead.created_at < cur_start).scalar()
     findings = []
 
     def pct(a, b):

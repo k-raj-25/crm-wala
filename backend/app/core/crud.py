@@ -19,7 +19,7 @@ from app.core.responses import created, no_content, ok
 from app.extensions import db
 from app.models import User, WorkspaceMember
 from app.schemas.common import parse, provided
-from app.services import analytics, audit, privacy
+from app.services import analytics, audit, lead_visibility, privacy
 from app.services import custom_fields as cf_service
 from app.services.usage import check_limit
 
@@ -67,6 +67,11 @@ def ensure_ref(model, ident, field: str) -> None:
         return
     if not db.session.query(model.id).filter(model.id == ident, model.workspace_id == g.workspace.id).first():
         raise ApiError(422, "validation_error", "Referenced record not found", {field: "Not found"})
+    if model.__name__ == "Lead":  # a lead this person isn't allowed to see can't be linked to either
+        try:
+            lead_visibility.ensure_visible(ident)
+        except ApiError:
+            raise ApiError(422, "validation_error", "Referenced record not found", {field: "Not found"})
 
 
 class CrudResource:
@@ -93,6 +98,18 @@ class CrudResource:
         q = select(self.model).where(self.model.workspace_id == g.workspace.id)
         if self.soft_delete:
             q = q.where(self.model.deleted_at.is_(None))
+        return self.lead_scope(q)
+
+    def lead_scope(self, q):
+        """Leads, and records hanging off a lead (notes, calls, tasks...), are narrowed to what this person may see
+        (see services/lead_visibility.py)."""
+        from app.models import Lead
+        from app.models.crm import Related
+
+        if self.model is Lead:
+            return lead_visibility.apply(q)
+        if issubclass(self.model, Related):
+            return lead_visibility.apply_to_lead_id(q, self.model.lead_id)
         return q
 
     def extra_filters(self, q):

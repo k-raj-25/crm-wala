@@ -10,6 +10,7 @@ from sqlalchemy import and_, case, func, or_
 from app.extensions import db
 from app.models import Activity, Company, Contact, Deal, Lead, Meeting, PipelineStage, Project, Task, User, WorkspaceMember
 from app.models.base import utcnow
+from app.services import lead_visibility
 
 REPORT_TYPES = {
     "revenue": "Revenue", "sales": "Sales", "leads": "Leads", "conversion": "Conversion", "pipeline": "Pipeline",
@@ -20,6 +21,12 @@ REPORT_TYPES = {
 COMPARABLE = {"revenue", "sales", "leads", "conversion", "team_performance", "deal_velocity", "activity", "customer_acquisition", "site_visits", "projects"}
 LOWER_IS_BETTER = {"Average sales cycle (days)"}
 ADVANCED = {"team_performance", "deal_velocity", "forecast", "customer_acquisition", "activity", "conversion"}
+
+
+def _lv() -> list:
+    """The lead-visibility condition for the signed-in person (nothing for owners, admins and background jobs)."""
+    c = lead_visibility.clause()
+    return [] if c is None else [c]
 
 
 def day_start(d: dt.datetime | None = None) -> dt.datetime:
@@ -88,7 +95,7 @@ def headline_metrics(ws, start, end) -> dict:
         return s.query(func.count()).filter(Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "lost", Deal.closed_at >= a, Deal.closed_at <= b).scalar()
 
     def new_leads(a, b):
-        return s.query(func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.created_at >= a, Lead.created_at <= b).scalar()
+        return s.query(func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), Lead.created_at >= a, Lead.created_at <= b).scalar()
 
     rev, won_n = won(start, end)
     prev_rev, prev_won = won(pstart, pend)
@@ -131,7 +138,7 @@ def pipeline_by_stage(ws, pipeline_id=None) -> list[dict]:
 
 
 def lead_funnel(ws, start, end) -> list[dict]:
-    rows = dict(db.session.query(Lead.status, func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.created_at >= start,
+    rows = dict(db.session.query(Lead.status, func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), Lead.created_at >= start,
                                                                    Lead.created_at <= end).group_by(Lead.status).all())
     order = [s["key"] for s in (g.workspace.settings or {}).get("lead_statuses", [])] or list(rows)
     return [{"status": k, "count": rows.get(k, 0)} for k in order]
@@ -176,7 +183,7 @@ def forecast(ws, months: int = 6) -> list[dict]:
 def activity_feed(ws, limit: int = 15) -> list[dict]:
     from app.api.v1.crm_helpers import activity_dicts
 
-    rows = db.session.query(Activity).filter(Activity.workspace_id == ws, Activity.type != "system").order_by(Activity.occurred_at.desc()).limit(limit).all()
+    rows = lead_visibility.apply_to_lead_id(db.session.query(Activity).filter(Activity.workspace_id == ws, Activity.type != "system"), Activity.lead_id).order_by(Activity.occurred_at.desc()).limit(limit).all()
     return activity_dicts(rows)
 
 
@@ -190,7 +197,7 @@ def todays_focus(ws, user_id=None) -> dict:
 
     follow_tasks = mine(s.query(Task).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.status != "completed", Task.kind == "follow_up",
                                              Task.due_at >= start, Task.due_at < end), Task.assignee_id).all()
-    follow_leads = mine(s.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.status.in_(("new", "contacted", "qualified")),
+    follow_leads = mine(s.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), Lead.status.in_(("new", "contacted", "qualified")),
                                              Lead.next_follow_up_at >= start, Lead.next_follow_up_at < end), Lead.owner_id).all()
     meetings = mine(s.query(Meeting).filter(Meeting.workspace_id == ws, Meeting.deleted_at.is_(None), Meeting.status == "scheduled", Meeting.starts_at >= now - dt.timedelta(hours=1),
                                             Meeting.starts_at < end), Meeting.organizer_id).order_by(Meeting.starts_at).all()
@@ -244,8 +251,8 @@ def run_report(rtype: str, start: dt.datetime, end: dt.datetime, owner=None, pip
         openv = {r[0]: (r[1], float(r[2] or 0)) for r in s.query(Deal.owner_id, func.count(), func.sum(Deal.value)).filter(
             Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "open").group_by(Deal.owner_id)}
         rows = []
-        leads_c = dict(s.query(Lead.owner_id, func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.created_at >= start, Lead.created_at <= end).group_by(Lead.owner_id))
-        conv_c = dict(s.query(Lead.owner_id, func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.converted_at >= start, Lead.converted_at <= end).group_by(Lead.owner_id))
+        leads_c = dict(s.query(Lead.owner_id, func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), Lead.created_at >= start, Lead.created_at <= end).group_by(Lead.owner_id))
+        conv_c = dict(s.query(Lead.owner_id, func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), Lead.converted_at >= start, Lead.converted_at <= end).group_by(Lead.owner_id))
         acts = dict(s.query(Activity.user_id, func.count()).filter(Activity.workspace_id == ws, Activity.occurred_at >= start, Activity.occurred_at <= end).group_by(Activity.user_id))
         tasks_done = dict(s.query(Task.assignee_id, func.count()).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.completed_at >= start, Task.completed_at <= end).group_by(Task.assignee_id))
         for uid, name in users.items():
@@ -262,10 +269,10 @@ def run_report(rtype: str, start: dt.datetime, end: dt.datetime, owner=None, pip
                 "summary": [{"label": "Revenue", "value": sum(r["revenue"] for r in rows), "format": "currency"}, {"label": "Deals won", "value": sum(r["deals_won"] for r in rows), "format": "number"}]}
     if rtype == "leads":
         b = func.date_trunc(bucket, Lead.created_at)
-        series = {r[0].date().isoformat(): {"leads": r[1]} for r in s.query(b, func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.created_at >= start,
+        series = {r[0].date().isoformat(): {"leads": r[1]} for r in s.query(b, func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), Lead.created_at >= start,
                                                                                                   Lead.created_at <= end).group_by(b)}
         rows = _fill(series, start, end, bucket, ["leads"])
-        by_source = s.query(func.coalesce(Lead.source, "unknown"), func.count(), func.avg(Lead.score)).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.created_at >= start,
+        by_source = s.query(func.coalesce(Lead.source, "unknown"), func.count(), func.avg(Lead.score)).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), Lead.created_at >= start,
                                                                                                          Lead.created_at <= end).group_by(Lead.source).order_by(func.count().desc()).all()
         return {"title": "Leads", "columns": [_col("period", "Period", "date"), _col("leads", "New leads", "number")], "rows": rows,
                 "chart": {"type": "bar", "x": "period", "series": [{"key": "leads", "label": "New leads"}]},
@@ -276,7 +283,7 @@ def run_report(rtype: str, start: dt.datetime, end: dt.datetime, owner=None, pip
         total = sum(f["count"] for f in funnel)
         conv = next((f["count"] for f in funnel if f["status"] == "converted"), 0)
         rows = [{"status": f["status"].replace("_", " ").title(), "count": f["count"], "share": round(f["count"] / total * 100, 1) if total else 0} for f in funnel]
-        src = s.query(func.coalesce(Lead.source, "unknown"), func.count(), func.count(Lead.converted_at)).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.created_at >= start,
+        src = s.query(func.coalesce(Lead.source, "unknown"), func.count(), func.count(Lead.converted_at)).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), Lead.created_at >= start,
                                                                                                              Lead.created_at <= end).group_by(Lead.source).all()
         return {"title": "Conversion", "columns": [_col("status", "Status"), _col("count", "Leads", "number"), _col("share", "Share", "percent")], "rows": rows,
                 "chart": {"type": "bar", "x": "status", "series": [{"key": "count", "label": "Leads"}]},
@@ -367,6 +374,8 @@ def run_report(rtype: str, start: dt.datetime, end: dt.datetime, owner=None, pip
 
         def per(model, col, *flt):
             q = s.query(model.project_id, func.count(), func.coalesce(func.sum(col), 0) if col is not None else func.count()).filter(model.workspace_id == ws, model.deleted_at.is_(None), model.project_id.isnot(None), *flt)
+            if model is Lead:
+                q = q.filter(*_lv())
             if owner and model is Lead:
                 q = q.filter(Lead.owner_id == owner)
             if owner and model is Deal:

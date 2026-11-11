@@ -83,7 +83,7 @@ def test_connect_checks_credentials_and_gives_webhooks(app, exo):
 def test_rep_calls_a_hidden_number_through_the_company_number(app, exo):
     owner, rep, _ = _team(app)
     _connect(owner)
-    lead = owner.post("/api/v1/leads", json={"first_name": "Jasmine", "phone": CLIENT}).get_json()["data"]
+    lead = owner.post("/api/v1/leads", json={"first_name": "Jasmine", "phone": CLIENT, "owner_id": _user_id(rep)}).get_json()["data"]
     r = rep.post("/api/v1/calling/call", json={"lead_id": lead["id"]})
     assert r.status_code == 201, r.get_json()
     live = r.get_json()["data"]
@@ -222,7 +222,7 @@ def test_outgoing_client_first_runs_through_the_flow_and_can_be_handed_over(app,
     owner, rep, mgr = _team(app)
     data = _connect(owner, flow_app_id="777")
     assert owner.patch("/api/v1/calling/settings", json={"client_first": True}).status_code == 200
-    lead = owner.post("/api/v1/leads", json={"first_name": "Jasmine", "phone": CLIENT}).get_json()["data"]
+    lead = owner.post("/api/v1/leads", json={"first_name": "Jasmine", "phone": CLIENT, "owner_id": _user_id(rep)}).get_json()["data"]
     live = rep.post("/api/v1/calling/call", json={"lead_id": lead["id"]}).get_json()["data"]
     sent = exo.calls[0]
     assert sent["From"] == "+919876543210" and sent["Url"].endswith("/acme1/exoml/start_voice/777") and "To" not in sent

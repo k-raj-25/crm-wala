@@ -13,7 +13,7 @@ from app.models import Contact, Lead, Project, Tower, Unit, UnitEvent
 from app.models.base import utcnow
 from app.schemas.common import parse
 from app.schemas.realestate import StatusIn, UnitIn, UnitPatchIn
-from app.services import audit, inventory, places
+from app.services import audit, inventory, lead_visibility, places
 
 bp = Blueprint("units", __name__, url_prefix="/api/v1/units")
 
@@ -54,7 +54,7 @@ class UnitResource(CrudResource):
         towers = dict(db.session.query(Tower.id, Tower.name).filter(Tower.id.in_(tower_ids)).all())
         projects = {r.id: r for r in db.session.query(Project.id, Project.name, Project.city, Project.locality, Project.sector).filter(Project.id.in_(project_ids)).all()}
         contacts = inventory.people({c for o in objs for c in (o.owner_contact_id, o.occupant_contact_id)})
-        leads = {r.id: f"{r.first_name} {r.last_name or ''}".strip() for r in db.session.query(Lead.id, Lead.first_name, Lead.last_name).filter(
+        leads = {r.id: f"{r.first_name} {r.last_name or ''}".strip() for r in lead_visibility.apply(db.session.query(Lead.id, Lead.first_name, Lead.last_name)).filter(
             Lead.id.in_({o.hold_lead_id for o in objs if o.hold_lead_id})).all()} if any(o.hold_lead_id for o in objs) else {}
         users = inventory.user_names({o.held_by for o in objs})
         now = utcnow()
@@ -158,6 +158,7 @@ def set_status(ident):
         raise not_found("Contact")
     if d.lead_id and not db.session.query(Lead.id).filter(Lead.id == d.lead_id, Lead.workspace_id == g.workspace.id).first():
         raise not_found("Lead")
+    lead_visibility.ensure_visible(d.lead_id)
     inventory.apply_status(u, d.status, note=d.note, lead_id=d.lead_id, contact_id=d.contact_id, hold_hours=d.hold_hours)
     audit.record("unit.status_changed", entity_type="unit", entity_id=u.id, summary=f"{u.name}: {before} → {u.status}", before={"status": before}, after={"status": u.status})
     db.session.commit()

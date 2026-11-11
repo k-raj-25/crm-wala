@@ -328,6 +328,26 @@ def routing():
     return f.render()
 
 
+def visibility():
+    f = Fig("lv", 1100, 330, "Who sees which lead: the owner and admins see every lead; managers and sales reps see their own, their team's if the owner allows it, and the ones nobody has been given yet.")
+    f.box(10, 120, 190, 70, "A lead", ["assigned to a rep,", "or not assigned yet"], "intake", align="center")
+    f.box(250, 120, 190, 70, "Owner's setting", ["Settings, Lead visibility", "one choice for managers,", "one for sales reps"], "owner", align="center")
+    f.arrow([(200, 155), (248, 155)])
+    rows = [("Own and unassigned", "only their own leads, plus every unassigned lead", "sale"), ("Their team and unassigned", "own leads, their team's, plus unassigned", "work"),
+            ("Every lead", "nothing is hidden", "neutral")]
+    for i, (t, s2, c) in enumerate(rows):
+        f.box(500, 10 + i * 66, 330, 56, t, [s2], c)
+        f.arrow([(440, 155), (470, 155), (470, 38 + i * 66), (498, 38 + i * 66)], head=True)
+    f.box(870, 10, 220, 56, "Default: sales reps", ["own and unassigned"], "sale")
+    f.box(870, 76, 220, 56, "Default: managers", ["their team and unassigned"], "work")
+    f.box(870, 142, 220, 56, "Always: owner and admins", ["every lead"], "owner")
+    f.text(10, 238, "It is enforced on the server, so it holds on the Leads list, search, filters and export, the lead page and direct links,", "s")
+    f.text(10, 254, "reports and the home screen, notes, tasks and files on a lead, WhatsApp, calls and the AI assistant.", "s")
+    f.text(10, 278, "A team is the people who report to someone (Settings, Team) or share a team; a manager nobody reports to gets the people ranked below them.", "s")
+    f.text(10, 302, "Reassigning a lead moves it at once. Contacts, companies and deals are not affected.", "s")
+    return f.render()
+
+
 def welcome():
     f = Fig("wm", 1100, 196, "Welcome messages: when the owner turns them on, qualifying new leads get one WhatsApp template and one email within about a minute, logged honestly.")
     chain(f, [("New lead", ["any source; CSV only", "if the owner allows"], "intake"),

@@ -13,7 +13,7 @@ from sqlalchemy import func
 from app.extensions import db
 from app.models import Call, Lead, Meeting, Task, Unit, WhatsAppMessage
 from app.models.base import utcnow
-from app.services import reporting
+from app.services import lead_visibility, reporting
 from app.services.ai.actions import _tz, when_label
 
 CLOSED = ("converted", "lost", "unqualified")
@@ -188,7 +188,7 @@ def for_leads(leads: list[Lead], now: dt.datetime | None = None) -> dict[uuid.UU
 
 def queue(workspace_id, owner_ids: list | None, limit: int = 20) -> list[dict]:
     """The home "Do this next" list: the most urgent step on each open lead, most urgent first."""
-    q = db.session.query(Lead).filter(Lead.workspace_id == workspace_id, Lead.deleted_at.is_(None), Lead.status.notin_(CLOSED))
+    q = lead_visibility.apply(db.session.query(Lead).filter(Lead.workspace_id == workspace_id, Lead.deleted_at.is_(None), Lead.status.notin_(CLOSED)))
     if owner_ids is not None:
         q = q.filter(Lead.owner_id.in_(owner_ids))
     # Look at the leads most likely to need something first; capped so a big workspace stays fast.

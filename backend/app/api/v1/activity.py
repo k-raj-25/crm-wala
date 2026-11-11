@@ -15,7 +15,7 @@ from app.core.responses import created, no_content, ok
 from app.extensions import db, limiter
 from app.models import Activity, Company, Contact, Deal, FileAsset, Lead, Note, Notification, Project, Task, Unit
 from app.models.base import utcnow
-from app.services import audit, storage
+from app.services import audit, lead_visibility as lv, storage
 from app.api.v1.crm_helpers import activity_dicts
 from app.services.usage import check_limit
 
@@ -83,7 +83,7 @@ _FK = {"lead": Activity.lead_id, "contact": Activity.contact_id, "company": Acti
 @protect("activities.read")
 def timeline():
     a = request.args
-    q = db.session.query(Activity).filter(Activity.workspace_id == g.workspace.id)
+    q = lv.apply_to_lead_id(db.session.query(Activity).filter(Activity.workspace_id == g.workspace.id), Activity.lead_id)
     if a.get("entity"):
         if a["entity"] not in _FK:
             raise bad_request("Unknown entity")
@@ -115,7 +115,7 @@ def timeline():
 @bp.get("/files")
 @protect("files.read")
 def list_files():
-    q = db.session.query(FileAsset).filter(FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None))
+    q = lv.apply_to_lead_id(db.session.query(FileAsset).filter(FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None)), FileAsset.lead_id)
     for k in ("lead_id", "contact_id", "company_id", "deal_id", "task_id", "project_id", "unit_id"):
         if request.args.get(k):
             q = q.filter(getattr(FileAsset, k) == request.args[k])
@@ -190,6 +190,7 @@ def file_url(fid):
     fa = db.session.query(FileAsset).filter(FileAsset.id == fid, FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None)).one_or_none()
     if fa is None:
         raise not_found("File")
+    lv.ensure_visible(fa.lead_id)
     return ok({"url": storage.get_storage().signed_url(fa.storage_key, fa.filename), "expires_in": 300})
 
 
@@ -213,6 +214,7 @@ def delete_file(fid):
     fa = db.session.query(FileAsset).filter(FileAsset.id == fid, FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None)).one_or_none()
     if fa is None:
         raise not_found("File")
+    lv.ensure_visible(fa.lead_id)
     fa.deleted_at = utcnow()
     if fa.doc_kind == "floor_plan" and fa.project_id:  # unlink it from the project's sizes
         p = db.session.get(Project, fa.project_id)
@@ -251,7 +253,7 @@ def search():
         rows = db.session.query(Contact).filter(Contact.workspace_id == ws, Contact.deleted_at.is_(None), search_expr.CONTACTS.ilike(like)).order_by(Contact.updated_at.desc()).limit(limit).all()
         out["contacts"] = [{"id": str(r.id), "title": r.name, "subtitle": " · ".join(x for x in (r.job_title, r.company.name if r.company else None, r.email) if x), "url": f"/app/contacts/{r.id}"} for r in rows]
     if can("leads.read"):
-        rows = db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), search_expr.LEADS.ilike(like)).order_by(Lead.updated_at.desc()).limit(limit).all()
+        rows = lv.apply(db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), search_expr.LEADS.ilike(like))).order_by(Lead.updated_at.desc()).limit(limit).all()
         out["leads"] = [{"id": str(r.id), "title": r.name, "subtitle": " · ".join(x for x in (r.company_name, r.email, r.status) if x), "url": f"/app/leads/{r.id}"} for r in rows]
     if can("companies.read"):
         rows = db.session.query(Company).filter(Company.workspace_id == ws, Company.deleted_at.is_(None), search_expr.COMPANIES.ilike(like)).order_by(Company.updated_at.desc()).limit(limit).all()
@@ -260,14 +262,14 @@ def search():
         rows = db.session.query(Deal).filter(Deal.workspace_id == ws, Deal.deleted_at.is_(None), search_expr.DEALS.ilike(like)).order_by(Deal.updated_at.desc()).limit(limit).all()
         out["deals"] = [{"id": str(r.id), "title": r.name, "subtitle": f"{r.stage.name} · {r.currency} {float(r.value):,.0f}", "url": f"/app/deals/{r.id}"} for r in rows]
     if can("tasks.read"):
-        rows = db.session.query(Task).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), search_expr.TASKS.ilike(like)).order_by(Task.updated_at.desc()).limit(limit).all()
+        rows = lv.apply_to_lead_id(db.session.query(Task).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), search_expr.TASKS.ilike(like)), Task.lead_id).order_by(Task.updated_at.desc()).limit(limit).all()
         out["tasks"] = [{"id": str(r.id), "title": r.title, "subtitle": f"{r.status.replace('_', ' ')}" + (f" · due {r.due_at:%d %b}" if r.due_at else ""), "url": "/app/tasks"} for r in rows]
     if can("notes.read"):
-        rows = db.session.query(Note).filter(Note.workspace_id == ws, Note.deleted_at.is_(None), search_expr.NOTES.ilike(like)).order_by(Note.created_at.desc()).limit(limit).all()
+        rows = lv.apply_to_lead_id(db.session.query(Note).filter(Note.workspace_id == ws, Note.deleted_at.is_(None), search_expr.NOTES.ilike(like)), Note.lead_id).order_by(Note.created_at.desc()).limit(limit).all()
         data = [{"id": str(r.id), "title": r.body[:80], "subtitle": "Note", "url": _note_url(r)} for r in rows]
         out["notes"] = data
     if can("activities.read"):
-        rows = db.session.query(Activity).filter(Activity.workspace_id == ws, or_(Activity.title.ilike(like), Activity.body.ilike(like))).order_by(Activity.occurred_at.desc()).limit(limit).all()
+        rows = lv.apply_to_lead_id(db.session.query(Activity).filter(Activity.workspace_id == ws, or_(Activity.title.ilike(like), Activity.body.ilike(like))), Activity.lead_id).order_by(Activity.occurred_at.desc()).limit(limit).all()
         out["activities"] = [{"id": str(r.id), "title": r.title, "subtitle": f"{r.occurred_at:%d %b %Y}", "url": _activity_url(r)} for r in rows]
     return ok({k: v for k, v in out.items() if v})
 
@@ -296,26 +298,26 @@ def calendar_feed():
         raise bad_request("Provide from/to dates spanning up to ~2 months")
     ws, mine = g.workspace.id, a.get("mine") == "true"
     events: list[dict] = []
-    q = db.session.query(Meeting).filter(Meeting.workspace_id == ws, Meeting.deleted_at.is_(None), Meeting.starts_at >= start, Meeting.starts_at <= end)
+    q = lv.apply_to_lead_id(db.session.query(Meeting).filter(Meeting.workspace_id == ws, Meeting.deleted_at.is_(None), Meeting.starts_at >= start, Meeting.starts_at <= end), Meeting.lead_id)
     if mine:
         q = q.filter(Meeting.organizer_id == g.user.id)
     for m in q.limit(300):
         events.append({"id": str(m.id), "kind": m.kind if m.kind == "site_visit" else "meeting", "title": m.title, "start": m.starts_at.isoformat(), "end": m.ends_at.isoformat(), "status": m.status,
                        "location": m.meeting_url or m.location, "entity": {"type": "meeting", "id": str(m.id)}})
     if "tasks.read" in g.permissions or "*" in g.permissions:
-        q = db.session.query(Task).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.due_at >= start, Task.due_at <= end)
+        q = lv.apply_to_lead_id(db.session.query(Task).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.due_at >= start, Task.due_at <= end), Task.lead_id)
         if mine:
             q = q.filter(Task.assignee_id == g.user.id)
         for t in q.limit(300):
             events.append({"id": str(t.id), "kind": "deadline" if t.kind == "deadline" else "follow_up" if t.kind == "follow_up" else "task", "title": t.title, "start": t.due_at.isoformat(),
                            "end": (t.due_at + dt.timedelta(minutes=30)).isoformat(), "status": t.status, "priority": t.priority, "entity": {"type": "task", "id": str(t.id)}})
-        q = db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.status.in_(("new", "contacted", "qualified")), Lead.next_follow_up_at >= start, Lead.next_follow_up_at <= end)
+        q = lv.apply(db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.status.in_(("new", "contacted", "qualified")), Lead.next_follow_up_at >= start, Lead.next_follow_up_at <= end))
         if mine:
             q = q.filter(Lead.owner_id == g.user.id)
         for l in q.limit(200):
             events.append({"id": str(l.id), "kind": "follow_up", "title": f"Follow up: {l.name}", "start": l.next_follow_up_at.isoformat(), "end": (l.next_follow_up_at + dt.timedelta(minutes=30)).isoformat(),
                            "status": "todo", "entity": {"type": "lead", "id": str(l.id)}})
-    q = db.session.query(Call).filter(Call.workspace_id == ws, Call.deleted_at.is_(None), Call.status == "scheduled", Call.scheduled_at >= start, Call.scheduled_at <= end)
+    q = lv.apply_to_lead_id(db.session.query(Call).filter(Call.workspace_id == ws, Call.deleted_at.is_(None), Call.status == "scheduled", Call.scheduled_at >= start, Call.scheduled_at <= end), Call.lead_id)
     if mine:
         q = q.filter(Call.user_id == g.user.id)
     for c in q.limit(200):
