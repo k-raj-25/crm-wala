@@ -60,6 +60,7 @@ class AIConfig:
     monthly_limit: int | None = None
     user_limit: int | None = None
     instructions: str = ""
+    problem: str = ""  # a connected key we can't use; shown instead of silently dropping to basic mode
 
     def model(self, tier: str) -> str:
         return self.fast_model if tier == "fast" else self.smart_model
@@ -70,6 +71,14 @@ class AIConfig:
 
 def _row(workspace_id) -> Integration | None:
     return integrations.get(workspace_id, "ai")
+
+
+def _key(row: Integration) -> str:
+    """The saved key, or "" when it can't be decrypted (e.g. the server's encryption key changed)."""
+    try:
+        return integrations.get_creds(row).get("api_key", "")
+    except Exception:
+        return ""
 
 
 def resolve(workspace_id=None) -> AIConfig:
@@ -91,10 +100,11 @@ def _resolve(wid) -> AIConfig:
                   monthly_limit=conf.get("monthly_limit"), user_limit=conf.get("user_limit"), instructions=(conf.get("instructions") or "")[:1000])
     if row and row.status == "connected" and row.credentials_enc:
         p = conf.get("provider")
-        key = integrations.get_creds(row).get("api_key", "")
+        key = _key(row)
         if p in PROVIDERS and key:
             spec = PROVIDERS[p]
             return AIConfig(p, key, conf.get("fast_model") or spec["fast"], conf.get("smart_model") or spec["smart"], "workspace", **common)
+        common["problem"] = "Your saved AI key couldn't be read. An admin needs to enter it again in Settings → AI assistant."
     c = current_app.config
     env = c.get("AI_PROVIDER", "mock")
     env_key = {"anthropic": c.get("ANTHROPIC_API_KEY"), "openai": c.get("OPENAI_API_KEY")}.get(env)
@@ -111,7 +121,7 @@ def public_view(workspace_id) -> dict:
     cfg = resolve(workspace_id)
     last4 = None
     if row and row.credentials_enc:
-        k = integrations.get_creds(row).get("api_key", "")
+        k = _key(row)
         last4 = k[-4:] if k else None
     return {
         "connected": cfg.source == "workspace", "source": cfg.source, "provider": conf.get("provider") if row else None, "key_last4": last4,
