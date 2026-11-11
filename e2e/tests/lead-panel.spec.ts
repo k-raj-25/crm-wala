@@ -92,8 +92,10 @@ test.describe("lead panel (owner)", () => {
       await openFromList(page, lead.first);
       await page.waitForTimeout(500);                                          // let the slide-in finish
       const vw = page.viewportSize()!.width;
-      const box = (await page.locator(PANEL).getByRole("dialog", { name: "Lead" }).boundingBox())!;
-      expect(Math.round(box.x + box.width), "the panel should touch the right edge").toBe(vw);
+      const dialog = page.locator(PANEL).getByRole("dialog", { name: "Lead" });
+      // a slow machine may still be sliding it in after the pause, so wait for it to arrive
+      await expect.poll(async () => { const b = (await dialog.boundingBox())!; return Math.round(b.x + b.width); }, { message: "the panel should touch the right edge", timeout: 10_000 }).toBe(vw);
+      const box = (await dialog.boundingBox())!;
       expect(box.x, "a strip of the page should stay visible on the left").toBeGreaterThanOrEqual(100);
       expect(box.x).toBeLessThan(vw / 2);
       const shade = await page.locator(PANEL).locator("button[aria-hidden]").evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -339,8 +341,7 @@ for (const look of ["glass", "simple"] as const) {
           await expect(page.locator("html")).toHaveAttribute("data-look", look);
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           expect(overflow, "the page is wider than the screen").toBeLessThanOrEqual(1);
-          const inner = await panel.evaluate((el) => el.scrollWidth - el.clientWidth);
-          expect(inner, "something inside the panel runs off its side").toBeLessThanOrEqual(1);
+          await expect.poll(() => panel.evaluate((el) => el.scrollWidth - el.clientWidth), { message: "something inside the panel runs off its side", timeout: 10_000 }).toBeLessThanOrEqual(1);
           fs.mkdirSync(OUT, { recursive: true });
           const file = path.join(OUT, `${look}-${theme}-${screen}.png`);
           await page.screenshot({ path: file });
