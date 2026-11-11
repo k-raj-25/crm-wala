@@ -69,9 +69,11 @@ test.describe("lead panel (owner)", () => {
       const dlg = page.locator(PANEL).getByRole("dialog", { name: "Lead" });
       await expect(dlg).toBeVisible();
       await page.waitForTimeout(500);
-      const box = (await dlg.boundingBox())!;
+      let box = (await dlg.boundingBox())!;
+      for (let i = 0; i < 40; i++) { await page.waitForTimeout(100); const b = (await dlg.boundingBox())!; if (Math.abs(b.x - box.x) < 0.01) { box = b; break; } box = b; }   // wait until it stops sliding
       widths.push(Math.round(box.width));
       if (collapsed) {
+        await page.evaluate(() => document.fonts.ready);
         const s = await page.evaluate(() => {
           const h1 = Array.from(document.querySelectorAll("#main h1")).find((h) => !h.closest("[data-lead-panel]"))!;
           const t = Array.from(h1.childNodes).find((n) => n.nodeType === 3) as Text;
@@ -128,7 +130,7 @@ test.describe("lead panel (owner)", () => {
   test("the page behind the panel does not scroll while the pointer is over the panel", async ({ page }) => {
     await page.goto("/app/leads");
     await settled(page);
-    expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 200), "the list should be taller than the screen").toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 200), { message: "the list should be taller than the screen", timeout: 15_000 }).toBe(true);
     await page.locator("a[href^='/app/leads/']").first().click();
     const dlg = page.locator(PANEL).getByRole("dialog", { name: "Lead" });
     await expect(dlg).toBeVisible();
