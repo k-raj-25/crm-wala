@@ -220,6 +220,56 @@ test.describe("lead at a glance (owner)", () => {
   });
 });
 
+test.describe("Do this next uses icons, not red dots (owner)", () => {
+  test.use({ storageState: authFile("owner") });
+
+  /** Nothing in the block may be painted with the danger (red) or warning (amber) colour. */
+  const alarming = (el: Element) => [el, ...Array.from(el.querySelectorAll("*"))].filter((n) => /(^|\s)(bg|border|text|ring)-(danger|warning)/.test((n as HTMLElement).className?.toString?.() ?? "")).length;
+
+  test("the leads list shows a small icon for the kind of step instead of a coloured dot", async ({ page }) => {
+    const errors = watchErrors(page);
+    const lead = await makeLead(page);                                       // a fresh lead: the step is "Call ... now"
+    try {
+      await page.goto("/app/leads");
+      await page.getByPlaceholder("Search leads by name, phone or email…").fill(lead.first);
+      await expect(page).toHaveURL(/[?&]q=/);
+      const row = page.locator("tr", { hasText: lead.first }).first();
+      await expect(row).toBeVisible();
+      const cell = row.locator('td[data-col="next_action"]');
+      await expect(cell.locator('[data-action-icon="call"]')).toBeVisible();
+      expect(await cell.locator('[data-action-icon="call"]').evaluate((el) => (el as SVGElement).tagName.toLowerCase())).toBe("svg");
+      expect(await cell.evaluate(alarming), "the Do next cell should not use red or amber").toBe(0);
+      const dots = await cell.evaluate((el) => Array.from(el.querySelectorAll("span")).filter((s) => { const b = s.getBoundingClientRect(); return b.width > 0 && b.width <= 10 && b.height <= 10 && getComputedStyle(s).borderRadius !== "0px" && getComputedStyle(s).backgroundColor !== "rgba(0, 0, 0, 0)"; }).length);
+      expect(dots, "no little dots").toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await remove(page, lead.id); }
+  });
+
+  test("the lead page card has an icon for the step and no red border, red chip or red dot", async ({ page }) => {
+    const lead = await makeLead(page);
+    try {
+      await addVisits(page, lead.id, 1, 0);                                  // a visit that nobody followed up on gives an overdue-style step
+      await openLead(page, lead.id);
+      const next = card(page, "next");
+      await expect(next).toBeVisible();
+      await expect(next.locator("[data-action-icon]").first()).toBeVisible();
+      await expect(next.getByText(/^(Now|Overdue|Today|Soon|Planned|On track)$/)).toBeVisible();   // the word still says how soon
+      expect(await next.evaluate(alarming), "the card should not use red or amber").toBe(0);
+      const border = await next.evaluate((el) => getComputedStyle(el).borderTopColor);
+      expect(border).not.toMatch(/^rgba?\(2[0-9]{2}, [0-9]{1,2}, [0-9]{1,2}/);                    // not a red border
+    } finally { await remove(page, lead.id); }
+  });
+
+  test("Home's Do this next has an icon per step and no dots", async ({ page }) => {
+    await page.goto("/app");
+    const home = page.locator('[data-tour="do-this-next"]');
+    await expect(home.locator("[data-action-icon]").first()).toBeVisible();
+    expect(await home.evaluate(alarming), "Home's card should not use red or amber").toBe(0);
+    const kinds = await home.locator("[data-action-icon]").evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute("data-action-icon")))]);
+    expect(kinds.length).toBeGreaterThan(0);
+  });
+});
+
 test.describe("lead at a glance (Hindi)", () => {
   test.use({ storageState: authFile("owner") });
   test("the new words are translated", async ({ page }) => {
@@ -249,7 +299,8 @@ test.describe("lead at a glance (sales rep)", () => {
     const errors = watchErrors(page);
     await page.goto("/app/leads");
     await settled(page);
-    await page.locator("a[href^='/app/leads/']").first().click();
+    // not a lead another test just made (and may delete a moment later): the newest ones sit at the top of the list
+    await page.locator("a[href^='/app/leads/']").filter({ hasNotText: /Glance|Panel|Look|Bare|Compare|Test/ }).first().click();
     const panel = page.locator("[data-lead-panel]");
     await expect(panel.locator('[data-card="lead-details"]')).toBeVisible();
     await expect(panel.locator('[data-card="lead-requirements"]')).toBeVisible();
@@ -297,6 +348,7 @@ for (const look of LOOKS) {
             await noSideScroll(page);
             fs.mkdirSync(OUT, { recursive: true });
             const shot = async (suffix: string) => { const file = path.join(OUT, `${look.name}-${theme}-${screen}${suffix}.png`); await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: file }); await testInfo.attach(path.basename(file), { path: file, contentType: "image/png" }); };
+            expect(await card(page, "next").evaluate((el) => [el, ...Array.from(el.querySelectorAll("*"))].filter((n) => /(^|\s)(bg|border|text)-(danger|warning)/.test((n as HTMLElement).className?.toString?.() ?? "")).length), "Do this next should not be red or amber").toBe(0);
             await shot("");
             // open everything: still nothing runs off the side
             for (const name of ["lead-details", "lead-requirements"]) await card(page, name).locator("[data-more]").click();
@@ -309,5 +361,33 @@ for (const look of LOOKS) {
         });
       });
     }
+  }
+}
+
+// ── Do this next, shown on the leads list, Home and a lead: icons only ────────────────────────────────────────────
+for (const look of LOOKS.slice(0, 4)) {
+  for (const theme of ["light", "dark"] as const) {
+    test.describe(`do-next icons · ${look.name} · ${theme}`, () => {
+      test.use({ storageState: authFile("owner"), colorScheme: theme, viewport: { width: 1440, height: 900 } });
+      test("list, Home and the lead card show icons, never red dots", async ({ page }, testInfo) => {
+        const set = () => page.evaluate((attrs) => { for (const [k, v] of Object.entries(attrs)) document.documentElement.setAttribute(k, v); }, look.attrs);
+        fs.mkdirSync(OUT, { recursive: true });
+        const save = async (name: string, shot: Promise<Buffer>) => { const file = path.join(OUT, `next-${look.name}-${theme}-${name}.png`); fs.writeFileSync(file, await shot); await testInfo.attach(path.basename(file), { path: file, contentType: "image/png" }); };
+        await page.goto("/app/leads");
+        await expect(page.locator('td[data-col="next_action"] [data-action-icon]').first()).toBeVisible();
+        await set(); await settled(page);
+        await save("list", page.screenshot({ clip: { x: 280, y: 280, width: 1160, height: 560 } }));
+        await page.goto("/app");
+        await expect(page.locator('[data-tour="do-this-next"] [data-action-icon]').first()).toBeVisible();
+        await set(); await settled(page);
+        await save("home", page.locator('[data-tour="do-this-next"]').screenshot());
+        const lead = await makeLead(page);
+        try {
+          await addVisits(page, lead.id, 1, 0);
+          await openLead(page, lead.id); await set(); await settled(page);
+          await save("lead", card(page, "next").screenshot());
+        } finally { await remove(page, lead.id); }
+      });
+    });
   }
 }
