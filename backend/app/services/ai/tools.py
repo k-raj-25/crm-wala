@@ -16,6 +16,7 @@ from app.core import search_expr
 from app.core.permissions import has_permission
 from app.extensions import db
 from app.models import Company, Contact, Deal, Lead, Task, User, WorkspaceMember
+from app.services import lead_visibility
 from app.models.base import utcnow
 from app.services import reporting
 
@@ -61,7 +62,7 @@ def list_deals(status: str = "open", closing: str | None = None, sort: str = "va
 def list_leads(status: str | None = None, stale_days: int | None = None, min_score: int | None = None, source: str | None = None, limit: int = 8) -> dict:
     if not _can("leads.read"):
         return {"error": "You don't have permission to view leads."}
-    q = db.session.query(Lead).filter(Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None))
+    q = db.session.query(Lead).filter(Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None), *lead_visibility.filters())
     if status:
         q = q.filter(Lead.status == status)
     else:
@@ -82,7 +83,7 @@ def list_tasks(view: str = "today", mine: bool = True, limit: int = 10) -> dict:
         return {"error": "You don't have permission to view tasks."}
     now = utcnow()
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    q = db.session.query(Task).filter(Task.workspace_id == g.workspace.id, Task.deleted_at.is_(None), Task.status != "completed")
+    q = lead_visibility.apply_to_lead_id(db.session.query(Task).filter(Task.workspace_id == g.workspace.id, Task.deleted_at.is_(None), Task.status != "completed"), Task.lead_id)
     if mine:
         q = q.filter(Task.assignee_id == g.user.id)
     if view == "today":
@@ -129,7 +130,7 @@ def search_crm(query: str, limit: int = 5) -> dict:
                            db.session.query(Contact).filter(Contact.workspace_id == ws, Contact.deleted_at.is_(None), search_expr.CONTACTS.ilike(like)).limit(limit)]
     if _can("leads.read"):
         out["leads"] = [{"id": str(r.id), "name": r.name, "company": r.company_name, "url": f"/app/leads/{r.id}"} for r in
-                        db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), search_expr.LEADS.ilike(like)).limit(limit)]
+                        db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), search_expr.LEADS.ilike(like)).limit(limit)]
     if _can("companies.read"):
         out["companies"] = [{"id": str(r.id), "name": r.name, "url": f"/app/companies/{r.id}"} for r in
                             db.session.query(Company).filter(Company.workspace_id == ws, Company.deleted_at.is_(None), search_expr.COMPANIES.ilike(like)).limit(limit)]
@@ -151,7 +152,7 @@ def record_context(entity: str, ident: str) -> dict:
     except ValueError:
         return {"error": "Invalid id"}
     rec = db.session.query(model).filter(model.id == rid, model.workspace_id == g.workspace.id, model.deleted_at.is_(None)).first()
-    if rec is None:
+    if rec is None or (entity == "lead" and not lead_visibility.can_see(rec)):
         return {"error": "Record not found"}
     col = getattr(Activity, f"{entity}_id")
     acts = db.session.query(Activity).filter(Activity.workspace_id == g.workspace.id, col == rid).order_by(Activity.occurred_at.desc()).limit(12).all()
@@ -254,7 +255,7 @@ def list_site_visits(view: str = "upcoming", mine: bool = False, limit: int = 15
 
     now = utcnow()
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    q = db.session.query(Meeting).filter(Meeting.workspace_id == g.workspace.id, Meeting.deleted_at.is_(None), Meeting.kind == "site_visit")
+    q = lead_visibility.apply_to_lead_id(db.session.query(Meeting).filter(Meeting.workspace_id == g.workspace.id, Meeting.deleted_at.is_(None), Meeting.kind == "site_visit"), Meeting.lead_id)
     if mine:
         q = q.filter(Meeting.organizer_id == g.user.id)
     if view == "today":

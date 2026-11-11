@@ -195,6 +195,7 @@ LADDER = [
 
 ROLES = [
     ("Work leads, clients, deals, tasks, visits", "y", "y", "y", "y", "n:read only"),
+    ("See every lead", "y", "y", "n:their team's, unless the owner changes it", "n:their own and unassigned, unless the owner changes it", "n:unassigned only"),
     ("Delete records", "y", "y", "y", "n", "n"),
     ("Convert leads, close deals", "y", "y", "y", "y", "n"),
     ("Change pipelines and automations", "y", "y", "y", "n:view", "n:view"),
@@ -252,7 +253,7 @@ MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My D
         ("Campaigns", "Owner only, under More: WhatsApp campaigns to many buyers, templates, daily limit and sending hours."),
         ("Integrations", "WhatsApp, Exotel, 99acres, Google, Slack, webhooks and more."),
         ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide, a chat that answers how-to questions, the tour, try-its and Training."),
-        ("Settings", "Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, welcome messages, first-call speed, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
+        ("Settings", "Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, lead visibility (owner), welcome messages, first-call speed, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
 
 PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parking, discount); a manager approves; they print on the booking form PDF. Plugs into step 3 and Deals.", "PR #19"),
            ("Lead leakage radar", "Owner page that spots leads leaving with a rep (lost leads that came back, unusual number reveals) and a Monday report. Plugs into the owner band.", "PR #20"),
@@ -265,6 +266,11 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
 CHANGES = [
     ("11 Nov 2026", "Tables now use the full width of the screen (Leads, Clients, Builders, Inventory, Projects list, Reports, Attendance, the Team and other table pages in Settings, and every table in the admin console) and their rows are shorter, "
                     "so more fit on screen without looking cramped. Long names are cut short instead of making a row taller. No records change."),
+    ("11 Nov 2026", "AI assistant errors are now honest. When a company's own AI key is connected and the provider's reply can't be used (empty answer, blocked answer, a model that isn't available), the assistant says which provider and model had the problem and what to do, instead of a bare \"Something went wrong\". A saved key that can't be read is reported the same way, never quietly answered in basic mode. Basic mode appears only when no key is connected."),
+    ("11 Nov 2026", "Who sees which lead: a rep now sees only the leads assigned to them plus the unassigned ones. The owner chooses in Settings, Lead visibility how much managers and sales reps see "
+                    "(own and unassigned, their team and unassigned, or every lead); the owner and admins always see everything. It holds on the Leads list, search, exports, reports, the lead page and direct links, "
+                    "notes, tasks and files on a lead, WhatsApp, calls and the AI assistant. No records change; existing reps now see only their own and unassigned leads until the owner widens it."),
+    ("11 Nov 2026", "Do this next no longer uses red dots or red and amber colours. Each step has a small icon for its kind (phone for a call, chat bubble for WhatsApp, calendar for a visit, clock for a follow-up, tick list for a to-do) on the leads list, the lead page and Home. A to-do whose words say call, WhatsApp, email or visit gets that icon too, so \"Call Priya within the hour\" shows a phone. Nothing about how steps are picked has changed."),
     ("11 Nov 2026", "The lead view now shows only what matters at a glance: Lead details and Requirements are short summaries with Show all, long lists of areas and tags show three and a +more count, "
                     "and Visits, Lead summary, Flats that fit and Societies to suggest start closed and open with one click. Nothing was removed and no records change."),
     ("8 Nov 2026", "Opening a lead now slides a panel in from the right over the list instead of going to a new page, with the details, activity, follow-ups, visits and quick actions all in one view; "
@@ -345,7 +351,7 @@ def page():
 <span><i class="sw ai"></i>AI</span><span><i class="sw pending"></i>Built, not live yet</span></div>
 <nav class="toc" aria-label="Sections">
 <a href="#overview">Big picture</a><a href="#roles">Who does what</a><a href="#setup">Getting set up</a><a href="#intake">Leads coming in</a>
-<a href="#routing">Who gets the lead</a><a href="#welcome">Welcome messages</a><a href="#campaigns">WhatsApp campaigns</a>
+<a href="#routing">Who gets the lead</a><a href="#visibility">Who sees which lead</a><a href="#welcome">Welcome messages</a><a href="#campaigns">WhatsApp campaigns</a>
 <a href="#statuses">Lead statuses</a><a href="#lead-view">Opening a lead</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
 <a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#rentals">Rentals</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a><a href="#motivation">Motivation</a>
 <a href="#privacy">Phone privacy</a><a href="#attendance">Attendance</a><a href="#oversight">Owner's view</a><a href="#automations">Automations</a>
@@ -376,6 +382,9 @@ def page():
     S.append(area("routing", "Who gets the lead",
                   "The owner decides in Settings, Lead assignment. Automatic is the default, so a fresh enquiry reaches a rep within seconds.",
                   fig(D.routing(), "Left: the owner's choice. Right: how the automatic rep is picked, first rule that fits wins.")))
+    S.append(area("visibility", "Who sees which lead",
+                  "A rep sees only the leads assigned to them, plus every lead nobody has been given yet, so anyone can pick one up. The owner chooses, separately for managers and for sales reps, how much more they see.",
+                  fig(D.visibility(), "Left: a lead and the owner's setting. Right: the three choices, and what each group gets by default.")))
     S.append(area("welcome", "Welcome messages",
                   "An optional hello on WhatsApp and email the moment a lead arrives, so the buyer hears from the company before a rep picks up the phone.",
                   fig(D.welcome(), "From a new lead to a logged welcome. One per channel, never twice.")))
@@ -396,7 +405,7 @@ def page():
                   ""))
     S.append(area("next", "Do this next",
                   "Every open lead gets one clear next step, shown on the lead page, the leads list and the home screen. It is worked out by fixed rules, not AI, so it is instant and the same for everyone. "
-                  "The rules are checked in this order and the first one that fits wins.",
+                  "The rules are checked in this order and the first one that fits wins. A small icon shows the kind of step (phone for a call, chat bubble for WhatsApp, calendar for a visit, clock for a follow-up, tick list for a to-do); there are no red dots, and a quiet word (Now, Overdue, Today) says how soon.",
                   ladder()))
     S.append(area("first-call", "First-call speed",
                   "Fresh leads go cold fast, so the CRM times the first call. On by default with a 60-second limit; the owner can change it.",

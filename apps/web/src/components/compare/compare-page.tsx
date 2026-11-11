@@ -98,7 +98,7 @@ export function ComparePage() {
                             <div className="min-w-0">
                               <Link href={meta ? `/app/projects/${meta.project_id}?tower=${meta.tower_id}&unit=${meta.id}` : "#"} className="block text-base font-semibold tracking-tight hover:text-primary">Flat {f.number}</Link>
                               <p className="truncate text-xs text-fg-muted">{meta?.subtitle ?? f.where}</p>
-                              {s && <span className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold" style={{ background: resolved === "dark" ? s.bgDark : s.bg, color: resolved === "dark" ? s.inkDark : s.ink }}><s.icon className="size-3" />{s.label}</span>}
+                              {s && <span className="mt-1.5 inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold" style={{ background: resolved === "dark" ? s.bgDark : s.bg, color: resolved === "dark" ? s.inkDark : s.ink }}><s.icon className="size-3" />{s.label}</span>}
                             </div>
                             <button type="button" onClick={() => compare.remove(f.id)} aria-label={`Remove flat ${f.number}`} className="-mr-1 grid size-7 shrink-0 place-items-center rounded-md text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-4" /></button>
                           </motion.div>

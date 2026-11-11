@@ -14,7 +14,7 @@ from app.core.tenant import bypass_scope, set_tenant
 from app.extensions import db, limiter
 from app.models import Contact, FileAsset, Integration, Lead, Unit, WhatsAppCampaign, WhatsAppMessage
 from app.schemas.common import Schema, parse
-from app.services import audit, integrations, privacy, sandbox, whatsapp as svc
+from app.services import audit, integrations, lead_visibility, privacy, sandbox, whatsapp as svc
 
 bp = Blueprint("whatsapp", __name__, url_prefix="/api/v1/whatsapp")
 inbound_bp = Blueprint("whatsapp_inbound", __name__, url_prefix="/api/v1/inbound/whatsapp")
@@ -111,7 +111,7 @@ def _recipient(lead_id, contact_id) -> tuple[str, Lead | Contact]:
         raise bad_request("Choose one lead or contact to message")
     model, etype, ident = (Lead, "lead", lead_id) if lead_id else (Contact, "contact", contact_id)
     e = db.session.query(model).filter(model.id == ident, model.workspace_id == g.workspace.id, model.deleted_at.is_(None)).one_or_none()
-    if e is None:
+    if e is None or (etype == "lead" and not lead_visibility.can_see(e)):
         raise not_found(etype.capitalize())
     return etype, e
 

@@ -3500,5 +3500,17 @@
 "New follow-up": "Naya follow-up",
 "New visit": "Nayi visit",
 "Assigned to": "Kise assign hai",
-"No follow-ups yet. Schedule the next step so this lead never goes cold.": "Abhi koi follow-up nahi hai. Agla step schedule karein taaki yeh lead thandi na pade."
+"No follow-ups yet. Schedule the next step so this lead never goes cold.": "Abhi koi follow-up nahi hai. Agla step schedule karein taaki yeh lead thandi na pade.",
+"Lead visibility": "Lead visibility",
+"Who gets to see which leads. A lead belongs to the person it is assigned to; leads nobody has been given yet are open to everyone, so anyone can pick one up.": "Kaun si leads kaun dekh sakta hai. Lead usi ki hoti hai jise di gayi hai; jo lead abhi kisi ko nahi di gayi woh sabko dikhti hai, taaki koi bhi use utha sake.",
+"Always see every lead.": "Hamesha har lead dekhte hain.",
+"Every lead": "Har lead",
+"Own and unassigned leads": "Apni aur bina-di gayi leads",
+"Only the leads assigned to them, plus every lead nobody has been given yet. They can't see anyone else's leads.": "Sirf unhe di gayi leads, aur woh sabhi leads jo abhi kisi ko nahi di gayi. Woh kisi aur ki leads nahi dekh sakte.",
+"Their team and unassigned leads": "Unki team ki aur bina-di gayi leads",
+"Their own leads and the leads of the people who report to them (or are on their team), plus unassigned leads.": "Unki apni leads aur unke neeche kaam karne walon (ya unki team) ki leads, saath mein bina-di gayi leads.",
+"Their own leads and their teammates' (people under the same manager or on the same team), plus unassigned leads.": "Unki apni leads aur team ke saathiyon ki leads (ek hi manager ya ek hi team ke log), saath mein bina-di gayi leads.",
+"All the company's leads, whoever they are assigned to.": "Company ki saari leads, chahe woh kisi ko bhi di gayi hon.",
+"Good to know": "Dhyan rakhne wali baatein",
+"Contacts, companies and deals are not affected.": "Contacts, companies aur deals par iska asar nahi padta."
 }

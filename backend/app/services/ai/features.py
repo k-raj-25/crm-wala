@@ -17,6 +17,7 @@ from sqlalchemy import func, or_
 from app.core.errors import ApiError, bad_request, not_found
 from app.extensions import db
 from app.models import Call, Contact, Deal, Lead, Meeting, Note, Project, Task, Unit, User, WorkspaceMember
+from app.services import lead_visibility
 from app.models.base import utcnow
 from app.services import inventory, reporting
 from app.services.ai import actions, assistant, extract, settings as ai_settings
@@ -71,6 +72,8 @@ def find_duplicates(phone: str | None, email: str | None, exclude=None) -> list[
         if email:
             conds.append(func.lower(model.email) == email.lower())
         q = db.session.query(model).filter(model.workspace_id == g.workspace.id, model.deleted_at.is_(None), or_(*conds))
+        if model is Lead:
+            q = lead_visibility.apply(q)  # a lead someone else is working isn't shown to this person
         if exclude is not None and model is Lead:
             q = q.filter(Lead.id != exclude)
         for r in q.limit(4):
@@ -162,7 +165,7 @@ VISIT_PROMPT = (
 
 def visit_log(lead_id: uuid.UUID, text: str, kind: str = "visit", when: str | None = None) -> dict:
     assistant.require_feature("visit_log")
-    lead = db.session.query(Lead).filter(Lead.id == lead_id, Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None)).first()
+    lead = db.session.query(Lead).filter(Lead.id == lead_id, Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None), *lead_visibility.filters()).first()
     if lead is None:
         raise not_found("Lead")
     text = (text or "").strip()
@@ -265,7 +268,7 @@ def smart_matches(lead_id: uuid.UUID) -> dict:
     assistant.require_feature("matching")
     from app.api.v1.units import unit_res
 
-    lead = db.session.query(Lead).filter(Lead.id == lead_id, Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None)).first()
+    lead = db.session.query(Lead).filter(Lead.id == lead_id, Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None), *lead_visibility.filters()).first()
     if lead is None:
         raise not_found("Lead")
     cands = inventory.matching_units(lead, limit=15)
@@ -360,7 +363,7 @@ def whatsapp_assist(conversation: str, lead_id: uuid.UUID | None = None, goal: s
     convo = (conversation or "").strip()
     lead = None
     if lead_id:
-        lead = db.session.query(Lead).filter(Lead.id == lead_id, Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None)).first()
+        lead = db.session.query(Lead).filter(Lead.id == lead_id, Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None), *lead_visibility.filters()).first()
         if lead is None:
             raise not_found("Lead")
     if not convo and lead is None:
@@ -447,12 +450,12 @@ def my_day(team: bool = False) -> dict:
     for m in visits:
         first_at.setdefault(m.project_id, m.starts_at)
     visits.sort(key=lambda m: (first_at[m.project_id], m.starts_at))
-    follow = mine(db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.status.in_(OPEN), Lead.next_follow_up_at < end),
+    follow = mine(db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.status.in_(OPEN), Lead.next_follow_up_at < end),
                   Lead.owner_id).order_by(Lead.next_follow_up_at).limit(25).all()
-    cooling = mine(db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.status.in_(("contacted", "qualified")), Lead.score >= 50,
+    cooling = mine(db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.status.in_(("contacted", "qualified")), Lead.score >= 50,
                                                  or_(Lead.last_contacted_at < now - dt.timedelta(days=5), Lead.last_contacted_at.is_(None))), Lead.owner_id
                    ).order_by(Lead.score.desc()).limit(8).all()
-    fresh = mine(db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.status.in_(("new", "pending_review")), Lead.last_contacted_at.is_(None),
+    fresh = mine(db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.status.in_(("new", "pending_review")), Lead.last_contacted_at.is_(None),
                                                Lead.created_at < now - dt.timedelta(hours=1)), Lead.owner_id).order_by(Lead.created_at).limit(8).all()
     holds = mine(db.session.query(Unit).filter(Unit.workspace_id == ws, Unit.deleted_at.is_(None), Unit.status == "on_hold", Unit.hold_until.isnot(None),
                                                Unit.hold_until < now + dt.timedelta(hours=24)), Unit.held_by).order_by(Unit.hold_until).limit(8).all()
@@ -517,8 +520,8 @@ def team_stats(days: int = 7) -> list[dict]:
     def per(q, col):
         return dict(q.group_by(col).with_entities(col, func.count()).all())
 
-    open_l = db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.status.in_(OPEN))
-    new_leads = per(db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.created_at >= since), Lead.owner_id)
+    open_l = db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.status.in_(OPEN))
+    new_leads = per(db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.created_at >= since), Lead.owner_id)
     uncontacted = per(open_l.filter(Lead.last_contacted_at.is_(None), Lead.created_at < now - dt.timedelta(hours=2)), Lead.owner_id)
     overdue = per(open_l.filter(Lead.next_follow_up_at < start), Lead.owner_id)
     visits = per(db.session.query(Meeting).filter(Meeting.workspace_id == ws, Meeting.deleted_at.is_(None), Meeting.kind == "site_visit", Meeting.starts_at >= since,
@@ -527,7 +530,7 @@ def team_stats(days: int = 7) -> list[dict]:
                                                          Meeting.starts_at < start + dt.timedelta(days=1)), Meeting.organizer_id)
     won = per(db.session.query(Deal).filter(Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "won", Deal.closed_at >= since), Deal.owner_id)
     resp = dict(db.session.query(Lead.owner_id, func.percentile_cont(0.5).within_group(func.extract("epoch", Lead.last_contacted_at - Lead.created_at) / 3600)).filter(
-        Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.created_at >= since, Lead.last_contacted_at.isnot(None), Lead.last_contacted_at >= Lead.created_at).group_by(Lead.owner_id).all())
+        Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.created_at >= since, Lead.last_contacted_at.isnot(None), Lead.last_contacted_at >= Lead.created_at).group_by(Lead.owner_id).all())
     rows = [{"user_id": str(i), "name": n, "new_leads": new_leads.get(i, 0), "uncontacted": uncontacted.get(i, 0), "overdue_follow_ups": overdue.get(i, 0),
              "visits": visits.get(i, 0), "visits_today": visits_today.get(i, 0), "won": won.get(i, 0),
              "median_response_hours": round(float(resp[i]), 1) if resp.get(i) is not None else None} for i, n in members]
@@ -816,7 +819,7 @@ def import_assist(entity: str, headers: list[str], rows: list[dict]) -> dict:
 def data_fixes() -> list[dict]:
     """Bulk proposals that tidy leads: phone formats, and requirements written in notes but missing from the fields."""
     actions.begin()
-    q = db.session.query(Lead).filter(Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None))
+    q = db.session.query(Lead).filter(Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None), *lead_visibility.filters())
     phone_fix, req_fix = [], []
     for l in q.filter(Lead.phone.isnot(None)).limit(3000):
         n = extract.normalize_phone(l.phone)
@@ -850,7 +853,7 @@ def loss_analysis(days: int = 180) -> dict:
     assistant.require_feature("insights")
     ws = g.workspace.id
     since = utcnow() - dt.timedelta(days=days)
-    lost_leads = db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.status.in_(("lost", "unqualified")), Lead.updated_at >= since).limit(800).all()
+    lost_leads = db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.status.in_(("lost", "unqualified")), Lead.updated_at >= since).limit(800).all()
     lost_deals = db.session.query(Deal).filter(Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "lost", Deal.updated_at >= since).limit(400).all()
     reasons = Counter((x.lost_reason or "No reason given").strip().capitalize()[:60] for x in [*lost_leads, *lost_deals])
     by_bhk = Counter(l.bhk or "Size not set" for l in lost_leads)
@@ -883,7 +886,7 @@ def inventory_advice() -> dict:
     projects = {p.id: p.name for p in db.session.query(Project).filter(Project.workspace_id == ws)}
     avail = [u for u in units if u.status in inventory.AVAILABLE]
     sold90 = [u for u in units if u.status in ("sold", "rented", "booked") and u.status_changed_at and u.status_changed_at >= now - dt.timedelta(days=90)]
-    demand = Counter(l.bhk for l in db.session.query(Lead.bhk).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), Lead.status.in_(OPEN), Lead.bhk.isnot(None)))
+    demand = Counter(l.bhk for l in db.session.query(Lead.bhk).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.status.in_(OPEN), Lead.bhk.isnot(None)))
     supply = Counter(u.bhk or "?" for u in avail)
     sold_by = Counter(u.bhk or "?" for u in sold90)
     band = lambda f: "ground" if f == 0 else "low (1-4)" if f <= 4 else "mid (5-9)" if f <= 9 else "high (10+)"

@@ -11,6 +11,7 @@ from app.core.errors import ApiError, bad_request, not_found
 from app.core.responses import no_content, ok
 from app.extensions import db, limiter
 from app.models import AiConversation, Lead, Meeting
+from app.services import lead_visibility
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.services import analytics, audit, privacy
@@ -194,7 +195,7 @@ def rescore_leads():
     from app.api.v1.leads import rescore
 
     n = 0
-    for lead in db.session.query(Lead).filter(Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None), Lead.status.in_(("new", "contacted", "qualified"))).limit(5000):
+    for lead in db.session.query(Lead).filter(Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.status.in_(("new", "contacted", "qualified"))).limit(5000):
         rescore(lead)
         n += 1
     db.session.commit()

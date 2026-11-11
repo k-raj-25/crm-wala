@@ -89,8 +89,8 @@ function ProjectCard({ p, i }: { p: Project; i: number }) {
             <span className={`text-xs ${c.muted}`}>{p.towers.length} tower{p.towers.length === 1 ? "" : "s"}</span>
           </div>
           {(types.length > 0 || held > 0) && <div className="flex h-5 gap-1 overflow-hidden">
-            {types.map((b) => <span key={b} className={`shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium ${c.chip}`}>{b}</span>)}
-            {held > 0 && <span className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold" style={{ background: STATUS.on_hold.bg, color: STATUS.on_hold.ink }}>{held} on hold</span>}
+            {types.map((b) => <span key={b} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[0.6875rem] font-medium ${c.chip}`}>{b}</span>)}
+            {held > 0 && <span className="ml-auto shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold" style={{ background: STATUS.on_hold.bg, color: STATUS.on_hold.ink }}>{held} on hold</span>}
           </div>}
         </div>
       </div>

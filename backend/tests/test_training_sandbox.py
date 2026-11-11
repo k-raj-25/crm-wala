@@ -113,7 +113,8 @@ def test_rep_trains_in_their_own_workspace_and_it_is_deleted(app):
         for model in (Lead, Unit, Call, WhatsAppMessage, WorkspaceMember):
             assert db.session.query(model).filter(model.workspace_id == box).count() == 0
         assert db.session.query(Lead).filter(Lead.first_name == "Real").count() == 1  # the company's data untouched
-    assert rep.get(f"/api/v1/leads/{real['id']}").status_code == 200
+    assert owner.get(f"/api/v1/leads/{real['id']}").status_code == 200  # still the company's
+    assert rep.get(f"/api/v1/leads/{real['id']}").status_code == 404  # and still assigned to the owner, not to the rep who trained
 
     # deleting twice is harmless
     again = rep.post("/api/v1/training/practice/finish")

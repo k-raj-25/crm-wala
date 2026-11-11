@@ -5,6 +5,10 @@ from tests.test_realestate import _project
 PHONE = "+91 98765 43210"
 
 
+def _user_id(cl) -> str:
+    return cl.get("/api/v1/auth/me").get_json()["data"]["user"]["id"]
+
+
 def _member(app, owner, role: str, email: str) -> Client:
     roles = {r["key"]: r["id"] for r in owner.get("/api/v1/roles").get_json()["data"]}
     inv = owner.post("/api/v1/team/invitations", json={"email": email, "role_id": roles[role]}).get_json()["data"]
@@ -27,6 +31,7 @@ def test_sales_rep_sees_masked_numbers_everywhere(app):
     contact = owner.post("/api/v1/contacts", json={"first_name": "Ravi", "phone": PHONE}).get_json()["data"]
     assert lead["phone"] == PHONE and "phone_masked" not in lead
     rep = _member(app, owner, "sales_rep", "rep@acme.io")
+    owner.patch(f"/api/v1/leads/{lead['id']}", json={"owner_id": _user_id(rep)})  # reps only see the leads assigned to them
 
     assert rep.get("/api/v1/auth/me").get_json()["data"]["workspace"]["hide_phones"] is True
     got = rep.get(f"/api/v1/leads/{lead['id']}").get_json()["data"]
@@ -43,7 +48,7 @@ def test_sales_rep_sees_masked_numbers_everywhere(app):
 
     dup = rep.get("/api/v1/duplicates/check", query_string={"entity_type": "lead", "phone": "98765 43210"}).get_json()["data"]
     assert [d["name"] for d in dup] == ["Jasmine Dhillon"] and "43210" not in dup[0]["phone"]
-    owner.post("/api/v1/leads", json={"first_name": "Jas", "phone": "9876543210"})
+    owner.post("/api/v1/leads", json={"first_name": "Jas", "phone": "9876543210", "owner_id": _user_id(rep)})
     groups = rep.get("/api/v1/duplicates", query_string={"entity_type": "lead"}).get_json()["data"]
     assert groups and all("43210" not in g["key"] and all("43210" not in (r["phone"] or "") for r in g["records"]) for g in groups)
 
@@ -59,6 +64,8 @@ def test_rep_edits_never_wipe_or_steal_a_hidden_number(app):
     lead = owner.post("/api/v1/leads", json={"first_name": "Jasmine", "phone": PHONE}).get_json()["data"]
     empty = owner.post("/api/v1/leads", json={"first_name": "No", "last_name": "Number"}).get_json()["data"]
     rep = _member(app, owner, "sales_rep", "rep@acme.io")
+    for x in (lead, empty):  # reps only see the leads assigned to them
+        owner.patch(f"/api/v1/leads/{x['id']}", json={"owner_id": _user_id(rep)})
 
     # Saving the masked value (e.g. from "Edit all") or a blank keeps the real number.
     assert rep.patch(f"/api/v1/leads/{lead['id']}", json={"phone": "+91 ••••• •••10", "job_title": "Doctor"}).status_code == 200
@@ -76,6 +83,8 @@ def test_reveal_is_permissioned_and_logged(app):
     lead = owner.post("/api/v1/leads", json={"first_name": "Jasmine", "last_name": "Dhillon", "phone": PHONE}).get_json()["data"]
     rep = _member(app, owner, "sales_rep", "rep@acme.io")
     manager = _member(app, owner, "manager", "mgr@acme.io")
+    owner.patch(f"/api/v1/leads/{lead['id']}", json={"owner_id": _user_id(rep)})
+    owner.put("/api/v1/lead-visibility/settings", json={"manager": "all"})
 
     r = rep.post(f"/api/v1/leads/{lead['id']}/reveal-phone", json={})
     assert r.status_code == 403 and r.get_json()["error"]["code"] == "phone_hidden"
@@ -96,6 +105,7 @@ def test_owner_controls_the_setting(app):
     lead = owner.post("/api/v1/leads", json={"first_name": "Jasmine", "phone": PHONE}).get_json()["data"]
     admin = _member(app, owner, "admin", "admin@acme.io")
     rep = _member(app, owner, "sales_rep", "rep@acme.io")
+    owner.patch(f"/api/v1/leads/{lead['id']}", json={"owner_id": _user_id(rep)})
     assert admin.get(f"/api/v1/leads/{lead['id']}").get_json()["data"]["phone"] == PHONE  # admins have "See phone numbers"
     assert admin.patch("/api/v1/workspace", json={"hide_phones": False}).status_code == 403
 

@@ -19,7 +19,7 @@ from app.models import (
 )
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
-from app.services import audit, importer, privacy, project_import
+from app.services import audit, importer, lead_visibility, privacy, project_import
 from app.services.usage import check_limit
 
 bp = Blueprint("data", __name__, url_prefix="/api/v1")
@@ -120,7 +120,7 @@ def export_workspace():
                 o._owner_name = users.get(getattr(o, res.owner_field), {}).get("name") if res.owner_field else None
                 w.writerow([_csv_safe(fn(o)) for _, fn in res.export_columns])
             z.writestr(f"{res.name}.csv", out.getvalue())
-        notes = db.session.query(Note).filter(Note.workspace_id == g.workspace.id, Note.deleted_at.is_(None)).limit(100000).all()
+        notes = lead_visibility.apply_to_lead_id(db.session.query(Note).filter(Note.workspace_id == g.workspace.id, Note.deleted_at.is_(None)), Note.lead_id).limit(100000).all()
         out = io.StringIO()
         w = csv.writer(out)
         w.writerow(["Created", "Body", "Lead", "Contact", "Company", "Deal"])
@@ -139,6 +139,12 @@ def export_workspace():
 DUP_MODELS = {"contact": Contact, "lead": Lead}
 
 
+def _q(model):
+    """A query of contacts or leads; leads are narrowed to the ones this person may see (services/lead_visibility.py)."""
+    q = db.session.query(model)
+    return lead_visibility.apply(q) if model is Lead else q
+
+
 def _digits(p: str | None) -> str:
     d = "".join(c for c in (p or "") if c.isdigit())
     return d[-10:] if len(d) >= 7 else ""
@@ -151,7 +157,7 @@ def _brief(o) -> dict:
 
 def find_duplicate_groups(entity: str) -> list[dict]:
     model = DUP_MODELS[entity]
-    rows = db.session.query(model).filter(model.workspace_id == g.workspace.id, model.deleted_at.is_(None)).order_by(model.created_at).limit(20000).all()
+    rows = _q(model).filter(model.workspace_id == g.workspace.id, model.deleted_at.is_(None)).order_by(model.created_at).limit(20000).all()
     dismissed = {frozenset((str(d.a_id), str(d.b_id))) for d in db.session.query(DuplicateDismissal).filter_by(workspace_id=g.workspace.id, entity_type=entity)}
     buckets: dict[tuple[str, str], list] = {}
     for o in rows:
@@ -201,9 +207,9 @@ def duplicate_check():
     email, phone = (request.args.get("email") or "").strip().lower(), _digits(request.args.get("phone"))
     out = []
     if email:
-        out += db.session.query(model).filter(model.workspace_id == g.workspace.id, model.deleted_at.is_(None), func.lower(model.email) == email).limit(3).all()
+        out += _q(model).filter(model.workspace_id == g.workspace.id, model.deleted_at.is_(None), func.lower(model.email) == email).limit(3).all()
     if phone and not out:
-        out += [m for m in db.session.query(model).filter(model.workspace_id == g.workspace.id, model.deleted_at.is_(None), model.phone.isnot(None)).limit(5000) if _digits(m.phone) == phone][:3]
+        out += [m for m in _q(model).filter(model.workspace_id == g.workspace.id, model.deleted_at.is_(None), model.phone.isnot(None)).limit(5000) if _digits(m.phone) == phone][:3]
     return ok([_brief(o) for o in out])
 
 
@@ -237,8 +243,8 @@ def duplicate_merge():
     d = parse(MergeIn)
     require(f"{d.entity_type}s.delete")
     model = DUP_MODELS[d.entity_type]
-    primary = db.session.query(model).filter(model.id == d.primary_id, model.workspace_id == g.workspace.id, model.deleted_at.is_(None)).one_or_none()
-    others = db.session.query(model).filter(model.id.in_(d.merge_ids), model.workspace_id == g.workspace.id, model.deleted_at.is_(None)).all()
+    primary = _q(model).filter(model.id == d.primary_id, model.workspace_id == g.workspace.id, model.deleted_at.is_(None)).one_or_none()
+    others = _q(model).filter(model.id.in_(d.merge_ids), model.workspace_id == g.workspace.id, model.deleted_at.is_(None)).all()
     if primary is None or len(others) != len(set(d.merge_ids)) or primary.id in d.merge_ids:
         raise not_found("Records to merge")
     fk = f"{d.entity_type}_id"

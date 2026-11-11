@@ -7,6 +7,7 @@ import { AppearanceSettings } from "@/components/settings/appearance";
 import { TrainingSettings } from "@/components/settings/training";
 import { AiSettings } from "@/components/settings/ai";
 import { LeadRoutingSettings } from "@/components/settings/lead-routing";
+import { LeadVisibilitySettings } from "@/components/settings/lead-visibility";
 import { ReminderSettings } from "@/components/settings/reminders";
 import { MotivationSettings } from "@/components/settings/motivation";
 import { WelcomeSettings } from "@/components/settings/welcome";
@@ -23,7 +24,7 @@ const SECTIONS: Record<string, () => React.ReactNode> = {
   profile: () => <ProfileSettings />, notifications: () => <NotificationSettings />, security: () => <SecuritySettings />, workspace: () => <WorkspaceSettings />,
   team: () => <TeamSettings />, roles: () => <RolesSettings />, pipelines: () => <PipelineSettings />, "lead-statuses": () => <LeadStatusSettings />, "custom-fields": () => <CustomFieldSettings />,
   tags: () => <TagSettings />, email: () => <EmailSettings />, data: () => <DataSettings />, audit: () => <AuditSettings />, ai: () => <AiSettings />, reminders: () => <ReminderSettings />, motivation: () => <MotivationSettings />, welcome: () => <WelcomeSettings />, attendance: () => <AttendanceSettings />, "first-call": () => <FirstCallSettings />, rentals: () => <RentalSettings />,
-  "lead-assignment": () => <LeadRoutingSettings />, appearance: () => <AppearanceSettings />, install: () => <InstallAppSettings />, training: () => <TrainingSettings />,
+  "lead-assignment": () => <LeadRoutingSettings />, "lead-visibility": () => <LeadVisibilitySettings />, appearance: () => <AppearanceSettings />, install: () => <InstallAppSettings />, training: () => <TrainingSettings />,
 };
 export default function Page() {
   const { section } = useParams<{ section: string }>(); const { can } = useAccess();

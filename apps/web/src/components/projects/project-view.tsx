@@ -342,7 +342,7 @@ function UnitTable({ b, spot, onOpen, picked }: { b: Building; spot: Spot; onOpe
                   <Td col="floor" className="px-3 py-2 text-fg-muted">{floorLabel(u.floor)}</Td><Td col="size" className="px-3 py-2">{u.bhk ?? "—"}</Td>
                   <Td col="area" className="px-3 py-2 text-right tabular-nums">{u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : "—"}</Td><Td col="facing" className="px-3 py-2 text-fg-muted">{u.facing ?? "—"}</Td>
                   <Td col="price" className="px-3 py-2 text-right font-medium tabular-nums">{priceLine(u)}</Td>
-                  <Td col="status" className="px-3 py-2"><span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink }}><Icon className="size-3" />{m.label}</span></Td>
+                  <Td col="status" className="px-3 py-2"><span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink }}><Icon className="size-3" />{m.label}</span></Td>
                 </tr>
               );
             })}
