@@ -14,7 +14,7 @@ from app.core.tenant import bypass_scope, set_tenant
 from app.extensions import db, limiter
 from app.models import Contact, Integration, Lead, User, WorkspaceMember
 from app.schemas.common import Schema, parse
-from app.services import audit, calling as svc, integrations
+from app.services import audit, calling as svc, integrations, lead_visibility
 from app.services.telephony import adapter
 
 bp = Blueprint("calling", __name__, url_prefix="/api/v1/calling")
@@ -131,7 +131,7 @@ def place():
         raise bad_request("Choose one lead or client to call")
     model, etype, ident = (Lead, "lead", d.lead_id) if d.lead_id else (Contact, "contact", d.contact_id)
     e = db.session.query(model).filter(model.id == ident, model.workspace_id == g.workspace.id, model.deleted_at.is_(None)).one_or_none()
-    if e is None:
+    if e is None or (etype == "lead" and not lead_visibility.can_see(e)):
         raise not_found(etype.capitalize())
     call = svc.place_call(etype, e)
     db.session.commit()

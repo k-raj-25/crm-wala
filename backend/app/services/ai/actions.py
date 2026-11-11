@@ -22,6 +22,7 @@ from sqlalchemy import func, or_
 from app.core.permissions import has_permission
 from app.extensions import db
 from app.models import Contact, Deal, Lead, Project, Tower, Unit, User, WorkspaceMember
+from app.services import lead_visibility
 from app.models.base import utcnow
 from app.services import inventory
 
@@ -173,7 +174,7 @@ def find_lead(ref) -> Lead:
         ref = ref.get("id") or ref.get("name")
     if not ref:
         raise ActionError("Which lead? Give me a name, phone number or open the lead first.")
-    base = db.session.query(Lead).filter(Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None))
+    base = db.session.query(Lead).filter(Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None), *lead_visibility.filters())
     rid = _uuid(ref)
     if rid:
         lead = base.filter(Lead.id == rid).first()
@@ -453,7 +454,7 @@ def propose_convert_lead(lead: str | dict, create_deal: bool = True, deal_value:
 
 
 def _lead_query(f: dict):
-    q = db.session.query(Lead).filter(Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None))
+    q = db.session.query(Lead).filter(Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None), *lead_visibility.filters())
     if f.get("source"):
         q = q.filter(func.lower(Lead.source) == str(f["source"]).lower())
     if f.get("status"):

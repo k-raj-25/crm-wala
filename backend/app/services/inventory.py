@@ -13,7 +13,7 @@ from app.extensions import db
 from app.models import Contact, Lead, Project, Tower, Unit, UnitEvent, User
 from app.models.crm import split_areas
 from app.models.base import utcnow
-from app.services import privacy
+from app.services import lead_visibility, privacy
 
 # Single source of truth for what each colour on the building means (mirrored in the web app's constants).
 STATUSES: dict[str, dict[str, str]] = {
@@ -241,7 +241,7 @@ def score_match(lead: Lead, u: Unit) -> tuple[int, list[str]] | None:
 
 
 def matching_leads(unit: Unit, limit: int = 8) -> list[dict]:
-    leads = db.session.query(Lead).filter(Lead.workspace_id == unit.workspace_id, Lead.deleted_at.is_(None), Lead.status.in_(OPEN_LEAD_STATUSES),
+    leads = db.session.query(Lead).filter(Lead.workspace_id == unit.workspace_id, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.status.in_(OPEN_LEAD_STATUSES),
                                           or_(Lead.intent.is_(None), Lead.intent.in_(("buy", "invest", "rent")))).limit(500).all()
     scored = []
     for ld in leads:

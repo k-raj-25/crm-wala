@@ -17,7 +17,7 @@ from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, Pr
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.schemas.crm import LeadIn, LeadPatch
-from app.services import activities, analytics, audit, events, first_call, inventory, next_action, notifications, places, reminders, scoring
+from app.services import activities, analytics, audit, events, first_call, inventory, lead_visibility, next_action, notifications, places, reminders, scoring
 from app.services.tags import ensure_tags
 from app.services.usage import check_limit
 
@@ -295,5 +295,5 @@ def convert(ident):
 @bp.get("/facets")
 @protect("leads.read")
 def facets():
-    q = db.session.query(Lead.source, func.count()).filter(Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None)).group_by(Lead.source).all()
+    q = lead_visibility.apply(db.session.query(Lead.source, func.count()).filter(Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None))).group_by(Lead.source).all()
     return ok({"sources": sorted([s for s, _ in q if s])})
