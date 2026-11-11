@@ -30,9 +30,9 @@ export function Badge({ className, tone, dot, ...props }: React.HTMLAttributes<H
 export function ColorChip({ color = "#6366f1", children, className }: { color?: string | null; children: React.ReactNode; className?: string }) {
   const c = color || "#6366f1";
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium", className)}
+    <span className={cn("inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", className)}
       style={{ background: `color-mix(in srgb, ${c} 14%, transparent)`, color: `color-mix(in srgb, ${c} 75%, var(--fg))` }}>
-      <span className="size-1.5 rounded-full" style={{ background: c }} aria-hidden />{children}
+      <span className="size-1.5 shrink-0 rounded-full" style={{ background: c }} aria-hidden /><span className="min-w-0 truncate">{children}</span>
     </span>
   );
 }
