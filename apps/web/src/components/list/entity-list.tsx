@@ -57,7 +57,7 @@ function MultiFilter({ def, value, onChange }: { def: Extract<FilterDef, { kind:
 
 /** `embedded`: render only the table area (view tabs + toolbar + table) inside another page, using that page's own search/owner/priority filters. */
 export type Embedded = { q?: string; owner_id?: string | null; priority?: string };
-function Wrap({ embedded, children }: { embedded: boolean; children: React.ReactNode }) { return embedded ? <>{children}</> : <PageContainer wide>{children}</PageContainer>; }
+function Wrap({ embedded, children }: { embedded: boolean; children: React.ReactNode }) { return embedded ? <>{children}</> : <PageContainer full>{children}</PageContainer>; }
 
 /** `actions`: extra buttons for the page header (e.g. "Capture with AI" on leads). */
 export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityConfig; heading?: string; embedded?: Embedded; actions?: React.ReactNode }) {
@@ -198,7 +198,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
                   <tbody>{rows.map((r, i) => (
                     <TR key={r.id} data-tour={i === 0 ? "list-row" : undefined} className={cn("group cursor-pointer hover:bg-surface-hover", selected.has(r.id) && "bg-primary-soft/40")} onMouseEnter={() => router.prefetch(cfg.href(r))} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a,input,[role=checkbox],[role=combobox],[role=menuitem]")) return; navigate(router, cfg.href(r)); }}>
                       <TD className="pl-4"><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label="Select row" /></TD>
-                      {cfg.columns.map((c) => <TD key={c.key} col={c.key} className={cn(c.align === "right" && "text-right", c.className)}>{c.render(r, ctx)}</TD>)}
+                      {cfg.columns.map((c) => <TD key={c.key} col={c.key} className={cn("whitespace-nowrap", c.align === "right" && "text-right", c.className)}>{c.render(r, ctx)}</TD>)}
                     </TR>))}</tbody>
                 </Table></ColumnsScope>
               </div>

@@ -17,8 +17,9 @@ export function PageHeader({ title, description, actions, tabs, className, back 
   );
 }
 
-export function PageContainer({ children, className, wide }: { children: React.ReactNode; className?: string; wide?: boolean }) {
-  return <div className={cn("mx-auto w-full px-4 py-6 sm:px-8 sm:py-8", wide ? "max-w-[1600px]" : "max-w-[1280px]", className)}>{children}</div>;
+/** `full`: no width cap, for pages whose main content is a table, so the table uses the whole screen. */
+export function PageContainer({ children, className, wide, full }: { children: React.ReactNode; className?: string; wide?: boolean; full?: boolean }) {
+  return <div data-page-width={full ? "full" : wide ? "wide" : "normal"} className={cn("mx-auto w-full px-4 py-6 sm:px-8 sm:py-8", full ? "max-w-none" : wide ? "max-w-[1600px]" : "max-w-[1280px]", className)}>{children}</div>;
 }
 
 export function Stagger({ children, className }: { children: React.ReactNode; className?: string }) {

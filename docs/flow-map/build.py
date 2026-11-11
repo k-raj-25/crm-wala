@@ -263,6 +263,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("11 Nov 2026", "Tables now use the full width of the screen (Leads, Clients, Builders, Inventory, Projects list, Reports, Attendance, the Team and other table pages in Settings, and every table in the admin console) and their rows are shorter, "
+                    "so more fit on screen without looking cramped. Long names are cut short instead of making a row taller. No records change."),
     ("11 Nov 2026", "The lead view now shows only what matters at a glance: Lead details and Requirements are short summaries with Show all, long lists of areas and tags show three and a +more count, "
                     "and Visits, Lead summary, Flats that fit and Societies to suggest start closed and open with one click. Nothing was removed and no records change."),
     ("8 Nov 2026", "Opening a lead now slides a panel in from the right over the list instead of going to a new page, with the details, activity, follow-ups, visits and quick actions all in one view; "

@@ -20,7 +20,7 @@ export const LEADS: EntityConfig = {
     { key: "name", label: "Name", sort: "name", render: (r) => <NameCell name={r.name} sub={r.phone ?? r.email} href={`/app/leads/${r.id}`} /> },
     { key: "next_action", label: "Do next", render: (r) => <NextActionChip a={r.next_action} /> },
     { key: "first_call", label: "First call", render: (r) => <FirstCallChip fc={r.first_call} /> },
-    { key: "wants", label: "Looking for", render: (r) => <div className="min-w-[130px]"><div className="truncate text-[0.8125rem]">{[INTENTS.find((i) => i[0] === r.intent)?.[1]?.replace("Wants to ", ""), r.bhk].filter(Boolean).join(" · ") || "—"}</div>{(r.project_name || r.location) && <div className="truncate text-xs text-fg-subtle">{r.project_name ?? r.location}</div>}</div> },
+    { key: "wants", label: "Looking for", render: (r) => <div className="min-w-[130px] max-w-[220px]"><div className="truncate text-[0.8125rem]">{[INTENTS.find((i) => i[0] === r.intent)?.[1]?.replace("Wants to ", ""), r.bhk].filter(Boolean).join(" · ") || "—"}</div>{(r.project_name || r.location) && <div className="truncate text-xs text-fg-subtle">{r.project_name ?? r.location}</div>}</div> },
     { key: "budget", label: "Budget", sort: "budget_max", render: (r) => <span className="tabular text-[0.8125rem]">{r.budget_min || r.budget_max ? `${r.budget_min ? money(r.budget_min) + " – " : "up to "}${money(r.budget_max)}`.replace("up to —", "") : "—"}</span> },
     { key: "status", label: "Status", sort: "status", render: (r, c) => <LeadStatus value={r.status} disabled={!c.canEdit} onChange={(s) => c.update(r.id, { status: s })} /> },
     { key: "score", label: "Score", sort: "score", render: (r) => <ScorePill score={r.score} /> },

@@ -106,7 +106,7 @@ export default function ReportsPage() {
   const sparkRows = r?.rows ?? [];
 
   return (
-    <PageContainer wide>
+    <PageContainer full>
       <PageHeader title="Reports" description="Your business in plain numbers. Pick a question, see the answer."
         actions={<>{can("data.export") && <><Button variant="secondary" onClick={() => download("csv")} disabled={!r}><Download /> CSV</Button><Button variant="secondary" onClick={() => download("pdf")} disabled={!r}><FileText /> PDF</Button></>}{can("reports.manage") && <Button onClick={() => setSaveOpen(true)} disabled={!r}><Bookmark /> Save / schedule</Button>}</>} />
 
@@ -210,7 +210,7 @@ function ReportTable({ id, r, cell }: { id: string; r: Report; cell: (c: Col, v:
   return (
     <ColumnsScope prefs={prefs}>
       <div className="mb-2 flex justify-end"><ColumnsPicker prefs={prefs} /></div>
-      <div className="max-h-[420px] overflow-auto rounded-lg border border-border"><table className="w-full text-sm"><thead className="sticky top-0 bg-surface-solid text-left text-xs text-fg-subtle"><tr>{r.columns.map((c) => <Th key={c.key} col={c.key} className={cn("px-4 py-2.5 font-medium", c.type !== "text" && c.type !== "date" && "text-right")}>{c.label}</Th>)}</tr></thead><tbody>{r.rows.map((row, i) => <tr key={i} className="border-t border-border even:bg-bg-subtle/40">{r.columns.map((c) => <Td key={c.key} col={c.key} className={cn("tabular px-4 py-2.5", c.type !== "text" && c.type !== "date" && "text-right")}>{cell(c, row[c.key])}</Td>)}</tr>)}</tbody></table></div>
+      <div className="max-h-[420px] overflow-auto rounded-lg border border-border"><table className="w-full text-sm"><thead className="sticky top-0 bg-surface-solid text-left text-xs text-fg-subtle"><tr>{r.columns.map((c) => <Th key={c.key} col={c.key} className={cn("px-3 py-2 font-medium", c.type !== "text" && c.type !== "date" && "text-right")}>{c.label}</Th>)}</tr></thead><tbody>{r.rows.map((row, i) => <tr key={i} className="border-t border-border even:bg-bg-subtle/40">{r.columns.map((c) => <Td key={c.key} col={c.key} className={cn("tabular px-3 py-2", c.type !== "text" && c.type !== "date" && "text-right")}>{cell(c, row[c.key])}</Td>)}</tr>)}</tbody></table></div>
     </ColumnsScope>
   );
 }

@@ -8,9 +8,9 @@ import { label } from "@/lib/constants";
 
 export function NameCell({ name, sub, avatar, href, square }: { name: string; sub?: React.ReactNode; avatar?: string | null; href: string; square?: boolean }) {
   return (
-    <div className="flex min-w-[180px] items-center gap-3">
-      <Avatar name={name} src={avatar} size={34} square={square} />
-      <div className="min-w-0"><Link href={href} className="block truncate font-medium hover:text-primary">{name}</Link>{sub && <div className="truncate text-xs text-fg-muted">{sub}</div>}</div>
+    <div className="flex min-w-[180px] max-w-[320px] items-center gap-2.5">
+      <Avatar name={name} src={avatar} size={30} square={square} />
+      <div className="min-w-0 leading-tight"><Link href={href} className="block truncate font-medium hover:text-primary">{name}</Link>{sub && <div className="truncate text-xs text-fg-muted">{sub}</div>}</div>
     </div>
   );
 }

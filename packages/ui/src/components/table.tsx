@@ -10,12 +10,12 @@ export const TR = ({ className, ...p }: React.HTMLAttributes<HTMLTableRowElement
 /** `col`: this cell's column key for the Columns picker; draws nothing while that column is hidden. */
 export function TD({ className, col, ...p }: React.TdHTMLAttributes<HTMLTableCellElement> & { col?: string }) {
   if (!useColumnShown(col)) return null;
-  return <td className={cn("px-4 py-3 align-middle", className)} data-col={col} {...p} />;
+  return <td className={cn("px-3 py-2 align-middle first:pl-4 last:pr-4", className)} data-col={col} {...p} />;
 }
 export function TH({ className, children, sortable, sortDir: dir, onSort, col, ...p }: React.ThHTMLAttributes<HTMLTableCellElement> & { sortable?: boolean; sortDir?: "asc" | "desc" | null; onSort?: () => void; col?: string }) {
   if (!useColumnShown(col)) return null;
   return (
-    <th data-col={col} className={cn("whitespace-nowrap border-b border-border px-4 py-2.5 text-xs font-medium uppercase tracking-wide text-fg-subtle", className)} aria-sort={dir ? (dir === "asc" ? "ascending" : "descending") : undefined} {...p}>
+    <th data-col={col} className={cn("whitespace-nowrap border-b border-border px-3 py-2 text-xs first:pl-4 last:pr-4 font-medium uppercase tracking-wide text-fg-subtle", className)} aria-sort={dir ? (dir === "asc" ? "ascending" : "descending") : undefined} {...p}>
       {sortable ? (
         <button onClick={onSort} className="group -mx-1 inline-flex items-center gap-1 rounded-[2px] px-1 uppercase tracking-wide hover:text-fg">
           {children}

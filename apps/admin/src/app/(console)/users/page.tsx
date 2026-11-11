@@ -41,7 +41,7 @@ export default function Page() {
               <THead><TR><TH col="user">User</TH><TH col="company">Company</TH><TH col="plan">Plan</TH><TH col="trial_status">Trial / status</TH><TH col="signed_up">Signed up</TH><TH col="last_login">Last login</TH></TR></THead>
               <TBody>{users.data.data.map((u) => (
                 <TR key={u.id} className="cursor-pointer hover:bg-surface-hover" onClick={() => setOpen(u.id)}>
-                  <TD col="user"><button className="flex items-center gap-3 text-left" onClick={(e) => { e.stopPropagation(); setOpen(u.id); }}><Avatar name={u.name} size={32} /><span><span className="block font-medium">{u.name}</span><span className="block text-xs text-fg-muted">{u.email}</span></span></button></TD>
+                  <TD col="user"><button className="flex items-center gap-2.5 text-left" onClick={(e) => { e.stopPropagation(); setOpen(u.id); }}><Avatar name={u.name} size={30} /><span className="leading-tight"><span className="block font-medium">{u.name}</span><span className="block text-xs text-fg-muted">{u.email}</span></span></button></TD>
                   <TD col="company" className="text-fg-muted">{u.company ?? "—"}</TD>
                   <TD col="plan" className="capitalize">{u.plan?.replace(/_/g, " ") ?? "—"}</TD>
                   <TD col="trial_status">{u.status === "suspended" ? <StatusBadge status="suspended" /> : <StatusBadge status={u.trial_status ?? u.subscription_status} />}</TD>
