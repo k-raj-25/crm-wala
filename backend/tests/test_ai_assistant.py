@@ -346,3 +346,62 @@ def test_openrouter_retired_default_falls_back(client, monkeypatch):
     r = client.put("/api/v1/ai/settings", json={"provider": "openrouter", "api_key": "sk-or-v1-test-0002", "fast_model": "anthropic/claude-haiku-5.5"})
     assert r.status_code == 400 and r.get_json()["error"]["code"] == "ai_model_missing"
     assert sent == ["anthropic/claude-haiku-5.5"]
+
+
+def _connect_gemini(client, monkeypatch, chat_reply):
+    """Connect a (faked) Gemini key; `chat_reply(payload)` answers every later call."""
+    state = {"n": 0}
+
+    def fake_post(url, headers=None, json=None, timeout=None, **kw):
+        state["n"] += 1
+        if state["n"] == 1:  # the ping when saving the key
+            return FakeResponse(200, {"choices": [{"message": {"content": "OK"}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}})
+        assert url.startswith("https://generativelanguage.googleapis.com/v1beta/openai")
+        return chat_reply(json)
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    assert client.put("/api/v1/ai/settings", json={"provider": "gemini", "api_key": "AIza-test-key-2345"}).status_code == 200
+
+
+def test_gemini_chat_with_tool_call_missing_id_and_null_usage(client, monkeypatch):
+    seen = []
+
+    def reply(payload):
+        seen.append(payload)
+        if len(seen) == 1:  # Gemini's compatible endpoint: empty tool-call id, usage null
+            return FakeResponse(200, {"usage": None, "choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [
+                {"id": "", "type": "function", "function": {"name": "run_report", "arguments": {"report": "leads", "days": 30}}}]}}]})
+        assert payload["messages"][-1]["role"] == "tool" and payload["messages"][-1]["tool_call_id"]
+        return FakeResponse(200, {"usage": None, "choices": [{"message": {"role": "assistant", "content": [{"type": "text", "text": "You have new leads."}]}}]})
+
+    _connect_gemini(client, monkeypatch, reply)
+    r = client.post("/api/v1/ai/chat", json={"message": "How are leads doing?"})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["data"]["answer"] == "You have new leads."
+
+
+def test_gemini_unreadable_reply_gives_honest_error_not_basic_mode(client, monkeypatch):
+    for bad in ({"choices": []}, {"choices": [{"finish_reason": "content_filter"}]}, {"choices": [{"message": {"content": ""}}]}):
+        _connect_gemini(client, monkeypatch, lambda payload, bad=bad: FakeResponse(200, bad))
+        r = client.post("/api/v1/ai/chat", json={"message": "create a new lead named Sahil Panchal with phone number 9899791945"})
+        err = r.get_json()["error"]
+        assert r.status_code == 502 and err["code"] == "ai_bad_output", err
+        assert "Google Gemini" in err["message"] and "basic mode" not in err["message"]
+
+
+def test_gemini_model_missing_is_named(client, monkeypatch):
+    _connect_gemini(client, monkeypatch, lambda payload: FakeResponse(404, [{"error": {"message": "models/gemini-3.5-flash-thinking is not found"}}]))
+    r = client.post("/api/v1/ai/chat", json={"message": "hello"})
+    assert r.status_code == 502 and r.get_json()["error"]["code"] == "ai_model_missing" and "not found" in r.get_json()["error"]["message"]
+
+
+def test_unreadable_saved_key_is_not_silent_basic_mode(client, monkeypatch):
+    _connect_gemini(client, monkeypatch, lambda payload: FakeResponse(200, {"choices": [{"message": {"content": "hi"}}]}))
+    with client.app.app_context(), bypass_scope():
+        from app.models import Integration
+
+        row = db.session.query(Integration).filter_by(provider="ai").one()
+        row.credentials_enc = "garbage-not-decryptable"
+        db.session.commit()
+    r = client.post("/api/v1/ai/chat", json={"message": "create a lead named Sahil"})
+    assert r.status_code == 502 and r.get_json()["error"]["code"] == "ai_key_unreadable"

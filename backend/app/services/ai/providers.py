@@ -94,6 +94,19 @@ def _fail(provider: str, r: httpx.Response) -> None:
     raise ApiError(502, "ai_provider_error", "The AI service is temporarily unavailable. Please try again.")
 
 
+def _unreadable(provider: str, model: str, what: str, exc: Exception | None = None) -> ApiError:
+    """The provider answered but not in the shape we expect. Say so, name the provider and model, and keep the details in the log."""
+    if exc is not None:
+        log.exception("%s reply could not be read (model %s): %s", provider, model, what)
+    else:
+        log.error("%s reply could not be read (model %s): %s", provider, model, what)
+    label = {"gemini": "Google Gemini", "openai": "OpenAI", "openrouter": "OpenRouter", "anthropic": "Anthropic"}.get(provider, provider)
+    msg = (f"{label} answered, but the reply wasn't in a form the CRM could read ({what}). "
+           f"Try again, or pick another model in Settings → AI assistant (now using {model}).")
+    _note_error(msg)
+    return ApiError(502, "ai_bad_output", msg)
+
+
 def _note_error(msg: str) -> None:
     try:
         from app.services.ai import settings as ai_settings
@@ -193,8 +206,17 @@ class OpenAIProvider:
         if json_mode and self.name == "openai":
             payload["response_format"] = {"type": "json_object"}
         d = self._post(payload)
-        u = d.get("usage", {})
-        return AIResult(d["choices"][0]["message"]["content"] or "", u.get("prompt_tokens", 0), u.get("completion_tokens", 0), model=self.model)
+        m = self._message(d)
+        u = d.get("usage") or {}
+        return AIResult(_text(m.get("content")), u.get("prompt_tokens") or 0, u.get("completion_tokens") or 0, model=self.model)
+
+    def _message(self, d) -> dict:
+        """The first reply message, or a clear error when the provider sent none (e.g. a safety block returns no choices)."""
+        choices = d.get("choices") if isinstance(d, dict) else None
+        if not choices or not isinstance(choices[0], dict) or not isinstance(choices[0].get("message"), dict):
+            reason = (choices[0].get("finish_reason") if choices and isinstance(choices[0], dict) else None) or "no answer returned"
+            raise _unreadable(self.name, self.model, str(reason))
+        return choices[0]["message"]
 
     def json(self, kind, system, prompt, context, images=None, max_tokens=1500):
         res = self.complete(kind, system + " Reply with a single JSON object only, no prose.", prompt, context, images, max_tokens, json_mode=True)
@@ -218,22 +240,37 @@ class OpenAIProvider:
         charts: list[dict] = []
         for _ in range(max_steps):
             d = self._post({"model": self.model, "messages": msgs, "tools": oa_tools})
-            u = d.get("usage", {})
-            tin, tout = tin + u.get("prompt_tokens", 0), tout + u.get("completion_tokens", 0)
-            m = d["choices"][0]["message"]
-            if not m.get("tool_calls"):
-                return AIResult(m.get("content") or "", tin, tout, sources, self.model, charts)
-            msgs.append(m)
-            for tc in m["tool_calls"]:
+            u = d.get("usage") or {}
+            tin, tout = tin + (u.get("prompt_tokens") or 0), tout + (u.get("completion_tokens") or 0)
+            m = self._message(d)
+            calls = [tc for tc in (m.get("tool_calls") or []) if isinstance(tc, dict) and isinstance(tc.get("function"), dict)]
+            if not calls:
+                text = _text(m.get("content"))
+                if not text.strip():
+                    raise _unreadable(self.name, self.model, "empty reply")
+                return AIResult(text, tin, tout, sources, self.model, charts)
+            # Gemini's compatible endpoint can leave `id` empty; give every call one so the tool result pairs up.
+            for i, tc in enumerate(calls):
+                tc["id"] = tc.get("id") or f"call_{len(msgs)}_{i}"
+            msgs.append({**m, "content": m.get("content") or "", "tool_calls": calls})
+            for tc in calls:
+                raw = tc["function"].get("arguments")
                 try:
-                    args = json.loads(tc["function"]["arguments"] or "{}")
+                    args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
                 except ValueError:
                     args = {}
-                out = run_tool(tc["function"]["name"], args)
+                out = run_tool(tc["function"].get("name") or "", args if isinstance(args, dict) else {})
                 sources += _collect_sources(out)
                 charts += _collect_charts(out)
                 msgs.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps(_for_model(out), default=str)[:12000]})
         return AIResult("I couldn't finish that. Try a more specific question.", tin, tout, sources, self.model, charts)
+
+
+def _text(content) -> str:
+    """Reply text; some providers send a list of parts instead of a string."""
+    if isinstance(content, list):
+        return "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
+    return content if isinstance(content, str) else ""
 
 
 def _collect_sources(out: dict) -> list[dict]:

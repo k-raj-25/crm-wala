@@ -96,6 +96,8 @@ def now_line() -> str:
 def ask(history: list[dict], page: dict | None = None) -> tuple[AIResult, list[dict]]:
     meter("chat")
     cfg = ai_settings.resolve()
+    if cfg.problem:  # a key is saved but unusable: say so instead of answering in basic mode as if no key existed
+        raise ApiError(502, "ai_key_unreadable", cfg.problem)
     p = get_provider("smart")
     can_act = cfg.enabled("actions")
     system = _system(SYSTEM + (ACTIONS_SYSTEM if can_act else " You cannot change data in this workspace; explain how the user can do it themselves."))
@@ -107,6 +109,13 @@ def ask(history: list[dict], page: dict | None = None) -> tuple[AIResult, list[d
     from app.services.ai import actions
 
     actions.begin()
-    res = p.chat(system, history[-12:], tools.specs(can_act), tools.run_tool)
+    try:
+        res = p.chat(system, history[-12:], tools.specs(can_act), tools.run_tool)
+    except ApiError:
+        raise
+    except Exception as e:  # a surprise in a provider reply must not become a bare "Something went wrong"
+        from app.services.ai.providers import _unreadable
+
+        raise _unreadable(p.name, cfg.smart_model, type(e).__name__, e)
     record_usage("chat", res, p.name)
     return res, actions.collected()
