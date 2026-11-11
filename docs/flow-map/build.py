@@ -263,6 +263,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("11 Nov 2026", "The lead view now shows only what matters at a glance: Lead details and Requirements are short summaries with Show all, long lists of areas and tags show three and a +more count, "
+                    "and Visits, Lead summary, Flats that fit and Societies to suggest start closed and open with one click. Nothing was removed and no records change."),
     ("8 Nov 2026", "Opening a lead now slides a panel in from the right over the list instead of going to a new page, with the details, activity, follow-ups, visits and quick actions all in one view; "
                    "Edit is a side drawer with three tabs. Direct links still open the full page."),
     ("8 Nov 2026", "Columns button on every table: show or hide columns, search them, reset to the usual ones or select all. Remembered per person per table on that device; no records change."),
@@ -384,7 +386,8 @@ def page():
     S.append(area("lead-view", "Opening a lead",
                   "Click a lead anywhere in the CRM and it slides in from the right on top of the page you were on (a greyed-out strip of the list stays visible on the left, and the list keeps its search and filters). "
                   "One view holds everything a rep needs: the name and a strip of the key facts (mobile, status, how hot, source, who it is assigned to, next follow-up), "
-                  "the lead's details and requirements you can edit in place, the activity feed with its tabs, and cards for Do this next, Follow-ups and Visits. "
+                  "a short summary of the lead's details and requirements (Show all opens every field to edit in place), the activity feed with its tabs, and cards for Do this next and Follow-ups. "
+                  "Visits, Lead summary, Flats that fit and Societies to suggest start closed with one line saying what is inside, and open with one click; each person's browser remembers what they keep open. "
                   "A column of actions runs down the right edge (call, WhatsApp, email, edit, convert, delete); on a phone the same actions sit in a row under the name. "
                   "Edit opens a side drawer with three tabs: Basic details, Contact info and Requirements. Close with the X, Esc or the Back button. "
                   "A pasted link or a refresh shows the same lead as a full page, so shared links still work. The slide-in and the edit drawer are the same in every look.",
