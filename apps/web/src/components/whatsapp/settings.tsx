@@ -26,11 +26,11 @@ export function WhatsAppConnectFields({ value, onChange, reconnect }: { value: W
     <div className="space-y-3">
       <p className="text-sm text-fg-muted">Copy these from your app in <b className="text-fg">Meta for Developers → WhatsApp → API Setup</b>. Use a permanent System User token with the <code className="rounded-[2px] bg-bg-subtle px-1">whatsapp_business_messaging</code> and <code className="rounded-[2px] bg-bg-subtle px-1">whatsapp_business_management</code> permissions.{reconnect && " Leave a field empty to keep the saved value."}</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Phone number ID"><Input value={value.phone_number_id} onChange={set("phone_number_id")} inputMode="numeric" autoComplete="off" /></Field>
-        <Field label="WhatsApp Business Account ID"><Input value={value.waba_id} onChange={set("waba_id")} inputMode="numeric" autoComplete="off" /></Field>
+        <Field label="Phone number ID" info="Find it at developers.facebook.com → your app → WhatsApp → API Setup. It sits under the 'From' number and is a long number, not the phone number itself."><Input value={value.phone_number_id} onChange={set("phone_number_id")} inputMode="numeric" autoComplete="off" /></Field>
+        <Field label="WhatsApp Business Account ID" info="Find it at developers.facebook.com → your app → WhatsApp → API Setup, just under the Phone number ID."><Input value={value.waba_id} onChange={set("waba_id")} inputMode="numeric" autoComplete="off" /></Field>
       </div>
-      <Field label="Access token"><Input type="password" value={value.access_token} onChange={set("access_token")} autoComplete="off" /></Field>
-      <Field label="App secret" hint="Used to check that incoming messages really come from Meta."><Input type="password" value={value.app_secret} onChange={set("app_secret")} autoComplete="off" /></Field>
+      <Field label="Access token" info="Go to business.facebook.com → Business settings → Users → System users. Pick your system user, press Generate token, choose your app, set expiry to Never, and tick whatsapp_business_messaging and whatsapp_business_management. Copy the token shown."><Input type="password" value={value.access_token} onChange={set("access_token")} autoComplete="off" /></Field>
+      <Field label="App secret" info="Find it at developers.facebook.com → your app → App settings → Basic → App secret. Press Show (Meta asks for your Facebook password), then copy it." hint="Used to check that incoming messages really come from Meta."><Input type="password" value={value.app_secret} onChange={set("app_secret")} autoComplete="off" /></Field>
     </div>
   );
 }

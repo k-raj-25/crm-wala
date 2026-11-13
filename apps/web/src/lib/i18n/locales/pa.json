@@ -4539,5 +4539,10 @@
 "Their own leads and their teammates' (people under the same manager or on the same team), plus unassigned leads.": "ਉਨ੍ਹਾਂ ਦੀਆਂ ਆਪਣੀਆਂ ਲੀਡਾਂ ਅਤੇ ਟੀਮ ਦੇ ਸਾਥੀਆਂ ਦੀਆਂ ਲੀਡਾਂ (ਇੱਕੋ ਮੈਨੇਜਰ ਜਾਂ ਇੱਕੋ ਟੀਮ ਦੇ ਲੋਕ), ਨਾਲ ਬਿਨਾਂ-ਸੌਂਪੀਆਂ ਲੀਡਾਂ।",
 "All the company's leads, whoever they are assigned to.": "ਕੰਪਨੀ ਦੀਆਂ ਸਾਰੀਆਂ ਲੀਡਾਂ, ਭਾਵੇਂ ਉਹ ਕਿਸੇ ਨੂੰ ਵੀ ਸੌਂਪੀਆਂ ਗਈਆਂ ਹੋਣ।",
 "Good to know": "ਧਿਆਨ ਰੱਖਣ ਵਾਲੀਆਂ ਗੱਲਾਂ",
-"Contacts, companies and deals are not affected.": "ਕਾਂਟੈਕਟ, ਕੰਪਨੀਆਂ ਅਤੇ ਡੀਲਾਂ ਉੱਤੇ ਇਸਦਾ ਅਸਰ ਨਹੀਂ ਪੈਂਦਾ।"
+"Contacts, companies and deals are not affected.": "ਕਾਂਟੈਕਟ, ਕੰਪਨੀਆਂ ਅਤੇ ਡੀਲਾਂ ਉੱਤੇ ਇਸਦਾ ਅਸਰ ਨਹੀਂ ਪੈਂਦਾ।",
+"Find it at developers.facebook.com → your app → WhatsApp → API Setup. It sits under the 'From' number and is a long number, not the phone number itself.": "developers.facebook.com → ਤੁਹਾਡੀ ਐਪ → WhatsApp → API Setup ਵਿੱਚ ਮਿਲੇਗਾ। ਇਹ 'From' ਨੰਬਰ ਹੇਠਾਂ ਇੱਕ ਲੰਮਾ ਨੰਬਰ ਹੈ, ਫ਼ੋਨ ਨੰਬਰ ਨਹੀਂ।",
+"Find it at developers.facebook.com → your app → WhatsApp → API Setup, just under the Phone number ID.": "developers.facebook.com → ਤੁਹਾਡੀ ਐਪ → WhatsApp → API Setup ਵਿੱਚ, Phone number ID ਦੇ ਬਿਲਕੁਲ ਹੇਠਾਂ ਮਿਲੇਗਾ।",
+"Go to business.facebook.com → Business settings → Users → System users. Pick your system user, press Generate token, choose your app, set expiry to Never, and tick whatsapp_business_messaging and whatsapp_business_management. Copy the token shown.": "business.facebook.com → Business settings → Users → System users ਵਿੱਚ ਜਾਓ। ਆਪਣਾ ਸਿਸਟਮ ਯੂਜ਼ਰ ਚੁਣੋ, Generate token ਦਬਾਓ, ਆਪਣੀ ਐਪ ਚੁਣੋ, expiry Never ਰੱਖੋ ਅਤੇ whatsapp_business_messaging ਤੇ whatsapp_business_management ਚੁਣੋ। ਦਿਸਿਆ ਟੋਕਨ ਕਾਪੀ ਕਰੋ।",
+"Find it at developers.facebook.com → your app → App settings → Basic → App secret. Press Show (Meta asks for your Facebook password), then copy it.": "developers.facebook.com → ਤੁਹਾਡੀ ਐਪ → App settings → Basic → App secret ਵਿੱਚ ਮਿਲੇਗਾ। Show ਦਬਾਓ (Meta ਤੁਹਾਡਾ Facebook ਪਾਸਵਰਡ ਮੰਗੇਗਾ), ਫਿਰ ਕਾਪੀ ਕਰੋ।",
+"More info": "ਹੋਰ ਜਾਣਕਾਰੀ"
 }
