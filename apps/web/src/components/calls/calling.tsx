@@ -10,7 +10,7 @@ import { useAccess, useMembers } from "@/lib/queries";
 type Status = { enabled: boolean; provider: string | null; practice?: boolean; my_phone_set: boolean; can_transfer_inbound: boolean; can_transfer_outbound: boolean };
 export type LiveCall = { id: string; direction: "inbound" | "outbound"; status: "ringing" | "in_progress"; started_at: string; answered_at: string | null; phone: string | null; record: { type: "lead" | "contact"; id: string; name: string } | null; can_transfer: boolean; pending_transfer: { to: string; name: string } | null; transferred_from: string | null; practice?: boolean };
 type Target = { user_id: string; name: string; role: string; avatar_url: string | null; has_phone: boolean };
-type ProviderField = { key: string; label: string; hint?: string; secret?: boolean; optional?: boolean; options?: { value: string; label: string }[]; value?: string | null };
+type ProviderField = { key: string; label: string; hint?: string; info?: string; secret?: boolean; optional?: boolean; options?: { value: string; label: string }[]; value?: string | null };
 type Routing = { inbound: "lead_owner" | "fallback"; fallback_user_id: string | null; ring_fallback_too: boolean; create_leads: boolean; record: boolean; ring_seconds: number; client_first: boolean; greeting: boolean };
 export type CallingSettings = { provider: string; account_label: string; hooks: { key: string; label: string; url: string }[]; routing: Routing; has_flow: boolean; fields: ProviderField[] };
 
@@ -132,12 +132,12 @@ function TransferDialog({ call, onClose, onDone }: { call: LiveCall; onClose: ()
 // ---- Integrations: connect + manage --------------------------------------------------------------------------------
 
 export const EXOTEL_FIELDS: ProviderField[] = [
-  { key: "account_sid", label: "Account SID", hint: "Exotel dashboard → Settings → API Settings" },
-  { key: "api_key", label: "API key" },
-  { key: "api_token", label: "API token", secret: true },
-  { key: "subdomain", label: "Region", options: [{ value: "api.in.exotel.com", label: "Mumbai (api.in.exotel.com)" }, { value: "api.exotel.com", label: "Singapore (api.exotel.com)" }] },
-  { key: "exophone", label: "Company number (ExoPhone)", hint: "The virtual number clients see and call back" },
-  { key: "flow_app_id", label: "Call flow app ID", optional: true, hint: "App Bazaar → My Apps: the ID of the CRM flow on your ExoPhone. Needed to ring the client first on outgoing calls." },
+  { key: "account_sid", label: "Account SID", hint: "Exotel dashboard → Settings → API Settings", info: "Sign in at my.exotel.com, open Settings → API Settings. The Account SID is the first value there (usually your company name in lower case)." },
+  { key: "api_key", label: "API key", info: "Exotel → Settings → API Settings, next to API Key. Copy it as shown." },
+  { key: "api_token", label: "API token", secret: true, info: "Exotel → Settings → API Settings, next to API Token. Press the eye icon to show it, then copy it." },
+  { key: "subdomain", label: "Region", info: "Exotel → Settings → API Settings shows your Subdomain. api.in.exotel.com means Mumbai, api.exotel.com means Singapore. Most Indian accounts are Mumbai.", options: [{ value: "api.in.exotel.com", label: "Mumbai (api.in.exotel.com)" }, { value: "api.exotel.com", label: "Singapore (api.exotel.com)" }] },
+  { key: "exophone", label: "Company number (ExoPhone)", hint: "The virtual number clients see and call back", info: "Exotel → ExoPhones lists the numbers you have bought. Copy the one you want clients to see, with the 0 or country code as shown there." },
+  { key: "flow_app_id", label: "Call flow app ID", optional: true, hint: "App Bazaar → My Apps: the ID of the CRM flow on your ExoPhone. Needed to ring the client first on outgoing calls.", info: "Exotel → App Bazaar → My Apps. Find the flow you built for the CRM; its number (App ID) is shown beside the name and in the page address when you open it." },
 ];
 export const emptyCallingCreds = () => Object.fromEntries(EXOTEL_FIELDS.map((f) => [f.key, f.key === "subdomain" ? "api.in.exotel.com" : ""])) as Record<string, string>;
 export const callingCredsReady = (v: Record<string, string>, reconnect: boolean) => reconnect ? Object.entries(v).some(([k, x]) => k !== "subdomain" && x.trim()) : EXOTEL_FIELDS.every((f) => f.optional || !!v[f.key]?.trim());
@@ -148,7 +148,7 @@ export function CallingConnectFields({ value, onChange, reconnect }: { value: Re
       <p className="text-sm text-fg-muted">Use your firm's own Exotel account. Every call then goes out from your ExoPhone, so clients never see an employee's number and employees never see the client's.{reconnect && " Leave a field empty to keep the saved value."}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {EXOTEL_FIELDS.map((f) => (
-          <Field key={f.key} label={f.label + (f.optional ? " (optional)" : "")} hint={f.hint} className={f.key === "flow_app_id" || f.key === "exophone" ? "sm:col-span-2" : undefined}>
+          <Field key={f.key} label={f.label + (f.optional ? " (optional)" : "")} hint={f.hint} info={f.info} className={f.key === "flow_app_id" || f.key === "exophone" ? "sm:col-span-2" : undefined}>
             {f.options ? <NativeSelect value={value[f.key]} onChange={(e) => onChange({ ...value, [f.key]: e.target.value })}>{f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect>
               : <Input type={f.secret ? "password" : "text"} value={value[f.key] ?? ""} onChange={(e) => onChange({ ...value, [f.key]: e.target.value })} autoComplete="off" />}
           </Field>
