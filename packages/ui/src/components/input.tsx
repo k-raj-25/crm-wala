@@ -3,6 +3,7 @@ import * as React from "react";
 import { cn } from "../lib/cn";
 import { Select } from "./menus";
 import type { Option } from "./menus";
+import { InfoTip } from "./tooltip";
 
 const base =
   "w-full rounded-md border border-border bg-surface px-3 text-sm text-fg shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-fg-subtle hover:border-border-strong focus:border-primary focus:outline-none focus:ring-4 focus:ring-[var(--ring)] disabled:cursor-not-allowed disabled:bg-bg-subtle disabled:opacity-70 aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-[color-mix(in_srgb,var(--danger)_25%,transparent)]";
@@ -88,8 +89,8 @@ export function Label({ className, children, ...props }: React.LabelHTMLAttribut
 }
 
 /** Label + control + hint/error, wired for a11y via aria-describedby. */
-export function Field({ label, hint, error, required, children, className, htmlFor }: {
-  label?: React.ReactNode; hint?: React.ReactNode; error?: string; required?: boolean; children: React.ReactNode; className?: string; htmlFor?: string;
+export function Field({ label, hint, info, error, required, children, className, htmlFor }: {
+  label?: React.ReactNode; hint?: React.ReactNode; info?: React.ReactNode; error?: string; required?: boolean; children: React.ReactNode; className?: string; htmlFor?: string;
 }) {
   const id = React.useId();
   const fid = htmlFor ?? id;
@@ -98,7 +99,9 @@ export function Field({ label, hint, error, required, children, className, htmlF
     : children;
   return (
     <div className={className}>
-      {label && <Label htmlFor={fid}>{label}{required && <span className="ml-0.5 text-danger" aria-hidden>*</span>}</Label>}
+      {label && (info
+        ? <div className="mb-1.5 flex items-center gap-1"><Label className="mb-0" htmlFor={fid}>{label}{required && <span className="ml-0.5 text-danger" aria-hidden>*</span>}</Label><InfoTip label={typeof label === "string" ? `Where to find: ${label}` : undefined}>{info}</InfoTip></div>
+        : <Label htmlFor={fid}>{label}{required && <span className="ml-0.5 text-danger" aria-hidden>*</span>}</Label>)}
       {child}
       {error ? <p id={`${fid}-err`} role="alert" className="mt-1.5 text-xs text-danger">{error}</p> : hint ? <p id={`${fid}-hint`} className="mt-1.5 text-xs text-fg-subtle">{hint}</p> : null}
     </div>

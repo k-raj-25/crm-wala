@@ -269,7 +269,7 @@ ARTICLES: list[dict] = [
     _a("connect-whatsapp", "messages", "Connect WhatsApp Business",
        "Each company connects its own WhatsApp Business number.",
        ["Open Integrations, WhatsApp, and press Connect WhatsApp.",
-        "Paste the details from Meta: Phone number ID, WhatsApp Business Account ID, access token and app secret.",
+        "Paste the details from Meta: Phone number ID, WhatsApp Business Account ID, access token and app secret. Not sure where to find one? Hover over (or tap) the small i beside its name and it tells you exactly where in Meta for Developers to look.",
         "Copy the callback URL and verify token into Meta so replies reach the CRM."],
        "/app/integrations", keywords="whatsapp connect setup meta business api token integration", perm="integrations.manage"),
     _a("send-email", "messages", "Send email from the CRM",
