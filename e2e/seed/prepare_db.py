@@ -67,6 +67,22 @@ def main() -> None:
         t = time.time()
         add_scale_data()
         print(f"scale data added in {time.time() - t:.1f}s: {BIG_LEADS} leads, {BIG_CONTACTS} contacts, {BIG_DEALS} deals")
+        quiet_reminders()
+
+
+def quiet_reminders() -> None:
+    """Turn reminder pop-ups off in the test workspace. The demo seeds tasks and visits at fixed times of day, so on a run that
+    starts after one of them a modal pop-up opens over every page and hides the rest of it from the tests. Reminder pop-ups
+    have their own backend tests (backend/tests/test_reminders.py)."""
+    from app.core.tenant import bypass_scope
+    from app.extensions import db
+    from app.models import Workspace
+    from app.services import reminders
+
+    with bypass_scope():
+        ws = db.session.query(Workspace).filter_by(slug="sunrise-demo").one()
+        reminders.save_settings(ws, {"enabled": False})
+        db.session.commit()
 
 
 def add_scale_data() -> None:

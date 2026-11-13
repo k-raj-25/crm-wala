@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { api, authFile, uniq } from "./helpers";
+import path from "node:path";
+import { api, PASSWORD, ROLES, uniq } from "./helpers";
 
 /**
  * Scalability checks against the big demo book (3,000+ leads, 2,000+ clients, 600+ deals).
@@ -8,7 +9,17 @@ import { api, authFile, uniq } from "./helpers";
  */
 const F = Number(process.env.E2E_BUDGET_FACTOR ?? 1);
 const ms = (n: number) => n * F;
-test.use({ storageState: authFile("owner") });
+// A fresh sign-in of its own: these checks run last, after the functional tests have used (and rotated) the owner's saved
+// session, so the login saved at setup can no longer be refreshed by the time they start.
+const SCALE_AUTH = path.join(__dirname, "..", ".auth", "owner-scale.json");
+test.beforeAll(async ({ playwright, baseURL }) => {
+  const ctx = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } }); // not the file below: it is written here
+  const r = await ctx.post("/api/v1/auth/login", { data: { email: ROLES.owner.email, password: PASSWORD } });
+  expect(r.ok(), `owner sign-in for the scale checks: HTTP ${r.status()}`).toBeTruthy();
+  await ctx.storageState({ path: SCALE_AUTH });
+  await ctx.dispose();
+});
+test.use({ storageState: SCALE_AUTH });
 test.describe.configure({ mode: "serial" });
 
 async function timed(fn: () => Promise<unknown>) { const t = Date.now(); await fn(); return Date.now() - t; }
