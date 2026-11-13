@@ -27,7 +27,10 @@ DEFAULTS = {
     "target_value": 0,      # monthly sales target for each person, in the workspace currency (0 = none)
     "target_deals": 0,      # monthly number of deals for each person (0 = none)
     "targets": {},          # per person: {user_id: {"value": n, "deals": n}}, overrides the two above
+    "commission_rate": 0,   # commission each person earns on what they sell, in % of the deal value (0 = not shown)
+    "commission_slabs": [], # higher rates once the month's sales pass a mark: [{"from": value, "rate": %}], lowest first
 }
+MAX_SLABS = 5
 PERSONAL = ("celebrate", "sound", "team_wins")
 # A teammate's win pops up for others only while it is this fresh, so someone opening the CRM later isn't flooded.
 TEAM_WIN_WINDOW = dt.timedelta(minutes=10)
@@ -64,6 +67,15 @@ def save_settings(ws: Workspace, changes: dict) -> dict:
             else:
                 targets[str(uid)] = {"value": max(0, int(t.get("value") or 0)), "deals": max(0, int(t.get("deals") or 0))}
         cur["targets"] = targets
+    if "commission_slabs" in changes:
+        slabs = {}
+        for x in changes.pop("commission_slabs") or []:
+            f, r = max(0, int(x.get("from") or 0)), max(0.0, float(x.get("rate") or 0))
+            if f > 0 and r > 0:
+                slabs[f] = round(r, 2)  # one rate per mark; the later one wins
+        cur["commission_slabs"] = [{"from": f, "rate": r} for f, r in sorted(slabs.items())][:MAX_SLABS]
+    if "commission_rate" in changes:
+        changes["commission_rate"] = round(max(0.0, float(changes["commission_rate"] or 0)), 2)
     ws.settings = {**(ws.settings or {}), "motivation": {**cur, **changes}}
     return settings_for(ws)
 
@@ -100,6 +112,38 @@ def target_for(cfg: dict, user_id) -> dict:
     if own:
         return {"value": int(own.get("value") or 0), "deals": int(own.get("deals") or 0)}
     return {"value": int(cfg["target_value"] or 0), "deals": int(cfg["target_deals"] or 0)}
+
+
+# ---------- commission ----------
+# One rule, easy to say out loud: the rate for the month is the rate of the highest slab this month's sales reached, and it
+# counts on the whole month's sales (not only on the part above the mark). Without slabs it is the one base rate.
+
+def commission_on(cfg: dict) -> bool:
+    return float(cfg.get("commission_rate") or 0) > 0 or bool(cfg.get("commission_slabs"))
+
+
+def rate_at(cfg: dict, month_value: float) -> float:
+    rate = float(cfg.get("commission_rate") or 0)
+    for s in cfg.get("commission_slabs") or []:
+        if month_value >= s["from"]:
+            rate = max(rate, float(s["rate"]))
+    return rate
+
+
+def next_slab(cfg: dict, month_value: float) -> dict | None:
+    cur = rate_at(cfg, month_value)
+    for s in cfg.get("commission_slabs") or []:
+        if s["from"] > month_value and float(s["rate"]) > cur:
+            gap = s["from"] - month_value
+            # what the higher rate adds on top once the mark is reached, on the whole month
+            bonus = s["from"] * (float(s["rate"]) - cur) / 100
+            return {"from": s["from"], "rate": float(s["rate"]), "gap": gap, "bonus": round(bonus, 2),
+                    "pct": round(month_value / s["from"] * 100) if s["from"] else 0}
+    return None
+
+
+def _cut(value: float, rate: float) -> float:
+    return round(value * rate / 100, 2)
 
 
 def is_admin(permissions) -> bool:
@@ -196,6 +240,44 @@ def _pct(have: float, want: float) -> int | None:
     return round(have / want * 100) if want else None
 
 
+def _open_pipeline(ws: Workspace, owner_id) -> tuple[float, float, int]:
+    """This person's open deals: total value, value weighted by each deal's chance of closing, and how many."""
+    q = (db.session.query(Deal).filter(Deal.workspace_id == ws.id, Deal.deleted_at.is_(None), Deal.status == "open", Deal.owner_id == owner_id)
+         .with_entities(_value(ws), func.coalesce(func.sum(case((Deal.currency == ws.currency, Deal.value * Deal.probability / 100), else_=0)), 0), func.count()))
+    total, weighted, n = q.one()
+    return float(total or 0), float(weighted or 0), int(n or 0)
+
+
+def _wins(ws: Workspace, owner_id, start, end, limit: int = 12) -> list[dict]:
+    rows = (_won(ws).filter(Deal.owner_id == owner_id, Deal.closed_at >= start, Deal.closed_at < end)
+            .order_by(Deal.closed_at.desc()).limit(limit).all())
+    return [{"id": str(d.id), "name": d.name, "value": float(d.value) if d.currency == ws.currency else 0.0,
+             "closed_at": d.closed_at.isoformat() if d.closed_at else None} for d in rows]
+
+
+def commission(ws: Workspace, cfg: dict, user_id, value: float, deals: int, today_value: float, start, now) -> dict | None:
+    """Commission for this person this month, or None when the owner hasn't set a rate. Only ever sent to the person
+    themselves (and it is worked out from their own deals), never in the leaderboard or a teammate's pop-up."""
+    if not commission_on(cfg):
+        return None
+    rate = rate_at(cfg, value)
+    total, weighted, n_open = _open_pipeline(ws, user_id)
+    lstart, lend = month_bounds(ws, now, back=1)
+    last_value, _ = totals(ws, user_id, lstart, lend)
+    six, _ = month_bounds(ws, now, back=6)
+    past_value, past_deals = totals(ws, user_id, six, start)
+    # a usual deal: the last six months, or this month's while there is nothing before it
+    avg = past_value / past_deals if past_deals else (value / deals if deals else 0)
+    return {
+        "rate": rate, "base_rate": float(cfg.get("commission_rate") or 0), "slabs": cfg.get("commission_slabs") or [],
+        "earned": _cut(value, rate), "today": _cut(today_value, rate),
+        # open deals at today's rate: likely = weighted by each deal's chance, possible = if every one of them closes
+        "likely": _cut(weighted, rate), "possible": _cut(total, rate), "open_deals": n_open,
+        "next_slab": next_slab(cfg, value), "last_month": _cut(last_value, rate_at(cfg, last_value)),
+        "per_deal": _cut(avg, rate),
+    }
+
+
 # ---------- what each screen asks for ----------
 
 def my_month(ws: Workspace, user: User) -> dict:
@@ -218,6 +300,8 @@ def my_month(ws: Workspace, user: User) -> dict:
         "streak": streak(ws, user.id, now), "badges": b, "earned": len(earned), "next_badge": nxt,
         "rank": rank_of(ws, user.id, start, end),
         "effective": effective(ws, user),
+        "wins": _wins(ws, user.id, start, end),
+        "commission": commission(ws, cfg, user.id, value, deals, today_value, start, now),
     }
 
 
@@ -327,6 +411,12 @@ def celebration(ws: Workspace, deal: Deal, actor: User) -> dict | None:
 
     was = {b["key"] for b in badges(all_value - (float(deal.value) if deal.currency == ws.currency else 0), all_deals - 1, ws.currency) if b["earned"]}
     new = [b for b in badges(all_value, all_deals, ws.currency) if b["earned"] and b["key"] not in was]
+
+    if mine and commission_on(cfg) and deal.currency == ws.currency:
+        # the person's own share, only on their own celebration (a teammate's pop-up never carries it)
+        earned = _cut(value, rate_at(cfg, value)) - _cut(before_value, rate_at(cfg, before_value))
+        if earned > 0:
+            lines = lines[:2] + [f"{_money(earned, ws.currency)} commission for you"]
 
     return {
         "deal_id": str(deal.id), "name": deal.name, "value": float(deal.value), "currency": deal.currency,

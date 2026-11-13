@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { PartyPopper, RotateCcw } from "lucide-react";
+import { PartyPopper, Plus, RotateCcw, Trash2 } from "lucide-react";
 import * as React from "react";
 import { Button, Input, Skeleton, Switch, formatMoneyCompact, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
@@ -9,7 +9,8 @@ import { celebrate, type MotivationPrefs } from "../motivation/celebration";
 import { Divided, FieldRow, SettingsSection } from "./ui";
 
 type Target = { value: number; deals: number };
-type Company = MotivationPrefs & { leaderboard: boolean; target_value: number; target_deals: number; targets: Record<string, Target> };
+type Slab = { from: number; rate: number };
+type Company = MotivationPrefs & { leaderboard: boolean; target_value: number; target_deals: number; targets: Record<string, Target>; commission_rate: number; commission_slabs: Slab[] };
 type View = { settings: Company; mine: Partial<MotivationPrefs>; effective: MotivationPrefs; can_edit: boolean; members: { id: string; name: string }[]; currency: string };
 const KEY = ["motivation-settings"];
 const SWITCHES: [keyof MotivationPrefs, string, string][] = [
@@ -63,6 +64,7 @@ export function MotivationSettings() {
       </SettingsSection>
 
       {v.can_edit && <Targets v={v} save={saveCompany} />}
+      {v.can_edit && <CommissionSettings v={v} save={saveCompany} />}
     </div>
   );
 }
@@ -109,6 +111,57 @@ function Targets({ v, save }: { v: View; save: (ch: { target_value?: number; tar
             );
           })}
         </ul>
+      </div>
+    </SettingsSection>
+  );
+}
+
+const MAX_SLABS = 5;
+
+function Rate({ value, onSave, label }: { value: number; onSave: (n: number) => void; label: string }) {
+  const [text, setText] = React.useState(value ? String(value) : "");
+  React.useEffect(() => { setText(value ? String(value) : ""); }, [value]);
+  const n = Math.min(50, Number(text) || 0);
+  return (
+    <div className="flex items-center gap-1.5">
+      <div className="w-20 shrink-0"><Input inputMode="decimal" value={text} placeholder="0" aria-label={label}
+        onChange={(e) => setText(e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1"))} onBlur={() => n !== value && onSave(n)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></div>
+      <span className="text-sm text-fg-muted">%</span>
+    </div>
+  );
+}
+
+/** The commission each person sees in their My month card. Rates are a share of the deal value; a slab lifts the whole
+    month once that month's sales pass its mark. */
+function CommissionSettings({ v, save }: { v: View; save: (ch: { commission_rate?: number; commission_slabs?: Slab[] }) => void }) {
+  const s = v.settings;
+  const slabs = s.commission_slabs ?? [];
+  const put = (next: Slab[]) => save({ commission_slabs: next });
+  return (
+    <SettingsSection title="Commission" description="Each person sees what they have earned this month, what is on its way from open deals and how close the next slab is. Only they see their own amounts.">
+      <Divided>
+        <FieldRow label="Commission rate" hint="A share of each won deal's value. Leave empty to hide commission.">
+          <Rate value={s.commission_rate ?? 0} label="Commission rate" onSave={(n) => save({ commission_rate: n })} />
+        </FieldRow>
+      </Divided>
+      <div className="mt-4 border-t border-border pt-4">
+        <p className="text-sm font-medium">Higher rate after a mark (slabs)</p>
+        <p className="mt-0.5 text-xs text-fg-muted">Once a person's sales in the month pass the mark, the higher rate counts on the whole month. Up to {MAX_SLABS}.</p>
+        <ul className="mt-3 space-y-2">
+          {slabs.map((x, i) => (
+            <li key={`${x.from}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <span className="text-sm text-fg-muted">From sales of</span>
+              <Amount value={x.from} currency={v.currency} label={`Slab ${i + 1} sales mark`} placeholder="Amount" onSave={(n) => put(slabs.map((y, j) => (j === i ? { ...y, from: n } : y)))} />
+              <span className="text-sm text-fg-muted">the rate is</span>
+              <Rate value={x.rate} label={`Slab ${i + 1} rate`} onSave={(n) => put(slabs.map((y, j) => (j === i ? { ...y, rate: n } : y)))} />
+              <Button variant="ghost" size="sm" onClick={() => put(slabs.filter((_, j) => j !== i))} aria-label={`Remove slab ${i + 1}`}><Trash2 /></Button>
+            </li>
+          ))}
+        </ul>
+        {slabs.length < MAX_SLABS && <Button variant="secondary" size="sm" className="mt-3" onClick={() => {
+          const last = slabs[slabs.length - 1];
+          put([...slabs, { from: last ? last.from * 2 : 10_000_000, rate: Math.round(((last?.rate ?? (s.commission_rate || 1)) + 0.5) * 100) / 100 }]);
+        }}><Plus /> Add a slab</Button>}
       </div>
     </SettingsSection>
   );

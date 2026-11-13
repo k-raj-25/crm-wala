@@ -34,6 +34,11 @@ class TargetIn(Schema):
     deals: int = Field(default=0, ge=0, le=10_000)
 
 
+class SlabIn(Schema):
+    from_: int = Field(alias="from", ge=0, le=10**12)
+    rate: float = Field(ge=0, le=50)
+
+
 class SettingsIn(Schema):
     celebrate: bool | None = None
     sound: bool | None = None
@@ -42,13 +47,17 @@ class SettingsIn(Schema):
     target_value: int | None = Field(default=None, ge=0, le=10**12)
     target_deals: int | None = Field(default=None, ge=0, le=10_000)
     targets: dict[uuid.UUID, TargetIn | None] | None = None
+    commission_rate: float | None = Field(default=None, ge=0, le=50)
+    commission_slabs: list[SlabIn] | None = Field(default=None, max_length=svc.MAX_SLABS)
 
 
 @bp.put("/settings")
 @protect("settings.manage")
 def put_settings():
     data = parse(SettingsIn)
-    ch = {k: v for k, v in data.model_dump(exclude_none=True).items() if k != "targets"}
+    ch = {k: v for k, v in data.model_dump(exclude_none=True).items() if k not in ("targets", "commission_slabs")}
+    if data.commission_slabs is not None:
+        ch["commission_slabs"] = [{"from": x.from_, "rate": x.rate} for x in data.commission_slabs]
     if data.targets is not None:
         ids = {m["id"] for m in svc.members(g.workspace)}
         ch["targets"] = {str(k): (v.model_dump() if v else None) for k, v in data.targets.items() if str(k) in ids}

@@ -264,6 +264,9 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("13 Nov 2026", "My month now shows commission. The owner sets a commission rate, and optional higher-rate slabs, in Settings, Motivation & targets. Each person's card leads with the commission they earned this month, "
+                    "then what is on its way from open deals and what they could earn, a ladder showing how much more in sales lifts their whole month to the next rate, and a list of this month's wins. "
+                    "Their own celebration adds a commission line. Amounts stay hidden until the eye is pressed, and the leaders list and teammates' pop-ups still never show money."),
     ("13 Nov 2026", "Connect WhatsApp Business now has a small i beside each of its four fields (Phone number ID, WhatsApp Business Account ID, Access token, App secret). Hover, tap or tab to it and a note says exactly where to find that value in Meta for Developers. Nothing else changes."),
     ("11 Nov 2026", "Tables now use the full width of the screen (Leads, Clients, Builders, Inventory, Projects list, Reports, Attendance, the Team and other table pages in Settings, and every table in the admin console) and their rows are shorter, "
                     "so more fit on screen without looking cramped. Long names are cut short instead of making a row taller. No records change."),
@@ -440,7 +443,9 @@ def page():
                   fig(D.pipeline(), "Default stages and what winning or losing does.")))
     S.append(area("motivation", "Celebrations, targets and the leaderboard",
                   "Winning a deal is celebrated with falling notes and coins and a cash-register sound, once per deal. Less motion keeps the card and sound but not the falling money. "
-                  "Each person can turn the sound, the money or teammates' pop-ups off for themselves; the owner can turn them off for everyone and sets monthly targets.",
+                  "Each person can turn the sound, the money or teammates' pop-ups off for themselves; the owner can turn them off for everyone and sets monthly targets. "
+                  "When the owner sets a commission rate (and optional slabs, where passing a sales mark lifts the whole month to a higher rate), each person's My month shows "
+                  "commission earned, what is on its way from open deals, what they could earn, how close the next slab is and each win; only they see their own amounts.",
                   fig(D.motivation(), "Top: what happens when a deal is won. Bottom: where people see their progress and where it is set.")))
     S.append(area("privacy", "Phone privacy",
                   "On by default. Numbers are masked by the server itself, so they can't be read from the screen, an export or the browser.",

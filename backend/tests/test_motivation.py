@@ -110,3 +110,46 @@ def test_team_wins_leaderboard_and_per_person_targets(app):
     # removing a person's own target falls back to the team target
     owner.put("/api/v1/motivation/settings", json={"target_value": 5_000_000, "targets": {rep_id: None}})
     assert rep.get("/api/v1/motivation/my-month").get_json()["data"]["target"] == {"value": 5_000_000, "deals": 0}
+
+
+def test_commission_earned_slabs_pipeline_and_privacy(app):
+    owner, _ = signup(app)
+    won, open_ = _won_stage(owner)
+    # no rate: no commission block, and the celebration has no commission line
+    assert owner.get("/api/v1/motivation/my-month").get_json()["data"]["commission"] is None
+    r = owner.put("/api/v1/motivation/settings", json={"commission_rate": 1, "commission_slabs": [
+        {"from": 10_000_000, "rate": 1.5}, {"from": 0, "rate": 9}, {"from": 20_000_000, "rate": 2}]})
+    assert r.status_code == 200
+    s = r.get_json()["data"]["settings"]
+    assert s["commission_rate"] == 1 and s["commission_slabs"] == [{"from": 10_000_000, "rate": 1.5}, {"from": 20_000_000, "rate": 2}]
+
+    d = _deal(owner, "Skyline 1203", 4_000_000)
+    c = _move(owner, d["id"], won)["celebration"]
+    assert c["lines"][-1] == "₹40,000 commission for you"
+    _deal(owner, "Open one", 2_000_000)  # open deal, first stage chance
+    m = owner.get("/api/v1/motivation/my-month").get_json()["data"]
+    k = m["commission"]
+    assert k["rate"] == 1 and k["earned"] == 40_000 and k["today"] == 40_000
+    assert k["possible"] == 20_000 and k["open_deals"] == 1 and 0 <= k["likely"] <= 20_000
+    assert k["next_slab"]["from"] == 10_000_000 and k["next_slab"]["gap"] == 6_000_000 and k["next_slab"]["bonus"] == 50_000
+    assert k["per_deal"] == 40_000
+    assert [w["name"] for w in m["wins"]] == ["Skyline 1203"]
+
+    # crossing the slab lifts the whole month to 1.5%, and the celebration counts the jump
+    d2 = _deal(owner, "Skyline 1504", 6_000_000)
+    c2 = _move(owner, d2["id"], won)["celebration"]
+    assert c2["lines"][-1] == "₹1.1 L commission for you"  # 1.5% of 1 Cr minus the 40,000 already earned
+    k = owner.get("/api/v1/motivation/my-month").get_json()["data"]["commission"]
+    assert k["rate"] == 1.5 and k["earned"] == 150_000 and k["next_slab"]["from"] == 20_000_000
+
+    # the leaderboard still carries no money
+    rows = owner.get("/api/v1/motivation/leaderboard").get_json()["data"]["rows"]
+    assert all(set(x) == {"rank", "user", "closed", "active_leads", "hot_leads", "me"} for x in rows)
+
+
+def test_rep_cannot_set_commission(app):
+    owner, _ = signup(app)
+    rep = _member(app, owner, "sales_rep", "rep2@acme.io")
+    assert rep.put("/api/v1/motivation/settings", json={"commission_rate": 5}).status_code == 403
+    assert rep.put("/api/v1/motivation/settings", json={"commission_rate": 99}).status_code == 403
+    assert owner.put("/api/v1/motivation/settings", json={"commission_rate": 99}).status_code == 422
