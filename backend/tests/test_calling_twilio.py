@@ -11,14 +11,7 @@ from app.extensions import db
 from app.models import Call, Integration
 from app.services.telephony import twilio
 from tests.conftest import signup
-from tests.test_calling import (  # noqa: F401  (exo is a fixture)
-    CLIENT,
-    _profile,
-    _team,
-    _user_id,
-    exo,
-)
-from tests.test_calling import CREDS as EXOTEL_CREDS
+from tests.test_calling import CLIENT, CREDS as EXOTEL_CREDS, _team, _user_id, exo  # noqa: F401  (exo is a fixture)
 from tests.test_phone_privacy import _member
 
 SID, TOKEN = "AC0123456789abcdef", "secret-token"

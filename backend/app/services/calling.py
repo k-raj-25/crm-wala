@@ -30,15 +30,7 @@ from flask import current_app, g
 from app.core.errors import ApiError, forbidden
 from app.core.permissions import has_permission
 from app.extensions import db
-from app.models import (
-    Call,
-    Contact,
-    Integration,
-    Lead,
-    User,
-    Workspace,
-    WorkspaceMember,
-)
+from app.models import Call, Contact, Integration, Lead, User, Workspace, WorkspaceMember
 from app.models.base import utcnow
 from app.services import activities, audit, integrations, mailbox, notifications
 from app.services.telephony import PROVIDERS, Dial, Leg, Provider, adapter
