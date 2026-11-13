@@ -6,13 +6,19 @@ import hmac
 import httpx
 import jwt
 import pytest
-
 from app.core.tenant import bypass_scope
 from app.extensions import db
 from app.models import Call, Integration
 from app.services.telephony import twilio
 from tests.conftest import signup
-from tests.test_calling import CLIENT, CREDS as EXOTEL_CREDS, _profile, _team, _user_id, exo  # noqa: F401  (exo is a fixture)
+from tests.test_calling import (  # noqa: F401  (exo is a fixture)
+    CLIENT,
+    _profile,
+    _team,
+    _user_id,
+    exo,
+)
+from tests.test_calling import CREDS as EXOTEL_CREDS
 from tests.test_phone_privacy import _member
 
 SID, TOKEN = "AC0123456789abcdef", "secret-token"
@@ -148,7 +154,7 @@ def test_callback_rings_one_person_at_a_time(app, tw):
 
 
 def test_hand_over_moves_the_call_straight_away(app, tw):
-    owner, rep, mgr = _team(app)
+    owner, rep, _ = _team(app)
     _connect(owner)
     owner.post("/api/v1/leads", json={"first_name": "Jasmine", "phone": CLIENT, "owner_id": _user_id(rep)})
     _hook(owner, app, "connect", {"CallSid": "CA7", "From": "+919876543210"})

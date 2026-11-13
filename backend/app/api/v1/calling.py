@@ -14,7 +14,8 @@ from app.core.tenant import bypass_scope, set_tenant
 from app.extensions import db, limiter
 from app.models import Contact, Integration, Lead, User, WorkspaceMember
 from app.schemas.common import Schema, parse
-from app.services import audit, calling as svc, integrations, lead_visibility
+from app.services import audit, integrations, lead_visibility
+from app.services import calling as svc
 from app.services.telephony import adapter
 
 bp = Blueprint("calling", __name__, url_prefix="/api/v1/calling")

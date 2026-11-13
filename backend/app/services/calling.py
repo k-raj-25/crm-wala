@@ -30,7 +30,15 @@ from flask import current_app, g
 from app.core.errors import ApiError, forbidden
 from app.core.permissions import has_permission
 from app.extensions import db
-from app.models import Call, Contact, Integration, Lead, User, Workspace, WorkspaceMember
+from app.models import (
+    Call,
+    Contact,
+    Integration,
+    Lead,
+    User,
+    Workspace,
+    WorkspaceMember,
+)
 from app.models.base import utcnow
 from app.services import activities, audit, integrations, mailbox, notifications
 from app.services.telephony import PROVIDERS, Dial, Leg, Provider, adapter
@@ -452,7 +460,7 @@ def _dial_for(i: Integration, call: Call) -> Dial | None:
             else f"Hello, please hold while we connect you to {name}."
     if p.one_at_a_time and call.user_id != first:
         call.user_id = first  # the next person in line has the call while it rings them
-    etype, entity = _record_of(call)
+    _, entity = _record_of(call)
     creds = integrations.get_creds(i)
     status = webhook_url(i, "status")
     return Dial(numbers=[x["number"] for _, x in pairs if x.get("number")], caller_id=creds.get("exophone") or f"+{normalize_phone(creds.get('number')) or ''}",
