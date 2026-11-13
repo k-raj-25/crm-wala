@@ -52,14 +52,20 @@ test.describe("settings as a rep", () => {
 
 test.describe("themes", () => {
   test.use({ storageState: authFile("owner") });
+  // Light or dark is saved on the person's account (Settings > Appearance), and the app applies it on every load, over whatever
+  // the browser remembered. So the test picks it the way the app saves it, not by writing to localStorage.
   test("choosing dark turns the whole app dark and it is remembered after reload", async ({ page }) => {
     await page.goto("/app/settings/appearance");
     await settled(page);
-    await page.evaluate(() => { localStorage.setItem("theme", "dark"); });
-    await page.reload();
-    await expect(page.locator("html")).toHaveClass(/dark/);
-    await page.evaluate(() => { localStorage.setItem("theme", "light"); });
-    await page.reload();
-    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    try {
+      expect((await api(page, "PUT", "/api/v1/appearance/me", { mode: "dark" })).status).toBe(200);
+      await page.reload();
+      await expect(page.locator("html")).toHaveClass(/dark/);
+      expect((await api(page, "PUT", "/api/v1/appearance/me", { mode: "light" })).status).toBe(200);
+      await page.reload();
+      await expect(page.locator("html")).not.toHaveClass(/dark/);
+    } finally {
+      await api(page, "PUT", "/api/v1/appearance/me", { mode: null }); // back to the company's choice for the other tests
+    }
   });
 });
