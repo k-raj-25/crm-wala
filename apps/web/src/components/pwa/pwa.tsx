@@ -70,7 +70,8 @@ export function InstallAppSettings() {
     const r = await checkForUpdate();
     setChecking(false);
     if (r === "latest") toast.success("You have the latest version");
-    else if (r === "unavailable") toast.toast({ tone: "info", title: "Couldn't check right now", description: "Make sure you're online and try again." });
+    else if (r === "dev") toast.toast({ tone: "info", title: "This is the development copy", description: "It picks up code changes by itself, so there are no updates to check for here." });
+    else if (r === "offline") toast.toast({ tone: "info", title: "Couldn't check right now", description: "Make sure you're online and try again." });
   };
   return (
     <div className="space-y-6">

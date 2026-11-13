@@ -4544,5 +4544,7 @@
 "Find it at developers.facebook.com → your app → WhatsApp → API Setup, just under the Phone number ID.": "developers.facebook.com → ਤੁਹਾਡੀ ਐਪ → WhatsApp → API Setup ਵਿੱਚ, Phone number ID ਦੇ ਬਿਲਕੁਲ ਹੇਠਾਂ ਮਿਲੇਗਾ।",
 "Go to business.facebook.com → Business settings → Users → System users. Pick your system user, press Generate token, choose your app, set expiry to Never, and tick whatsapp_business_messaging and whatsapp_business_management. Copy the token shown.": "business.facebook.com → Business settings → Users → System users ਵਿੱਚ ਜਾਓ। ਆਪਣਾ ਸਿਸਟਮ ਯੂਜ਼ਰ ਚੁਣੋ, Generate token ਦਬਾਓ, ਆਪਣੀ ਐਪ ਚੁਣੋ, expiry Never ਰੱਖੋ ਅਤੇ whatsapp_business_messaging ਤੇ whatsapp_business_management ਚੁਣੋ। ਦਿਸਿਆ ਟੋਕਨ ਕਾਪੀ ਕਰੋ।",
 "Find it at developers.facebook.com → your app → App settings → Basic → App secret. Press Show (Meta asks for your Facebook password), then copy it.": "developers.facebook.com → ਤੁਹਾਡੀ ਐਪ → App settings → Basic → App secret ਵਿੱਚ ਮਿਲੇਗਾ। Show ਦਬਾਓ (Meta ਤੁਹਾਡਾ Facebook ਪਾਸਵਰਡ ਮੰਗੇਗਾ), ਫਿਰ ਕਾਪੀ ਕਰੋ।",
-"More info": "ਹੋਰ ਜਾਣਕਾਰੀ"
+"More info": "ਹੋਰ ਜਾਣਕਾਰੀ",
+"This is the development copy": "ਇਹ ਡਿਵੈਲਪਮੈਂਟ ਕਾਪੀ ਹੈ",
+"It picks up code changes by itself, so there are no updates to check for here.": "ਇਹ ਕੋਡ ਦੇ ਬਦਲਾਅ ਆਪਣੇ ਆਪ ਲੈ ਲੈਂਦੀ ਹੈ, ਇਸ ਲਈ ਇੱਥੇ ਅੱਪਡੇਟ ਜਾਂਚਣ ਦੀ ਲੋੜ ਨਹੀਂ ਹੈ।"
 }
