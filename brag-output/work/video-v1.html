@@ -1,0 +1,369 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>CRM Wala brag</title>
+<script src="icons.js"></script>
+<style>
+@font-face { font-family: "Inter Variable"; src: url("inter.woff2") format("woff2"); font-weight: 100 900; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #03060e; }
+body { font-family: "Inter Variable", system-ui, sans-serif; color: #f4f5fa; -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01"; }
+#stage { position: absolute; inset: 0; overflow: hidden;
+  background: radial-gradient(55% 50% at 50% 62%, rgba(32, 76, 205, 0.42), transparent 72%), radial-gradient(35% 30% at 18% 8%, rgba(45, 85, 210, 0.2), transparent 70%), radial-gradient(28% 26% at 88% 30%, rgba(70, 110, 245, 0.14), transparent 70%), linear-gradient(180deg, #02040b 0%, #050b1c 100%); }
+.abs { position: absolute; }
+.tab { font-variant-numeric: tabular-nums; }
+svg.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* hook: the spreadsheet */
+#sheet { left: 0; top: 0; width: 1920px; height: 1080px; background: #0b1120; overflow: hidden; }
+#sheet .hdr, #sheet .row { position: absolute; left: 60px; right: 60px; display: grid; grid-template-columns: 110px 200px 110px 120px 200px 300px 1fr; height: 54px; align-items: center; font-size: 22px; }
+#sheet .hdr { top: 40px; color: #9ea5bf; font-weight: 600; background: #131a2e; border: 1px solid rgba(255,255,255,.09); z-index: 2; }
+#sheet .row { color: #646c88; border-bottom: 1px solid rgba(255,255,255,.06); border-left: 1px solid rgba(255,255,255,.06); border-right: 1px solid rgba(255,255,255,.06); }
+#sheet .row > span, #sheet .hdr > span { padding: 0 16px; border-right: 1px solid rgba(255,255,255,.06); height: 100%; display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
+#sheetSel { position: absolute; border: 3px solid #4f7dff; box-shadow: 0 0 0 4px rgba(79,125,255,.2); z-index: 3; }
+#sheetShade { inset: 0; background: radial-gradient(60% 55% at 50% 50%, rgba(3,6,14,.92), rgba(3,6,14,.55) 70%, rgba(3,6,14,.35)); }
+#hookText { left: 0; right: 0; top: 380px; text-align: center; font-size: 108px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; }
+#hookText .w { display: inline-block; }
+
+/* the night facade */
+#sky { left: 110px; top: 80px; width: 800px; height: 920px; border-radius: 30px; overflow: hidden; border: 1px solid rgba(255,255,255,.1);
+  background: linear-gradient(180deg, #060a1d 0%, #1b2352 78%); box-shadow: 0 40px 120px -20px rgba(20, 50, 160, .55), 0 0 0 1px rgba(255,255,255,.04) inset; }
+#skyGlow { left: 60px; top: 160px; width: 900px; height: 820px; border-radius: 50%; background: radial-gradient(closest-side, rgba(45,90,230,.38), transparent); filter: blur(30px); }
+.star { position: absolute; border-radius: 50%; background: #fff; }
+#moon { left: 640px; top: 70px; width: 84px; height: 84px; }
+#towerLbl { left: 36px; top: 34px; font-size: 20px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #9ea5bf; display: flex; gap: 10px; align-items: center; }
+#towerLbl .dot { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 12px #22c55e; }
+#roof { background: #2d3450; border-radius: 8px 8px 0 0; }
+#frame { background: #151a2c; border: 1px solid #262d48; border-radius: 4px; }
+.slab { position: absolute; background: #2d3450; height: 8px; }
+.flabel { position: absolute; font-size: 17px; font-weight: 600; color: #9ea5bf; text-align: right; width: 40px; }
+#ground { background: #11141f; border-radius: 0 0 8px 8px; }
+.tile { position: absolute; width: 126px; height: 66px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 21px; font-weight: 650;
+  box-shadow: inset 0 -5px 0 rgba(0,0,0,.18); }
+.tile .gloss { position: absolute; inset: 0; border-radius: 10px; background-image: linear-gradient(160deg, rgba(255,255,255,.28), rgba(255,255,255,0) 55%); pointer-events: none; }
+.tile svg.i { width: 19px; height: 19px; opacity: .9; }
+.badge { position: absolute; padding: 4px 10px; border-radius: 999px; font-size: 16px; font-weight: 700; background: #7c3aed; color: #fff; white-space: nowrap; box-shadow: 0 6px 18px rgba(124,58,237,.5); display: flex; gap: 6px; align-items: center; }
+
+/* right side */
+.cap { left: 990px; width: 830px; font-size: 60px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.06; }
+.grad { background-image: linear-gradient(90deg, #ece8ff, #b6a8ff 50%, #f2c879); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.card { left: 990px; width: 820px; border-radius: 26px; background: rgba(14, 20, 38, 0.72); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 30px 80px -20px rgba(0,0,0,.6); padding: 34px 38px; }
+.eyebrow { font-size: 18px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: #646c88; }
+.chips { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+.chip { display: flex; align-items: center; gap: 14px; padding: 0 20px; height: 64px; border-radius: 16px; border: 1px solid rgba(255,255,255,.09); background: rgba(30,40,66,.3); font-size: 25px; }
+.chip .d { width: 16px; height: 16px; border-radius: 50%; flex: none; }
+.chip b { font-weight: 700; min-width: 26px; }
+.chip span.l { color: #9ea5bf; }
+.chip.on { border-color: rgba(255,255,255,.75); background: rgba(255,255,255,.1); }
+.chip.on span.l { color: #f4f5fa; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font-size: 19px; font-weight: 650; }
+.opt { display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 20px; border-radius: 14px; border: 1px solid rgba(255,255,255,.12); background: rgba(30,40,66,.3); font-size: 22px; font-weight: 550; color: #c9cee0; }
+.opt svg.i { width: 20px; height: 20px; }
+.opt.on { background: #f4f5fa; color: #050914; border-color: #f4f5fa; }
+.sect { font-size: 19px; font-weight: 600; color: #9ea5bf; margin: 26px 0 12px; }
+.input { height: 58px; border-radius: 14px; border: 1px solid rgba(255,255,255,.16); background: rgba(3,6,14,.5); font-size: 23px; display: flex; align-items: center; padding: 0 18px; color: #f4f5fa; }
+.input .caret { display: inline-block; width: 2px; height: 28px; background: #b6a8ff; margin-left: 2px; }
+.lead { display: grid; grid-template-columns: 58px 1fr auto; gap: 18px; align-items: center; padding: 16px 18px; border-radius: 18px; border: 1px solid rgba(255,255,255,.09); background: rgba(30,40,66,.3); margin-top: 14px; }
+.av { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 21px; }
+.lead .n { font-size: 25px; font-weight: 650; }
+.lead .m { font-size: 19px; color: #9ea5bf; margin-top: 4px; }
+.lead .rs { display: flex; gap: 8px; margin-top: 10px; }
+.lead .rs span { font-size: 16px; padding: 4px 10px; border-radius: 999px; background: rgba(182,168,255,.12); color: #cfc6ff; font-weight: 600; }
+.score { width: 84px; height: 84px; position: relative; display: grid; place-items: center; font-size: 22px; font-weight: 700; }
+.score svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.feed { left: 990px; width: 820px; display: flex; align-items: center; gap: 16px; padding: 18px 22px; border-radius: 18px; border: 1px solid rgba(255,255,255,.09); background: rgba(30,40,66,.4); font-size: 26px; }
+.feed .ic { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.feed .ic svg.i { width: 24px; height: 24px; }
+.btn { display: inline-flex; align-items: center; gap: 12px; height: 72px; padding: 0 34px; border-radius: 16px; background: #f4f5fa; color: #050914; font-size: 27px; font-weight: 650; }
+.btn svg.i { width: 26px; height: 26px; }
+#cursor { left: 0; top: 0; width: 44px; height: 44px; z-index: 50; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
+#ripple { width: 70px; height: 70px; border-radius: 50%; border: 3px solid rgba(255,255,255,.9); z-index: 49; }
+#vignette { inset: 0; background: radial-gradient(80% 80% at 50% 50%, transparent 60%, rgba(0,0,0,.35)); pointer-events: none; z-index: 60; }
+#black { inset: 0; background: #03060e; z-index: 40; }
+</style></head>
+<body><div id="stage">
+  <div id="skyGlow" class="abs"></div>
+  <div id="sky" class="abs">
+    <div id="stars"></div>
+    <svg id="moon" class="abs" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#cdd6ff" opacity="0.15"/><circle cx="32" cy="32" r="11" fill="#eef1ff"/><circle cx="37" cy="29" r="9" fill="#141b44" opacity="0.8"/><circle cx="28" cy="35" r="2" fill="#c3cbee"/><circle cx="33" cy="26" r="1.4" fill="#c3cbee"/></svg>
+    <div id="towerLbl" class="abs"><span class="dot"></span>Tower D-13 · live</div>
+    <div id="tower"></div>
+  </div>
+  <div id="right"></div>
+  <div id="sheet" class="abs"></div>
+  <div id="black" class="abs"></div>
+  <div id="ripple" class="abs"></div>
+  <svg id="cursor" class="abs" viewBox="0 0 24 24"><path d="M4.04 4.04a.6.6 0 0 1 .65-.13l15.6 6.4a.6.6 0 0 1-.06 1.13l-6.12 1.88a1.5 1.5 0 0 0-.99.99l-1.88 6.12a.6.6 0 0 1-1.13.06l-6.4-15.6a.6.6 0 0 1 .33-.85z" fill="#fff" stroke="#0b1120" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  <div id="vignette" class="abs"></div>
+</div>
+<script>
+// ---------- helpers ----------
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, html, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (parent) parent.appendChild(e); return e; };
+const icon = (n) => `<svg class="i" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const eo = (x) => 1 - Math.pow(1 - x, 3);
+const eio = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const back = (x) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const lerp = (a, b, x) => a + (b - a) * x;
+// in at [a, a+d], out at [b, b+d]: 0..1 visibility
+const vis = (t, a, b, d = 0.3, dOut = 0.22) => Math.min(eo(seg(t, a, a + d)), 1 - eio(seg(t, b, b + dOut)));
+const show = (e, v, dy = 24) => { e.style.opacity = v; e.style.transform = `translateY(${(1 - v) * dy}px)`; e.style.visibility = v <= 0.001 ? "hidden" : "visible"; };
+
+// ---------- status palette (apps/web/src/lib/realestate.ts, night colours) ----------
+const ST = {
+  vacant: { label: "Vacant", bg: "#2b3140", ink: "#b4bccd", icon: "door-open" },
+  for_sale: { label: "For sale", bg: "#dc2626", ink: "#fff", icon: "tag" },
+  for_rent: { label: "For rent", bg: "#0e7490", ink: "#fff", icon: "key-round" },
+  on_hold: { label: "On hold", bg: "#7c3aed", ink: "#fff", icon: "hourglass" },
+  booked: { label: "Booked", bg: "#2563eb", ink: "#fff", icon: "bookmark-check" },
+  sold: { label: "Sold", bg: "#475569", ink: "#fff", icon: "badge-check" },
+  rented: { label: "Rented", bg: "#15803d", ink: "#fff", icon: "key-round" },
+  self_occupied: { label: "Self occupied", bg: "#f59e0b", ink: "#3a2100", icon: "house" },
+};
+const ORDER = Object.keys(ST);
+const CODE = { v: "vacant", s: "for_sale", k: "for_rent", h: "on_hold", b: "booked", d: "sold", r: "rented", o: "self_occupied" };
+const FLOORS = 8, PER = 4;
+const START = "sbrv osh vs rskv hbso vkrs dvsh rokb sdvr".replace(/ /g, "");
+// one string per floor top-down; fix length
+const ROWS = ["sbrv", "oshv", "rskv", "hbso", "vkrs", "dvsh", "rokb", "sdvr"].join("").split("").map((c) => CODE[c]);
+const num = (i) => `${FLOORS - Math.floor(i / PER)}0${(i % PER) + 1}`;
+const idx = (n) => ROWS.findIndex((_, i) => num(i) === n);
+// status changes over time: [time, unit, status]
+const EVENTS = [[14.0, "702", "on_hold"], [18.125, "702", "booked"], [18.375, "603", "rented"], [18.625, "801", "sold"]].map(([t, n, s]) => ({ t, i: idx(n), s }));
+const statusAt = (i, t) => { let s = ROWS[i], et = -1; for (const e of EVENTS) if (e.i === i && e.t <= t) { s = e.s; et = e.t; } return [s, et]; };
+
+// ---------- build the tower ----------
+const TILE_W = 126, TILE_H = 66, GAP = 10, PITCH = 84, LBL = 52;
+const FW = LBL + PER * TILE_W + (PER - 1) * GAP + 24; // frame width
+const FH = FLOORS * PITCH + 16;
+const FX = Math.round((800 - FW) / 2) + 8, FY = 920 - 44 - FH;
+const tower = $("#tower");
+const roof = el("div", "abs", null, tower); roof.id = "roof"; Object.assign(roof.style, { left: `${FX + FW / 2 - 90}px`, top: `${FY - 36}px`, width: "180px", height: "36px" });
+const frame = el("div", "abs", null, tower); frame.id = "frame"; Object.assign(frame.style, { left: `${FX}px`, top: `${FY}px`, width: `${FW}px`, height: `${FH}px` });
+const ground = el("div", "abs", null, tower); ground.id = "ground"; Object.assign(ground.style, { left: `${FX - 30}px`, top: `${FY + FH}px`, width: `${FW + 60}px`, height: "16px" });
+const tiles = [], tilePos = [];
+for (let r = 0; r < FLOORS; r++) {
+  const y = FY + 8 + r * PITCH;
+  const lb = el("div", "flabel tab", String(FLOORS - r).padStart(2, "0"), tower); lb.style.left = `${FX + 4}px`; lb.style.top = `${y + 22}px`;
+  if (r < FLOORS - 1) { const s = el("div", "slab", null, tower); Object.assign(s.style, { left: `${FX}px`, width: `${FW}px`, top: `${y + TILE_H + 9}px` }); }
+  for (let c = 0; c < PER; c++) {
+    const i = r * PER + c, x = FX + LBL + 4 + c * (TILE_W + GAP);
+    const t = el("div", "tile tab", null, tower); t.style.left = `${x}px`; t.style.top = `${y + 4}px`;
+    tiles.push(t); tilePos.push([x, y + 4]);
+  }
+}
+const badge = el("div", "badge", `${icon("hourglass")}2d left`, tower);
+// stars
+const stars = $("#stars");
+const STARS = Array.from({ length: 40 }, (_, i) => { const r = (n) => { const x = Math.sin(i * 91.7 + n * 12.3) * 10000; return x - Math.floor(x); }; return { x: r(1) * 100, y: r(2) * 28, s: 1.2 + r(3) * 2.2, d: r(4) * 6 }; });
+const starEls = STARS.map((s) => { const e = el("span", "star", null, stars); Object.assign(e.style, { left: `${s.x}%`, top: `${s.y}%`, width: `${s.s}px`, height: `${s.s}px` }); return e; });
+
+// ---------- hook spreadsheet ----------
+const sheet = $("#sheet");
+const hdr = el("div", "hdr", ["Unit", "Project", "Floor", "BHK", "Status", "Client", "Updated"].map((h) => `<span>${h}</span>`).join(""), sheet);
+const SHEET_ROWS = [];
+const CL = ["", "Priya S.", "", "Mr. Kapoor", "", "Anita & Raj", "the Mehta family", "", "Dr. Rao", "Sana K."];
+const STX = ["Vacant", "For sale", "SOLD??", "On hold", "Booked", "rented (check)", "For sale", "Vacant", "hold - ask Rohit", "Sold"];
+for (let k = 0; k < 40; k++) {
+  const f = 1 + (k * 7) % 14, u = `${String.fromCharCode(65 + (k % 4))}-${f}0${1 + (k % 4)}`;
+  const row = el("div", "row tab", [u, ["Sunrise Heights", "Palm Grove", "Sunrise Heights", "Lake View"][k % 4], f, ["2 BHK", "3 BHK", "3 BHK", "4 BHK"][k % 4], STX[(k * 3) % 10], CL[(k * 7) % 10], ["12 Mar", "2 Jan", "??", "last week", "15 Feb", "—"][k % 6]].map((v) => `<span>${v}</span>`).join(""), sheet);
+  SHEET_ROWS.push(row);
+}
+const sel = el("div", null, null, sheet); sel.id = "sheetSel";
+el("div", "abs", null, sheet).id = "sheetShade";
+const hookText = el("div", "abs", `<span class="w">Still</span> <span class="w">selling</span> <span class="w">flats</span><br><span class="w">from</span> <span class="w">a</span> <span class="w grad">spreadsheet?</span>`, sheet); hookText.id = "hookText";
+const hookWords = [...hookText.querySelectorAll(".w")];
+
+// ---------- right side ----------
+const right = $("#right");
+const capReveal = el("div", "abs cap", `<span style="font-size:76px;display:block;line-height:1.04">See every flat<br>you sell.</span><span class="grad" style="font-size:76px;display:block;line-height:1.1">In one glance.</span>`, right);
+capReveal.style.top = "330px";
+const revealSub = el("div", "abs", "The CRM for realtors who are tired of complicated CRMs.", right);
+Object.assign(revealSub.style, { left: "990px", top: "620px", width: "760px", fontSize: "30px", color: "#9ea5bf", lineHeight: "1.4" });
+
+const cap3 = el("div", "abs cap", `Tap a colour.<br><span class="grad">See only those flats.</span>`, right); cap3.style.top = "150px";
+const legend = el("div", "abs card", `<div class="eyebrow">Tower D-13 · live</div><div class="chips"></div>`, right); legend.style.top = "400px";
+const chipBox = legend.querySelector(".chips"); const chips = {};
+for (const s of ORDER) { const c = el("div", "chip tab", `<span class="d" style="background:${ST[s].bg}"></span><b>0</b><span class="l">${ST[s].label}</span>`, chipBox); chips[s] = c; }
+
+const cap4 = el("div", "abs cap", `Hold a flat for a client.<br><span class="grad">It lets go on its own.</span>`, right); cap4.style.top = "110px";
+const cap5 = el("div", "abs cap", `Flats that fit a client.<br><span class="grad">Clients who fit a flat.</span>`, right); cap5.style.top = "110px";
+const drawer = el("div", "abs card", `
+  <div style="display:flex;justify-content:space-between;align-items:flex-start">
+    <div><div style="font-size:44px;font-weight:700;letter-spacing:-.03em">Unit 702</div>
+    <div style="font-size:21px;color:#9ea5bf;margin-top:6px">Tower D-13 · Floor 07 · 3 BHK · 1,450 sq ft · North-East</div></div>
+    <span id="dPill" class="pill"></span>
+  </div>
+  <div id="dHold">
+    <div class="sect">Change status</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap" id="dStat"></div>
+    <div id="dHow"><div class="sect">Hold for how long?</div>
+      <div style="display:flex;gap:12px" id="dDur"></div>
+      <div class="sect">For which client? (optional)</div>
+      <div class="input" id="dIn"></div>
+      <div id="dToast" style="margin-top:26px;display:flex;align-items:center;gap:14px;padding:16px 20px;border-radius:16px;background:rgba(124,58,237,.18);border:1px solid rgba(124,58,237,.5);font-size:22px">${icon("hourglass")}<span>Held for the Mehta family · frees up in 48 hours</span></div></div>
+  </div>
+  <div id="dMatch" class="abs" style="left:38px;right:38px;top:150px">
+    <div class="sect" style="margin-top:0;font-size:22px;color:#f4f5fa">Clients who may want this</div>
+    <div style="font-size:19px;color:#646c88;margin-top:-4px">Based on their budget, size and what they're looking to do</div>
+    <div id="dLeads"></div>
+  </div>`, right);
+Object.assign(drawer.style, { top: "330px", height: "640px" });
+const dStat = {}; for (const s of ["for_sale", "on_hold", "booked", "sold"]) dStat[s] = el("span", "opt", `${icon(ST[s].icon)}${ST[s].label}`, $("#dStat"));
+const dDur = {}; for (const d of ["24 hours", "48 hours", "7 days"]) dDur[d] = el("span", "opt", d, $("#dDur"));
+const LEADS = [
+  { n: "the Mehta family", ini: "MF", c: "#7c3aed", m: "3 BHK · ₹1.1–1.3 Cr · Buying", r: ["Budget fits", "3 BHK", "North-East"], s: 94 },
+  { n: "Dr. Rao", ini: "DR", c: "#2563eb", m: "3 BHK · ₹1–1.25 Cr · Buying", r: ["Budget fits", "3 BHK"], s: 88 },
+  { n: "Anita & Raj", ini: "AR", c: "#0e7490", m: "3–4 BHK · ₹1.2 Cr · Buying", r: ["Size fits", "Tower D"], s: 81 },
+];
+const leadEls = LEADS.map((L) => el("div", "lead", `<div class="av" style="background:${L.c}33;color:${L.c === "#2563eb" ? "#9db8ff" : L.c === "#0e7490" ? "#7fd6e6" : "#cdb8ff"}">${L.ini}</div>
+  <div><div class="n">${L.n}</div><div class="m">${L.m}</div><div class="rs">${L.r.map((x) => `<span>${x}</span>`).join("")}</div></div>
+  <div class="score tab"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" stroke="rgba(255,255,255,.1)" stroke-width="7" fill="none"/><circle class="arc" cx="42" cy="42" r="36" stroke="#b6a8ff" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="226.2"/></svg><span class="v">0%</span></div>`, $("#dLeads")));
+
+const FEED = [[18.125, "booked", "Unit 702 booked by the Mehta family"], [18.375, "rented", "Unit 603 rented to Mr. Kapoor"], [18.625, "sold", "Unit 801 sold to Dr. Rao"]];
+const feedEls = FEED.map(([, s, txt], k) => { const f = el("div", "abs feed", `<span class="ic" style="background:${ST[s].bg};color:${ST[s].ink}">${icon(ST[s].icon)}</span>${txt}`, right); f.style.top = `${330 + k * 100}px`; return f; });
+const feedHead = el("div", "abs eyebrow", "Just now", right); Object.assign(feedHead.style, { left: "990px", top: "280px" });
+
+const lock = el("div", "abs", `
+  <div style="display:flex;align-items:center;gap:22px">
+    <svg width="92" height="92" viewBox="0 0 32 32"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c74ff"/><stop offset="1" stop-color="#4f46e5"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lg)"/><path d="M10 21.5c0-3.6 2.6-5.6 6-5.6 2.2 0 3.8.8 4.8 2" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"/><circle cx="21.5" cy="11" r="2.4" fill="#fff"/><path d="M11 11.2h5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".55"/></svg>
+    <span style="font-size:96px;font-weight:700;letter-spacing:-.045em">CRM Wala</span>
+  </div>
+  <div style="font-size:36px;line-height:1.3;color:#c9cee0;margin-top:30px;max-width:760px">The CRM for realtors who are tired of <span class="grad" style="font-weight:650">complicated CRMs.</span></div>
+  <div style="display:flex;align-items:center;gap:24px;margin-top:44px"><span class="btn">Start Free Trial ${icon("arrow-right")}</span><span style="font-size:24px;color:#9ea5bf">3-day free trial</span></div>`, right);
+Object.assign(lock.style, { left: "990px", top: "330px", width: "830px" });
+const lockParts = [lock.children[0], lock.children[1], lock.children[2]];
+
+// ---------- cursor path ----------
+const C = (e) => () => { const r = (typeof e === "string" ? document.querySelector(e) : e).getBoundingClientRect(); return [r.left + r.width * 0.55, r.top + r.height * 0.55]; };
+const KEYS = [
+  [7.0, [1500, 1150]], [7.85, C(chips.on_hold)], [9.25, C(chips.on_hold)], [9.5 - 0.15, C(chips.for_sale)], [10.6, C(chips.for_sale)],
+  [11.35, C(tiles[idx("702")])], [11.9, C(tiles[idx("702")])], [12.35, C(dStat.on_hold)], [12.6, C(dStat.on_hold)], [12.9, C(dDur["48 hours"])], [13.2, C(dDur["48 hours"])],
+  [13.45, C("#dIn")], [14.3, C("#dIn")], [15.2, [1700, 1180]],
+];
+const CLICKS = [8.0, 9.5, 11.5, 12.5, 13.0, 13.5];
+function cursorAt(t) {
+  if (t < KEYS[0][0] || t > KEYS[KEYS.length - 1][0]) return null;
+  let k = 0; while (k < KEYS.length - 1 && KEYS[k + 1][0] < t) k++;
+  const [t0, a] = KEYS[k], [t1, b] = KEYS[Math.min(k + 1, KEYS.length - 1)];
+  const pa = typeof a === "function" ? a() : a, pb = typeof b === "function" ? b() : b;
+  const x = t1 > t0 ? eio(seg(t, t0, t1)) : 1;
+  return [lerp(pa[0], pb[0], x), lerp(pa[1], pb[1], x)];
+}
+
+// ---------- render(t) ----------
+function render(t) {
+  // hook
+  const sheetV = 1 - eio(seg(t, 2.7, 3.0));
+  sheet.style.opacity = sheetV; sheet.style.visibility = sheetV > 0 ? "visible" : "hidden";
+  const scroll = t * 150 + 30 * t * t;
+  SHEET_ROWS.forEach((r, k) => { r.style.top = `${94 + k * 54 - (scroll % (54 * 20))}px`; });
+  const selRow = Math.floor(t * 5) % 9 + 3, selCol = [4, 5, 4, 2][Math.floor(t * 5) % 4];
+  const sr = SHEET_ROWS[selRow].children[selCol].getBoundingClientRect();
+  Object.assign(sel.style, { left: `${sr.left}px`, top: `${sr.top}px`, width: `${sr.width}px`, height: `${sr.height}px` });
+  hookWords.forEach((w, k) => { const v = eo(seg(t, 0.15 + k * 0.09, 0.45 + k * 0.09)); w.style.opacity = v; w.style.transform = `translateY(${(1 - v) * 40}px)`; w.style.filter = `blur(${(1 - v) * 8}px)`; });
+  hookText.style.transform = `scale(${1 + 0.03 * seg(t, 0.4, 3)})`;
+  // dip between sheet and sky
+  $("#black").style.opacity = Math.max(0, Math.min(seg(t, 2.75, 3.0), 1 - seg(t, 3.0, 3.35)));
+
+  // sky + tower
+  const skyIn = eo(seg(t, 3.0, 3.5));
+  const sky = $("#sky"), glow = $("#skyGlow");
+  const outroShift = 0;
+  sky.style.opacity = skyIn; glow.style.opacity = skyIn * (0.8 + 0.2 * Math.sin(t * 1.3));
+  sky.style.transform = `translateY(${(1 - skyIn) * 40 + outroShift}px) scale(${0.97 + 0.03 * skyIn})`;
+  starEls.forEach((e, k) => { e.style.opacity = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 2 + STARS[k].d)); });
+  $("#moon").style.transform = `translate(${Math.sin(t * 0.3) * 4}px, ${Math.cos(t * 0.35) * 3}px)`;
+
+  // filter: which status is lit
+  const filt = t >= 8.0 && t < 9.5 ? "on_hold" : t >= 9.5 && t < 11.0 ? "for_sale" : null;
+  const filtStart = filt === "on_hold" ? 8.0 : 9.5;
+  const counts = {};
+  tiles.forEach((tile, i) => {
+    const [s, et] = statusAt(i, t);
+    counts[s] = (counts[s] || 0) + 1;
+    const m = ST[s];
+    // light-up cascade, bottom floor first
+    const r = Math.floor(i / PER), c = i % PER, order = (FLOORS - 1 - r) * PER + c;
+    const on = eo(seg(t, 3.45 + order * 0.017, 3.6 + order * 0.017));
+    const key = `${s}`;
+    if (tile.dataset.s !== key) { tile.dataset.s = key; tile.innerHTML = `<span>${num(i)}</span>${icon(m.icon)}<span class="gloss"></span>`; }
+    tile.style.background = on < 1 ? mix("#1a2034", m.bg, on) : m.bg;
+    tile.style.color = m.ink;
+    tile.querySelectorAll("span, svg").forEach((x) => (x.style.opacity = on));
+    let sc = 1 + 0.12 * Math.sin(Math.PI * seg(t, 3.45 + order * 0.017, 3.75 + order * 0.017));
+    if (et > 0) { const d = t - et; sc *= 1 + 0.2 * Math.exp(-d * 7) * Math.cos(d * 22); }
+    let op = 1, shadow = "inset 0 -5px 0 rgba(0,0,0,.18)";
+    const DIM = 0.16;
+    if (t >= 8.0 && t < 11.3) {
+      const fv = eo(seg(t, filtStart, filtStart + 0.22));
+      if (filt === "on_hold") op = s === "on_hold" ? 1 : lerp(1, DIM, fv);
+      else if (filt === "for_sale") op = s === "for_sale" ? lerp(DIM, 1, fv) : s === "on_hold" ? lerp(1, DIM, fv) : DIM;
+      else op = lerp(s === "for_sale" ? 1 : DIM, 1, eo(seg(t, 11.0, 11.3)));
+      if (filt && s === filt) { const g = 18 + 10 * Math.sin(t * 6); shadow += `, 0 0 0 3px rgba(255,255,255,${0.9 * fv}), 0 0 ${g}px 6px ${m.bg}`; }
+    }
+    // selected flat 702
+    if (num(i) === "702" && t >= 11.5 && t < 18.0) { const v = eo(seg(t, 11.5, 11.7)) * (1 - seg(t, 17.6, 18.0)); shadow += `, 0 0 0 ${4 * v}px #fff, 0 0 ${30 * v}px ${6 * v}px ${m.bg}`; }
+    tile.style.opacity = op; tile.style.boxShadow = shadow; tile.style.transform = `scale(${sc})`;
+  });
+  // hold badge over 702
+  const bi = idx("702"), [bx, by] = tilePos[bi];
+  const bv = vis(t, 14.05, 18.0, 0.3, 0.2);
+  badge.style.left = `${bx + 4}px`; badge.style.top = `${by - 26}px`; badge.style.opacity = bv; badge.style.transform = `translateY(${(1 - back(clamp(bv))) * 10}px) scale(${0.6 + 0.4 * back(bv)})`;
+
+  // right: reveal headline
+  show(capReveal, vis(t, 4.0, 6.85, 0.45), 30);
+  show(revealSub, vis(t, 4.3, 6.85, 0.45), 20);
+  // filter scene
+  show(cap3, vis(t, 7.05, 10.85, 0.35), 24);
+  show(legend, vis(t, 7.2, 10.9, 0.4), 30);
+  ORDER.forEach((s) => { const c = chips[s]; c.querySelector("b").textContent = counts[s] || 0; c.classList.toggle("on", filt === s); c.style.opacity = filt && filt !== s ? 0.45 : 1; });
+  // hold scene
+  show(cap4, vis(t, 11.1, 14.85, 0.35), 24);
+  const dv = vis(t, 11.6, 21, 0.35);
+  const dOut = 1 - eio(seg(t, 17.85, 18.1));
+  drawer.style.opacity = dv * dOut; drawer.style.transform = `translateX(${(1 - dv) * 120}px)`; drawer.style.visibility = dv * dOut > 0 ? "visible" : "hidden";
+  const [s702] = statusAt(bi, t);
+  const pillS = t >= 13.0 && t < 14.0 ? "for_sale" : s702;
+  const pm = ST[pillS]; const pill = $("#dPill");
+  if (pill.dataset.s !== pillS) { pill.dataset.s = pillS; pill.innerHTML = `${icon(pm.icon)}${pm.label}`; pill.style.background = pm.bg; pill.style.color = pm.ink; }
+  pill.style.transform = `scale(${t >= 14.0 ? 1 + 0.15 * Math.exp(-(t - 14) * 6) : 1})`;
+  dStat.for_sale.classList.toggle("on", t < 12.5); dStat.on_hold.classList.toggle("on", t >= 12.5);
+  const how = $("#dHow"); const hv = eo(seg(t, 12.55, 12.85)); how.style.opacity = hv; how.style.transform = `translateY(${(1 - hv) * 16}px)`;
+  dDur["48 hours"].classList.toggle("on", t >= 13.0);
+  const name = "the Mehta family"; const typed = Math.round(clamp((t - 13.55) / 0.5) * name.length);
+  $("#dIn").innerHTML = t < 13.5 ? `<span style="color:#646c88">Search your leads…</span>` : `${name.slice(0, typed)}<span class="caret" style="opacity:${typed < name.length || Math.floor(t * 3) % 2 ? 1 : 0}"></span>`;
+  const tv = eo(seg(t, 14.05, 14.35)); const toast = $("#dToast"); toast.style.opacity = tv; toast.style.transform = `translateY(${(1 - tv) * 14}px)`;
+  const holdV = 1 - eio(seg(t, 14.95, 15.2));
+  $("#dHold").style.opacity = holdV;
+  // match scene
+  show(cap5, vis(t, 15.05, 17.85, 0.35), 24);
+  const mv = eo(seg(t, 15.15, 15.45)); $("#dMatch").style.opacity = mv;
+  leadEls.forEach((le, k) => {
+    const v = eo(seg(t, 15.3 + k * 0.18, 15.65 + k * 0.18)); le.style.opacity = v; le.style.transform = `translateX(${(1 - v) * 40}px)`;
+    const sv = eio(seg(t, 15.45 + k * 0.18, 16.4 + k * 0.18)) * LEADS[k].s;
+    le.querySelector(".arc").setAttribute("stroke-dashoffset", (226.2 * (1 - sv / 100)).toFixed(1));
+    le.querySelector(".v").textContent = `${Math.round(sv)}%`;
+  });
+  // outro
+  show(feedHead, vis(t, 18.05, 19.0, 0.25), 10);
+  feedEls.forEach((f, k) => { const v = vis(t, FEED[k][0], 19.0, 0.3, 0.2); f.style.opacity = v; f.style.transform = `translateX(${(1 - eo(clamp(v))) * 60}px)`; f.style.visibility = v > 0 ? "visible" : "hidden"; });
+  lockParts.forEach((p, k) => { const v = eo(seg(t, 19.15 + k * 0.12, 19.6 + k * 0.12)); p.style.opacity = v; p.style.transform = `translateY(${(1 - v) * 30}px)`; });
+  lock.style.visibility = t >= 19.1 ? "visible" : "hidden";
+
+  // cursor
+  const p = cursorAt(t); const cur = $("#cursor"), rip = $("#ripple");
+  if (p) {
+    const press = CLICKS.some((c) => t >= c - 0.03 && t < c + 0.1);
+    cur.style.display = "block"; cur.style.transform = `translate(${p[0] - 8}px, ${p[1] - 6}px) scale(${press ? 0.85 : 1})`;
+    const lc = CLICKS.filter((c) => c <= t).pop();
+    if (lc != null && t - lc < 0.45) { const d = (t - lc) / 0.45; rip.style.display = "block"; rip.style.opacity = 1 - d; rip.style.transform = `translate(${p[0] - 35}px, ${p[1] - 35}px) scale(${0.3 + d})`; } else rip.style.display = "none";
+  } else { cur.style.display = "none"; rip.style.display = "none"; }
+}
+function mix(a, b, x) {
+  const h = (s) => s.length === 4 ? [1, 2, 3].map((k) => parseInt(s[k] + s[k], 16)) : [1, 3, 5].map((k) => parseInt(s.slice(k, k + 2), 16));
+  const A = h(a), B = h(b); return `rgb(${A.map((v, k) => Math.round(lerp(v, B[k], x))).join(",")})`;
+}
+window.render = render;
+window.ready = document.fonts.ready.then(() => { render(0); return true; });
+</script></body></html>
