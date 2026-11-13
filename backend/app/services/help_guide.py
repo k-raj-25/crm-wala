@@ -61,7 +61,7 @@ ARTICLES: list[dict] = [
         "On Android in Chrome, press Install CRM Wala if you see it. Otherwise tap the browser menu (⋮), then Install app or Add to Home screen.",
         "On iPhone or iPad, open the CRM in Safari, tap the Share button, then Add to Home Screen, then Add.",
         "On a computer, Chrome and Edge show an install icon at the right end of the address bar.",
-        "The app updates itself. When a new version is ready, a message at the bottom says so: press Refresh now. Settings, Install the app also has Check for updates.",
+        "The app updates itself. When a new version is ready, a message at the bottom says so: press Refresh now. Settings, Install the app also has Check for updates. If it says Couldn't check right now, the CRM's server couldn't be reached: check the internet and try again.",
         "It needs the internet. With none, it shows a You're offline page and a bar at the top of the screen, and carries on when the internet is back."],
        "/app/settings/install", keywords="install app phone mobile home screen add to home screen pwa android iphone ios download apk offline icon shortcut update refresh version",
        tips=["Leads, client numbers and photos are never kept on the phone, and signing out clears what the phone was holding, so a shared phone is safe."]),

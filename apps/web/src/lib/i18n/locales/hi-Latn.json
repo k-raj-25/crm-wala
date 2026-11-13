@@ -3517,5 +3517,7 @@
 "Find it at developers.facebook.com → your app → WhatsApp → API Setup, just under the Phone number ID.": "developers.facebook.com → aapka app → WhatsApp → API Setup mein, Phone number ID ke theek neeche milega.",
 "Go to business.facebook.com → Business settings → Users → System users. Pick your system user, press Generate token, choose your app, set expiry to Never, and tick whatsapp_business_messaging and whatsapp_business_management. Copy the token shown.": "business.facebook.com → Business settings → Users → System users mein jaayein. Apna system user chunein, Generate token dabayein, apna app chunein, expiry Never rakhein aur whatsapp_business_messaging aur whatsapp_business_management chunein. Dikhaya hua token copy karein.",
 "Find it at developers.facebook.com → your app → App settings → Basic → App secret. Press Show (Meta asks for your Facebook password), then copy it.": "developers.facebook.com → aapka app → App settings → Basic → App secret mein milega. Show dabayein (Meta aapka Facebook password maangega), phir copy karein.",
-"More info": "Aur jaankari"
+"More info": "Aur jaankari",
+"This is the development copy": "Yeh development copy hai",
+"It picks up code changes by itself, so there are no updates to check for here.": "Yeh code ke badlav apne aap le leti hai, isliye yahan update check karne ki zaroorat nahi hai."
 }
