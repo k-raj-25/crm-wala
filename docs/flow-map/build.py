@@ -251,7 +251,7 @@ MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My D
         ("Builders", "Companies: developers and firms linked to clients and deals."), ("Activities", "The full timeline of everything that happened."),
         ("Automations", "When X happens, do Y."), ("AI Assistant", "Chat that reads your data and proposes changes."),
         ("Campaigns", "Owner only, under More: WhatsApp campaigns to many buyers, templates, daily limit and sending hours."),
-        ("Integrations", "WhatsApp, Exotel, 99acres, Google, Slack, webhooks and more."),
+        ("Integrations", "WhatsApp, Exotel or Twilio calling, 99acres, Google, Slack, webhooks and more."),
         ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide, a chat that answers how-to questions, the tour, try-its and Training."),
         ("Settings", "Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, lead visibility (owner), welcome messages, first-call speed, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
 
@@ -264,6 +264,11 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("13 Nov 2026", "Twilio calling: next to Exotel, the owner can now connect Twilio in Integrations (only one is on at a time; connecting the other switches calling over). "
+                    "With just the Account SID, Auth Token and Twilio number, the CRM sets up the number and browser calling in Twilio itself. The owner picks how the team talks: "
+                    "ring their mobile, then the client (like Exotel), or talk in the CRM with a headset or the computer's microphone, where callbacks ring in the open CRM tab. "
+                    "Logging, recordings, callbacks, the fallback person, hand-overs and the first-call clock work the same; with Twilio a hand-over rings the colleague straight away. "
+                    "Indian caveats are shown honestly: clients see a non-Indian number, and Indian Twilio numbers need KYC."),
     ("13 Nov 2026", "Connect WhatsApp Business now has a small i beside each of its four fields (Phone number ID, WhatsApp Business Account ID, Access token, App secret). Hover, tap or tab to it and a note says exactly where to find that value in Meta for Developers. Nothing else changes."),
     ("11 Nov 2026", "Tables now use the full width of the screen (Leads, Clients, Builders, Inventory, Projects list, Reports, Attendance, the Team and other table pages in Settings, and every table in the admin console) and their rows are shorter, "
                     "so more fit on screen without looking cramped. Long names are cut short instead of making a row taller. No records change."),
@@ -331,6 +336,7 @@ UNVERIFIED = [
     "WhatsApp campaigns were tested against a stand-in for Meta, not sent from a real number yet; template approval times and Meta's daily limits come from Meta.",
     "There is no buyer payment schedule (instalments, demand letters, receipts) in the CRM today. A deal holds one value and the flat's status; \"payments\" in the app means your own subscription billing.",
     "Exotel calling, WhatsApp Business and company email were read from the code, not re-tested against live accounts for this chart.",
+    "Twilio calling (both ringing mobiles and talking in the CRM) was tested against a stand-in for Twilio, not a real Twilio account or phone yet.",
     "I did not trace which leads each role can see in lists (own vs team). Reports and reminder logs follow who reports to whom; the lead lists may differ.",
 ]
 
@@ -412,7 +418,7 @@ def page():
                   "Fresh leads go cold fast, so the CRM times the first call. On by default with a 60-second limit; the owner can change it.",
                   fig(D.first_call(), "Top: the clock and what stops it. Bottom: what happens when it runs out.")))
     S.append(area("calling", "Calling through the company number",
-                  "Once Exotel is connected, the Call button never shows anyone's number to the other side, so the client stays with the company if a rep leaves.",
+                  "Once Exotel or Twilio is connected (the owner picks one in Integrations), the Call button never shows anyone's number to the other side, so the client stays with the company if a rep leaves. With Twilio the owner can also let reps talk right in the CRM with a headset or the computer's microphone.",
                   fig(D.calling(), "Three phones, read top to bottom. Outgoing calls ring the rep first, then the client. Callbacks ring whoever handles that lead.")))
     S.append(area("whatsapp", "WhatsApp",
                   "Each company connects its own WhatsApp Business number. Meta's rule decides what can be sent: anything within 24 hours of the client's last message, otherwise only an approved template.",

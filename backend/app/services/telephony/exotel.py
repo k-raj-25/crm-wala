@@ -33,6 +33,7 @@ def _digits(raw) -> str | None:
 
 class Exotel(Provider):
     key, name = "exotel", "Exotel"
+    has_client_first = True
     fields = [
         {"key": "account_sid", "label": "Account SID", "hint": "Exotel dashboard → Settings → API Settings"},
         {"key": "api_key", "label": "API key"},

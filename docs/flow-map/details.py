@@ -62,8 +62,8 @@ def statuses():
 
 
 def calling():
-    f = Fig("ca", 1100, 330, "Calls go through the company number: the rep's phone rings first, then the client, so neither sees the other's number. Callbacks ring whoever handles the lead.")
-    for x, t in ((40, "Rep's phone"), (450, "Company number (Exotel)"), (860, "Client's phone")):
+    f = Fig("ca", 1100, 380, "Calls go through the company number (Exotel or Twilio, the owner picks): the rep's phone rings first, then the client, so neither sees the other's number. With Twilio the rep can talk in the CRM instead. Callbacks ring whoever handles the lead.")
+    for x, t in ((40, "Rep's phone or CRM tab"), (450, "Company number (Exotel / Twilio)"), (860, "Client's phone")):
         f.box(x, 10, 200, 40, t, [], "neutral", align="center")
         f.arrow([(x + 100, 50), (x + 100, 320)], head=False, cls="lane")
     f.text(10, 82, "CALLING OUT", "ch")
@@ -77,6 +77,8 @@ def calling():
     f.arrow([(548, 270), (142, 270)], "rings the lead's rep, else the fallback person", 344, 263)
     f.text(344, 300, "during a live call the rep can hand it to their manager", "s", "middle")
     f.text(344, 315, "(owner and admins can hand it to anyone)", "s", "middle")
+    f.text(10, 348, "TWILIO, TALK IN THE CRM", "ch")
+    f.text(10, 368, "Rep presses Call and talks with a headset or the computer's mic; callbacks ring in the open CRM tab (and their mobile, if saved). Hand-overs ring the colleague straight away.", "s")
     return f.render()
 
 
