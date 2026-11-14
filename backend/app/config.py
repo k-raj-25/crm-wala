@@ -97,7 +97,8 @@ class Config:
     RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 
     STORAGE_BACKEND = os.environ.get("STORAGE_BACKEND", "local")  # local | s3
-    STORAGE_LOCAL_DIR = os.environ.get("STORAGE_LOCAL_DIR", os.path.join(os.getcwd(), "uploads"))
+    # Always backend/uploads, whichever folder the API or worker was started from (cwd-based paths split files between folders).
+    STORAGE_LOCAL_DIR = os.environ.get("STORAGE_LOCAL_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads"))
     S3_BUCKET = os.environ.get("S3_BUCKET", "")
     S3_ENDPOINT_URL = os.environ.get("S3_ENDPOINT_URL") or None
     S3_REGION = os.environ.get("S3_REGION", "auto")

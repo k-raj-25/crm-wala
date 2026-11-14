@@ -128,6 +128,15 @@ def fetch(i: Integration, m: WhatsAppMessage) -> str:
     return _set(m, "ready", mime_type=mime, size_bytes=len(content), media_attempts=attempts, fetched_at=utcnow().isoformat())
 
 
+def refetch_lost(i: Integration, m: WhatsAppMessage, lost: FileAsset) -> str:
+    """The kept copy of a received file is gone from storage (a server whose disk is wiped on every deploy or restart, or
+    a moved uploads folder). Meta still has it for about 30 days, so fetch it again under a fresh attempt count."""
+    lost.deleted_at = utcnow()
+    m.file_id = None
+    _set(m, "pending", media_attempts=0, lost_at=utcnow().isoformat())
+    return fetch(i, m)
+
+
 def process(workspace_id, limit: int = 20) -> dict:
     """Fetch this workspace's received files that are still waiting. Runs in a job (RLS bypassed) or a thread."""
     i = integrations.get(workspace_id, "whatsapp")
