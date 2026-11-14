@@ -1,15 +1,15 @@
 "use client";
-import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Copy, FileText, ImageIcon, Info, MoreHorizontal, Pencil, Plus, Send, Trash2, Type, UploadCloud, X } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, ArrowLeft, Copy, FileText, ImageIcon, Info, MoreHorizontal, Pencil, Plus, Send, Trash2, Type, UploadCloud, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import {
   ApiError, Badge, Button, Card, ConfirmDialog, Dialog, DialogContent, DialogFooter, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Field, Input,
-  NativeSelect, Segmented, Skeleton, Switch, Textarea, cn, formatDate, useToast,
+  NativeSelect, Segmented, Skeleton, Switch, Textarea, cn, formatDate, useDebounce, useToast,
 } from "@crm/ui";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
-import { PhonePreview, TEMPLATE_STATUS, fillBody, tplLabel, useCampaignTemplates, useOverview, type ApprovedTemplate, type Button_, type CrmTemplate, type FileRef } from "./shared";
+import { PhonePreview, TEMPLATE_STATUS, fillBody, rupees, tplLabel, useCampaignTemplates, useOverview, type ApprovedTemplate, type Button_, type CrmTemplate, type FileRef } from "./shared";
 
 const KEY = ["wa-campaigns", "templates"];
 const STOP = "Stop promotions";
@@ -104,6 +104,43 @@ const fromTemplate = (t: CrmTemplate): Form => ({
 });
 const blanks = (body: string) => [...new Set((body.match(/\{\{\s*(\d+)\s*\}\}/g) ?? []).map((m) => Number(m.replace(/\D/g, ""))))].sort((a, b) => a - b);
 
+type CategoryWarning = { id: string; title: string; why: string; found: string[] };
+
+/** Live hints (rules in backend/app/services/wa_template_rules.py) that an Update template reads like Marketing. Never blocks saving. */
+function useCategoryWarnings(f: Form, open: boolean) {
+  const input = useDebounce({ category: f.category, body: f.body, header_type: f.header_type === "NONE" ? null : f.header_type, header_text: f.header_text, footer: f.footer, buttons: f.buttons }, 400);
+  const q = useQuery({
+    queryKey: ["wa-campaigns", "template-check", input], enabled: open && input.category === "UTILITY", placeholderData: (p) => p, retry: false, staleTime: 60_000,
+    queryFn: () => api.post<{ warnings: CategoryWarning[] }>("/api/v1/wa-campaigns/templates/check", input),
+  });
+  return f.category === "UTILITY" ? q.data?.warnings ?? [] : [];
+}
+
+function CategoryWarnings({ warnings, onMarketing }: { warnings: CategoryWarning[]; onMarketing: () => void }) {
+  const ov = useOverview(); const st = ov.data?.settings;
+  if (!warnings.length) return null;
+  return (
+    <div role="status" data-testid="category-warnings" className="rounded-xl border border-warning/40 bg-warning-soft/50 px-3.5 py-3 text-[0.8125rem]">
+      <p className="flex items-center gap-2 font-semibold text-warning"><AlertTriangle className="size-4 shrink-0" />Meta may treat this as Marketing</p>
+      <p className="mt-1 text-xs text-fg-muted">
+        Meta checks every Update template. If it reads like a promotion, Meta approves it as Marketing or rejects it. Marketing messages cost more and only go to buyers who allowed offers, and repeated mistakes can get your Update templates restricted.
+        {st ? <span>{` Marketing costs about ${rupees(st.price_marketing)} a message, updates ${rupees(st.price_utility)}.`}</span> : null}
+      </p>
+      <ul className="mt-2.5 space-y-2">
+        {warnings.map((w) => (
+          <li key={w.id} className="flex gap-2"><span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-warning" /><div className="min-w-0">
+            <p className="font-medium">{w.title}{w.found.length > 0 && <span translate="no" className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">{w.found.map((x) => <span key={x} className="rounded-md bg-surface/70 px-1.5 py-0.5 text-[0.6875rem] font-normal text-fg-muted">{x}</span>)}</span>}</p>
+            <p className="text-xs text-fg-muted">{w.why}</p>
+          </div></li>))}
+      </ul>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <Button size="xs" variant="secondary" onClick={onMarketing}>Make it Marketing</Button>
+        <span className="text-xs text-fg-muted">Or reword it to be only about the buyer's own visit, booking or payment. You can still save it as an update.</span>
+      </div>
+    </div>
+  );
+}
+
 export function TemplateEditor({ open, onOpenChange, template, languages, onSaved }: {
   open: boolean; onOpenChange: (o: boolean) => void; template: CrmTemplate | null; languages: Record<string, string>; onSaved?: (t: CrmTemplate) => void;
 }) {
@@ -146,6 +183,7 @@ export function TemplateEditor({ open, onOpenChange, template, languages, onSave
     } finally { setBusy(""); }
   };
   const preview = fillBody(f.body, nums.map(String), nums.map((n) => f.examples[n - 1] ?? ""));
+  const warnings = useCategoryWarnings(f, open);
   const setButton = (i: number, ch: Partial<Button_>) => set({ buttons: f.buttons.map((b, j) => (j === i ? { ...b, ...ch } : b)) });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -167,6 +205,7 @@ export function TemplateEditor({ open, onOpenChange, template, languages, onSave
                   </button>))}
               </div>
             </Field>
+            <CategoryWarnings warnings={warnings} onMarketing={() => set({ category: "MARKETING" })} />
             <Field label="Header" hint="Optional. A bold line, a photo or a PDF at the top." error={errors.header_text || errors.header_file_id || errors.header_type}>
               <div className="space-y-2">
                 <Segmented size="sm" value={f.header_type} onChange={(v) => set({ header_type: v, header_file: v === f.header_type ? f.header_file : null })}

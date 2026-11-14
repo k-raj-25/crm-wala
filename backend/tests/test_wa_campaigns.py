@@ -497,3 +497,16 @@ def test_overlapping_runs_never_double_send(app, meta, monkeypatch):
         wa_campaigns.process(ws, budget=0.001)
         wa_campaigns.process(ws)
     assert len(meta.messages) == 60 and len({m["to"] for m in meta.messages}) == 60
+
+
+def test_utility_template_that_reads_like_marketing_is_warned_but_still_saves(app, meta):
+    owner, _ = signup(app)
+    _connect(owner)
+    promo = {"category": "UTILITY", "body": "Hi {{1}}, hurry! 10% off at {{2}} this week only.", "buttons": [{"type": "URL", "text": "See offers", "url": "https://acme.io/offers"}]}
+    r = owner.post("/api/v1/wa-campaigns/templates/check", json=promo)
+    assert r.status_code == 200
+    got = {w["id"] for w in r.get_json()["data"]["warnings"]}
+    assert {"offer", "urgency", "promo_button"} <= got
+    assert owner.post("/api/v1/wa-campaigns/templates/check", json={**promo, "category": "MARKETING"}).get_json()["data"]["warnings"] == []
+    saved = owner.post("/api/v1/wa-campaigns/templates", json={**_tpl(), **promo, "examples": ["Priya", "Ireo"]})
+    assert saved.status_code == 201, saved.get_json()  # a hint, never a block

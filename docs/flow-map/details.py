@@ -364,7 +364,7 @@ def welcome():
 
 
 def campaigns():
-    f = Fig("cp", 1100, 300, "WhatsApp campaigns: the owner writes a template, Meta approves it, the owner picks who gets it, and the CRM sends it a little at a time within the daily limit and sending hours.")
+    f = Fig("cp", 1100, 318, "WhatsApp campaigns: the owner writes a template, Meta approves it, the owner picks who gets it, and the CRM sends it a little at a time within the daily limit and sending hours.")
     chain(f, [("Owner writes a template", ["in Campaigns, Templates;", "offer or update"], "owner"),
               ("Meta approves it", ["usually minutes;", "rejections say why"], "warn"),
               ("Pick who gets it", ["filters + WhatsApp offers", "allowed (or recent enquiry)"], "intake"),
@@ -376,6 +376,7 @@ def campaigns():
     f.text(10, 246, "Only the owner can send campaigns. Each person on a lead or client has a WhatsApp offers setting: allowed, stopped, or not asked yet;", "s")
     f.text(10, 264, "reps can change it, and a buyer who sends STOP is marked stopped on their own. The cost estimate uses Meta's India price plus 18% GST.", "s")
     f.text(10, 282, "The same number is never messaged twice in one campaign, and two sending runs can never pick the same person.", "s")
+    f.text(10, 300, "An Update template that reads like an offer, launch, greeting or push to book shows a warning that Meta may make it Marketing; it never blocks saving.", "s")
     return f.render()
 
 

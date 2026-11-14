@@ -22,6 +22,7 @@ from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.services import audit, integrations, privacy
 from app.services import wa_campaigns as svc
+from app.services import wa_template_rules
 from app.services import wa_templates as tpl
 from app.services import whatsapp
 
@@ -227,6 +228,29 @@ def update_template(tid):
         _submit(t)
         db.session.commit()
     return ok(tpl.serialize(t, _files_map([t.header_file_id])))
+
+
+class CheckButton(Schema):  # lenient: the editor checks half-written buttons too
+    type: str | None = Field(default=None, max_length=20)
+    text: str | None = Field(default=None, max_length=40)
+    url: str | None = Field(default=None, max_length=2000)
+
+
+class CheckIn(Schema):
+    category: str = Field(max_length=20)
+    body: str = Field(default="", max_length=4000)
+    header_type: str | None = Field(default=None, max_length=10)
+    header_text: str | None = Field(default=None, max_length=200)
+    footer: str | None = Field(default=None, max_length=200)
+    buttons: list[CheckButton] = Field(default_factory=list, max_length=10)
+
+
+@bp.post("/templates/check")
+@protect(PERM)
+@limiter.limit("600 per hour")
+def check_template():
+    """Hints that an Update (Utility) template reads like Marketing, shown live in the editor. Never blocks saving."""
+    return ok({"warnings": wa_template_rules.check(parse(CheckIn).model_dump(mode="json"))})
 
 
 @bp.post("/templates/<uuid:tid>/submit")
