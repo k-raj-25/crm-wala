@@ -264,6 +264,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("14 Nov 2026", "The \"Meta may treat this as Marketing\" warning on Update templates now appears only when the template actually breaks one of Meta's rules (an offer, price pitch, "
+                    "book-now push, urgency, launch, invite, chasing a quiet buyer, greeting, one-time code, or a sales button or link). Picking Update on a new or plain template shows nothing."),
     ("14 Nov 2026", "Campaign cost estimates now say how much GST they include and show the amount before GST too. The owner can change the GST % in Campaigns, Settings (18% by default)."),
     ("14 Nov 2026", "Writing a WhatsApp template as an Update (Meta's Utility) now warns, as you type, when it reads like marketing: offers or discounts, price pitches, \"book now\", urgency, launches, "
                     "event invites, chasing quiet buyers, greetings, one-time codes, sales buttons or links, ad-style emojis and capitals, or no mention of the buyer's own visit, booking or payment. "

@@ -157,6 +157,9 @@ def check(d: dict) -> list[dict]:
     Empty for Marketing templates, or when nothing trips."""
     if str(d.get("category") or "").upper() != "UTILITY":
         return []
+    # Only concrete breaks of Meta's rules (the RULES list) raise the warning. "Reads like an ad" and "Doesn't say what the
+    # buyer asked for" are added as extra reasons only when one of those has fired, so an empty, half-written or plain
+    # update never shows a warning on its own.
     text, labels, links = _parts(d)
     out: list[dict] = []
     for r in RULES:
@@ -169,6 +172,8 @@ def check(d: dict) -> list[dict]:
         hits = [h for h in hits if not (h.lower() in seen or seen.add(h.lower()))]  # drop repeats
         if hits:
             out.append({"id": r.id, "title": r.title, "why": r.why, "found": hits[:4]})
+    if not out:
+        return []
     style: list[str] = ["!!"] if text.count("!") >= 2 else []
     style += [c for c in dict.fromkeys(text) if c in PROMO_EMOJI][:3]
     caps = [w for w in dict.fromkeys(re.findall(r"\b[A-Z]{4,}\b", text)) if w not in _CAPS_OK]
@@ -178,7 +183,7 @@ def check(d: dict) -> list[dict]:
         out.append({"id": "promo_style", "title": "Reads like an ad",
                     "why": "Lots of exclamation marks, party emojis or words in CAPITALS look promotional to Meta's reviewers.", "found": style})
     body = _BLANK.sub(" ", d.get("body") or "")
-    if len(re.findall(r"\w+", body)) < 5 or not _found(_ABOUT_THEM, text):
+    if len(re.findall(r"\w+", body)) >= 5 and not _found(_ABOUT_THEM, text):
         out.append({"id": "not_specific", "title": "Doesn't say what the buyer asked for",
                     "why": "An update has to be about this buyer's own visit, booking, payment or request. Vague or very short messages are Marketing.",
                     "found": []})
