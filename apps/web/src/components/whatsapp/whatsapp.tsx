@@ -84,11 +84,12 @@ const dayKey = (iso: string) => new Date(iso).toDateString();
 const humanise = (name: string) => name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const DICTATION_LANG: Record<string, string> = { hi: "hi-IN", pa: "pa-IN" };
 
-/** Who sent one of our messages: the company shares one number, so every sent bubble names its sender (your own name too). */
-function senderLabel(m: WaMessage) {
+/** Who sent one of our messages: the company shares one number, so every sent bubble names its sender ("You" for your own). */
+function senderLabel(m: WaMessage, meId?: string) {
   if (m.direction !== "outbound") return null;
   if (m.campaign) return <>Campaign · <span translate="no">{m.campaign.name}</span></>;
   if (!m.sender) return "Automation";
+  if (m.sender.id === meId) return "You";
   return <span translate="no">{m.sender.name}</span>;
 }
 
@@ -122,7 +123,7 @@ function Bubble({ m, first, label, template, from }: { m: WaMessage; first: bool
 
 /** WhatsApp conversation with a lead or contact, drawn like WhatsApp itself: header, doodle wallpaper, bubbles, composer. */
 export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | "contact"; id: string; firstName: string; name?: string }) {
-  const qc = useQueryClient(); const toast = useToast(); const { can } = useAccess();
+  const qc = useQueryClient(); const toast = useToast(); const { can, me } = useAccess();
   const conv = useQuery({ queryKey: ["wa-conversation", entity, id], refetchInterval: (q) => (q.state.status === "error" ? false : 3_000), retry: 1, queryFn: () => api.get<Conversation>("/api/v1/whatsapp/conversation", { [`${entity}_id`]: id }) });
   const c = conv.data;
   const templates = useWaTemplates(!!c?.connected);
@@ -217,7 +218,7 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
             const prev = shown[i - 1]; const newDay = !prev || dayKey(prev.created_at) !== dayKey(m.created_at);
             const who = (x: WaMessage) => (x.direction === "inbound" ? "them" : x.campaign ? `c:${x.campaign.id}` : `s:${x.sender?.id ?? ""}`);
             const first = newDay || who(prev) !== who(m);
-            const label = senderLabel(m);
+            const label = senderLabel(m, me?.user.id);
             return (
               <React.Fragment key={m.id}>
                 {newDay && <p className="wa-day">{dayLabel(m.created_at)}</p>}
