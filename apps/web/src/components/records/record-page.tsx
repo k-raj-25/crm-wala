@@ -10,8 +10,7 @@ import { celebrateDeal, useMotivationPrefs } from "@/components/motivation/celeb
 import { INTENTS, PRIORITIES, SOURCES, label } from "@/lib/constants";
 import { BHK_OPTIONS } from "@/lib/realestate";
 import { MatchingFlats } from "../projects/matching";
-import { MatchingSocieties, NextActionCard } from "../leads/next-action";
-import { FirstCallBanner, type FirstCall } from "../leads/first-call";
+import { MatchingSocieties } from "../leads/next-action";
 import { LeadVoiceLog } from "../ai/lead-voice-log";
 import { LeadWhatsApp } from "../ai/lead-whatsapp";
 import { useAccess, useCustomFields, useMe, usePipelines } from "@/lib/queries";
@@ -23,7 +22,7 @@ import { PageContainer } from "../shell/page";
 import { LeadView } from "./lead-view";
 import { useUI } from "../shell/ui-context";
 import { InlineField } from "./inline-field";
-import { CustomRow, FoldCard, InlineTitle, Row } from "./record-bits";
+import { CustomRow, InlineTitle, Row } from "./record-bits";
 import { PhoneField, isMasked } from "./phone-field";
 import { CallButton, useCanCall } from "../calls/calling";
 import { CallsTab, ContactsTab, DealsTab, EmailsTab, FilesTab, MeetingsTab, NotesTab, TasksTab, type Scope } from "./related";
@@ -129,7 +128,7 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
               <TabsContent value="emails"><EmailsTab scope={scope} defaults={composeDefaults} /></TabsContent>
               <TabsContent value="calls"><CallsTab scope={scope} /></TabsContent>
               <TabsContent value="meetings"><MeetingsTab scope={scope} /></TabsContent>
-              {wa && <TabsContent value="whatsapp"><WhatsAppTab entity={entity as "lead" | "contact"} id={id} firstName={rec.first_name as string} /></TabsContent>}
+              {wa && <TabsContent value="whatsapp"><WhatsAppTab entity={entity as "lead" | "contact"} id={id} firstName={rec.first_name as string} name={name} /></TabsContent>}
               {(entity === "contact" || entity === "company") && <TabsContent value="deals"><DealsTab scope={scope} /></TabsContent>}
               {entity === "company" && <TabsContent value="contacts"><ContactsTab companyId={id} companyName={name} /></TabsContent>}
               <TabsContent value="files"><FilesTab scope={scope} /></TabsContent>
@@ -140,13 +139,7 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
   const aiBody = (<>{ai ? <div className="mt-3 animate-fade-in"><Markdown>{ai.summary}</Markdown>{!ai.ai && <p className="mt-2 text-xs text-fg-subtle">Put together from this record&apos;s details by fixed rules, since no AI provider is connected.</p>}<Button size="xs" variant="ghost" className="mt-2" onClick={runAi} loading={aiBusy}>Refresh</Button></div> : <p className="mt-1.5 text-[0.8125rem] text-fg-muted">Get the story so far and a suggested next step.</p>}
                 {entity === "deal" && aiSug && <div className="mt-3 rounded-lg bg-surface/80 p-3 text-[0.8125rem]"><p className="font-medium">Suggested probability: <span className="tabular text-primary">{aiSug.suggested}%</span>{aiSug.suggested !== deal.probability && <button onClick={() => save({ probability: aiSug.suggested })} className="ml-2 text-xs font-medium text-primary hover:underline">Apply</button>}</p><ul className="mt-1 list-disc pl-4 text-xs text-fg-muted">{aiSug.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>}
                 {entity === "lead" && lead.score_reasons?.length > 0 && <details className="mt-3 text-[0.8125rem]"><summary className="cursor-pointer font-medium text-fg-muted">Why score {lead.score}?</summary><ul className="mt-2 space-y-1">{lead.score_reasons.map((r) => <li key={r.label} className="flex justify-between"><span className="text-fg-muted">{r.label}</span><span className={cn("tabular font-medium", r.points < 0 ? "text-danger" : "text-success")}>{r.points > 0 ? "+" : ""}{r.points}</span></li>)}</ul></details>}</>);
-  const aiCard = !(has("ai_assistant") && can("ai.use")) ? null : entity === "lead" ? (
-    // on a lead it starts closed: one line says what is inside, and opening it is one click
-    <FoldCard fold="lead-summary" card="summary" icon={ai?.ai ? <Sparkles /> : <StickyNote />} title={aiTitle} peek={`Score ${lead.score}/100 · the story so far and why`}>
-      <div className="-mt-1.5">{aiBody}</div>
-      {!ai && <Button size="xs" variant="soft" className="mt-3" onClick={runAi} loading={aiBusy}>Summarize</Button>}
-    </FoldCard>
-  ) : (
+  const aiCard = !(has("ai_assistant") && can("ai.use")) ? null : (
             <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary-soft/60 to-surface">
               <div className="p-4">
                 <div className="flex items-center justify-between"><p className="flex items-center gap-2 text-sm font-semibold">{ai?.ai ? <Sparkles className="size-4 text-primary" /> : <StickyNote className="size-4 text-primary" />}{ai?.ai ? "AI summary" : `${entity[0].toUpperCase()}${entity.slice(1)} summary`}</p>{!ai && <Button size="xs" variant="soft" onClick={runAi} loading={aiBusy}>Summarize</Button>}</div>
@@ -166,16 +159,27 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
     </>
   );
   if (entity === "lead") {
+    const live = lead.status !== "converted" && lead.status !== "lost";
     const view = <LeadView id={id} lead={lead as Lead & Record<string, any>} save={save} canEdit={canEdit} panel={panel} onClose={onClose} // eslint-disable-line @typescript-eslint/no-explicit-any
-      setTab={setTab} setEdit={setEdit} setConvert={setConvert} setDel={setDel} wa={wa} companyCall={companyCall}
-      refresh={() => { qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["tasks"] }); qc.invalidateQueries({ queryKey: ["meetings"] }); qc.invalidateQueries({ queryKey: ["next-action"] }); q.refetch(); }} refreshing={q.isFetching}
-      headerExtras={<><LeadVoiceLog leadId={id} phone={lead.phone} /><LeadWhatsApp leadId={id} phone={lead.phone} /></>}
-      activity={activityTabs} aiCard={aiCard}
-      matches={<>{lead.status !== "converted" && lead.status !== "lost" && <MatchingFlats leadId={id} hasRequirement={!!(lead.bhk || lead.budget_max || lead.intent)} firstName={lead.first_name ?? name.split(" ")[0]} phone={lead.phone} />}
-        {lead.status !== "converted" && lead.status !== "lost" && <MatchingSocieties leadId={id} version={`${lead.bhk}|${lead.budget_min}|${lead.budget_max}|${(lead.locations ?? []).join(";")}|${lead.intent}|${lead.project_id}`} currency={me?.workspace?.currency} />}</>} />;
+      tab={tab} setTab={setTab} setEdit={setEdit} setConvert={setConvert} setDel={setDel} wa={wa} companyCall={companyCall}
+      refresh={() => { qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["tasks"] }); qc.invalidateQueries({ queryKey: ["meetings"] }); qc.invalidateQueries({ queryKey: ["notes"] }); qc.invalidateQueries({ queryKey: ["next-action"] }); q.refetch(); }} refreshing={q.isFetching}
+      voice={<LeadVoiceLog leadId={id} phone={lead.phone} iconOnly />} waHelper={<LeadWhatsApp leadId={id} phone={lead.phone} iconOnly />}
+      panes={{
+        notes: <NotesTab scope={scope} />, tasks: <TasksTab scope={scope} />, emails: <EmailsTab scope={scope} defaults={composeDefaults} />, calls: <CallsTab scope={scope} />,
+        meetings: <MeetingsTab scope={scope} />, files: <FilesTab scope={scope} />,
+        whatsapp: wa ? <WhatsAppTab entity="lead" id={id} firstName={rec.first_name as string} name={name} /> : null,
+      }}
+      ai={has("ai_assistant") && can("ai.use") ? <div className="rounded-xl border border-border bg-surface p-4 shadow-xs" data-card="summary">
+        <div className="flex items-center justify-between gap-2"><p className="flex items-center gap-2 text-sm font-semibold">{ai?.ai ? <Sparkles className="size-4 text-primary" /> : <StickyNote className="size-4 text-primary" />}{aiTitle}</p>{!ai && <Button size="xs" variant="soft" onClick={runAi} loading={aiBusy}>Summarize</Button>}</div>
+        {aiBody}
+      </div> : null}
+      matches={live ? <>
+        <MatchingFlats bare leadId={id} hasRequirement={!!(lead.bhk || lead.budget_max || lead.intent)} firstName={lead.first_name ?? name.split(" ")[0]} phone={lead.phone} />
+        <MatchingSocieties bare leadId={id} version={`${lead.bhk}|${lead.budget_min}|${lead.budget_max}|${(lead.locations ?? []).join(";")}|${lead.intent}|${lead.project_id}`} currency={me?.workspace?.currency} />
+      </> : null} />;
     return panel
-      ? <div className="flex h-full min-h-0 flex-col p-2 pb-24 sm:p-3 md:pb-3">{view}{dialogs}</div>
-      : <PageContainer wide><Link href={listHref} className="mb-4 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> {label(plural)}</Link>{view}{dialogs}</PageContainer>;
+      ? <div className="flex h-full min-h-0 flex-col">{view}{dialogs}</div>
+      : <PageContainer wide>{view}{dialogs}</PageContainer>;
   }
 
   return (

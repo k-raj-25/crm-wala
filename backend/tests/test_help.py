@@ -19,12 +19,15 @@ def _ask(cl, q, history=None):
     return r.get_json()["data"]
 
 
+PUBLIC_PAGES = {"/privacy"}  # pages on the public website that a Help article may open
+
+
 def test_guide_is_well_formed():
     areas = {a["key"] for a in help_guide.AREAS}
     ids = [a["id"] for a in help_guide.ARTICLES]
     assert len(ids) == len(set(ids)) and len(ids) >= 50
     for a in help_guide.ARTICLES:
-        assert a["area"] in areas and a["url"].startswith("/app") and a["steps"] and a["summary"], a["id"]
+        assert a["area"] in areas and (a["url"].startswith("/app") or a["url"] in PUBLIC_PAGES) and a["steps"] and a["summary"], a["id"]
     assert all(any(a["area"] == k for a in help_guide.ARTICLES) for k in areas)
 
 

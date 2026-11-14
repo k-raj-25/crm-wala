@@ -11,6 +11,17 @@ The centrepiece is the **building view**: pick a project and a tower and see eve
 | Design system | `packages/ui` (`@crm/ui`) | – | Tokens, components, accessible primitives, charts (shared by both apps) |
 | API | `backend` | 5000 | Flask 3 · SQLAlchemy 2 · Alembic · PostgreSQL 16 · Redis · Celery |
 
+## One-click start on Windows
+
+Double-click **`start-local.bat`** in the repo root. It:
+
+1. opens Docker Desktop if it isn't running and waits until Docker is ready;
+2. starts the `crm-pg` (Postgres) and `crm-redis` containers, or creates them from `docker-compose.dev.yml` the first time, with Postgres on the port in `DATABASE_URL` in `backend\.env` (for example 5433);
+3. runs `flask db upgrade heads` and `flask seed-platform`;
+4. opens the API (port from `API_ORIGIN`, default 5000) and the web app (3000) in their own windows, asks whether to start the Super Admin app (3001, defaults to No after 8 seconds), and opens http://localhost:3000 in your browser.
+
+It needs `backend\.env` (it stops with a message if that's missing). If `backend\.venv` or `node_modules` aren't set up yet, it offers to install them. Parts that are already running are left alone. To stop, close the "CRM Wala - …" windows; your data stays in the Docker volumes.
+
 ## Keeping your data between restarts
 
 If you run Postgres in Docker for local development, use the volume-backed file so data isn't lost when the container is recreated:

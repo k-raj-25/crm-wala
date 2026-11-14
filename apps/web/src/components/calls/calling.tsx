@@ -26,7 +26,7 @@ export function useCanCall() {
 }
 
 /** "Call" through the company number: rings the member's own phone, then the client. Neither sees the other's number. */
-export function CallButton({ entity, id, name, size = "md", variant = "secondary", iconOnly, className }: { entity: "lead" | "contact"; id: string; name: string; size?: "xs" | "sm" | "md"; variant?: "secondary" | "primary" | "ghost"; iconOnly?: boolean; className?: string }) {
+export function CallButton({ entity, id, name, size = "md", variant = "secondary", iconOnly, className, label }: { entity: "lead" | "contact"; id: string; name: string; size?: "xs" | "sm" | "md" | "lg"; variant?: "secondary" | "primary" | "ghost" | "go"; iconOnly?: boolean; className?: string; /** replaces the word "Call" */ label?: React.ReactNode }) {
   const qc = useQueryClient(); const toast = useToast(); const ok = useCanCall(); const st = useCalling().data; const practice = !!st?.practice;
   const ph = useBrowserPhone();
   const [busy, setBusy] = React.useState(false);
@@ -57,7 +57,7 @@ export function CallButton({ entity, id, name, size = "md", variant = "secondary
     } finally { setBusy(false); qc.invalidateQueries({ queryKey: ["calling-status"] }); }
   };
   const btnSize = iconOnly ? (size === "xs" ? "icon-xs" : size === "sm" ? "icon-sm" : "icon") : size;
-  return <Button size={btnSize} variant={variant} loading={busy} onClick={call} className={className} aria-label={`Call ${name} from the company number`} title="Call from the company number"><PhoneCall />{!iconOnly && <span className={size === "md" ? "hidden sm:inline" : undefined}>Call</span>}</Button>;
+  return <Button size={btnSize} variant={variant} loading={busy} onClick={call} className={className} aria-label={`Call ${name} from the company number`} title="Call from the company number"><PhoneCall />{!iconOnly && (label ?? <span className={size === "md" ? "hidden sm:inline" : undefined}>Call</span>)}</Button>;
 }
 
 function useTicker(on: boolean) {
@@ -189,12 +189,12 @@ function TransferDialog({ call, onClose, onDone }: { call: LiveCall; onClose: ()
 // ---- Integrations: connect + manage --------------------------------------------------------------------------------
 
 export const EXOTEL_FIELDS: ProviderField[] = [
-  { key: "account_sid", label: "Account SID", hint: "Exotel dashboard → Settings → API Settings" },
-  { key: "api_key", label: "API key" },
-  { key: "api_token", label: "API token", secret: true },
-  { key: "subdomain", label: "Region", options: [{ value: "api.in.exotel.com", label: "Mumbai (api.in.exotel.com)" }, { value: "api.exotel.com", label: "Singapore (api.exotel.com)" }] },
-  { key: "exophone", label: "Company number (ExoPhone)", hint: "The virtual number clients see and call back" },
-  { key: "flow_app_id", label: "Call flow app ID", optional: true, hint: "App Bazaar → My Apps: the ID of the CRM flow on your ExoPhone. Needed to ring the client first on outgoing calls." },
+  { key: "account_sid", label: "Account SID", hint: "Exotel dashboard → Settings → API Settings", info: "Sign in at my.exotel.com, open Settings → API Settings. The Account SID is the first value there (usually your company name in lower case)." },
+  { key: "api_key", label: "API key", info: "Exotel → Settings → API Settings, next to API Key. Copy it as shown." },
+  { key: "api_token", label: "API token", secret: true, info: "Exotel → Settings → API Settings, next to API Token. Press the eye icon to show it, then copy it." },
+  { key: "subdomain", label: "Region", info: "Exotel → Settings → API Settings shows your Subdomain. api.in.exotel.com means Mumbai, api.exotel.com means Singapore. Most Indian accounts are Mumbai.", options: [{ value: "api.in.exotel.com", label: "Mumbai (api.in.exotel.com)" }, { value: "api.exotel.com", label: "Singapore (api.exotel.com)" }] },
+  { key: "exophone", label: "Company number (ExoPhone)", hint: "The virtual number clients see and call back", info: "Exotel → ExoPhones lists the numbers you have bought. Copy the one you want clients to see, with the 0 or country code as shown there." },
+  { key: "flow_app_id", label: "Call flow app ID", optional: true, hint: "App Bazaar → My Apps: the ID of the CRM flow on your ExoPhone. Needed to ring the client first on outgoing calls.", info: "Exotel → App Bazaar → My Apps. Find the flow you built for the CRM; its number (App ID) is shown beside the name and in the page address when you open it." },
 ];
 export const TWILIO_FIELDS: ProviderField[] = [
   { key: "account_sid", label: "Account SID", info: "Log in at console.twilio.com. It's on the home page in the Account Info box and starts with AC." },

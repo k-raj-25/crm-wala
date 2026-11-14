@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, ExternalLink, KeyRound, Sparkles, Zap } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Badge, Button, ConfirmDialog, ErrorState, Input, Skeleton, Switch, Textarea, cn, formatDate, useToast } from "@crm/ui";
+import { Badge, Button, ConfirmDialog, ErrorState, InfoTip, Input, Skeleton, Switch, Textarea, cn, formatDate, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 import { Divided, FieldRow, SettingsSection } from "./ui";
@@ -16,6 +16,12 @@ type AiSettingsData = {
 };
 type Body = Partial<{ provider: string; api_key: string; fast_model: string; smart_model: string; features: Record<string, boolean>; mask_pii: boolean; monthly_limit: number | null; user_limit: number | null; instructions: string }>;
 
+const KEY_INFO: Record<string, string> = {
+  openai: "Sign in at platform.openai.com → API keys (top right menu) → Create new secret key. Copy it straight away; it is shown only once. Add a payment method under Billing or the key won't work.",
+  anthropic: "Sign in at console.anthropic.com → Settings → API keys → Create key. Copy it straight away; it is shown only once. Add credit under Plans & billing first.",
+  gemini: "Sign in at aistudio.google.com with your Google account → Get API key → Create API key, pick or create a project and copy the key.",
+  openrouter: "Sign in at openrouter.ai → Keys → Create key. Copy it straight away; it is shown only once. Add credits under Credits first.",
+};
 const KEY_URLS: Record<string, string> = { openai: "https://platform.openai.com/api-keys", anthropic: "https://console.anthropic.com/settings/keys", gemini: "https://aistudio.google.com/app/apikey", openrouter: "https://openrouter.ai/keys" };
 const BASIC = "Without a key the assistant still works in basic mode: it reads your data, makes simple changes like 'remind me to call Priya tomorrow', captures leads from text and fills My day. Connect a key for full conversations, photos, voice notes and writing.";
 const num = (v: string) => (v.trim() === "" ? null : Math.max(1, Math.round(Number(v))));
@@ -83,7 +89,7 @@ export function AiSettings() {
             <p className="flex items-center gap-2 text-sm font-medium">{p.label}{s.connected && s.provider === p.key && <Badge tone="success">Connected</Badge>}</p><p className="mt-0.5 text-xs text-fg-muted">{p.key_hint}{p.audio ? " · understands voice notes" : ""}</p></button>)}</div>
           {switching && <p className="rounded-lg bg-warning-soft px-3 py-2 text-[0.8125rem] text-warning">Switching provider needs a new key. Your {saved?.label ?? "current"} key is replaced when you save.</p>}
           <div className="max-w-md space-y-2">
-            <label className="text-sm font-medium" htmlFor="ai-key">{pick.label} API key</label>
+            <div className="flex items-center gap-1"><label className="text-sm font-medium" htmlFor="ai-key">{pick.label} API key</label><InfoTip label={`Where to find the ${pick.label} API key`}>{KEY_INFO[pick.key] ?? "Sign in to your AI provider, open its API keys page and create a new key. Copy it straight away; most providers show it only once."}</InfoTip></div>
             <Input id="ai-key" type="password" autoComplete="off" value={key} onChange={(e) => { setKey(e.target.value); setKeyErr(null); }} placeholder={s.connected && !switching ? `••••${s.key_last4} (paste a new key to replace it)` : pick.key_hint} />
             <a href={pick.key_url ?? KEY_URLS[pick.key]} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">Get a {pick.label} key <ExternalLink className="size-3" /></a>
             {keyErr && <p role="alert" className="text-sm text-danger">{keyErr}</p>}
@@ -94,8 +100,8 @@ export function AiSettings() {
 
       <SettingsSection title="Models" description="Leave blank to use the recommended model." actions={<Button size="sm" onClick={() => save("models", { fast_model: fast.trim(), smart_model: smart.trim() }, "Models saved")} loading={busy === "models"} disabled={!s.connected || !modelsDirty}>Save</Button>}>
         <Divided>
-          <FieldRow label="Fast model" hint="Quick jobs like capturing leads, search and import."><Input value={fast} onChange={(e) => setFast(e.target.value)} placeholder={modelSpec?.fast ?? ""} disabled={!s.connected} aria-label="Fast model" /></FieldRow>
-          <FieldRow label="Smart model" hint="Chat, reports, insights and writing."><Input value={smart} onChange={(e) => setSmart(e.target.value)} placeholder={modelSpec?.smart ?? ""} disabled={!s.connected} aria-label="Smart model" /></FieldRow>
+          <FieldRow label="Fast model" info="Leave blank to use our pick. To choose another, copy its exact model name from your provider's models page (for example gpt-4o-mini or claude-haiku). A cheaper, quicker model is best here." hint="Quick jobs like capturing leads, search and import."><Input value={fast} onChange={(e) => setFast(e.target.value)} placeholder={modelSpec?.fast ?? ""} disabled={!s.connected} aria-label="Fast model" /></FieldRow>
+          <FieldRow label="Smart model" info="Leave blank to use our pick. To choose another, copy its exact model name from your provider's models page. Use their strongest model you are happy to pay for." hint="Chat, reports, insights and writing."><Input value={smart} onChange={(e) => setSmart(e.target.value)} placeholder={modelSpec?.smart ?? ""} disabled={!s.connected} aria-label="Smart model" /></FieldRow>
         </Divided>
         {!s.connected && <p className="mt-2 text-xs text-fg-subtle">Connect your own key to choose models.</p>}
       </SettingsSection>

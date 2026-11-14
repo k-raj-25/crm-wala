@@ -199,7 +199,7 @@ export function TemplateEditor({ open, onOpenChange, template, languages, onSave
                   <Switch checked={f.stop} onCheckedChange={(x) => set({ stop: x })} aria-label="Stop promotions button" /><span className="min-w-0 flex-1"><span className="font-medium">{`“${STOP}” button`}</span>
                   <span className="block text-xs text-fg-muted">Recommended. A tap marks the buyer as stopped, so they never get another campaign. Fewer blocks keep your number healthy.</span></span></label>}
                 {f.buttons.map((b, i) => (
-                  <div key={i} className="grid gap-2 rounded-xl border border-border p-2.5 sm:grid-cols-[110px_1fr_1fr_auto]">
+                  <div key={i} className="grid gap-2 rounded-xl border border-border p-2.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,1fr)_auto]">
                     <NativeSelect size="sm" value={b.type} onChange={(e) => setButton(i, { type: e.target.value as Button_["type"] })} aria-label="Button type">
                       <option value="QUICK_REPLY">Reply</option><option value="URL">Open link</option><option value="PHONE_NUMBER">Call</option>
                     </NativeSelect>
