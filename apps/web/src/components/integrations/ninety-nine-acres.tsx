@@ -29,8 +29,8 @@ export function AcresConnectFields({ value, onChange, reconnect }: { value: Acre
     <div className="space-y-3">
       <p className="text-sm text-fg-muted">Use the login of your firm's <b className="text-fg">99acres advertiser account</b>, the one you use on 99acres.com to see responses. We check it with 99acres, bring in the last 7 days of enquiries, then look for new ones every 15 minutes.{reconnect && " Leave the password empty to keep the saved one."}</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="99acres username or email"><Input value={value.username} onChange={(e) => onChange({ ...value, username: e.target.value })} autoComplete="off" /></Field>
-        <Field label="99acres password"><Input type="password" value={value.password} onChange={(e) => onChange({ ...value, password: e.target.value })} autoComplete="new-password" /></Field>
+        <Field label="99acres username or email" info="The login you use at 99acres.com → Login → Owner / Agent / Builder to see your responses. If someone else manages your 99acres listings, ask them for it."><Input value={value.username} onChange={(e) => onChange({ ...value, username: e.target.value })} autoComplete="off" /></Field>
+        <Field label="99acres password" info="The password for that same 99acres login. Forgot it? Use Forgot password on the 99acres login page, then paste the new one here."><Input type="password" value={value.password} onChange={(e) => onChange({ ...value, password: e.target.value })} autoComplete="new-password" /></Field>
       </div>
       <p className="text-xs text-fg-subtle">The password is stored encrypted and is only ever sent to 99acres. {mode === "review"
         ? <>New enquiries wait in <b>Awaiting review</b> so you decide who handles each one.</>

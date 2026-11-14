@@ -15,6 +15,10 @@ from flask import current_app
 from app.core import crypto
 
 
+class MissingFile(Exception):
+    """The file's record exists but its bytes are gone from storage (e.g. a server whose local disk is wiped on each deploy)."""
+
+
 class Storage(Protocol):
     def put(self, key: str, data: BinaryIO, content_type: str) -> None: ...
     def delete(self, key: str) -> None: ...
@@ -56,7 +60,10 @@ class LocalStorage:
         return self._path(key)
 
     def read(self, key):
-        return self._path(key).read_bytes()
+        try:
+            return self._path(key).read_bytes()
+        except FileNotFoundError as e:
+            raise MissingFile(key) from e
 
 
 class S3Storage:
@@ -83,7 +90,10 @@ class S3Storage:
         raise NotImplementedError
 
     def read(self, key):  # pragma: no cover
-        return self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+        try:
+            return self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+        except self.client.exceptions.NoSuchKey as e:
+            raise MissingFile(key) from e
 
 
 def get_storage() -> Storage:

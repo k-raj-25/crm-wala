@@ -313,6 +313,41 @@ def test_media_fetch_retries_when_the_chat_opens(client, meta, meta_media, monke
     assert r.status_code == 200 and r.data == b"\xff\xd8jpeg-bytes"
 
 
+def test_lost_saved_media_is_fetched_again_or_explained(client, meta, meta_media, app, monkeypatch):
+    """A sticker shown once can vanish from a server whose disk is wiped on deploy: fetch it again from Meta, or say why not."""
+    from app.models import FileAsset
+    from app.services import storage
+
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Naina", "phone": "+91 98765 43212"}).get_json()["data"]
+    _hook(client, _inbound_media("wamid.L1", "919876543212", "sticker", {"id": "STK1", "mime_type": "image/webp"}))
+    _hook(client, _inbound_media("wamid.L2", "919876543212", "image", {"id": "IMG1", "mime_type": "image/jpeg"}))
+    by = {m["wa_message_id"]: m for m in client.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]["messages"]}
+
+    def wipe(mid):
+        with app.app_context():
+            from app.core.tenant import bypass_scope
+            from app.extensions import db
+            from app.models import WhatsAppMessage
+            with bypass_scope():
+                fa = db.session.get(FileAsset, db.session.get(WhatsAppMessage, mid).file_id)
+                storage.get_storage().delete(fa.storage_key)
+                return fa.id
+
+    old = wipe(by["wamid.L1"]["id"])
+    r = client.c.get(f"/api/v1/whatsapp/messages/{by['wamid.L1']['id']}/media", headers=client._h())
+    assert r.status_code == 200 and r.data == b"RIFFwebp" and r.mimetype == "image/webp"
+    files = client.get(f"/api/v1/files?lead_id={lead['id']}").get_json()["data"]
+    assert str(old) not in {f["id"] for f in files}  # the dead record is replaced, not counted twice
+
+    # Meta no longer has it: a clear reason instead of "something went wrong"
+    wipe(by["wamid.L2"]["id"])
+    monkeypatch.setattr(whatsapp.httpx, "get", lambda url, **kw: meta._r(404, {"error": {"message": "gone", "code": 100}}))
+    r = client.c.get(f"/api/v1/whatsapp/messages/{by['wamid.L2']['id']}/media", headers=client._h())
+    assert r.status_code == 404 and r.get_json()["error"]["code"] == "media_lost"
+    assert "WhatsApp no longer has it" in r.get_json()["error"]["message"]
+
+
 def test_sent_photos_and_brochures_show_as_media(client, meta):
     _connect(client)
     lead = client.post("/api/v1/leads", json={"first_name": "Rohit", "phone": "+91 98765 43210"}).get_json()["data"]
@@ -378,3 +413,49 @@ def test_send_a_voice_note_from_the_chat(client, meta):
     bad = client.c.post("/api/v1/whatsapp/send-voice", data={"lead_id": lead["id"], "file": (io.BytesIO(b"MZ"), "x.exe", "application/octet-stream")},
                         headers=client._h(), content_type="multipart/form-data")
     assert bad.status_code == 415
+
+
+def _photo(cl, pid, name="entrance.png"):
+    r = cl.c.post("/api/v1/files", data={"file": (io.BytesIO(b"\x89PNG\r\n\x1a\n test"), name, "image/png"), "project_id": pid, "doc_kind": "photo"},
+                  headers=cl._h(), content_type="multipart/form-data")
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()["data"]
+
+
+def test_photo_send_failures_are_explained(client, meta, monkeypatch):
+    """Sending a society photo from a flat: known failures say what went wrong instead of the generic 'went wrong on our side'."""
+    from app.models import FileAsset
+    from app.services import storage
+
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Naina", "last_name": "Saxena", "phone": "+91 98765 43210"}).get_json()["data"]
+    pid, uid = _unit(client)
+    photo = _photo(client, pid)
+    send = lambda: client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "file_id": photo["id"], "unit_id": uid, "caption": "Entrance"})
+
+    # outside 24 hours a photo goes out under the brochure template's DOCUMENT header as a document (an image part there is rejected by Meta)
+    assert client.patch("/api/v1/whatsapp/settings", json={"media_template": "property_brochure|en"}).status_code == 200
+    r = send()
+    assert r.status_code == 201, r.get_json()
+    assert meta.messages[-1]["template"]["components"][0]["parameters"][0] == {"type": "document", "document": {"id": "MEDIA1", "filename": "entrance.png"}}
+
+    _hook(client, _inbound("wamid.IN1", "919876543210", "send photos"))
+    assert send().status_code == 201 and meta.messages[-1]["image"] == {"id": "MEDIA2", "caption": "Entrance"}
+
+    # Meta's test number only reaches numbers on its allowed list
+    meta.fail_next = {"code": 131030, "message": "(#131030) Recipient phone number not in allowed list"}
+    r = send()
+    assert r.status_code == 422 and r.get_json()["error"]["code"] == "whatsapp_not_allowed_recipient"
+
+    # the file is gone from storage (e.g. uploaded from another computer's checkout)
+    with client.app.app_context(), bypass_scope():
+        key = db.session.get(FileAsset, photo["id"]).storage_key
+        storage.get_storage().delete(key)
+    r = send()
+    assert r.status_code == 409 and r.get_json()["error"]["code"] == "file_missing" and "entrance.png" in r.get_json()["error"]["message"]
+
+    # saved WhatsApp details that can't be decrypted on this server
+    from app.services import integrations
+    monkeypatch.setattr(integrations, "get_creds", lambda i: (_ for _ in ()).throw(ValueError("bad key")))
+    r = client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "text": "hi"})
+    assert r.status_code == 409 and r.get_json()["error"]["code"] == "whatsapp_reconnect"

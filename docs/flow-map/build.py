@@ -251,7 +251,7 @@ MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My D
         ("Builders", "Companies: developers and firms linked to clients and deals."), ("Activities", "The full timeline of everything that happened."),
         ("Automations", "When X happens, do Y."), ("AI Assistant", "Chat that reads your data and proposes changes."),
         ("Campaigns", "Owner only, under More: WhatsApp campaigns to many buyers, templates, daily limit and sending hours."),
-        ("Integrations", "WhatsApp, Exotel, 99acres, Google, Slack, webhooks and more."),
+        ("Integrations", "WhatsApp, Exotel or Twilio calling, 99acres, Google, Slack, webhooks and more."),
         ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide, a chat that answers how-to questions, the tour, try-its and Training."),
         ("Settings", "Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, lead visibility (owner), welcome messages, first-call speed, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
 
@@ -265,6 +265,20 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
 
 CHANGES = [
     ("14 Nov 2026", "In the WhatsApp chat, every message sent from the company number now has the sender's name in small text just above the bubble: your own name, a colleague's, Automation, or Campaign and its name. Before, only colleagues' names showed, and only on the first message of a run."),
+    ("14 Nov 2026", "Twilio calling: next to Exotel, the owner can now connect Twilio in Integrations (only one is on at a time; connecting the other switches calling over). "
+                    "With just the Account SID, Auth Token and Twilio number, the CRM sets up the number and browser calling in Twilio itself. The owner picks how the team talks: "
+                    "ring their mobile, then the client (like Exotel), or talk in the CRM with a headset or the computer's microphone, where callbacks ring in the open CRM tab. "
+                    "Logging, recordings, callbacks, the fallback person, hand-overs and the first-call clock work the same; with Twilio a hand-over rings the colleague straight away. "
+                    "Indian caveats are shown honestly: clients see a non-Indian number, and Indian Twilio numbers need KYC."),
+    ("14 Nov 2026", "Sending a flat's photo or file on WhatsApp no longer fails with a vague \"something went wrong\". The message now says why: the client isn't on the allowed list of Meta's test number, "
+                    "the file is missing from storage and must be uploaded again, the WhatsApp connection needs reconnecting, or WhatsApp rejected the file. "
+                    "Outside the 24-hour window a photo goes out as a document under the brochure template, which Meta accepts."),
+    ("14 Nov 2026", "The lead page has a new layout: a bar with Home / Leads / name, a Lead actions menu and a blue Stage button; a tinted header with the name, warmth and score, first-call time, what they want, area, source, last WhatsApp message, follow-up and owner, beside big Call lead and green Reply on WhatsApp buttons (with a count of their messages waiting for a reply). Below, tabs on the left (Activities with the green Do this next card and the latest activity as cards or the full log, then Matches, WhatsApp, Summary and the rest) and, on the right, Lead Profile & Requirements and Notes & Follow-ups with a Speak button for quick spoken notes. The actions column down the right edge is gone; everything it held is in the header or Lead actions. "
+                    "Nothing a rep can do, or who may do it, has changed, and phone numbers stay hidden the same way."),
+    ("14 Nov 2026", "Fixed: a WhatsApp photo or sticker that showed once could later say \"Something went wrong on our side\". The CRM's saved copy had been deleted from the server's disk "
+                    "(a server that keeps uploads on its own disk loses them on every deploy or restart). Now, when the saved copy is missing, opening it fetches it again from WhatsApp "
+                    "while Meta still has it (about 30 days); otherwise the bubble says plainly that the copy is gone. The local uploads folder is also always backend/uploads now, "
+                    "whichever folder the server was started from."),
     ("14 Nov 2026", "Reps can now send WhatsApp voice notes from the chat: press the green mic when the message box is empty, speak, and press send (the bin throws it away). "
                     "Chrome, Edge and Android recordings are repacked on the server into the Ogg Opus format WhatsApp uses for voice notes, without re-recording and without any extra server software; "
                     "Firefox already records that way; Safari's recording goes as an audio file. Voice notes go only inside the 24-hour window and stop at 5 minutes. "
@@ -277,6 +291,7 @@ CHANGES = [
     ("14 Nov 2026", "The WhatsApp tab on a lead or client now looks like a real WhatsApp chat: a header with their photo initials, name, number, search and a menu; a doodle wallpaper; their messages in white or dark grey on the left and yours in green on the right with small tails; the clock time (like 2:09 pm) and grey or blue ticks inside each bubble; Today / Yesterday separators; centred notice pills; templates as a bubble with a bold title and grey footer; and a bottom bar with attach (templates), emoji, the message box and mic or send. Your own messages no longer say You. Sending and receiving work exactly as before."),
     ("14 Nov 2026", "The website now has a Privacy Policy page at /privacy, open to anyone without logging in. It is linked from the website footer, the sign-in and sign-up pages, and Help. It explains what is collected, which providers get data (WhatsApp, Exotel or Twilio, company email, AI keys, portals), how long it is kept, security and people's rights. The company name, address and privacy email are placeholders to fill in before launch."),
     ("13 Nov 2026", "Check for updates (Settings, Install the app) no longer says Couldn't check right now when you are online. It now also works before the app has finished starting up and in browsers that run without the app's background helper, and only shows that message when the server really can't be reached."),
+    ("13 Nov 2026", "More where-to-find tips: the small i now also sits beside the Exotel, 99acres, Slack and webhook fields on Integrations, and in Settings beside the company email fields (with app password steps for Google, Microsoft and Zoho), the AI key and model boxes, the welcome WhatsApp template and the logo link. Nothing else changes."),
     ("13 Nov 2026", "Connect WhatsApp Business now has a small i beside each of its four fields (Phone number ID, WhatsApp Business Account ID, Access token, App secret). Hover, tap or tab to it and a note says exactly where to find that value in Meta for Developers. Nothing else changes."),
     ("11 Nov 2026", "Tables now use the full width of the screen (Leads, Clients, Builders, Inventory, Projects list, Reports, Attendance, the Team and other table pages in Settings, and every table in the admin console) and their rows are shorter, "
                     "so more fit on screen without looking cramped. Long names are cut short instead of making a row taller. No records change."),
@@ -345,6 +360,7 @@ UNVERIFIED = [
     "WhatsApp campaigns were tested against a stand-in for Meta, not sent from a real number yet; template approval times and Meta's daily limits come from Meta.",
     "There is no buyer payment schedule (instalments, demand letters, receipts) in the CRM today. A deal holds one value and the flat's status; \"payments\" in the app means your own subscription billing.",
     "Exotel calling, WhatsApp Business and company email were read from the code, not re-tested against live accounts for this chart.",
+    "Twilio calling (both ringing mobiles and talking in the CRM) was tested against a stand-in for Twilio, not a real Twilio account or phone yet.",
     "I did not trace which leads each role can see in lists (own vs team). Reports and reminder logs follow who reports to whom; the lead lists may differ.",
 ]
 
@@ -412,10 +428,12 @@ def page():
                   fig(D.statuses(), "The happy path runs left to right. Any open lead can be marked Not interested or Lost.")))
     S.append(area("lead-view", "Opening a lead",
                   "Click a lead anywhere in the CRM and it slides in from the right on top of the page you were on (a greyed-out strip of the list stays visible on the left, and the list keeps its search and filters). "
-                  "One view holds everything a rep needs: the name and a strip of the key facts (mobile, status, how hot, source, who it is assigned to, next follow-up), "
-                  "a short summary of the lead's details and requirements (Show all opens every field to edit in place), the activity feed with its tabs, and cards for Do this next and Follow-ups. "
-                  "Visits, Lead summary, Flats that fit and Societies to suggest start closed with one line saying what is inside, and open with one click; each person's browser remembers what they keep open. "
-                  "A column of actions runs down the right edge (call, WhatsApp, email, edit, convert, delete); on a phone the same actions sit in a row under the name. "
+                  "One view holds everything a rep needs. A bar at the top shows where you are (Home / Leads / name), a Lead actions menu (log a call, follow up, visit, note, email, edit, convert, refresh, copy link, delete) and a blue Stage button. "
+                  "Under it a tinted header shows the name, how warm the lead is (score and first tag), how fast the first call was, and one line with what they want, their area, source, when they last messaged on WhatsApp, the next follow-up and the owner. "
+                  "On its right are the big Call lead button and the green Reply on WhatsApp button, which counts the buyer's messages still waiting for a reply, plus small buttons for voice log, WhatsApp helper, visit, follow-up, email and edit. "
+                  "Below, the left side has tabs: Activities first (the green Do this next card and the latest activity as cards, with Full log for the whole timeline), then Matches, WhatsApp, Summary, Notes, Tasks, Emails, Calls, Site visits and Files. "
+                  "The right side has Lead Profile & Requirements (Show more opens every field to edit in place) and Notes & Follow-ups (Speak to say a quick note, + for a follow-up), then Visits, which starts closed; each person's browser remembers what they keep open. "
+                  "On a phone it all stacks in that order. "
                   "Edit opens a side drawer with three tabs: Basic details, Contact info and Requirements. Close with the X, Esc or the Back button. "
                   "A pasted link or a refresh shows the same lead as a full page, so shared links still work. The slide-in and the edit drawer are the same in every look.",
                   ""))
@@ -427,7 +445,7 @@ def page():
                   "Fresh leads go cold fast, so the CRM times the first call. On by default with a 60-second limit; the owner can change it.",
                   fig(D.first_call(), "Top: the clock and what stops it. Bottom: what happens when it runs out.")))
     S.append(area("calling", "Calling through the company number",
-                  "Once Exotel is connected, the Call button never shows anyone's number to the other side, so the client stays with the company if a rep leaves.",
+                  "Once Exotel or Twilio is connected (the owner picks one in Integrations), the Call button never shows anyone's number to the other side, so the client stays with the company if a rep leaves. With Twilio the owner can also let reps talk right in the CRM with a headset or the computer's microphone.",
                   fig(D.calling(), "Three phones, read top to bottom. Outgoing calls ring the rep first, then the client. Callbacks ring whoever handles that lead.")))
     S.append(area("whatsapp", "WhatsApp",
                   "Each company connects its own WhatsApp Business number. Meta's rule decides what can be sent: anything within 24 hours of the client's last message, otherwise only an approved template. "

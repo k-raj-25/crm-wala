@@ -83,7 +83,7 @@ function WhatsAppCard({ s, save }: { s: Cfg; save: (c: Change) => void }) {
     <SettingsSection title="WhatsApp" description="WhatsApp only lets a business message someone first with a template Meta has approved, so choose one of your approved templates and fill its blanks."
       actions={<Switch checked={wa.enabled} disabled={!s.enabled || !wa.template} onCheckedChange={(x) => save({ whatsapp: { enabled: x } })} aria-label="Welcome on WhatsApp" />}>
       <Divided>
-        <FieldRow label="Approved template" hint="Templates with a document or image header can't be used here.">
+        <FieldRow label="Approved template" info="Templates are made in Meta: business.facebook.com → WhatsApp Manager → Message templates → Create template. Pick Marketing or Utility, write the text with {{1}} style blanks and submit. Once Meta approves it (minutes to a day) it shows up here." hint="Templates with a document or image header can't be used here.">
           {templates.isLoading ? <Skeleton className="h-10" /> : templates.isError
             ? <p className="text-[0.8125rem] text-fg-muted"><MessageCircle className="mr-1 inline size-4" />{(templates.error as Error).message} <Link href="/app/integrations" className="text-primary hover:underline">Open Integrations</Link></p>
             : <NativeSelect value={wa.template ? tplKey(wa.template) : ""} onChange={(e) => pick(e.target.value)} aria-label="Approved template">

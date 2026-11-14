@@ -5,9 +5,13 @@ the company number and bridged to the client, who also only ever sees the compan
 company number back, the call is rung through to whoever handles that lead (its owner), else to the workspace's
 fallback person (the owner by default). Admins choose this in the calling settings.
 
+With Twilio the owner can also choose browser calling: employees talk in the CRM page with the computer's microphone
+instead of being rung on their mobile (routing "mode": phone | browser).
+
 A live call can be handed over: members with `calls.transfer_any` (Owner, Admin) to anyone in the team, everyone else
 to their manager (`WorkspaceMember.reports_to`, else a more senior member of their team, else the owner). The
-employee hangs up and the client, still on the line, is rung through to the colleague.
+employee hangs up and the client, still on the line, is rung through to the colleague. Providers that can move a live
+call themselves (Twilio) hand it over straight away, without the employee hanging up first.
 
 Call state lives on the existing `Call` row: status ringing -> in_progress -> completed | missed | failed, `user_id` is
 whoever has the call now, and `data` keeps the hand-over history and a pending hand-over. Phone numbers are never put
@@ -46,7 +50,9 @@ DEFAULT_ROUTING = {
     "ring_seconds": 30,
     "client_first": False,  # outgoing calls ring the client first (needs the call flow; makes outgoing calls transferable)
     "greeting": True,  # "Connecting you to Priya" to the client while their person is rung
+    "mode": "phone",  # phone: ring the employee's mobile | browser: talk in the CRM page (Twilio only)
 }
+BROWSER_START = dt.timedelta(minutes=2)  # a browser call the page never connected (microphone blocked, tab closed)
 
 
 # ---- connection & settings ---------------------------------------------------------------------------------------
@@ -60,12 +66,30 @@ def find_connection(workspace_id) -> Integration | None:
 def connection(workspace_id) -> tuple[Integration, Provider]:
     i = find_connection(workspace_id)
     if i is None:
-        raise ApiError(409, "calling_not_connected", "Calling isn't set up yet. An admin can connect Exotel in Integrations.")
+        raise ApiError(409, "calling_not_connected", "Calling isn't set up yet. An admin can connect Exotel or Twilio in Integrations.")
     return i, adapter(i.provider)
 
 
 def routing(i: Integration) -> dict:
     return {**DEFAULT_ROUTING, **((i.config or {}).get("routing") or {})}
+
+
+def mode(i: Integration) -> str:
+    """How employees talk on this connection: "phone" (their mobile is rung) or "browser" (in the CRM page)."""
+    m = routing(i).get("mode") or "phone"
+    return m if m in adapter(i.provider).modes else "phone"
+
+
+def identity(user_id) -> str:
+    """The name the CRM page registers with the provider for browser calling. Never a phone number or email."""
+    return f"u{uuid.UUID(str(user_id)).hex}"
+
+
+def user_for_identity(ident: str | None) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(hex=ident[1:]) if ident and ident.startswith("u") else None
+    except ValueError:
+        return None
 
 
 def creds_for(i: Integration) -> dict:
@@ -101,6 +125,17 @@ def member_phone(workspace_id, user_id) -> str | None:
     return normalize_phone(row[0]) if row and row[0] else None
 
 
+def _is_active(workspace_id, user_id) -> bool:
+    return bool(user_id) and db.session.query(WorkspaceMember.id).filter_by(workspace_id=workspace_id, user_id=user_id, status="active").first() is not None
+
+
+def reachable(i: Integration, user_id) -> bool:
+    """Whether a call can ring this person: in the CRM page (browser calling, any active member) or on their mobile."""
+    if mode(i) == "browser":
+        return _is_active(i.workspace_id, user_id)
+    return bool(member_phone(i.workspace_id, user_id))
+
+
 def fallback_user(i: Integration) -> uuid.UUID:
     ws = db.session.get(Workspace, i.workspace_id)
     fid = routing(i).get("fallback_user_id")
@@ -109,7 +144,7 @@ def fallback_user(i: Integration) -> uuid.UUID:
             fid = uuid.UUID(str(fid))
         except ValueError:
             fid = None
-    if fid and member_phone(i.workspace_id, fid):
+    if fid and reachable(i, fid):
         return fid
     return ws.owner_id
 
@@ -138,12 +173,14 @@ def transfer_targets(workspace_id, user_id, perms) -> list[dict]:
     members = {m.user_id: m for m in _active_members(workspace_id)}
     ids = [uid for uid in members if uid != user_id] if can_transfer_any(perms) else managers_of(workspace_id, user_id)
     users = {u.id: u for u in db.session.query(User).filter(User.id.in_(ids or [uuid.uuid4()]))}
+    i = find_connection(workspace_id)
+    browser = i is not None and mode(i) == "browser"
     out = []
     for uid in ids:
         u, m = users.get(uid), members.get(uid)
         if u is None or m is None:
             continue
-        out.append({"user_id": str(uid), "name": u.name, "role": m.role.name, "avatar_url": u.avatar_url, "has_phone": bool(normalize_phone(u.phone) if u.phone else None)})
+        out.append({"user_id": str(uid), "name": u.name, "role": m.role.name, "avatar_url": u.avatar_url, "has_phone": browser or bool(normalize_phone(u.phone) if u.phone else None)})
     return sorted(out, key=lambda r: (not r["has_phone"], r["name"].lower())) if can_transfer_any(perms) else out
 
 
@@ -193,8 +230,9 @@ def place_call(etype: str, entity: Lead | Contact) -> Call:
     if sandbox.current():
         return _practice_call(etype, entity)
     i, p = connection(g.workspace.id)
-    agent = member_phone(g.workspace.id, g.user.id)
-    if not agent:
+    browser = mode(i) == "browser"
+    agent = None if browser else member_phone(g.workspace.id, g.user.id)
+    if not browser and not agent:
         raise ApiError(422, "calling_no_phone", "Add your mobile number in Settings → Profile first. The CRM rings you on it, then connects the client.")
     client = normalize_phone(entity.phone)
     if not client:
@@ -203,9 +241,12 @@ def place_call(etype: str, entity: Lead | Contact) -> Call:
         raise ApiError(422, "validation_error", "That's your own number.")
     r = routing(i)
     call = Call(workspace_id=g.workspace.id, direction="outbound", status="ringing", phone=entity.phone, occurred_at=utcnow(), user_id=g.user.id,
-                provider=i.provider, data={"via": "company_number", "agents": [str(g.user.id)], "transfers": []}, **_entity_links(etype, entity))
+                provider=i.provider, data={"via": "browser" if browser else "company_number", "agents": [str(g.user.id)], "transfers": []},
+                **_entity_links(etype, entity))
     db.session.add(call)
     db.session.flush()
+    if browser:
+        return call  # the CRM page now connects to the provider with this call's id; see handle_browser
     call.provider_call_id = p.start_call(creds_for(i), agent=agent, client=client, status_url=webhook_url(i, "status"), record=r["record"],
                                          ring_seconds=int(r["ring_seconds"]), ref=str(call.id))
     i.last_synced_at = utcnow()
@@ -224,6 +265,10 @@ def _expire(call: Call) -> bool:
         data = dict(call.data)
         data.pop("pending_transfer", None)
         call.data = data
+    if (call.data or {}).get("via") == "browser" and call.direction == "outbound" and not call.provider_call_id \
+            and (call.occurred_at or call.created_at) < now - BROWSER_START:
+        finish(call, "failed")
+        return True
     if (call.occurred_at or call.created_at) < now - STALE_AFTER:
         finish(call, "completed" if call.status == "in_progress" else "missed")
         return True
@@ -256,8 +301,20 @@ def request_transfer(call: Call, to_user_id: uuid.UUID) -> dict:
     if to_user_id not in allowed:
         raise forbidden("You can hand calls only to your manager." if not can_transfer_any(g.permissions) else "That person isn't an active member.",
                         "transfer_not_allowed")
-    if not member_phone(ws_id, to_user_id):
+    if not reachable(i, to_user_id):
         raise ApiError(422, "calling_no_phone", f"{_name(to_user_id)} has no mobile number on their profile, so the call can't ring them.")
+    if p.live_transfer:
+        client_leg = (call.data or {}).get("client_leg") or (call.provider_call_id if call.direction == "inbound" else None)
+        if not client_leg or call.status != "in_progress":
+            raise ApiError(409, "transfer_not_ready", "Wait until the client has picked up, then hand the call over.")
+        frm = call.user_id
+        _move_to(i, call, to_user_id)
+        dial = _dial_for(i, call)
+        if dial is None:
+            raise ApiError(422, "calling_no_phone", f"{_name(to_user_id)} can't be rung right now.")
+        p.move_call(creds_for(i), client_leg, p.dial_response(dial))
+        audit.record("call.transferred", entity_type="call", entity_id=call.id, summary=f"Handed a call from {_name(frm)} to {_name(to_user_id)}")
+        return {"to": {"user_id": str(to_user_id), "name": _name(to_user_id)}, "moved": True}
     call.data = {**(call.data or {}), "pending_transfer": {"to": str(to_user_id), "by": str(g.user.id), "at": utcnow().isoformat()}}
     audit.record("call.transfer_requested", entity_type="call", entity_id=call.id, summary=f"Handing a call to {_name(to_user_id)}")
     return {"to": {"user_id": str(to_user_id), "name": _name(to_user_id)}}
@@ -279,11 +336,13 @@ def serialize_live(c: Call) -> dict:
     pending = data.get("pending_transfer")
     i = find_connection(c.workspace_id)
     can = bool(i) and adapter(i.provider).can_transfer(creds_for(i), c.direction)
+    live_move = bool(i) and adapter(i.provider).live_transfer
     return {"id": str(c.id), "direction": c.direction, "status": c.status, "started_at": (c.occurred_at or c.created_at).isoformat(),
             "answered_at": data.get("answered_at"), "phone": privacy.mask_value(c.phone),
             "record": {"type": etype, "id": str(entity.id), "name": entity.name} if entity else None,
             "can_transfer": can, "pending_transfer": {"to": pending["to"], "name": _name(uuid.UUID(pending["to"]))} if pending else None,
-            "transferred_from": data["transfers"][-1]["from_name"] if data.get("transfers") else None, "practice": c.provider == "practice"}
+            "transferred_from": data["transfers"][-1]["from_name"] if data.get("transfers") else None, "practice": c.provider == "practice",
+            "via": data.get("via") or "company_number", "live_transfer": live_move}
 
 
 def _record_of(c: Call) -> tuple[str | None, Any]:
@@ -297,7 +356,8 @@ def _record_of(c: Call) -> tuple[str | None, Any]:
 # ---- provider webhooks -------------------------------------------------------------------------------------------
 
 def _by_sid(i: Integration, sid: str) -> Call | None:
-    return db.session.query(Call).filter(Call.workspace_id == i.workspace_id, Call.provider == i.provider, Call.provider_call_id == sid).first()
+    q = db.session.query(Call).filter(Call.workspace_id == i.workspace_id, Call.provider == i.provider)
+    return q.filter(Call.provider_call_id == sid).first() or q.filter(Call.data["client_leg"].astext == sid).first()
 
 
 def _who_has(i: Integration, numbers: list[str]) -> uuid.UUID | None:
@@ -310,10 +370,10 @@ def _who_has(i: Integration, numbers: list[str]) -> uuid.UUID | None:
 def _ring_list(i: Integration, first: uuid.UUID | None) -> list[uuid.UUID]:
     r = routing(i)
     out: list[uuid.UUID] = []
-    if first and member_phone(i.workspace_id, first):
+    if first and reachable(i, first):
         out.append(first)
     fb = fallback_user(i)
-    if (not out or r["ring_fallback_too"]) and fb not in out and member_phone(i.workspace_id, fb):
+    if (not out or r["ring_fallback_too"]) and fb not in out and reachable(i, fb):
         out.append(fb)
     return out
 
@@ -336,19 +396,74 @@ def _new_inbound(i: Integration, leg: Leg) -> Call | None:
     ring = _ring_list(i, handler)
     links = _entity_links(*found) if found else {}
     call = Call(workspace_id=ws_id, direction="inbound", status="ringing", phone=f"+{caller}", occurred_at=utcnow(), user_id=ring[0] if ring else None,
-                provider=i.provider, provider_call_id=leg.call_sid, data={"via": "company_number", "agents": [str(u) for u in ring], "transfers": []}, **links)
+                provider=i.provider, provider_call_id=leg.call_sid, **links,
+                data={"via": "browser" if mode(i) == "browser" else "company_number", "agents": [str(u) for u in ring], "transfers": [],
+                      "client_leg": leg.call_sid})
     db.session.add(call)
     db.session.flush()
     if found and ring:
         etype, entity = found
         path = f"/app/{'contacts' if etype == 'contact' else 'leads'}/{entity.id}"
-        notifications.notify(ws_id, ring[:1], "call", f"Incoming call: {entity.name}", "Pick up your phone. The call comes from the company number.", path)
+        notifications.notify(ws_id, ring[:1], "call", f"Incoming call: {entity.name}", "Answer it in the CRM." if mode(i) == "browser" else "Pick up your phone. The call comes from the company number.", path)
     return call
+
+
+def _ring_targets(i: Integration, call: Call) -> list[uuid.UUID]:
+    """Who this call should ring now, in order."""
+    data = call.data or {}
+    if data.get("transfers"):
+        ring = [uuid.UUID(data["transfers"][-1]["to"])]
+    elif call.direction == "outbound":
+        ring = [call.user_id]
+    else:
+        ring = [uuid.UUID(a) for a in data.get("agents", [])] or _ring_list(i, call.user_id)
+    if data.get("transfers") and routing(i)["ring_fallback_too"]:
+        # a hand-over nobody picks up goes back to the person who handed it over
+        back = uuid.UUID(data["transfers"][-1]["from"])
+        if back not in ring:
+            ring.append(back)
+    return [u for u in ring if u]
+
+
+def _person(i: Integration, user_id) -> dict | None:
+    """How to ring one person: on their mobile, and in the CRM page too when browser calling is on."""
+    number = member_phone(i.workspace_id, user_id)
+    if mode(i) == "browser":
+        return {"number": number, "client": identity(user_id)} if _is_active(i.workspace_id, user_id) else None
+    return {"number": number} if number else None
+
+
+def _dial_for(i: Integration, call: Call) -> Dial | None:
+    """The provider's instructions to ring whoever should get this call now (None: nobody left to ring)."""
+    r, p = routing(i), adapter(i.provider)
+    data = call.data or {}
+    ring = _ring_targets(i, call)
+    pairs = [(u, _person(i, u)) for u in ring]
+    pairs = [(u, x) for u, x in pairs if x]
+    if p.one_at_a_time:
+        pairs = pairs[int(data.get("rung") or 0):][:1]
+    if not pairs:
+        return None
+    first = pairs[0][0]
+    greeting = None
+    if r["greeting"] and not (p.one_at_a_time and int(data.get("rung") or 0)):  # say it once, not before each next ring
+        name = _name(first).split(" ")[0]
+        greeting = f"Please hold, connecting you to {name}." if call.direction == "inbound" or data.get("transfers") \
+            else f"Hello, please hold while we connect you to {name}."
+    if p.one_at_a_time and call.user_id != first:
+        call.user_id = first  # the next person in line has the call while it rings them
+    _, entity = _record_of(call)
+    creds = integrations.get_creds(i)
+    status = webhook_url(i, "status")
+    return Dial(numbers=[x["number"] for _, x in pairs if x.get("number")], caller_id=creds.get("exophone") or f"+{normalize_phone(creds.get('number')) or ''}",
+                record=r["record"], ring_seconds=int(r["ring_seconds"]), greeting=greeting,
+                status_url=status + ("?leg=agent" if p.one_at_a_time else ""), people=[x for _, x in pairs],
+                action_url=f"{webhook_url(i, 'handover')}?t={len(data.get('transfers') or [])}" if p.one_at_a_time else None,
+                call_id=str(call.id), label=entity.name if entity else None)
 
 
 def handle_connect(i: Integration, leg: Leg) -> Dial | None:
     """The call flow asks who to ring: a new inbound call, an outbound call rung client-first, or a hand-over."""
-    r = routing(i)
     call = _by_sid(i, leg.call_sid)
     if call is None:
         if leg.raw.get("CustomField"):  # an outgoing client-first call we placed; the sid is already on it
@@ -359,61 +474,102 @@ def handle_connect(i: Integration, leg: Leg) -> Dial | None:
         call = call or _new_inbound(i, leg)
     if call is None:
         return None
-    ring = [call.user_id] if call.direction == "outbound" or (call.data or {}).get("transfers") else (
-        [uuid.UUID(a) for a in (call.data or {}).get("agents", [])] or _ring_list(i, call.user_id))
-    if call.direction == "inbound" and (call.data or {}).get("transfers") and r["ring_fallback_too"]:
-        # a hand-over nobody picks up goes back to the person who handed it over
-        back = uuid.UUID(call.data["transfers"][-1]["from"])
-        ring.append(back)
-    numbers = [n for n in (member_phone(i.workspace_id, u) for u in ring) if n]
-    if not numbers:
+    dial = _dial_for(i, call)
+    if dial is None:
         log.warning("call %s: nobody to ring", call.id)
         finish(call, "missed")
+    return dial
+
+
+def handle_browser(i: Integration, leg: Leg) -> Dial | None:
+    """The CRM page has connected an outgoing browser call: tell the provider to ring the client. Only the server knows
+    the client's number; the page only sends the CRM call id, and must be the employee who started that call."""
+    try:
+        cid = uuid.UUID(str(leg.raw.get("call_id") or ""))
+    except ValueError:
         return None
-    greeting = None
-    if r["greeting"]:
-        name = _name(ring[0]).split(" ")[0]
-        greeting = f"Please hold, connecting you to {name}." if call.direction == "inbound" or (call.data or {}).get("transfers") \
-            else f"Hello, please hold while we connect you to {name}."
-    return Dial(numbers=numbers, caller_id=integrations.get_creds(i).get("exophone", ""), record=r["record"], ring_seconds=int(r["ring_seconds"]),
-                greeting=greeting, status_url=webhook_url(i, "status"))
+    call = db.session.query(Call).filter(Call.id == cid, Call.workspace_id == i.workspace_id, Call.provider == i.provider,
+                                         Call.direction == "outbound", Call.deleted_at.is_(None)).first()
+    if call is None or call.status != "ringing" or call.provider_call_id or user_for_identity(leg.raw.get("identity")) != call.user_id:
+        return None
+    client = normalize_phone(call.phone)
+    if not client:
+        return None
+    call.provider_call_id = leg.call_sid
+    r = routing(i)
+    creds = integrations.get_creds(i)
+    return Dial(numbers=[client], caller_id=f"+{normalize_phone(creds.get('number')) or ''}", record=r["record"], ring_seconds=int(r["ring_seconds"]),
+                status_url=f"{webhook_url(i, 'status')}?leg=client", people=[{"number": client}], to_client=True)
+
+
+def _move_to(i: Integration, call: Call, to: uuid.UUID) -> None:
+    """Give the call to a colleague: log the hand-over, tell them, and ring them next."""
+    frm = call.user_id
+    data = dict(call.data or {})
+    data.pop("pending_transfer", None)
+    data["transfers"] = [*data.get("transfers", []), {"from": str(frm), "from_name": _name(frm), "to": str(to), "at": utcnow().isoformat()}]
+    data["agents"] = [*data.get("agents", []), str(to)]
+    data.pop("answered_at", None)
+    data["rung"] = 0
+    call.data, call.user_id, call.status = data, to, "ringing"
+    etype, entity = _record_of(call)
+    activities.log_activity("call", f"Call handed from {_name(frm)} to {_name(to)}", workspace_id=i.workspace_id, user_id=frm,
+                            data={"call_id": str(call.id)}, touch=False, **({k: getattr(call, k) for k in ("lead_id", "contact_id", "company_id", "deal_id")}))
+    notifications.notify(i.workspace_id, [to], "call", f"{_name(frm)} is handing you a call" + (f": {entity.name}" if entity else ""),
+                         "Answer it in the CRM." if mode(i) == "browser" else "Pick up your phone. The call comes from the company number.",
+                         f"/app/{'contacts' if etype == 'contact' else 'leads'}/{entity.id}" if entity else None)
 
 
 def handle_handover(i: Integration, leg: Leg) -> bool:
     """Runs when the employee's leg ends. If they asked to hand the call over, move it to the colleague and tell the flow to
-    ring again; otherwise the call is over."""
+    ring again; for providers that ring one person at a time, ring the next person if nobody picked up; otherwise the
+    call is over."""
     call = _by_sid(i, leg.call_sid)
-    if call is None:
+    if call is None or call.status not in LIVE:
         return False
-    _add_leg(call, leg)
     data = dict(call.data or {})
+    if leg.raw.get("t") is not None and leg.raw["t"] != str(len(data.get("transfers") or [])):
+        return False  # the end of a ring from before a hand-over; the call has moved on
+    _add_leg(call, leg)
     pending = data.pop("pending_transfer", None)
     if pending and dt.datetime.fromisoformat(pending["at"]) >= utcnow() - HANDOVER_TIMEOUT:
-        to = uuid.UUID(pending["to"])
-        frm = call.user_id
-        data["transfers"] = [*data.get("transfers", []), {"from": str(frm), "from_name": _name(frm), "to": str(to), "at": utcnow().isoformat()}]
-        data["agents"] = [*data.get("agents", []), str(to)]
-        data.pop("answered_at", None)
-        call.data, call.user_id, call.status = data, to, "ringing"
-        etype, entity = _record_of(call)
-        activities.log_activity("call", f"Call handed from {_name(frm)} to {_name(to)}", workspace_id=i.workspace_id, user_id=frm,
-                                data={"call_id": str(call.id)}, touch=False, **({k: getattr(call, k) for k in ("lead_id", "contact_id", "company_id", "deal_id")}))
-        notifications.notify(i.workspace_id, [to], "call", f"{_name(frm)} is handing you a call" + (f": {entity.name}" if entity else ""),
-                             "Pick up your phone. The call comes from the company number.",
-                             f"/app/{'contacts' if etype == 'contact' else 'leads'}/{entity.id}" if entity else None)
+        _move_to(i, call, uuid.UUID(pending["to"]))
         return True
+    answered = bool(data.get("answered_at")) or (leg.status == "completed" and (leg.duration or 0) > 0)
+    if adapter(i.provider).one_at_a_time and not answered:
+        data["rung"] = int(data.get("rung") or 0) + 1
+        call.data = data
+        if _dial_for(i, call) is not None:
+            return True
     call.data = data
-    finish(call, "completed" if data.get("answered_at") or (leg.status == "completed" and (leg.duration or 0) > 0) else "missed")
+    finish(call, "completed" if answered else "missed")
     return False
 
 
 def handle_status(i: Integration, leg: Leg) -> None:
     call = _by_sid(i, leg.call_sid)
-    if call is None or call.status not in LIVE:
+    if call is None:
+        return
+    if leg.status is None and leg.recording_url:  # the recording is ready (often after the call has ended)
+        _add_leg(call, Leg(call_sid=leg.call_sid, recording_url=leg.recording_url))
+        return
+    if call.status not in LIVE:
         return
     data = dict(call.data or {})
+    if leg.raw.get("leg") == "client":
+        # the client's side of an outgoing call: what matters is whether and how long they talked
+        if leg.status == "in_progress" and leg.raw.get("leg_sid"):
+            data["client_leg"] = leg.raw["leg_sid"]
+        if leg.status in ("completed", "missed", "failed") and leg.duration:
+            call.duration_seconds = 0  # this leg's length is the whole conversation, hand-overs included
     agent_no = member_phone(i.workspace_id, call.user_id)
-    if leg.answered_number and agent_no and leg.answered_number != agent_no:
+    by_client = user_for_identity(leg.answered_client)
+    if leg.answered_client and by_client != call.user_id:
+        if call.direction == "inbound" and not data.get("transfers") and by_client:
+            call.user_id = by_client
+        else:
+            return
+    elif leg.answered_number and agent_no and leg.answered_number != agent_no:
         if call.direction == "inbound" and not data.get("transfers"):
             # the fallback person picked up instead of the lead's person: the call is theirs now
             who = _who_has(i, [leg.answered_number])
@@ -425,12 +581,16 @@ def handle_status(i: Integration, leg: Leg) -> None:
         data.setdefault("answered_at", utcnow().isoformat())
         call.data, call.status = data, "in_progress"
         return
+    call.data = data
     if leg.status in ("completed", "missed", "failed"):
         if data.get("pending_transfer"):
             return  # the employee hung up to hand the call over; the flow's hand-over step decides what happens next
-        if data.get("transfers") and not leg.answered_number and \
+        if data.get("transfers") and not leg.answered_number and leg.raw.get("leg") != "client" and \
                 dt.datetime.fromisoformat(data["transfers"][-1]["at"]) > utcnow() - dt.timedelta(seconds=30):
             return  # can't tell which leg this is about, and a hand-over just happened
+        if adapter(i.provider).one_at_a_time and call.direction == "inbound" and leg.raw.get("leg") is None and call.status == "ringing" \
+                and leg.status == "completed":
+            leg.status = "missed"  # the client hung up while we were still ringing someone
         _add_leg(call, leg)
         answered = bool(call.data.get("answered_at")) or (leg.duration or 0) > 0
         finish(call, "completed" if answered and leg.status != "failed" else ("failed" if leg.status == "failed" else "missed"))

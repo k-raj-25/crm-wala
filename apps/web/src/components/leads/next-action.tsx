@@ -74,35 +74,37 @@ export function NextActionCard({ leadId, version, h }: { leadId: string; version
   if (!a) return null;
   const t = TONE[a.urgency]; const { key: iconKey, Icon } = actionIcon(a);
   const plan = a.cta === "follow_up" || a.kind === "follow_up" || a.kind === "re_engage" || a.kind === "retry";
+  // the main button is green ("go"), the rest are outlined, as on the reference lead page
+  const main = a.cta === "call" ? h.call
+    : a.cta === "whatsapp" && h.whatsapp ? <Button variant="go" onClick={h.whatsapp}><MessageCircle /> Open WhatsApp</Button>
+    : a.cta === "visit" ? <Button variant="go" onClick={h.visit}><CalendarPlus /> Book a site visit</Button>
+    : a.cta === "visit_log" ? <Button variant="go" onClick={() => h.tab("meetings")}><ClipboardCheck /> Log the visit</Button>
+    : a.cta === "task" ? <Button variant="go" onClick={() => h.tab("tasks")}><ListChecks /> Open to-dos</Button>
+    : a.cta === "edit" ? <Button variant="go" onClick={h.edit}><Pencil /> Fill in details</Button>
+    : null;
   return (
-    <Card data-tour="lead-next" data-card="next" className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary-soft/50 to-surface">
-      <div className="p-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="flex items-center gap-2 text-sm font-semibold"><Zap className="size-4 text-primary" /> Do this next</p>
-          <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium", t.chip)}>{t.label}</span>
-        </div>
-        <div className="mt-3 flex gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary" data-action-icon={iconKey}><Icon className="size-4" /></span>
+    <Card data-tour="lead-next" data-card="next" className="@container/next overflow-hidden border-success/30 bg-success-soft/60">
+      <div className="flex flex-col gap-4 p-4 @xl/next:flex-row @xl/next:items-start">
+        <div className="flex min-w-0 flex-1 gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-go text-white" data-action-icon={iconKey}><Icon className="size-[1.125rem]" /></span>
           <div className="min-w-0">
-            <p className="text-[0.9375rem] font-semibold leading-snug">{a.title}</p>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-success-soft px-2 py-0.5 text-[0.6875rem] font-bold uppercase tracking-wider text-success"><Zap className="size-3" />{`Do this next · ${t.label}`}</span>
+            </p>
+            <p className="mt-1.5 text-base font-semibold leading-snug">{a.title}</p>
             <p className="mt-1 text-[0.8125rem] text-fg-muted">{a.reason}</p>
+            <p className="mt-2 text-[0.6875rem] text-fg-subtle">Picked by fixed rules from calls, WhatsApp, visits, to-dos and follow-ups.</p>
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {a.cta === "call" && h.call}
-          {a.cta === "whatsapp" && h.whatsapp && <Button size="sm" onClick={h.whatsapp}><MessageCircle /> Open WhatsApp</Button>}
-          {a.cta === "visit" && <Button size="sm" onClick={h.visit}><CalendarPlus /> Book a site visit</Button>}
-          {a.cta === "visit_log" && <Button size="sm" onClick={() => h.tab("meetings")}><ClipboardCheck /> Log the visit</Button>}
-          {a.cta === "task" && <Button size="sm" onClick={() => h.tab("tasks")}><ListChecks /> Open to-dos</Button>}
-          {a.cta === "edit" && <Button size="sm" onClick={h.edit}><Pencil /> Fill in details</Button>}
-          {a.unit_id && a.project_id && <Button size="sm" variant="secondary" asChild><Link href={`/app/projects/${a.project_id}?unit=${a.unit_id}`}><Building2 /> See the flat</Link></Button>}
-          {(plan || a.cta === "follow_up") && <>
+        <div className="flex flex-col gap-2 @xl/next:w-60 @xl/next:shrink-0 [&_button]:w-full [&_a]:w-full" data-next-actions>
+          {main}
+          {a.unit_id && a.project_id && <Button variant="secondary" asChild><Link href={`/app/projects/${a.project_id}?unit=${a.unit_id}`}><Building2 /> See the flat</Link></Button>}
+          {(plan || a.cta === "follow_up") && <div className="flex flex-wrap items-center gap-1.5 [&_button]:!w-auto">
             <span className="text-xs text-fg-subtle">{a.cta === "follow_up" ? "Follow up" : "Or plan it"}:</span>
             <Button size="xs" variant="secondary" onClick={() => h.followUp(inDays(1))}>Tomorrow</Button>
             <Button size="xs" variant="secondary" onClick={() => h.followUp(inDays(3))}>In 3 days</Button>
-          </>}
+          </div>}
         </div>
-        <p className="mt-3 text-[0.6875rem] text-fg-subtle">Picked by fixed rules from calls, WhatsApp, visits, to-dos and follow-ups.</p>
       </div>
     </Card>
   );
@@ -160,13 +162,13 @@ type SocietyMatch = { id: string; name: string; developer: string | null; where:
   price_from: number | null; price_to: number | null; rent: boolean; bhks: string[]; best_unit: { id: string; tower_id: string; number: string } | null };
 
 /** On a lead: the societies worth suggesting, from their budget, size and preferred area. */
-export function MatchingSocieties({ leadId, version, currency = "INR" }: { leadId: string; version: string; currency?: string }) {
+export function MatchingSocieties({ leadId, version, currency = "INR", bare }: { leadId: string; version: string; currency?: string; bare?: boolean }) {
   const { can } = useAccess();
   const q = useQuery({ queryKey: ["lead-societies", leadId, version], enabled: can("projects.read"), queryFn: () => api.get<SocietyMatch[]>(`/api/v1/leads/${leadId}/project-matches`) });
   if (!can("projects.read") || (!q.isLoading && !q.data?.length)) return null;
   const price = (p: SocietyMatch) => p.price_from == null ? null : `${formatMoneyCompact(p.price_from, currency)}${p.price_to && p.price_to !== p.price_from ? ` – ${formatMoneyCompact(p.price_to, currency)}` : ""}${p.rent ? " /mo" : ""}`;
   return (
-    <FoldCard fold="lead-societies" card="societies" icon={<Building2 />} title="Societies to suggest" count={q.data?.length} peek="From their budget, size and preferred area">
+    <FoldCard bare={bare} fold="lead-societies" card="societies" icon={<Building2 />} title="Societies to suggest" count={q.data?.length} peek="From their budget, size and preferred area">
       <div>
         {q.isLoading ? <Skeleton className="h-24" /> : (
           <ul className="space-y-2">{q.data!.map((p) => (
