@@ -84,12 +84,12 @@ const dayKey = (iso: string) => new Date(iso).toDateString();
 const humanise = (name: string) => name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const DICTATION_LANG: Record<string, string> = { hi: "hi-IN", pa: "pa-IN" };
 
-/** Who sent one of our messages, when it wasn't you: the company shares one number, so colleagues' and automatic messages say so. */
-function senderLabel(m: WaMessage, meId?: string) {
+/** Who sent one of our messages: the company shares one number, so every sent bubble names its sender (your own name too). */
+function senderLabel(m: WaMessage) {
   if (m.direction !== "outbound") return null;
   if (m.campaign) return <>Campaign · <span translate="no">{m.campaign.name}</span></>;
   if (!m.sender) return "Automation";
-  return m.sender.id === meId ? null : m.sender.name;
+  return <span translate="no">{m.sender.name}</span>;
 }
 
 /** One chat bubble, drawn like WhatsApp: tail on the first of a run, clock time and ticks tucked in the bottom-right corner. */
@@ -98,14 +98,15 @@ function Bubble({ m, first, label, template, from }: { m: WaMessage; first: bool
   const isTemplate = !!m.template_name;
   const media = m.media;
   // A sticker floats on the wallpaper with no bubble, like WhatsApp; a photo with no caption has the time over its corner.
-  const sticker = media?.type === "sticker" && media.status === "ready" && !m.body && !label;
+  const sticker = media?.type === "sticker" && media.status === "ready" && !m.body;
   const overPicture = !!media && media.status === "ready" && (media.type === "image" || media.type === "sticker") && !m.body && !m.error;
   // Room at the end of the last line for the time and ticks, which sit in the corner.
   const spacer = <span className={cn("wa-meta-space", out && "wa-meta-space-out")} aria-hidden />;
   return (
-    <div className={cn("flex", out ? "justify-end" : "justify-start", first ? "mt-3" : "mt-0.5")}>
+    <div className={cn("flex flex-col", out ? "items-end" : "items-start", first ? "mt-3" : label ? "mt-1.5" : "mt-0.5")}>
+      {/* The sender's name sits just above each of our bubbles, small and quiet. */}
+      {label && <p className="wa-sender">{label}</p>}
       <div className={cn("wa-bubble", out ? "wa-out" : "wa-in", first && !sticker && "wa-tail", media && "wa-has-media", sticker && "wa-sticker")}>
-        {label && <p className="mb-0.5 text-[0.8125rem] font-medium" style={{ color: "var(--wa-name)" }}>{label}</p>}
         {media ? <WaMedia messageId={m.id} media={media} from={out ? undefined : from} />
           : m.data?.filename && <p className="wa-doc"><FileText className="size-5 shrink-0" style={{ color: "var(--wa-meta)" }} /><span className="min-w-0 truncate">{m.data.filename}</span></p>}
         {isTemplate && <p translate="no" className="mb-1 font-semibold">{template?.header_text || humanise(m.template_name!)}</p>}
@@ -121,7 +122,7 @@ function Bubble({ m, first, label, template, from }: { m: WaMessage; first: bool
 
 /** WhatsApp conversation with a lead or contact, drawn like WhatsApp itself: header, doodle wallpaper, bubbles, composer. */
 export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | "contact"; id: string; firstName: string; name?: string }) {
-  const qc = useQueryClient(); const toast = useToast(); const { can, me } = useAccess();
+  const qc = useQueryClient(); const toast = useToast(); const { can } = useAccess();
   const conv = useQuery({ queryKey: ["wa-conversation", entity, id], refetchInterval: (q) => (q.state.status === "error" ? false : 3_000), retry: 1, queryFn: () => api.get<Conversation>("/api/v1/whatsapp/conversation", { [`${entity}_id`]: id }) });
   const c = conv.data;
   const templates = useWaTemplates(!!c?.connected);
@@ -216,11 +217,11 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
             const prev = shown[i - 1]; const newDay = !prev || dayKey(prev.created_at) !== dayKey(m.created_at);
             const who = (x: WaMessage) => (x.direction === "inbound" ? "them" : x.campaign ? `c:${x.campaign.id}` : `s:${x.sender?.id ?? ""}`);
             const first = newDay || who(prev) !== who(m);
-            const label = senderLabel(m, me?.user.id);
+            const label = senderLabel(m);
             return (
               <React.Fragment key={m.id}>
                 {newDay && <p className="wa-day">{dayLabel(m.created_at)}</p>}
-                <Bubble m={m} first={first} label={first ? label : null} template={m.template_name ? tplByName.get(m.template_name) : undefined} from={title} />
+                <Bubble m={m} first={first} label={label} template={m.template_name ? tplByName.get(m.template_name) : undefined} from={title} />
               </React.Fragment>
             );
           })}

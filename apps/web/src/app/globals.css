@@ -192,6 +192,7 @@ html:not(.dark) body:has(.noir) {
 }
 .wa-in { background: var(--wa-in); }
 .wa-out { background: var(--wa-out); }
+.wa-sender { max-width: min(85%, 34rem); margin: 0 0.25rem 0.125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.6875rem; line-height: 1rem; font-weight: 500; color: var(--wa-name); opacity: 0.85; }
 /* The little tail on the first bubble of a run: top-left for theirs, top-right for ours. */
 .wa-tail.wa-in { border-top-left-radius: 0; }
 .wa-tail.wa-out { border-top-right-radius: 0; }
