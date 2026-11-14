@@ -12,8 +12,8 @@ import { Footer } from "@/components/marketing/sections-c";
 const COMPANY = "CRM Wala";
 const BRAND = "CRM Wala";
 const ADDRESS = "Spaze iTech Park, Sector 49, Gurugram, Haryana, India";
-const EMAIL = "[rajput.kamal97@gmail.com.com]";
-const GRIEVANCE = "[Grievance Officer name]";
+const EMAIL = "[rajput.kamal97@gmail.com]";
+const GRIEVANCE = "Kamal Rajput";
 const UPDATED = "14 November 2026";
 
 export const metadata: Metadata = {
@@ -167,7 +167,7 @@ export default function PrivacyPolicy() {
               <P>{BRAND} is a business tool for adults. We do not knowingly collect information from anyone under 18.</P>
 
               <H id="transfers" n={13}>Where data is stored</H>
-              <P>Data is stored with our hosting provider in <Fill>[country or region]</Fill>. Some providers listed above may handle data in other countries; when they do, we rely on their safeguards and the protections the law requires.</P>
+              <P>Data is stored with our hosting provider in <Fill>India</Fill>. Some providers listed above may handle data in other countries; when they do, we rely on their safeguards and the protections the law requires.</P>
 
               <H id="changes" n={14}>Changes to this policy</H>
               <P>When we change this policy we update the date at the top. For important changes we also tell workspace owners by email or in the app before they take effect.</P>
