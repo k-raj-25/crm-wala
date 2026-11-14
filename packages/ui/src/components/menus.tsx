@@ -58,7 +58,7 @@ export function Select({ value, onValueChange, options, placeholder = "Select…
     <S.Root value={value ?? undefined} onValueChange={onValueChange} disabled={disabled} defaultOpen={defaultOpen}>
       <S.Trigger id={id} aria-invalid={invalid || undefined} aria-label={ariaLabel} autoFocus={autoFocus} onKeyDown={onKeyDown}
         className={cn("flex w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-left text-sm shadow-xs transition-[border-color,box-shadow] hover:border-border-strong focus:border-primary focus:outline-none focus:ring-4 focus:ring-[var(--ring)] disabled:opacity-60 data-[placeholder]:text-fg-subtle aria-[invalid=true]:border-danger", size === "sm" ? "h-8 text-[0.8125rem]" : "h-9", className)}>
-        <S.Value placeholder={placeholder} /><S.Icon><ChevronDown className="size-4 text-fg-subtle" /></S.Icon>
+        <span className="min-w-0 truncate whitespace-nowrap"><S.Value placeholder={placeholder} /></span><S.Icon className="shrink-0"><ChevronDown className="size-4 text-fg-subtle" /></S.Icon>
       </S.Trigger>
       <S.Portal>
         <S.Content position="popper" sideOffset={6} className="anim-pop z-[90] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden glass-pop rounded-lg border border-border p-1.5 shadow-lg">
