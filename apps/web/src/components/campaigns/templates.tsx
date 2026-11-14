@@ -124,7 +124,7 @@ function CategoryWarnings({ warnings, onMarketing }: { warnings: CategoryWarning
       <p className="flex items-center gap-2 font-semibold text-warning"><AlertTriangle className="size-4 shrink-0" />Meta may treat this as Marketing</p>
       <p className="mt-1 text-xs text-fg-muted">
         Meta checks every Update template. If it reads like a promotion, Meta approves it as Marketing or rejects it. Marketing messages cost more and only go to buyers who allowed offers, and repeated mistakes can get your Update templates restricted.
-        {st ? <span>{` Marketing costs about ${rupees(st.price_marketing)} a message, updates ${rupees(st.price_utility)}.`}</span> : null}
+        {st ? <span>{` Marketing costs about ${rupees(st.price_marketing)} a message, updates ${rupees(st.price_utility)}, plus ${st.gst}% GST.`}</span> : null}
       </p>
       <ul className="mt-2.5 space-y-2">
         {warnings.map((w) => (

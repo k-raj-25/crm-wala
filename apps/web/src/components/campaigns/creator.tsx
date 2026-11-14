@@ -94,7 +94,7 @@ export function CampaignCreator({ c }: { c: Campaign }) {
     toast.success(r.status === "scheduled" ? "Campaign scheduled" : "Campaign started", r.status === "scheduled" ? `It goes out ${formatDate(r.scheduled_at!, "datetime")}.` : `${nf(r.total)} people. You can pause it any time.`);
   };
 
-  const o = ov.data; const p = preview.data; const s = o?.settings; const op = opts.data;
+  const o = ov.data; const p = preview.data; const s = o?.settings; const op = opts.data; const gstPct = Number(s?.gst ?? 18);
   const values = params.map((x) => withSamples(x));
   const body = t ? fillBody(t.body, t.param_names, values) : "";
   const ready = !!t && params.filter((x) => x.trim()).length >= (t?.body_params ?? 0) && (!(t?.header === "IMAGE" || t?.header === "DOCUMENT") || !!c.header_file_id) && (p?.count ?? 0) > 0 && (when === "now" || !!at);
@@ -204,7 +204,7 @@ export function CampaignCreator({ c }: { c: Campaign }) {
                 <Button variant="secondary" loading={testing} disabled={!t} onClick={sendTest}><Send /> Send test</Button>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-bg-subtle px-4 py-3">
-                <p className="text-sm">{p ? <><b className="tabular">{nf(p.count)}</b> {p.count === 1 ? "person" : "people"} · about <b>{rupees(p.cost)}</b> incl. GST</> : "…"}{later ? ` · ${formatDate(later.toISOString(), "datetime")}` : ""}</p>
+                <p className="text-sm">{p ? <><b className="tabular">{nf(p.count)}</b> {p.count === 1 ? "person" : "people"} · about <b>{rupees(p.cost)}</b> incl. {gstPct}% GST</> : "…"}{later ? ` · ${formatDate(later.toISOString(), "datetime")}` : ""}</p>
                 <Button disabled={!ready} onClick={() => setConfirm(true)}><Rocket /> {when === "later" ? "Schedule campaign" : "Launch campaign"}</Button>
               </div>
               {!ready && <p className="text-xs text-fg-muted">{!t ? "Choose a template first." : (p?.count ?? 0) === 0 ? "Nobody can get it yet: widen the filters or the consent choice." : when === "later" && !at ? "Pick the date and time." : "Fill every blank and add the header file."}</p>}
@@ -216,7 +216,8 @@ export function CampaignCreator({ c }: { c: Campaign }) {
           <Card><CardBody>
             <p className="flex items-center gap-2 text-xs font-medium text-fg-muted"><Users className="size-3.5" />Will get it</p>
             <p className="mt-1 text-3xl font-semibold tabular">{p ? nf(p.count) : <Skeleton className="h-9 w-20" />}</p>
-            {p && <p className="text-xs text-fg-muted">about {rupees(p.cost)} incl. GST · {rupees(p.price_each)} each, charged only when delivered</p>}
+            {p && <p className="text-xs text-fg-muted">about {rupees(p.cost)} incl. {gstPct}% GST · {rupees(p.price_each)} each, charged only when delivered</p>}
+            {p && gstPct > 0 && <p className="text-xs text-fg-subtle" data-testid="cost-before-gst">{rupees(p.cost / (1 + gstPct / 100))} before GST + {rupees(p.cost - p.cost / (1 + gstPct / 100))} GST</p>}
             {p && Object.keys(p.excluded).length > 0 && <ul className="mt-3 space-y-1 border-t border-border pt-3 text-xs">
               <li className="text-fg-muted">Left out</li>
               {Object.entries(p.excluded).sort((a, b) => b[1] - a[1]).map(([k, n]) => <li key={k} className="flex justify-between gap-3"><span className="text-fg-muted">{EXCLUDED[k] ?? k}</span><span className="tabular">{nf(n)}</span></li>)}
@@ -230,7 +231,7 @@ export function CampaignCreator({ c }: { c: Campaign }) {
       </div>
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} tone="primary" confirmLabel={when === "later" ? "Schedule" : "Send now"}
         title={when === "later" ? `Schedule for ${p ? nf(p.count) : ""} people?` : `Send to ${p ? nf(p.count) : ""} people now?`}
-        description={<>About {p ? rupees(p.cost) : "…"} including GST, charged by Meta when messages are delivered. You can pause or cancel it, but messages already sent can't be taken back.</>}
+        description={<>About {p ? rupees(p.cost) : "…"} including {gstPct}% GST{p && gstPct > 0 ? ` (${rupees(p.cost / (1 + gstPct / 100))} before GST)` : ""}, charged by Meta when messages are delivered. You can pause or cancel it, but messages already sent can't be taken back.</>}
         onConfirm={async () => { try { await launch(); } catch (e) { toast.error("Couldn't launch", e instanceof ApiError ? e.message : (e as Error).message); throw e; } }} />
       <ConfirmDialog open={del} onOpenChange={setDel} title="Delete this draft?" confirmLabel="Delete" description="Nothing was sent. The draft goes away."
         onConfirm={async () => { await api.delete(`/api/v1/wa-campaigns/campaigns/${c.id}`); qc.invalidateQueries({ queryKey: ["wa-campaigns"] }); router.push("/app/campaigns"); }} />

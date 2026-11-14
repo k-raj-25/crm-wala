@@ -374,7 +374,7 @@ def campaigns():
     f.box(390, 140, 330, 70, "Buyer replies", ["lands in the buyer's chat for their rep;", "STOP or Stop promotions marks them stopped"], "work")
     f.box(770, 140, 320, 70, "Pauses itself", ["WhatsApp disconnected, quality turns red,", "or 10 failures in a row; owner is told"], "lost")
     f.text(10, 246, "Only the owner can send campaigns. Each person on a lead or client has a WhatsApp offers setting: allowed, stopped, or not asked yet;", "s")
-    f.text(10, 264, "reps can change it, and a buyer who sends STOP is marked stopped on their own. The cost estimate uses Meta's India price plus 18% GST.", "s")
+    f.text(10, 264, "reps can change it, and a buyer who sends STOP is marked stopped on their own. The cost estimate uses Meta's India price plus GST (18%, changeable).", "s")
     f.text(10, 282, "The same number is never messaged twice in one campaign, and two sending runs can never pick the same person.", "s")
     f.text(10, 300, "An Update template that reads like an offer, launch, greeting or push to book shows a warning that Meta may make it Marketing; it never blocks saving.", "s")
     return f.render()
