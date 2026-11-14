@@ -264,6 +264,7 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("14 Nov 2026", "In the WhatsApp chat, your own sent messages now say You above the bubble instead of your name. Colleagues' messages still show their names, and Automation and Campaign are unchanged. The Activity timeline is unchanged."),
     ("14 Nov 2026", "In the WhatsApp chat, every message sent from the company number now has the sender's name in small text just above the bubble: your own name, a colleague's, Automation, or Campaign and its name. Before, only colleagues' names showed, and only on the first message of a run."),
     ("14 Nov 2026", "Twilio calling: next to Exotel, the owner can now connect Twilio in Integrations (only one is on at a time; connecting the other switches calling over). "
                     "With just the Account SID, Auth Token and Twilio number, the CRM sets up the number and browser calling in Twilio itself. The owner picks how the team talks: "
