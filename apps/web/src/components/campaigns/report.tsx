@@ -20,11 +20,22 @@ type Recipient = {
 type Page = { data: Recipient[]; meta: { page: number; pages: number; total: number } };
 type View = "all" | "replied" | "read" | "waiting" | "failed" | "opted_out";
 
+/** Delivered / read receipts and replies keep arriving long after the last message goes out, so a finished
+ *  campaign keeps refreshing for three days instead of freezing the moment sending ends. */
+const RECEIPTS_FOR = 3 * 24 * 3600_000;
+function liveEvery(c: Campaign | undefined, sending: number): number | false {
+  if (!c) return false;
+  if (c.status === "sending") return sending;
+  if (c.status === "scheduled") return 30_000;
+  const since = c.finished_at ?? c.started_at;
+  return since && Date.now() - new Date(since).getTime() < RECEIPTS_FOR ? 15_000 : false;
+}
+
 /** /app/campaigns/[id]: the creator while it's a draft, the live report once it's launched. */
 export function CampaignPage() {
   const { id } = useParams<{ id: string }>();
   const q = useQuery({ queryKey: ["wa-campaigns", "one", id], queryFn: () => api.get<Campaign>(`/api/v1/wa-campaigns/campaigns/${id}`),
-    refetchInterval: (x) => (x.state.data?.status === "sending" ? 4_000 : x.state.data?.status === "scheduled" ? 30_000 : false) });
+    refetchInterval: (x) => liveEvery(x.state.data, 4_000), refetchOnWindowFocus: true });
   if (q.isError) return <PageContainer><ErrorState onRetry={() => q.refetch()} description={(q.error as Error).message} /></PageContainer>;
   if (!q.data) return <PageContainer><Skeleton className="mb-6 h-12 w-72" /><Skeleton className="h-96 rounded-2xl" /></PageContainer>;
   return q.data.status === "draft" ? <CampaignCreator key={q.data.id} c={q.data} /> : <CampaignReport c={q.data} />;
@@ -60,6 +71,7 @@ function CampaignReport({ c }: { c: Campaign }) {
 
       {c.status === "paused" && c.paused_reason && <p className="mb-4 rounded-xl bg-warning-soft/60 px-4 py-2.5 text-[0.8125rem] text-warning">{c.paused_reason}</p>}
       {c.note && <p className="mb-4 rounded-xl bg-bg-subtle px-4 py-2.5 text-[0.8125rem] text-fg-muted">{c.note}</p>}
+      {c.receipts_note && <p className="mb-4 rounded-xl bg-warning-soft/60 px-4 py-2.5 text-[0.8125rem] text-warning">{c.receipts_note}</p>}
 
       <Card className="mb-5 p-5">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-sm"><span><b className="tabular">{nf(n.sent)}</b> of {nf(n.total)} sent</span>
@@ -67,7 +79,7 @@ function CampaignReport({ c }: { c: Campaign }) {
         <Progress value={n.sent + notSent + (n.opted_out ?? 0)} max={n.total || 1} tone={c.status === "paused" ? "warning" : "primary"} label="Progress" />
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <Stat label="Delivered" value={nf(n.delivered)} sub={`${pct(n.delivered, n.sent)}% of sent`} />
-          <Stat label="Read" value={nf(n.read)} sub={`${pct(n.read, n.delivered)}% of delivered`} />
+          <Stat label="Read" value={nf(n.read)} sub={`${pct(n.read, n.delivered)}% of delivered`} hint="Counted only for people who keep WhatsApp read receipts (blue ticks) on. Anyone who has turned them off never shows as read, even after reading." />
           <Stat label="Replied" value={nf(n.replied)} sub={`${pct(n.replied, n.delivered)}% of delivered`} tone={n.replied ? "success" : undefined} />
           <Stat label="Not sent" value={nf(notSent)} sub="failed or skipped" tone={notSent ? "danger" : undefined} />
           <Stat label="Stopped offers" value={nf(n.opted_out ?? 0)} sub="won't get campaigns" tone={(n.opted_out ?? 0) > 0 ? "warning" : undefined} />
@@ -96,7 +108,7 @@ function Recipients({ c }: { c: Campaign }) {
   const [view, setView] = React.useState<View>("all"); const [page, setPage] = React.useState(1);
   const [search, setSearch] = React.useState(""); const q = useDebounce(search, 300);
   React.useEffect(() => setPage(1), [view, q]);
-  const res = useQuery({ queryKey: ["wa-campaigns", "recipients", c.id, view, q, page], placeholderData: (p) => p, refetchInterval: c.status === "sending" ? 8_000 : false,
+  const res = useQuery({ queryKey: ["wa-campaigns", "recipients", c.id, view, q, page], placeholderData: (p) => p, refetchInterval: liveEvery(c, 8_000), refetchOnWindowFocus: true,
     queryFn: () => api.raw("GET", `/api/v1/wa-campaigns/campaigns/${c.id}/recipients${api.qs({ view: view === "all" ? undefined : view, q: q || undefined, page })}`).then((r) => r.json() as Promise<Page>) });
   const d = res.data;
   return (

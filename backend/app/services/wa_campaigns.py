@@ -754,6 +754,22 @@ def next_send_note(ws: Workspace, c: WhatsAppCampaign) -> str | None:
     return None
 
 
+RECEIPTS_GRACE = dt.timedelta(minutes=10)
+
+
+def receipts_note(c: WhatsAppCampaign, n: dict) -> str | None:
+    """Sent but no receipt has come back at all after a while: Meta isn't reaching our webhook, so Delivered and Read stay at 0."""
+    if not n.get("sent") or n.get("delivered") or n.get("failed") or n.get("opted_out"):
+        return None
+    R = WhatsAppCampaignRecipient
+    first = db.session.query(func.min(R.sent_at)).filter(R.campaign_id == c.id).scalar()
+    if first is None or first > utcnow() - RECEIPTS_GRACE:
+        return None
+    return ("WhatsApp hasn't sent back a single delivery or read receipt for this campaign, so Delivered and Read stay at 0 even if people got it. "
+            "In your Meta app, open WhatsApp › Configuration and check the webhook URL is this CRM's (Integrations › WhatsApp › Manage) "
+            "and that the “messages” field is subscribed.")
+
+
 def serialize(c: WhatsAppCampaign, ws: Workspace, n: dict | None = None, *, full: bool = False) -> dict:
     cfg = settings_for(ws)
     d = c.to_dict()
@@ -764,4 +780,5 @@ def serialize(c: WhatsAppCampaign, ws: Workspace, n: dict | None = None, *, full
         delivered = n.get("delivered", 0)
         d["spent"] = float(round(price(cfg, (c.template or {}).get("category")) * delivered, 2))
     d["note"] = next_send_note(ws, c) if full else None
+    d["receipts_note"] = receipts_note(c, n) if full and n is not None else None
     return d

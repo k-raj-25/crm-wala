@@ -516,3 +516,46 @@ def test_utility_template_that_reads_like_marketing_is_warned_but_still_saves(ap
     assert owner.post("/api/v1/wa-campaigns/templates/check", json={**promo, "category": "MARKETING"}).get_json()["data"]["warnings"] == []
     saved = owner.post("/api/v1/wa-campaigns/templates", json={**_tpl(), **promo, "examples": ["Priya", "Ireo"]})
     assert saved.status_code == 201, saved.get_json()  # a hint, never a block
+
+
+def test_read_receipt_counts_after_the_campaign_has_finished(app, meta):
+    """Kamal sent a campaign to his own phone and read it: the read receipt arrives after the campaign is done."""
+    owner, _ = signup(app)
+    _connect(owner)
+    _all_day(owner)
+    lead = _lead(owner, "Kamal", "+91 98000 00009")
+    _allow(owner, lead["id"])
+    c = _campaign(owner)
+    d = owner.post(f"/api/v1/wa-campaigns/campaigns/{c['id']}/launch", json={}).get_json()["data"]
+    assert d["status"] == "done" and d["counts"]["sent"] == 1 and d["counts"]["read"] == 0 and d["receipts_note"] is None
+    wamid = owner.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]["messages"][-1]["wa_message_id"]
+    # Meta can send "read" before "delivered" (or skip delivered); a late "delivered" mustn't undo it
+    _hook(owner, _status_hook(wamid, "read", "919800000009"))
+    _hook(owner, _status_hook(wamid, "delivered", "919800000009"))
+    d = owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}").get_json()["data"]
+    assert d["counts"]["delivered"] == 1 and d["counts"]["read"] == 1
+    listed = owner.get("/api/v1/wa-campaigns/campaigns").get_json()["data"]
+    assert listed[0]["counts"]["read"] == 1
+    read = owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}/recipients?view=read").get_json()
+    assert [x["name"] for x in read["data"]] == ["Kamal Test"] and read["data"][0]["read_at"]
+    with app.app_context(), bypass_scope():
+        assert db.session.query(WhatsAppMessage).filter_by(wa_message_id=wamid).one().status == "read"
+
+
+def test_campaign_warns_when_no_receipts_ever_come_back(app, meta):
+    owner, _ = signup(app)
+    _connect(owner)
+    _all_day(owner)
+    lead = _lead(owner, "Asha", "+91 98000 00008")
+    _allow(owner, lead["id"])
+    c = _campaign(owner)
+    owner.post(f"/api/v1/wa-campaigns/campaigns/{c['id']}/launch", json={})
+    with app.app_context(), bypass_scope():  # sent 20 minutes ago and Meta never called back
+        db.session.query(WhatsAppCampaignRecipient).filter_by(campaign_id=uuid.UUID(c["id"])).update(
+            {"sent_at": dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=20)})
+        db.session.commit()
+    d = owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}").get_json()["data"]
+    assert d["counts"]["delivered"] == 0 and "messages" in d["receipts_note"]
+    wamid = owner.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]["messages"][-1]["wa_message_id"]
+    _hook(owner, _status_hook(wamid, "delivered", "919800000008"))
+    assert owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}").get_json()["data"]["receipts_note"] is None

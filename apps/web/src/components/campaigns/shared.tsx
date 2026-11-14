@@ -1,8 +1,8 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronDown, ExternalLink, FileText, ImageIcon, Phone, Reply, Search } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, FileText, ImageIcon, Info, Phone, Reply, Search } from "lucide-react";
 import * as React from "react";
-import { Badge, Checkbox, Input, Popover, PopoverContent, PopoverTrigger, cn } from "@crm/ui";
+import { Badge, Checkbox, Input, Popover, PopoverContent, PopoverTrigger, Tooltip, cn } from "@crm/ui";
 import { api } from "@/lib/api";
 
 export type Health = { quality: "GREEN" | "YELLOW" | "RED" | null; limit_tier: string | null };
@@ -32,7 +32,7 @@ export type CampaignStatus = "draft" | "scheduled" | "sending" | "paused" | "don
 export type Campaign = {
   id: string; name: string; status: CampaignStatus; template: (Omit<ApprovedTemplate, "supported" | "crm_template_id" | "header_file">) | null; params: string[];
   header_file_id: string | null; header_file?: FileRef; audience: Audience; scheduled_at: string | null; started_at: string | null; finished_at: string | null; paused_reason: string | null;
-  total: number; counts: Counts | null; spent?: number; note: string | null; created_at: string; launched_by_name?: string | null;
+  total: number; counts: Counts | null; spent?: number; note: string | null; receipts_note?: string | null; created_at: string; launched_by_name?: string | null;
 };
 export type Preview = {
   count: number; matched: number; count_allowed: number; count_allowed_or_recent: number; excluded: Record<string, number>; sample: string[]; cost: number; price_each: number; days: number;
@@ -138,10 +138,11 @@ export function StatusBadge({ status }: { status: CampaignStatus }) {
   return <Badge tone={s.tone} dot={status === "sending"}>{s.label}</Badge>;
 }
 
-export function Stat({ label, value, sub, tone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "success" | "danger" | "warning" }) {
+export function Stat({ label, value, sub, tone, hint }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "success" | "danger" | "warning"; hint?: string }) {
   return (
     <div className="min-w-0 rounded-xl border border-border px-4 py-3">
-      <p className="truncate text-xs text-fg-muted">{label}</p>
+      <p className="flex items-center gap-1 truncate text-xs text-fg-muted">{label}
+        {hint && <Tooltip content={hint}><button type="button" aria-label={hint} className="text-fg-subtle hover:text-fg-muted"><Info className="size-3.5" /></button></Tooltip>}</p>
       <p className={cn("mt-0.5 text-xl font-semibold tabular", tone === "success" && "text-success", tone === "danger" && "text-danger", tone === "warning" && "text-warning")}>{value}</p>
       {sub && <p className="text-xs text-fg-subtle">{sub}</p>}
     </div>
