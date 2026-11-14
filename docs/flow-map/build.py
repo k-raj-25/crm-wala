@@ -264,6 +264,15 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("14 Nov 2026", "Reps can now send WhatsApp voice notes from the chat: press the green mic when the message box is empty, speak, and press send (the bin throws it away). "
+                    "Chrome, Edge and Android recordings are repacked on the server into the Ogg Opus format WhatsApp uses for voice notes, without re-recording and without any extra server software; "
+                    "Firefox already records that way; Safari's recording goes as an audio file. Voice notes go only inside the 24-hour window and stop at 5 minutes. "
+                    "Voice typing (speak and it types) moved to a small speaking-head button inside the message box."),
+    ("14 Nov 2026", "Photos, videos, stickers, voice notes and documents that clients send on WhatsApp now show in the chat bubble instead of just the words [Photo] or [Sticker]. "
+                    "Meta only sends the CRM an ID for each file, so the CRM now downloads the file from Meta straight away and keeps it with the lead or client (it also appears on their Files). "
+                    "Press a photo to see it big and download it; videos and voice notes play when pressed; documents download. Only people who can see that lead can open its files. "
+                    "Files over 25 MB, unusual file types and files Meta no longer has (after about 30 days) show a note saying why. Photos and brochures you send now show as a picture or file card too. "
+                    "Files received before this change can't be brought back."),
     ("14 Nov 2026", "The WhatsApp tab on a lead or client now looks like a real WhatsApp chat: a header with their photo initials, name, number, search and a menu; a doodle wallpaper; their messages in white or dark grey on the left and yours in green on the right with small tails; the clock time (like 2:09 pm) and grey or blue ticks inside each bubble; Today / Yesterday separators; centred notice pills; templates as a bubble with a bold title and grey footer; and a bottom bar with attach (templates), emoji, the message box and mic or send. Your own messages no longer say You. Sending and receiving work exactly as before."),
     ("14 Nov 2026", "The website now has a Privacy Policy page at /privacy, open to anyone without logging in. It is linked from the website footer, the sign-in and sign-up pages, and Help. It explains what is collected, which providers get data (WhatsApp, Exotel or Twilio, company email, AI keys, portals), how long it is kept, security and people's rights. The company name, address and privacy email are placeholders to fill in before launch."),
     ("13 Nov 2026", "Check for updates (Settings, Install the app) no longer says Couldn't check right now when you are online. It now also works before the app has finished starting up and in browsers that run without the app's background helper, and only shows that message when the server really can't be reached."),
@@ -331,6 +340,7 @@ UNVERIFIED = [
     "99acres pulling has not been tried with a real 99acres account yet; the 99acres feed format is unpublished, so the account manager may need to switch API access on.",
     "Several Integrations cards are demo-only (they never call the real service): Microsoft Teams, Zoom, Stripe and Razorpay on client records, Mailchimp, Meta Lead Ads and Google Analytics. They are not drawn as lead sources for that reason.",
     "Welcome messages on WhatsApp need an approved template on the company's number; they were read from the code, not sent to a real phone for this chart.",
+    "Showing received WhatsApp photos, videos, stickers and voice notes was tested against a stand-in for Meta's media download, not a real phone yet.",
     "WhatsApp campaigns were tested against a stand-in for Meta, not sent from a real number yet; template approval times and Meta's daily limits come from Meta.",
     "There is no buyer payment schedule (instalments, demand letters, receipts) in the CRM today. A deal holds one value and the flat's status; \"payments\" in the app means your own subscription billing.",
     "Exotel calling, WhatsApp Business and company email were read from the code, not re-tested against live accounts for this chart.",
@@ -419,7 +429,8 @@ def page():
                   "Once Exotel is connected, the Call button never shows anyone's number to the other side, so the client stays with the company if a rep leaves.",
                   fig(D.calling(), "Three phones, read top to bottom. Outgoing calls ring the rep first, then the client. Callbacks ring whoever handles that lead.")))
     S.append(area("whatsapp", "WhatsApp",
-                  "Each company connects its own WhatsApp Business number. Meta's rule decides what can be sent: anything within 24 hours of the client's last message, otherwise only an approved template.",
+                  "Each company connects its own WhatsApp Business number. Meta's rule decides what can be sent: anything within 24 hours of the client's last message, otherwise only an approved template. "
+                  "Photos, videos, stickers, voice notes and documents a client sends are fetched from Meta and shown in the chat.",
                   fig(D.whatsapp(), "Top: sending. Bottom: what happens to a reply. A message from an unknown number becomes a new lead.")))
     S.append(area("email", "Email",
                   "The owner connects the company's email account once in Settings, Email. Everyone's CRM email then goes through it, under their own name.",

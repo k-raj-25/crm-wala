@@ -1,7 +1,9 @@
 """WhatsApp Business: settings, approved templates, sending from a record or the unit drawer, and Meta's inbound webhook."""
 from __future__ import annotations
 
+import io
 import uuid
+from urllib.parse import quote
 
 from flask import Blueprint, Response, current_app, g, request
 from pydantic import Field
@@ -12,9 +14,10 @@ from app.core.errors import ApiError, bad_request, not_found
 from app.core.responses import created, ok
 from app.core.tenant import bypass_scope, set_tenant
 from app.extensions import db, limiter
+from app.models.base import utcnow
 from app.models import Contact, FileAsset, Integration, Lead, Unit, WhatsAppCampaign, WhatsAppMessage
 from app.schemas.common import Schema, parse
-from app.services import audit, integrations, lead_visibility, privacy, sandbox, whatsapp as svc
+from app.services import audit, integrations, lead_visibility, privacy, sandbox, storage, wa_media, whatsapp as svc
 
 bp = Blueprint("whatsapp", __name__, url_prefix="/api/v1/whatsapp")
 inbound_bp = Blueprint("whatsapp_inbound", __name__, url_prefix="/api/v1/inbound/whatsapp")
@@ -142,9 +145,13 @@ def _messages(rows: list[WhatsAppMessage]) -> list[dict]:
     names = users_map({m.user_id for m in rows if m.direction == "outbound"})
     cids = {m.campaign_id for m in rows if m.campaign_id}
     campaigns = dict(db.session.query(WhatsAppCampaign.id, WhatsAppCampaign.name).filter(WhatsAppCampaign.id.in_(cids)).all()) if cids else {}
+    fids = {m.file_id for m in rows if m.file_id}
+    files = {f.id: f for f in db.session.query(FileAsset).filter(FileAsset.id.in_(fids), FileAsset.deleted_at.is_(None)).all()} if fids else {}
     out = []
     for m in rows:
         d = m.to_dict()
+        d["media"] = wa_media.media_view(m, files.get(m.file_id))
+        d["data"] = {k: v for k, v in (d.get("data") or {}).items() if k not in ("media_id", "media_attempts")}
         d["phone"] = privacy.mask_value(f"+{m.phone}")
         u = names.get(m.user_id)
         d["sender"] = {"id": u["id"], "name": u["name"]} if u else None
@@ -211,6 +218,84 @@ def send():
     return created(_messages([m])[0])
 
 
+@bp.post("/send-voice")
+@protect("emails.create")
+@limiter.limit("120 per hour")
+def send_voice():
+    """A voice note recorded in the chat. Browser recordings are made into Ogg Opus so WhatsApp shows them as a voice note."""
+    _feature()
+    from app.services import voice_notes
+
+    f = request.files.get("file")
+    if f is None:
+        raise bad_request("Record a voice note first", "no_file")
+    content = f.read(voice_notes.MAX_BYTES + 1)
+    if len(content) > voice_notes.MAX_BYTES:
+        raise ApiError(413, "file_too_large", "That voice note is too long. Keep it under about 5 minutes.")
+    try:
+        content, mime = voice_notes.prepare(content, f.mimetype or "")
+    except voice_notes.NotAVoiceNote:
+        raise ApiError(415, "unsupported_file_type", "This recording couldn't be read. Try recording again, or use Chrome, Edge, Firefox or Safari.")
+    try:
+        ids = {k: uuid.UUID(request.form[k]) if request.form.get(k) else None for k in ("lead_id", "contact_id")}
+    except ValueError:
+        raise bad_request("Invalid id")
+    i = None if sandbox.current() else svc.connection(g.workspace.id)
+    etype, e = _recipient(ids["lead_id"], ids["contact_id"])
+    from app.services.features import plan_limits
+    from app.services.usage import current_usage
+
+    limit_mb = plan_limits(g.workspace).get("storage_mb")
+    if limit_mb is not None and current_usage(g.workspace)["storage_mb"] + len(content) / (1024 * 1024) > limit_mb:
+        raise ApiError(402, "plan_limit_reached", f"Your plan includes {limit_mb} MB of storage. Upgrade to send more voice notes.", {"limit": "storage_mb"})
+    ext = {"audio/ogg": ".ogg", "audio/mp4": ".m4a", "audio/aac": ".aac", "audio/mpeg": ".mp3"}.get(mime, "")
+    name = f"voice-note-{utcnow():%Y%m%d-%H%M%S}{ext}"
+    key = storage.new_key(g.workspace.id, name)
+    storage.get_storage().put(key, io.BytesIO(content), mime)
+    fa = FileAsset(workspace_id=g.workspace.id, filename=name, storage_key=key, mime_type=mime, size_bytes=len(content), uploaded_by=g.user.id,
+                   doc_kind="whatsapp", **{f"{etype}_id": e.id})
+    db.session.add(fa)
+    db.session.flush()
+    m = svc.send(i, etype, e, file=fa)
+    db.session.commit()
+    return created(_messages([m])[0])
+
+
+@bp.get("/messages/<uuid:mid>/media")
+@protect("activities.read")
+@limiter.limit("600 per minute")
+def message_media(mid):
+    """The photo, video, sticker, voice note or document in one chat message, for anyone who can see that lead or client.
+    A received file that wasn't fetched yet (or failed) is fetched from Meta now. `?download=1` saves it instead of showing it."""
+    _feature()
+    m = db.session.query(WhatsAppMessage).filter(WhatsAppMessage.id == mid, WhatsAppMessage.workspace_id == g.workspace.id).one_or_none()
+    if m is None:
+        raise not_found("Message")
+    lead_visibility.ensure_visible(m.lead_id)
+    if m.file_id is None and (m.data or {}).get("media_status") in ("pending", "failed"):
+        i = integrations.get(g.workspace.id, "whatsapp")
+        if i is not None and i.credentials_enc:
+            wa_media.fetch(i, m)
+            db.session.commit()
+    fa = db.session.query(FileAsset).filter(FileAsset.id == m.file_id, FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None)).one_or_none() if m.file_id else None
+    if fa is None:
+        status = (m.data or {}).get("media_status")
+        msg = {"too_large": "This file is too big to keep in the CRM. Open it in WhatsApp on your phone.",
+               "unsupported": "The CRM can't show this kind of file. Open it in WhatsApp on your phone.",
+               "no_space": "Your plan's storage is full, so this file wasn't kept. Free up space or upgrade.",
+               "failed": "Couldn't get this file from WhatsApp yet. Try again in a minute."}.get(status, "This file is no longer available.")
+        raise ApiError(404 if status != "failed" else 502, f"media_{status or 'missing'}", msg)
+    content = storage.get_storage().read(fa.storage_key)
+    download = request.args.get("download") == "1" or not fa.mime_type.startswith(("image/", "video/", "audio/"))
+    resp = Response(content, mimetype=fa.mime_type)
+    ascii_name = fa.filename.encode("ascii", "ignore").decode() or "whatsapp-file"
+    resp.headers["Content-Disposition"] = f'{"attachment" if download else "inline"}; filename="{ascii_name}"; filename*=UTF-8\'\'{quote(fa.filename)}'
+    resp.headers["Content-Security-Policy"] = "sandbox"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+
 # ---- Meta webhook ------------------------------------------------------------------------------------------------
 
 def _integration(token: str) -> Integration:
@@ -245,6 +330,14 @@ def receive(token):
 
     g.workspace, g.user, g.permissions, g.features, g.member = db.session.get(Workspace, ws_id), None, set(), set(), None
     i = db.session.get(Integration, i.id)
-    stats = svc.handle_webhook(i, request.get_json(silent=True) or {})
+    payload = request.get_json(silent=True) or {}
+    stats = svc.handle_webhook(i, payload)
     db.session.commit()
+    if stats.get("messages") and _has_media(payload):
+        wa_media.kick(ws_id)  # fetch photos / videos / stickers from Meta after we've answered
     return ok(stats)
+
+
+def _has_media(payload: dict) -> bool:
+    return any(m.get("type") in wa_media.MEDIA_TYPES for e in payload.get("entry", []) for c in e.get("changes", [])
+               for m in (c.get("value") or {}).get("messages", []))

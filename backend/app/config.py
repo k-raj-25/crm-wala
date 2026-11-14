@@ -54,6 +54,7 @@ class Config:
 
     # WhatsApp (Meta Cloud API). Credentials are per workspace and stored encrypted on the integration, not here.
     WHATSAPP_GRAPH_VERSION = os.environ.get("WHATSAPP_GRAPH_VERSION", "v21.0")
+    WHATSAPP_MEDIA_MAX_MB = int(os.environ.get("WHATSAPP_MEDIA_MAX_MB", "25"))  # received files bigger than this stay on WhatsApp only
     WHATSAPP_DEFAULT_COUNTRY_CODE = os.environ.get("WHATSAPP_DEFAULT_COUNTRY_CODE", "91")  # for 10-digit numbers saved without one
 
     # Auth

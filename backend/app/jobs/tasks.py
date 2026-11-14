@@ -86,6 +86,13 @@ def send_wa_campaigns(workspace_id: str | None = None):
     return wa_campaigns.process(workspace_id) if workspace_id else wa_campaigns.process_all()
 
 
+@job("fetch_whatsapp_media")
+def fetch_whatsapp_media(workspace_id: str):
+    from app.services import wa_media
+
+    return wa_media.process(workspace_id)
+
+
 @job("send_scheduled_emails")
 def send_scheduled_emails():
     from app.core.tenant import tenant_scope

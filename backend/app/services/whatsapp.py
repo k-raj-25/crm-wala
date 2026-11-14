@@ -29,7 +29,7 @@ from app.core.errors import ApiError
 from app.extensions import db
 from app.models import Contact, FileAsset, Integration, Lead, Project, Unit, WhatsAppMessage
 from app.models.base import utcnow
-from app.services import activities, integrations, storage
+from app.services import activities, integrations, storage, wa_media
 
 log = logging.getLogger("app.whatsapp")
 
@@ -39,6 +39,8 @@ STATUS_RANK = {"sent": 1, "delivered": 2, "read": 3, "failed": 4}
 DOC_KINDS = {"brochure": "Brochure", "floor_plan": "Floor plan", "price_list": "Price list", "photo": "Photo", "other": "Document"}
 IMAGE_MAX_BYTES = 5 * 1024 * 1024  # Meta limits; documents may be up to 100 MB
 DOC_MAX_BYTES = 100 * 1024 * 1024
+AUDIO_MAX_BYTES = 16 * 1024 * 1024
+AUDIO_MIME = ("audio/ogg", "audio/mp4", "audio/aac", "audio/mpeg", "audio/amr")  # Ogg Opus shows as a voice note in WhatsApp
 
 
 # ---- connection --------------------------------------------------------------------------------------------------
@@ -218,6 +220,9 @@ def _post(i: Integration, payload: dict) -> str:
 def _media(i: Integration, file: FileAsset) -> tuple[str, dict]:
     """Upload the file to Meta's media store and return the message part that references it."""
     is_image = file.mime_type in ("image/jpeg", "image/png")
+    is_audio = file.mime_type in AUDIO_MIME
+    if is_audio and file.size_bytes > AUDIO_MAX_BYTES:
+        raise ApiError(413, "file_too_large", "WhatsApp accepts voice notes up to 16 MB.")
     if file.size_bytes > (IMAGE_MAX_BYTES if is_image else DOC_MAX_BYTES):
         raise ApiError(413, "file_too_large", f"WhatsApp accepts {'images up to 5 MB' if is_image else 'documents up to 100 MB'}.")
     creds = integrations.get_creds(i)
@@ -230,6 +235,8 @@ def _media(i: Integration, file: FileAsset) -> tuple[str, dict]:
     if r.status_code >= 400:
         _raise_for(i, r)
     media_id = r.json()["id"]
+    if is_audio:
+        return "audio", {"id": media_id}
     return ("image", {"id": media_id}) if is_image else ("document", {"id": media_id, "filename": file.filename})
 
 
@@ -279,6 +286,13 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
         payload = {"to": phone, "type": "template", "template": {"name": template["name"], "language": {"code": template["language"]}, **({"components": comps} if comps else {})}}
         kind, body = "template", _render(template.get("body") or "", names, params) or None
         data["params"] = params
+    elif file is not None and file.mime_type in AUDIO_MIME:  # a voice note recorded in the chat
+        if not practice and not window_open(ws_id, phone):
+            raise ApiError(409, "whatsapp_window_closed", f"{entity.name} hasn't messaged you in the last 24 hours, so WhatsApp only allows approved templates. "
+                           "Voice notes can be sent once they reply.")
+        kind_, media = ("audio", {}) if practice else _media(i, file)
+        payload, kind, body = {"to": phone, "type": "audio", "audio": media}, "audio", None
+        data.update({"type": "audio", "voice": True})
     elif file is not None:
         if not practice and not window_open(ws_id, phone):
             mt = (i.config or {}).get("media_template")
@@ -310,7 +324,9 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
                         data={**data, **({"filename": file.filename, "doc_kind": file.doc_kind} if file else {})}, **links)
     db.session.add(m)
     db.session.flush()
-    if file is not None:
+    if kind == "audio":
+        title = "WhatsApp: sent a voice note"
+    elif file is not None:
         what = DOC_KINDS.get(file.doc_kind or "other", "Document").lower()
         title = f"WhatsApp: sent {what} {file.filename}" + (f" for {unit_label(unit)}" if unit else "")
     elif template:
@@ -399,10 +415,10 @@ def _inbound_text(m: dict) -> tuple[str, str]:
     if t == "interactive":
         it = m["interactive"]
         return "text", (it.get("button_reply") or it.get("list_reply") or {}).get("title", "")
-    if t in ("image", "document", "video", "audio", "sticker"):
+    if t in wa_media.MEDIA_TYPES:
         media = m.get(t, {})
-        label = {"image": "Photo", "document": "Document", "video": "Video", "audio": "Voice note", "sticker": "Sticker"}[t]
-        return ("image" if t == "image" else "document" if t == "document" else "other"), media.get("caption") or f"[{label}{': ' + media['filename'] if media.get('filename') else ''}]"
+        label = "Voice note" if t == "audio" and media.get("voice") else "Audio" if t == "audio" else wa_media.LABELS[t]
+        return t, media.get("caption") or f"[{label}{': ' + media['filename'] if media.get('filename') else ''}]"
     if t == "location":
         loc = m["location"]
         return "other", f"[Location: {loc.get('name') or ''} {loc.get('latitude')},{loc.get('longitude')}]".replace("  ", " ")
@@ -462,8 +478,11 @@ def _receive(i: Integration, m: dict, profile_name: str | None) -> bool:
     links = activities.links_for(etype, entity)
     when = dt.datetime.fromtimestamp(int(m["timestamp"]), dt.timezone.utc) if str(m.get("timestamp", "")).isdigit() else utcnow()
     ctx = (m.get("context") or {}).get("id")
-    msg = WhatsAppMessage(workspace_id=ws_id, direction="inbound", status="received", kind=kind, phone=phone, body=text[:4096], wa_message_id=wamid,
-                          data={"type": m.get("type"), "profile_name": profile_name, **({"reply_to": ctx} if ctx else {})}, **links)
+    media = wa_media.inbound_data(m)  # Meta sends only an ID for photos, videos, stickers, voice notes and documents
+    caption = (m.get(m.get("type")) or {}).get("caption") if media else None
+    msg = WhatsAppMessage(workspace_id=ws_id, direction="inbound", status="received", kind=kind, phone=phone,
+                          body=(caption or None) if media else text[:4096], wa_message_id=wamid,
+                          data={"type": m.get("type"), "profile_name": profile_name, **media, **({"reply_to": ctx} if ctx else {})}, **links)
     db.session.add(msg)
     db.session.flush()
     activities.log_activity("whatsapp", f"WhatsApp reply from {entity.name}", workspace_id=ws_id, body=text[:2000], user_id=None, occurred_at=when,
