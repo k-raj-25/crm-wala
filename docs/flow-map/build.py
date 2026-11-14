@@ -264,6 +264,9 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("14 Nov 2026", "Sending a flat's photo or file on WhatsApp no longer fails with a vague \"something went wrong\". The message now says why: the client isn't on the allowed list of Meta's test number, "
+                    "the file is missing from storage and must be uploaded again, the WhatsApp connection needs reconnecting, or WhatsApp rejected the file. "
+                    "Outside the 24-hour window a photo goes out as a document under the brochure template, which Meta accepts."),
     ("14 Nov 2026", "The lead page has a new layout: a bar with Home / Leads / name, a Lead actions menu and a blue Stage button; a tinted header with the name, warmth and score, first-call time, what they want, area, source, last WhatsApp message, follow-up and owner, beside big Call lead and green Reply on WhatsApp buttons (with a count of their messages waiting for a reply). Below, tabs on the left (Activities with the green Do this next card and the latest activity as cards or the full log, then Matches, WhatsApp, Summary and the rest) and, on the right, Lead Profile & Requirements and Notes & Follow-ups with a Speak button for quick spoken notes. The actions column down the right edge is gone; everything it held is in the header or Lead actions. "
                     "Nothing a rep can do, or who may do it, has changed, and phone numbers stay hidden the same way."),
     ("14 Nov 2026", "Fixed: a WhatsApp photo or sticker that showed once could later say \"Something went wrong on our side\". The CRM's saved copy had been deleted from the server's disk "

@@ -413,3 +413,49 @@ def test_send_a_voice_note_from_the_chat(client, meta):
     bad = client.c.post("/api/v1/whatsapp/send-voice", data={"lead_id": lead["id"], "file": (io.BytesIO(b"MZ"), "x.exe", "application/octet-stream")},
                         headers=client._h(), content_type="multipart/form-data")
     assert bad.status_code == 415
+
+
+def _photo(cl, pid, name="entrance.png"):
+    r = cl.c.post("/api/v1/files", data={"file": (io.BytesIO(b"\x89PNG\r\n\x1a\n test"), name, "image/png"), "project_id": pid, "doc_kind": "photo"},
+                  headers=cl._h(), content_type="multipart/form-data")
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()["data"]
+
+
+def test_photo_send_failures_are_explained(client, meta, monkeypatch):
+    """Sending a society photo from a flat: known failures say what went wrong instead of the generic 'went wrong on our side'."""
+    from app.models import FileAsset
+    from app.services import storage
+
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Naina", "last_name": "Saxena", "phone": "+91 98765 43210"}).get_json()["data"]
+    pid, uid = _unit(client)
+    photo = _photo(client, pid)
+    send = lambda: client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "file_id": photo["id"], "unit_id": uid, "caption": "Entrance"})
+
+    # outside 24 hours a photo goes out under the brochure template's DOCUMENT header as a document (an image part there is rejected by Meta)
+    assert client.patch("/api/v1/whatsapp/settings", json={"media_template": "property_brochure|en"}).status_code == 200
+    r = send()
+    assert r.status_code == 201, r.get_json()
+    assert meta.messages[-1]["template"]["components"][0]["parameters"][0] == {"type": "document", "document": {"id": "MEDIA1", "filename": "entrance.png"}}
+
+    _hook(client, _inbound("wamid.IN1", "919876543210", "send photos"))
+    assert send().status_code == 201 and meta.messages[-1]["image"] == {"id": "MEDIA2", "caption": "Entrance"}
+
+    # Meta's test number only reaches numbers on its allowed list
+    meta.fail_next = {"code": 131030, "message": "(#131030) Recipient phone number not in allowed list"}
+    r = send()
+    assert r.status_code == 422 and r.get_json()["error"]["code"] == "whatsapp_not_allowed_recipient"
+
+    # the file is gone from storage (e.g. uploaded from another computer's checkout)
+    with client.app.app_context(), bypass_scope():
+        key = db.session.get(FileAsset, photo["id"]).storage_key
+        storage.get_storage().delete(key)
+    r = send()
+    assert r.status_code == 409 and r.get_json()["error"]["code"] == "file_missing" and "entrance.png" in r.get_json()["error"]["message"]
+
+    # saved WhatsApp details that can't be decrypted on this server
+    from app.services import integrations
+    monkeypatch.setattr(integrations, "get_creds", lambda i: (_ for _ in ()).throw(ValueError("bad key")))
+    r = client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "text": "hi"})
+    assert r.status_code == 409 and r.get_json()["error"]["code"] == "whatsapp_reconnect"
