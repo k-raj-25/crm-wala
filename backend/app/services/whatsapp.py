@@ -29,7 +29,7 @@ from app.core.errors import ApiError
 from app.extensions import db
 from app.models import Contact, FileAsset, Integration, Lead, Project, Unit, WhatsAppMessage
 from app.models.base import utcnow
-from app.services import activities, integrations, storage
+from app.services import activities, integrations, storage, wa_media
 
 log = logging.getLogger("app.whatsapp")
 
@@ -399,10 +399,10 @@ def _inbound_text(m: dict) -> tuple[str, str]:
     if t == "interactive":
         it = m["interactive"]
         return "text", (it.get("button_reply") or it.get("list_reply") or {}).get("title", "")
-    if t in ("image", "document", "video", "audio", "sticker"):
+    if t in wa_media.MEDIA_TYPES:
         media = m.get(t, {})
-        label = {"image": "Photo", "document": "Document", "video": "Video", "audio": "Voice note", "sticker": "Sticker"}[t]
-        return ("image" if t == "image" else "document" if t == "document" else "other"), media.get("caption") or f"[{label}{': ' + media['filename'] if media.get('filename') else ''}]"
+        label = "Voice note" if t == "audio" and media.get("voice") else "Audio" if t == "audio" else wa_media.LABELS[t]
+        return t, media.get("caption") or f"[{label}{': ' + media['filename'] if media.get('filename') else ''}]"
     if t == "location":
         loc = m["location"]
         return "other", f"[Location: {loc.get('name') or ''} {loc.get('latitude')},{loc.get('longitude')}]".replace("  ", " ")
@@ -462,8 +462,11 @@ def _receive(i: Integration, m: dict, profile_name: str | None) -> bool:
     links = activities.links_for(etype, entity)
     when = dt.datetime.fromtimestamp(int(m["timestamp"]), dt.timezone.utc) if str(m.get("timestamp", "")).isdigit() else utcnow()
     ctx = (m.get("context") or {}).get("id")
-    msg = WhatsAppMessage(workspace_id=ws_id, direction="inbound", status="received", kind=kind, phone=phone, body=text[:4096], wa_message_id=wamid,
-                          data={"type": m.get("type"), "profile_name": profile_name, **({"reply_to": ctx} if ctx else {})}, **links)
+    media = wa_media.inbound_data(m)  # Meta sends only an ID for photos, videos, stickers, voice notes and documents
+    caption = (m.get(m.get("type")) or {}).get("caption") if media else None
+    msg = WhatsAppMessage(workspace_id=ws_id, direction="inbound", status="received", kind=kind, phone=phone,
+                          body=(caption or None) if media else text[:4096], wa_message_id=wamid,
+                          data={"type": m.get("type"), "profile_name": profile_name, **media, **({"reply_to": ctx} if ctx else {})}, **links)
     db.session.add(msg)
     db.session.flush()
     activities.log_activity("whatsapp", f"WhatsApp reply from {entity.name}", workspace_id=ws_id, body=text[:2000], user_id=None, occurred_at=when,

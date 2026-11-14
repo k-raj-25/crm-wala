@@ -8,9 +8,10 @@ import { AsyncSelect } from "@/components/forms/fields";
 import { useDictation } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
+import { WaMedia, type WaMediaInfo } from "./media";
 
 export type WaTemplate = { name: string; language: string; category: string | null; body: string; body_params: number; param_names: string[]; header: string | null; header_text?: string | null; footer?: string | null; supported: boolean };
-export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null; campaign?: { id: string; name: string } | null };
+export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null; campaign?: { id: string; name: string } | null; media?: WaMediaInfo | null };
 export type Consent = { status: "allowed" | "stopped" | null; at: string | null; source: string | null };
 type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; messages: WaMessage[]; wa_marketing?: Consent };
 export type UnitDoc = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; scope: "unit" | "project"; created_at: string };
@@ -91,21 +92,27 @@ function senderLabel(m: WaMessage, meId?: string) {
 }
 
 /** One chat bubble, drawn like WhatsApp: tail on the first of a run, clock time and ticks tucked in the bottom-right corner. */
-function Bubble({ m, first, label, template }: { m: WaMessage; first: boolean; label: React.ReactNode; template?: WaTemplate }) {
+function Bubble({ m, first, label, template, from }: { m: WaMessage; first: boolean; label: React.ReactNode; template?: WaTemplate; from?: string }) {
   const out = m.direction === "outbound";
   const isTemplate = !!m.template_name;
+  const media = m.media;
+  // A sticker floats on the wallpaper with no bubble, like WhatsApp; a photo with no caption has the time over its corner.
+  const sticker = media?.type === "sticker" && media.status === "ready" && !m.body && !label;
+  const overPicture = !!media && media.status === "ready" && (media.type === "image" || media.type === "sticker") && !m.body && !m.error;
   // Room at the end of the last line for the time and ticks, which sit in the corner.
   const spacer = <span className={cn("wa-meta-space", out && "wa-meta-space-out")} aria-hidden />;
   return (
     <div className={cn("flex", out ? "justify-end" : "justify-start", first ? "mt-3" : "mt-0.5")}>
-      <div className={cn("wa-bubble", out ? "wa-out" : "wa-in", first && "wa-tail")}>
+      <div className={cn("wa-bubble", out ? "wa-out" : "wa-in", first && !sticker && "wa-tail", media && "wa-has-media", sticker && "wa-sticker")}>
         {label && <p className="mb-0.5 text-[0.8125rem] font-medium" style={{ color: "var(--wa-name)" }}>{label}</p>}
-        {m.data?.filename && <p className="wa-doc"><FileText className="size-5 shrink-0" style={{ color: "var(--wa-meta)" }} /><span className="min-w-0 truncate">{m.data.filename}</span></p>}
+        {media ? <WaMedia messageId={m.id} media={media} from={out ? undefined : from} />
+          : m.data?.filename && <p className="wa-doc"><FileText className="size-5 shrink-0" style={{ color: "var(--wa-meta)" }} /><span className="min-w-0 truncate">{m.data.filename}</span></p>}
         {isTemplate && <p translate="no" className="mb-1 font-semibold">{template?.header_text || humanise(m.template_name!)}</p>}
-        {(m.body || !isTemplate) && <p translate={m.body ? "no" : undefined} className="whitespace-pre-wrap break-words">{m.body}{!isTemplate && spacer}</p>}
+        {(m.body || (!isTemplate && !media)) && <p translate={m.body ? "no" : undefined} className={cn("whitespace-pre-wrap break-words", media && "mt-1")}>{m.body}{!isTemplate && spacer}</p>}
+        {media && !m.body && !isTemplate && !overPicture && <p className="h-3.5" aria-hidden />}
         {isTemplate && <p translate="no" className="mt-1 text-[0.8125rem]" style={{ color: "var(--wa-meta)" }}>{template?.footer || "WhatsApp template"}{spacer}</p>}
         {m.error && <p className="mt-1 text-xs text-danger">{m.error}</p>}
-        <span className="wa-meta" title={formatDate(m.created_at, "datetime")}>{waTime(m.created_at)}<Ticks m={m} /></span>
+        <span className={cn("wa-meta", overPicture && "wa-meta-over")} title={formatDate(m.created_at, "datetime")}>{waTime(m.created_at)}<Ticks m={m} /></span>
       </div>
     </div>
   );
@@ -140,7 +147,7 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
   if (!c.phone) return <EmptyState compact icon={<MessageCircle />} title="No mobile number" description="Add a mobile number to this record to message them on WhatsApp." />;
   const windowOpen = c.window_open; const tab = windowOpen ? mode : "template"; const canSend = can("emails.create");
   const q = search?.trim().toLowerCase() ?? "";
-  const shown = q ? c.messages.filter((m) => [m.body, m.data?.filename, m.template_name].some((v) => v?.toLowerCase().includes(q))) : c.messages;
+  const shown = q ? c.messages.filter((m) => [m.body, m.data?.filename, m.template_name, m.media?.filename, m.media && (m.media.type === "audio" && m.media.voice ? "voice note" : m.media.type === "image" ? "photo" : m.media.type)].some((v) => v?.toLowerCase().includes(q))) : c.messages;
   const tplByName = new Map((templates.data ?? []).map((t) => [t.name, t]));
   const sendText = () => { if (text.trim() && !busy) send({ text }); };
   const insert = (e: string) => {
@@ -190,7 +197,7 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
             return (
               <React.Fragment key={m.id}>
                 {newDay && <p className="wa-day">{dayLabel(m.created_at)}</p>}
-                <Bubble m={m} first={first} label={first ? label : null} template={m.template_name ? tplByName.get(m.template_name) : undefined} />
+                <Bubble m={m} first={first} label={first ? label : null} template={m.template_name ? tplByName.get(m.template_name) : undefined} from={title} />
               </React.Fragment>
             );
           })}

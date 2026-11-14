@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from urllib.parse import quote
 
 from flask import Blueprint, Response, current_app, g, request
 from pydantic import Field
@@ -14,7 +15,7 @@ from app.core.tenant import bypass_scope, set_tenant
 from app.extensions import db, limiter
 from app.models import Contact, FileAsset, Integration, Lead, Unit, WhatsAppCampaign, WhatsAppMessage
 from app.schemas.common import Schema, parse
-from app.services import audit, integrations, lead_visibility, privacy, sandbox, whatsapp as svc
+from app.services import audit, integrations, lead_visibility, privacy, sandbox, storage, wa_media, whatsapp as svc
 
 bp = Blueprint("whatsapp", __name__, url_prefix="/api/v1/whatsapp")
 inbound_bp = Blueprint("whatsapp_inbound", __name__, url_prefix="/api/v1/inbound/whatsapp")
@@ -142,9 +143,13 @@ def _messages(rows: list[WhatsAppMessage]) -> list[dict]:
     names = users_map({m.user_id for m in rows if m.direction == "outbound"})
     cids = {m.campaign_id for m in rows if m.campaign_id}
     campaigns = dict(db.session.query(WhatsAppCampaign.id, WhatsAppCampaign.name).filter(WhatsAppCampaign.id.in_(cids)).all()) if cids else {}
+    fids = {m.file_id for m in rows if m.file_id}
+    files = {f.id: f for f in db.session.query(FileAsset).filter(FileAsset.id.in_(fids), FileAsset.deleted_at.is_(None)).all()} if fids else {}
     out = []
     for m in rows:
         d = m.to_dict()
+        d["media"] = wa_media.media_view(m, files.get(m.file_id))
+        d["data"] = {k: v for k, v in (d.get("data") or {}).items() if k not in ("media_id", "media_attempts")}
         d["phone"] = privacy.mask_value(f"+{m.phone}")
         u = names.get(m.user_id)
         d["sender"] = {"id": u["id"], "name": u["name"]} if u else None
@@ -211,6 +216,41 @@ def send():
     return created(_messages([m])[0])
 
 
+@bp.get("/messages/<uuid:mid>/media")
+@protect("activities.read")
+@limiter.limit("600 per minute")
+def message_media(mid):
+    """The photo, video, sticker, voice note or document in one chat message, for anyone who can see that lead or client.
+    A received file that wasn't fetched yet (or failed) is fetched from Meta now. `?download=1` saves it instead of showing it."""
+    _feature()
+    m = db.session.query(WhatsAppMessage).filter(WhatsAppMessage.id == mid, WhatsAppMessage.workspace_id == g.workspace.id).one_or_none()
+    if m is None:
+        raise not_found("Message")
+    lead_visibility.ensure_visible(m.lead_id)
+    if m.file_id is None and (m.data or {}).get("media_status") in ("pending", "failed"):
+        i = integrations.get(g.workspace.id, "whatsapp")
+        if i is not None and i.credentials_enc:
+            wa_media.fetch(i, m)
+            db.session.commit()
+    fa = db.session.query(FileAsset).filter(FileAsset.id == m.file_id, FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None)).one_or_none() if m.file_id else None
+    if fa is None:
+        status = (m.data or {}).get("media_status")
+        msg = {"too_large": "This file is too big to keep in the CRM. Open it in WhatsApp on your phone.",
+               "unsupported": "The CRM can't show this kind of file. Open it in WhatsApp on your phone.",
+               "no_space": "Your plan's storage is full, so this file wasn't kept. Free up space or upgrade.",
+               "failed": "Couldn't get this file from WhatsApp yet. Try again in a minute."}.get(status, "This file is no longer available.")
+        raise ApiError(404 if status != "failed" else 502, f"media_{status or 'missing'}", msg)
+    content = storage.get_storage().read(fa.storage_key)
+    download = request.args.get("download") == "1" or not fa.mime_type.startswith(("image/", "video/", "audio/"))
+    resp = Response(content, mimetype=fa.mime_type)
+    ascii_name = fa.filename.encode("ascii", "ignore").decode() or "whatsapp-file"
+    resp.headers["Content-Disposition"] = f'{"attachment" if download else "inline"}; filename="{ascii_name}"; filename*=UTF-8\'\'{quote(fa.filename)}'
+    resp.headers["Content-Security-Policy"] = "sandbox"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+
 # ---- Meta webhook ------------------------------------------------------------------------------------------------
 
 def _integration(token: str) -> Integration:
@@ -245,6 +285,14 @@ def receive(token):
 
     g.workspace, g.user, g.permissions, g.features, g.member = db.session.get(Workspace, ws_id), None, set(), set(), None
     i = db.session.get(Integration, i.id)
-    stats = svc.handle_webhook(i, request.get_json(silent=True) or {})
+    payload = request.get_json(silent=True) or {}
+    stats = svc.handle_webhook(i, payload)
     db.session.commit()
+    if stats.get("messages") and _has_media(payload):
+        wa_media.kick(ws_id)  # fetch photos / videos / stickers from Meta after we've answered
     return ok(stats)
+
+
+def _has_media(payload: dict) -> bool:
+    return any(m.get("type") in wa_media.MEDIA_TYPES for e in payload.get("entry", []) for c in e.get("changes", [])
+               for m in (c.get("value") or {}).get("messages", []))

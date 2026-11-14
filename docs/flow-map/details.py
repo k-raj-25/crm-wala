@@ -93,8 +93,8 @@ def whatsapp():
     f.arrow([(830, 27), (865, 27), (865, 52), (898, 52)])
     f.arrow([(830, 99), (865, 99), (865, 72), (898, 72)], head=False)
     f.text(10, 170, "WHEN THE CLIENT REPLIES", "ch")
-    chain(f, [("Client replies", [], "neutral"), ("Meta sends it to the CRM", [], "neutral"),
-              ("Matched by phone", ["to a lead or client"], "work"), ("Shows in the chat", ["and on the timeline"], "work")], 10, 190, 200, 58, gap=40)
+    chain(f, [("Client replies", ["text, photo, video,", "sticker, voice note, file"], "neutral"), ("Meta sends it to the CRM", ["a file comes as an ID; the", "CRM fetches and keeps it"], "neutral"),
+              ("Matched by phone", ["to a lead or client"], "work"), ("Shows in the chat", ["photos open big; only people", "who see the lead see it"], "work")], 10, 190, 200, 58, gap=40)
     f.box(960, 190, 130, 58, "Unknown number", ["becomes a New lead"], "intake", align="center")
     f.arrow([(590, 248), (590, 272), (1025, 272), (1025, 250)], "no match", 860, 267)
     return f.render()

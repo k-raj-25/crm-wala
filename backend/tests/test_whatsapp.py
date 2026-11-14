@@ -223,3 +223,104 @@ def test_expired_token_asks_to_reconnect(client, meta):
 
 def test_not_connected(client):
     assert client.get("/api/v1/whatsapp/templates").get_json()["error"]["code"] == "whatsapp_not_connected"
+
+
+def _inbound_media(wamid, phone, kind, media):
+    p = _inbound(wamid, phone, "")
+    p["entry"][0]["changes"][0]["value"]["messages"][0] = {"from": phone, "id": wamid, "timestamp": str(int(time.time())), "type": kind, kind: media}
+    return p
+
+
+@pytest.fixture()
+def meta_media(meta, monkeypatch):
+    """Meta's media endpoints: GET /<media id> gives a short-lived URL, which needs the same bearer token to download."""
+    files = {"IMG1": ("image/jpeg", b"\xff\xd8jpeg-bytes"), "STK1": ("image/webp", b"RIFFwebp"), "VOICE1": ("audio/ogg", b"OggS-voice"),
+             "BIG1": ("video/mp4", b"x"), "EXE1": ("application/x-msdownload", b"MZ")}
+    base_get, calls = meta.get, []
+
+    def get(url, params=None, headers=None, **kw):
+        assert headers["Authorization"] == "Bearer TOKEN"
+        calls.append(url)
+        if url.startswith("https://lookaside.example/"):
+            mime, content = files[url.rsplit("/", 1)[1]]
+            return httpx.Response(200, content=content, headers={"Content-Type": mime}, request=httpx.Request("GET", url))
+        mid = url.rsplit("/", 1)[1]
+        if mid in files:
+            mime, content = files[mid]
+            size = 30 * 1024 * 1024 if mid == "BIG1" else len(content)
+            return meta._r(200, {"url": f"https://lookaside.example/{mid}", "mime_type": mime, "file_size": size, "id": mid})
+        if mid == "GONE1":
+            return meta._r(404, {"error": {"message": "Unsupported get request", "code": 100}})
+        return base_get(url, params=params, headers=headers, **kw)
+
+    monkeypatch.setattr(whatsapp.httpx, "get", get)
+    return calls
+
+
+def test_received_photos_stickers_and_voice_notes_show_in_the_chat(client, meta, meta_media):
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Rohit", "phone": "+91 98765 43210"}).get_json()["data"]
+    phone = "919876543210"
+    _hook(client, _inbound_media("wamid.P1", phone, "image", {"id": "IMG1", "mime_type": "image/jpeg", "caption": "This view from the balcony?"}))
+    _hook(client, _inbound_media("wamid.S1", phone, "sticker", {"id": "STK1", "mime_type": "image/webp", "animated": False}))
+    _hook(client, _inbound_media("wamid.V1", phone, "audio", {"id": "VOICE1", "mime_type": "audio/ogg; codecs=opus", "voice": True}))
+    _hook(client, _inbound_media("wamid.B1", phone, "video", {"id": "BIG1", "mime_type": "video/mp4"}))
+    _hook(client, _inbound_media("wamid.X1", phone, "document", {"id": "EXE1", "mime_type": "application/x-msdownload", "filename": "setup.exe"}))
+    _hook(client, _inbound_media("wamid.G1", phone, "image", {"id": "GONE1", "mime_type": "image/jpeg"}))
+
+    msgs = client.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]["messages"]
+    by = {m["wa_message_id"]: m for m in msgs}
+    photo = by["wamid.P1"]
+    # the caption is the message text; the photo was fetched from Meta straight after the webhook
+    assert photo["body"] == "This view from the balcony?" and photo["kind"] == "image"
+    assert photo["media"] == {"type": "image", "status": "ready", "mime_type": "image/jpeg", "filename": photo["media"]["filename"], "size_bytes": 12, "voice": False}
+    assert "media_id" not in photo["data"]
+    assert by["wamid.S1"]["media"]["type"] == "sticker" and by["wamid.S1"]["media"]["status"] == "ready" and by["wamid.S1"]["body"] is None
+    assert by["wamid.V1"]["media"]["voice"] is True and by["wamid.V1"]["media"]["mime_type"] == "audio/ogg"
+    assert by["wamid.B1"]["media"]["status"] == "too_large"
+    assert by["wamid.X1"]["media"]["status"] == "unsupported" and by["wamid.X1"]["media"]["filename"] == "setup.exe"
+    assert by["wamid.G1"]["media"]["status"] == "expired"
+
+    r = client.c.get(f"/api/v1/whatsapp/messages/{photo['id']}/media", headers=client._h())
+    assert r.status_code == 200 and r.data == b"\xff\xd8jpeg-bytes" and r.mimetype == "image/jpeg"
+    assert r.headers["Content-Disposition"].startswith("inline") and r.headers["Content-Security-Policy"] == "sandbox"
+    assert client.c.get(f"/api/v1/whatsapp/messages/{photo['id']}/media?download=1", headers=client._h()).headers["Content-Disposition"].startswith("attachment")
+    r = client.c.get(f"/api/v1/whatsapp/messages/{by['wamid.B1']['id']}/media", headers=client._h())
+    assert r.status_code == 404 and r.get_json()["error"]["code"] == "media_too_large"
+
+    # the timeline and notifications still say what arrived
+    tl = client.get(f"/api/v1/timeline?entity=lead&id={lead['id']}").get_json()["data"]
+    assert {a["body"] for a in tl if a["title"].startswith("WhatsApp reply")} >= {"This view from the balcony?", "[Sticker]", "[Voice note]"}
+    # kept files show on the lead's Files too
+    assert any(f["doc_kind"] == "whatsapp" for f in client.get(f"/api/v1/files?lead_id={lead['id']}").get_json()["data"])
+
+
+def test_media_fetch_retries_when_the_chat_opens(client, meta, meta_media, monkeypatch):
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Neha", "phone": "+91 98765 43211"}).get_json()["data"]
+    real = whatsapp.httpx.get
+
+    def down(url, **kw):
+        raise httpx.ConnectError("meta down")
+
+    monkeypatch.setattr(whatsapp.httpx, "get", down)
+    _hook(client, _inbound_media("wamid.R1", "919876543211", "image", {"id": "IMG1", "mime_type": "image/jpeg"}))
+    m = client.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]["messages"][-1]
+    assert m["media"]["status"] == "failed"
+    assert client.c.get(f"/api/v1/whatsapp/messages/{m['id']}/media", headers=client._h()).status_code == 502
+    monkeypatch.setattr(whatsapp.httpx, "get", real)
+    r = client.c.get(f"/api/v1/whatsapp/messages/{m['id']}/media", headers=client._h())
+    assert r.status_code == 200 and r.data == b"\xff\xd8jpeg-bytes"
+
+
+def test_sent_photos_and_brochures_show_as_media(client, meta):
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Rohit", "phone": "+91 98765 43210"}).get_json()["data"]
+    _hook(client, _inbound("wamid.IN9", "919876543210", "Send the brochure"))
+    pid, uid = _unit(client)
+    fp = _upload(client, "brochure.pdf", project_id=pid, doc_kind="brochure")
+    assert client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "file_id": fp["id"], "unit_id": uid}).status_code == 201
+    m = client.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]["messages"][-1]
+    assert m["media"]["type"] == "document" and m["media"]["status"] == "ready" and m["media"]["filename"] == "brochure.pdf"
+    r = client.c.get(f"/api/v1/whatsapp/messages/{m['id']}/media", headers=client._h())
+    assert r.status_code == 200 and r.data == b"%PDF-1.4 test" and r.headers["Content-Disposition"].startswith("attachment")
