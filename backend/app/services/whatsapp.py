@@ -165,7 +165,7 @@ def _shape_template(t: dict) -> dict:
 
 
 def list_templates(i: Integration) -> list[dict]:
-    creds = integrations.get_creds(i)
+    creds = _creds(i)
     out: list[dict] = []
     url, params = _url(f"{creds['waba_id']}/message_templates"), {"status": "APPROVED", "limit": 100, "fields": "name,language,status,category,components"}
     for _ in range(5):  # a few pages is plenty for a brokerage
@@ -185,6 +185,28 @@ def list_templates(i: Integration) -> list[dict]:
 
 # ---- sending -----------------------------------------------------------------------------------------------------
 
+def _creds(i: Integration) -> dict:
+    """The saved Meta details. If they can't be decrypted (the server's encryption key changed) the owner must reconnect."""
+    try:
+        return integrations.get_creds(i)
+    except Exception:
+        log.exception("WhatsApp credentials for integration %s couldn't be read", i.id)
+        raise ApiError(409, "whatsapp_reconnect", "The saved WhatsApp details can't be read on this server any more. "
+                       "Reconnect WhatsApp in Integrations, then send again.")
+
+
+def _json(r: httpx.Response, *path):
+    """A field from a successful Meta reply, or a clear error if Meta answered with something we can't read."""
+    try:
+        v = r.json()
+        for k in path:
+            v = v[k]
+        return v
+    except (ValueError, KeyError, IndexError, TypeError):
+        log.error("Unexpected WhatsApp reply %s: %s", r.status_code, r.text[:300])
+        raise ApiError(502, "whatsapp_failed", "WhatsApp sent back an answer we couldn't read, so we can't tell if it went. Check the chat before sending again.")
+
+
 def _raise_for(i: Integration, r: httpx.Response) -> None:
     try:
         err = r.json().get("error", {})
@@ -195,8 +217,17 @@ def _raise_for(i: Integration, r: httpx.Response) -> None:
         i.status, i.last_error = "reconnect", "WhatsApp access token expired or was revoked. Reconnect to keep messaging."
         db.session.commit()  # keep the state change even though the request fails
         raise ApiError(409, "whatsapp_reconnect", i.last_error)
-    if code in (131047, 131026) or "re-engagement" in detail.lower():
+    if code == 131047 or "re-engagement" in detail.lower():
         raise ApiError(409, "whatsapp_window_closed", "This client hasn't messaged you in the last 24 hours, so WhatsApp only allows an approved template.")
+    if code == 131030:  # Meta's free test number only sends to numbers added to its allowed list
+        raise ApiError(422, "whatsapp_not_allowed_recipient", "Your WhatsApp number is still Meta's test number, and this client's number isn't on its "
+                       "allowed list. Add their number in Meta's WhatsApp API Setup (the \"To\" list), or connect your real business number.")
+    if code == 131026:
+        raise ApiError(422, "whatsapp_undeliverable", "WhatsApp couldn't deliver to this number. It may not be on WhatsApp, or their app may be too old.")
+    if code in (131051, 131052, 131053):
+        raise ApiError(422, "whatsapp_media_rejected", f"WhatsApp couldn't take this file: {detail}. Try a PDF, or a JPG/PNG under 5 MB.")
+    if code == 133010:
+        raise ApiError(409, "whatsapp_not_registered", "Your WhatsApp business number isn't registered with Meta yet. Finish registering it in Meta's WhatsApp Manager.")
     if code == 132001:
         raise ApiError(422, "whatsapp_template_missing", "That template isn't approved for this number or language.")
     if code in (4, 80007, 130429, 131048, 131056):
@@ -205,7 +236,7 @@ def _raise_for(i: Integration, r: httpx.Response) -> None:
 
 
 def _post(i: Integration, payload: dict) -> str:
-    creds = integrations.get_creds(i)
+    creds = _creds(i)
     try:
         r = httpx.post(_url(f"{creds['phone_number_id']}/messages"), json={"messaging_product": "whatsapp", "recipient_type": "individual", **payload},
                        headers={"Authorization": f"Bearer {creds['access_token']}"}, timeout=20)
@@ -214,19 +245,30 @@ def _post(i: Integration, payload: dict) -> str:
     if r.status_code >= 400:
         _raise_for(i, r)
     i.last_synced_at = utcnow()
-    return r.json()["messages"][0]["id"]
+    return _json(r, "messages", 0, "id")
 
 
-def _media(i: Integration, file: FileAsset) -> tuple[str, dict]:
-    """Upload the file to Meta's media store and return the message part that references it."""
+def _read_file(file: FileAsset) -> bytes:
+    try:
+        return storage.get_storage().read(file.storage_key)
+    except Exception:
+        log.exception("File %s (%s) couldn't be read from storage", file.id, file.storage_key)
+        raise ApiError(409, "file_missing", f"{file.filename} couldn't be found in file storage, so it wasn't sent. Delete it and upload it again.")
+
+
+def _media(i: Integration, file: FileAsset, header: str | None = None) -> tuple[str, dict]:
+    """Upload the file to Meta's media store and return the message part that references it.
+    `header` is the template's header format: a photo going out under a DOCUMENT header is sent as a document."""
     is_image = file.mime_type in ("image/jpeg", "image/png")
+    if header == "IMAGE" and not is_image:
+        raise ApiError(422, "whatsapp_template_mismatch", "This template carries a photo, so it can't send a PDF. Pick a template with a document header.")
     is_audio = file.mime_type in AUDIO_MIME
     if is_audio and file.size_bytes > AUDIO_MAX_BYTES:
         raise ApiError(413, "file_too_large", "WhatsApp accepts voice notes up to 16 MB.")
     if file.size_bytes > (IMAGE_MAX_BYTES if is_image else DOC_MAX_BYTES):
         raise ApiError(413, "file_too_large", f"WhatsApp accepts {'images up to 5 MB' if is_image else 'documents up to 100 MB'}.")
-    creds = integrations.get_creds(i)
-    content = storage.get_storage().read(file.storage_key)
+    creds = _creds(i)
+    content = _read_file(file)
     try:
         r = httpx.post(_url(f"{creds['phone_number_id']}/media"), headers={"Authorization": f"Bearer {creds['access_token']}"}, timeout=60,
                        data={"messaging_product": "whatsapp", "type": file.mime_type}, files={"file": (file.filename, content, file.mime_type)})
@@ -234,10 +276,10 @@ def _media(i: Integration, file: FileAsset) -> tuple[str, dict]:
         raise ApiError(502, "whatsapp_unreachable", "Couldn't reach WhatsApp. Please try again in a minute.")
     if r.status_code >= 400:
         _raise_for(i, r)
-    media_id = r.json()["id"]
+    media_id = _json(r, "id")
     if is_audio:
         return "audio", {"id": media_id}
-    return ("image", {"id": media_id}) if is_image else ("document", {"id": media_id, "filename": file.filename})
+    return ("image", {"id": media_id}) if is_image and header != "DOCUMENT" else ("document", {"id": media_id, "filename": file.filename})
 
 
 def _render(body: str, names: list[str], params: list[str]) -> str:
@@ -279,7 +321,7 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
             kind_, media = header_media
             comps.append({"type": "header", "parameters": [{"type": kind_, kind_: media}]})
         elif file is not None and not practice:
-            kind_, media = _media(i, file)
+            kind_, media = _media(i, file, template.get("header"))
             comps.append({"type": "header", "parameters": [{"type": kind_, kind_: media}]})
         if params:
             comps.append({"type": "body", "parameters": _body_parameters(names, params)})
@@ -367,7 +409,7 @@ def upload_media(i: Integration, file: FileAsset) -> tuple[str, dict]:
 
 def phone_health(i: Integration) -> dict:
     """The number's quality rating and sending limit as Meta reports them. Missing fields come back as None."""
-    creds = integrations.get_creds(i)
+    creds = _creds(i)
     r = _get(creds["phone_number_id"], creds["access_token"], fields="quality_rating,messaging_limit_tier,display_phone_number")
     if r.status_code >= 400:
         _raise_for(i, r)
