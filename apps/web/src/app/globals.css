@@ -215,13 +215,15 @@ html:not(.dark) body:has(.noir) {
 .wa-has-media > p:not(.wa-doc) { padding: 0 0.375rem; }
 .wa-has-media .wa-doc { margin-bottom: 0; }
 .wa-photo { display: block; width: min(18rem, 100%); max-height: 20rem; object-fit: cover; border-radius: 0.375rem; }
-.wa-media-load { display: flex; align-items: center; justify-content: center; width: min(18rem, 70vw); height: 12rem; border-radius: 0.375rem; background: var(--wa-doc); color: var(--wa-meta); }
-.wa-media-missing { width: min(18rem, 70vw); }
+.wa-media-load { display: flex; align-items: center; justify-content: center; width: 18rem; max-width: 100%; height: 12rem; border-radius: 0.375rem; background: var(--wa-doc); color: var(--wa-meta); }
+.wa-media-missing { width: 18rem; max-width: 100%; }
 .wa-sticker, .wa-sticker.wa-in, .wa-sticker.wa-out { background: transparent; box-shadow: none; padding: 0; }
 .wa-sticker-img { display: block; width: 9rem; height: 9rem; object-fit: contain; }
 .wa-meta-over { right: 0.5rem; bottom: 0.5rem; padding: 0.125rem 0.375rem; border-radius: 9999px; color: #fff; background: rgba(11, 20, 26, 0.45); }
-.wa-video { position: relative; display: flex; align-items: center; justify-content: center; width: min(18rem, 70vw); height: 11rem; border-radius: 0.375rem; background: linear-gradient(160deg, #3b4a54, #111b21); color: #fff; }
+.wa-video { position: relative; display: flex; align-items: center; justify-content: center; width: 18rem; max-width: 100%; height: 11rem; border-radius: 0.375rem; background: linear-gradient(160deg, #3b4a54, #111b21); color: #fff; }
 .wa-video-meta { position: absolute; left: 0.5rem; bottom: 0.4rem; display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.6875rem; }
 .wa-play { display: inline-flex; align-items: center; justify-content: center; width: 3.25rem; height: 3.25rem; border-radius: 9999px; background: rgba(11, 20, 26, 0.55); color: #fff; }
 .wa-play-sm { width: 2.25rem; height: 2.25rem; flex-shrink: 0; background: var(--wa-green); }
 .wa-audio { width: min(17rem, 70vw); height: 2.5rem; }
+/* Recording a voice note: a pulsing red dot beside the timer. */
+.wa-rec-dot { width: 0.625rem; height: 0.625rem; flex-shrink: 0; border-radius: 9999px; background: #ea0038; animation: wa-listen 1.2s ease-in-out infinite; }

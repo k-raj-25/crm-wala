@@ -324,3 +324,57 @@ def test_sent_photos_and_brochures_show_as_media(client, meta):
     assert m["media"]["type"] == "document" and m["media"]["status"] == "ready" and m["media"]["filename"] == "brochure.pdf"
     r = client.c.get(f"/api/v1/whatsapp/messages/{m['id']}/media", headers=client._h())
     assert r.status_code == 200 and r.data == b"%PDF-1.4 test" and r.headers["Content-Disposition"].startswith("attachment")
+
+
+FIXTURES = __import__("pathlib").Path(__file__).parent / "fixtures"
+
+
+def test_webm_recording_becomes_an_ogg_opus_voice_note():
+    from app.services import voice_notes
+
+    ogg = voice_notes.webm_to_ogg((FIXTURES / "voice-note-chrome.webm").read_bytes())
+    assert ogg.startswith(b"OggS") and ogg[28:36] == b"OpusHead" and b"OpusTags" in ogg[:200]
+    assert 2.0 < voice_notes.ogg_seconds(ogg) < 3.0  # the fixture is a 2.5 s recording from Chrome
+    # every page carries a correct checksum
+    at = 0
+    while (at := ogg.find(b"OggS", at)) >= 0:
+        n = ogg[at + 26]
+        size = 27 + n + sum(ogg[at + 27:at + 27 + n])
+        page = bytearray(ogg[at:at + size])
+        want = int.from_bytes(page[22:26], "little")
+        page[22:26] = b"\0\0\0\0"
+        assert voice_notes._crc(bytes(page)) == want
+        at += size
+    with pytest.raises(voice_notes.NotAVoiceNote):
+        voice_notes.prepare(b"not audio", "audio/webm")
+    with pytest.raises(voice_notes.NotAVoiceNote):
+        voice_notes.prepare(b"MZ", "application/octet-stream")
+
+
+def test_send_a_voice_note_from_the_chat(client, meta):
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Rohit", "phone": "+91 98765 43210"}).get_json()["data"]
+    rec = (FIXTURES / "voice-note-chrome.webm").read_bytes()
+
+    def send():
+        return client.c.post("/api/v1/whatsapp/send-voice", data={"lead_id": lead["id"], "file": (io.BytesIO(rec), "voice.webm", "audio/webm")},
+                             headers=client._h(), content_type="multipart/form-data")
+
+    # outside the 24-hour window WhatsApp only takes templates
+    r = send()
+    assert r.status_code == 409 and r.get_json()["error"]["code"] == "whatsapp_window_closed"
+    _hook(client, _inbound("wamid.HI", "919876543210", "Hello"))
+    r = send()
+    assert r.status_code == 201, r.get_json()
+    m = r.get_json()["data"]
+    assert m["kind"] == "audio" and m["media"]["type"] == "audio" and m["media"]["voice"] is True and m["media"]["mime_type"] == "audio/ogg"
+    # uploaded to Meta as Ogg Opus and sent as an audio message
+    assert meta.uploads[-1]["data"]["type"] == "audio/ogg" and meta.uploads[-1]["bytes"].startswith(b"OggS")
+    assert meta.messages[-1]["type"] == "audio" and meta.messages[-1]["audio"] == {"id": "MEDIA1"}
+    got = client.c.get(f"/api/v1/whatsapp/messages/{m['id']}/media", headers=client._h())
+    assert got.status_code == 200 and got.mimetype == "audio/ogg" and got.data.startswith(b"OggS")
+    tl = client.get(f"/api/v1/timeline?entity=lead&id={lead['id']}").get_json()["data"]
+    assert any(a["title"] == "WhatsApp: sent a voice note" for a in tl)
+    bad = client.c.post("/api/v1/whatsapp/send-voice", data={"lead_id": lead["id"], "file": (io.BytesIO(b"MZ"), "x.exe", "application/octet-stream")},
+                        headers=client._h(), content_type="multipart/form-data")
+    assert bad.status_code == 415

@@ -264,6 +264,10 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("14 Nov 2026", "Reps can now send WhatsApp voice notes from the chat: press the green mic when the message box is empty, speak, and press send (the bin throws it away). "
+                    "Chrome, Edge and Android recordings are repacked on the server into the Ogg Opus format WhatsApp uses for voice notes, without re-recording and without any extra server software; "
+                    "Firefox already records that way; Safari's recording goes as an audio file. Voice notes go only inside the 24-hour window and stop at 5 minutes. "
+                    "Voice typing (speak and it types) moved to a small speaking-head button inside the message box."),
     ("14 Nov 2026", "Photos, videos, stickers, voice notes and documents that clients send on WhatsApp now show in the chat bubble instead of just the words [Photo] or [Sticker]. "
                     "Meta only sends the CRM an ID for each file, so the CRM now downloads the file from Meta straight away and keeps it with the lead or client (it also appears on their Files). "
                     "Press a photo to see it big and download it; videos and voice notes play when pressed; documents download. Only people who can see that lead can open its files. "

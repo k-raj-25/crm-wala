@@ -177,5 +177,6 @@ def media_view(m: WhatsAppMessage, file: FileAsset | None) -> dict | None:
         if data.get("filename"):  # sent, but the file has since been deleted
             return {"type": "document", "status": "expired", "mime_type": None, "filename": data["filename"], "size_bytes": None, "voice": False}
         return None
-    t = "image" if file.mime_type.startswith("image/") else "video" if file.mime_type.startswith("video/") else "document"
-    return {"type": t, "status": "ready", "mime_type": file.mime_type, "filename": file.filename, "size_bytes": file.size_bytes, "voice": False}
+    m_ = file.mime_type
+    t = "image" if m_.startswith("image/") else "video" if m_.startswith("video/") else "audio" if m_.startswith("audio/") else "document"
+    return {"type": t, "status": "ready", "mime_type": m_, "filename": file.filename, "size_bytes": file.size_bytes, "voice": bool(data.get("voice"))}

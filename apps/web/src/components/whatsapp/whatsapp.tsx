@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, CheckCheck, Download, EllipsisVertical, FileText, Megaphone, MessageCircle, Mic, Paperclip, Search, Send, SendHorizontal, Smile, Trash2, UploadCloud, X, XCircle } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, Download, EllipsisVertical, FileText, Megaphone, MessageCircle, Mic, Paperclip, Search, Send, SendHorizontal, Smile, Speech, Trash2, UploadCloud, X, XCircle } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { ApiError, Avatar, Badge, Button, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Field, Input, NativeSelect, Popover, PopoverContent, PopoverTrigger, Skeleton, Spinner, cn, dayLabel, formatDate, useToast } from "@crm/ui";
@@ -9,6 +9,7 @@ import { useDictation } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 import { WaMedia, type WaMediaInfo } from "./media";
+import { RecordingBar, useVoiceRecorder, voiceSupported } from "./recorder";
 
 export type WaTemplate = { name: string; language: string; category: string | null; body: string; body_params: number; param_names: string[]; header: string | null; header_text?: string | null; footer?: string | null; supported: boolean };
 export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null; campaign?: { id: string; name: string } | null; media?: WaMediaInfo | null };
@@ -128,6 +129,10 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
   const [search, setSearch] = React.useState<string | null>(null);
   const scroller = React.useRef<HTMLDivElement>(null); const box = React.useRef<HTMLTextAreaElement>(null);
   const dictation = useDictation((t) => setText((x) => (x ? `${x} ${t}` : t)));
+  const [canRecord, setCanRecord] = React.useState(false);
+  React.useEffect(() => setCanRecord(voiceSupported()), []);
+  const sendVoiceRef = React.useRef<() => void>(() => undefined);
+  const voice = useVoiceRecorder(() => sendVoiceRef.current());
   const count = c?.messages.length;
   const toBottom = React.useCallback(() => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; }, []);
   React.useEffect(() => { toBottom(); }, [count, toBottom]);
@@ -140,6 +145,24 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
     try { await api.post("/api/v1/whatsapp/send", { [`${entity}_id`]: id, ...body }); setText(""); qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Sent on WhatsApp"); }
     catch (e) { toast.error("Couldn't send", errText(e)); } finally { setBusy(false); }
   };
+  const startVoice = async () => {
+    if (dictation.on) dictation.stop();
+    try { await voice.start(); }
+    catch { toast.error("Couldn't use the microphone", "Allow microphone access for this site in your browser, then try again."); }
+  };
+  const sendVoice = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const blob = await voice.finish();
+      if (!blob) { toast.error("Nothing was recorded", "Hold the phone closer and try again."); return; }
+      const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
+      const fd = new FormData(); fd.append(`${entity}_id`, id); fd.append("file", blob, `voice-note.${ext}`);
+      await api.upload("/api/v1/whatsapp/send-voice", fd);
+      qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Voice note sent");
+    } catch (e) { toast.error("Couldn't send the voice note", errText(e)); } finally { setBusy(false); }
+  };
+  sendVoiceRef.current = () => { void sendVoice(); };
   if (conv.isLoading) return <Skeleton className="h-60 w-full" />;
   // A failed request is not the same as "not connected": say what went wrong (a 404 here means the API is older than this screen).
   if (conv.isError) return <ErrorState compact title="Couldn't load WhatsApp" description={(conv.error as ApiError)?.status === 404 ? "The server doesn't have WhatsApp messaging yet. Restart the API and run database migrations, then try again." : errText(conv.error)} onRetry={() => conv.refetch()} />;
@@ -214,6 +237,8 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
                   <TemplateComposer templates={templates.data ?? []} defaults={[firstName]} busy={busy} onSend={(t, params) => send({ template: { name: t.name, language: t.language, params } })} />
                 )}
               </div>
+            ) : voice.state === "recording" ? (
+              <RecordingBar seconds={voice.seconds} busy={busy} onCancel={voice.cancel} onSend={() => void sendVoice()} />
             ) : (
               <div className="flex items-end gap-1">
                 <DropdownMenu><DropdownTrigger asChild><button type="button" className="wa-icon mb-0.5" aria-label="Attach"><Paperclip className="size-5" /></button></DropdownTrigger><DropdownContent align="start">
@@ -227,9 +252,10 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
                   <textarea ref={box} rows={1} value={text} onChange={(e) => setText(e.target.value)} maxLength={4096} placeholder="Message" aria-label={`Message ${firstName}`}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendText(); } }}
                     className="max-h-36 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-[0.9375rem] leading-5 outline-none placeholder:text-[var(--wa-meta)]" />
+                  {dictation.supported && <button type="button" onClick={dictate} aria-pressed={dictation.on} aria-label={dictation.on ? "Stop voice typing" : "Voice typing"} title={dictation.error ?? (dictation.on ? "Listening… press to stop" : "Speak and it types your message")} className={cn("wa-icon -mr-2", dictation.on && "wa-listening")}><Speech className="size-5" /></button>}
                 </div>
-                {!text.trim() && dictation.supported ? (
-                  <button type="button" onClick={dictate} aria-pressed={dictation.on} aria-label={dictation.on ? "Stop voice typing" : "Voice typing"} title={dictation.error ?? (dictation.on ? "Listening… press to stop" : "Speak to type your message")} className={cn("wa-icon mb-0.5", dictation.on && "wa-listening")}><Mic className="size-5" /></button>
+                {!text.trim() && canRecord ? (
+                  <button type="button" onClick={() => void startVoice()} disabled={busy} aria-label="Record a voice note" title="Record a voice note" className="wa-send mb-0.5"><Mic className="size-5" /></button>
                 ) : (
                   <button type="button" onClick={sendText} disabled={!text.trim() || busy} aria-label="Send" className="wa-send mb-0.5">{busy ? <Spinner className="size-4" /> : <SendHorizontal className="size-5" />}</button>
                 )}

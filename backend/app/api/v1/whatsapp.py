@@ -1,6 +1,7 @@
 """WhatsApp Business: settings, approved templates, sending from a record or the unit drawer, and Meta's inbound webhook."""
 from __future__ import annotations
 
+import io
 import uuid
 from urllib.parse import quote
 
@@ -13,6 +14,7 @@ from app.core.errors import ApiError, bad_request, not_found
 from app.core.responses import created, ok
 from app.core.tenant import bypass_scope, set_tenant
 from app.extensions import db, limiter
+from app.models.base import utcnow
 from app.models import Contact, FileAsset, Integration, Lead, Unit, WhatsAppCampaign, WhatsAppMessage
 from app.schemas.common import Schema, parse
 from app.services import audit, integrations, lead_visibility, privacy, sandbox, storage, wa_media, whatsapp as svc
@@ -212,6 +214,49 @@ def send():
                            else "This template has no document header, so it can't carry a file.", {"file_id": "Mismatch"})
         template = {**t, "params": d.template.params}
     m = svc.send(i, etype, e, text=d.text, template=template, file=file, caption=d.caption, unit=unit)
+    db.session.commit()
+    return created(_messages([m])[0])
+
+
+@bp.post("/send-voice")
+@protect("emails.create")
+@limiter.limit("120 per hour")
+def send_voice():
+    """A voice note recorded in the chat. Browser recordings are made into Ogg Opus so WhatsApp shows them as a voice note."""
+    _feature()
+    from app.services import voice_notes
+
+    f = request.files.get("file")
+    if f is None:
+        raise bad_request("Record a voice note first", "no_file")
+    content = f.read(voice_notes.MAX_BYTES + 1)
+    if len(content) > voice_notes.MAX_BYTES:
+        raise ApiError(413, "file_too_large", "That voice note is too long. Keep it under about 5 minutes.")
+    try:
+        content, mime = voice_notes.prepare(content, f.mimetype or "")
+    except voice_notes.NotAVoiceNote:
+        raise ApiError(415, "unsupported_file_type", "This recording couldn't be read. Try recording again, or use Chrome, Edge, Firefox or Safari.")
+    try:
+        ids = {k: uuid.UUID(request.form[k]) if request.form.get(k) else None for k in ("lead_id", "contact_id")}
+    except ValueError:
+        raise bad_request("Invalid id")
+    i = None if sandbox.current() else svc.connection(g.workspace.id)
+    etype, e = _recipient(ids["lead_id"], ids["contact_id"])
+    from app.services.features import plan_limits
+    from app.services.usage import current_usage
+
+    limit_mb = plan_limits(g.workspace).get("storage_mb")
+    if limit_mb is not None and current_usage(g.workspace)["storage_mb"] + len(content) / (1024 * 1024) > limit_mb:
+        raise ApiError(402, "plan_limit_reached", f"Your plan includes {limit_mb} MB of storage. Upgrade to send more voice notes.", {"limit": "storage_mb"})
+    ext = {"audio/ogg": ".ogg", "audio/mp4": ".m4a", "audio/aac": ".aac", "audio/mpeg": ".mp3"}.get(mime, "")
+    name = f"voice-note-{utcnow():%Y%m%d-%H%M%S}{ext}"
+    key = storage.new_key(g.workspace.id, name)
+    storage.get_storage().put(key, io.BytesIO(content), mime)
+    fa = FileAsset(workspace_id=g.workspace.id, filename=name, storage_key=key, mime_type=mime, size_bytes=len(content), uploaded_by=g.user.id,
+                   doc_kind="whatsapp", **{f"{etype}_id": e.id})
+    db.session.add(fa)
+    db.session.flush()
+    m = svc.send(i, etype, e, file=fa)
     db.session.commit()
     return created(_messages([m])[0])
 

@@ -84,7 +84,7 @@ def whatsapp():
     f = Fig("wa", 1100, 300, "Sending on WhatsApp depends on the 24-hour window; replies come back through Meta to the lead's timeline.")
     f.box(10, 30, 180, 64, "Rep sends from", ["lead or client page"], "work", align="center")
     f.box(260, 30, 230, 64, "Did the client message", ["in the last 24 hours?"], "neutral", align="center")
-    f.box(570, 0, 260, 54, "Yes: anything", ["free text, photos, brochure, floor plan"], "sale")
+    f.box(570, 0, 260, 54, "Yes: anything", ["text, voice notes, photos, brochures"], "sale")
     f.box(570, 72, 260, 54, "No: approved template only", ["files go inside a 'media template'"], "warn")
     f.arrow([(190, 62), (258, 62)])
     f.arrow([(490, 50), (530, 50), (530, 27), (568, 27)], "yes", 518, 22)

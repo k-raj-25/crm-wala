@@ -39,6 +39,8 @@ STATUS_RANK = {"sent": 1, "delivered": 2, "read": 3, "failed": 4}
 DOC_KINDS = {"brochure": "Brochure", "floor_plan": "Floor plan", "price_list": "Price list", "photo": "Photo", "other": "Document"}
 IMAGE_MAX_BYTES = 5 * 1024 * 1024  # Meta limits; documents may be up to 100 MB
 DOC_MAX_BYTES = 100 * 1024 * 1024
+AUDIO_MAX_BYTES = 16 * 1024 * 1024
+AUDIO_MIME = ("audio/ogg", "audio/mp4", "audio/aac", "audio/mpeg", "audio/amr")  # Ogg Opus shows as a voice note in WhatsApp
 
 
 # ---- connection --------------------------------------------------------------------------------------------------
@@ -218,6 +220,9 @@ def _post(i: Integration, payload: dict) -> str:
 def _media(i: Integration, file: FileAsset) -> tuple[str, dict]:
     """Upload the file to Meta's media store and return the message part that references it."""
     is_image = file.mime_type in ("image/jpeg", "image/png")
+    is_audio = file.mime_type in AUDIO_MIME
+    if is_audio and file.size_bytes > AUDIO_MAX_BYTES:
+        raise ApiError(413, "file_too_large", "WhatsApp accepts voice notes up to 16 MB.")
     if file.size_bytes > (IMAGE_MAX_BYTES if is_image else DOC_MAX_BYTES):
         raise ApiError(413, "file_too_large", f"WhatsApp accepts {'images up to 5 MB' if is_image else 'documents up to 100 MB'}.")
     creds = integrations.get_creds(i)
@@ -230,6 +235,8 @@ def _media(i: Integration, file: FileAsset) -> tuple[str, dict]:
     if r.status_code >= 400:
         _raise_for(i, r)
     media_id = r.json()["id"]
+    if is_audio:
+        return "audio", {"id": media_id}
     return ("image", {"id": media_id}) if is_image else ("document", {"id": media_id, "filename": file.filename})
 
 
@@ -279,6 +286,13 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
         payload = {"to": phone, "type": "template", "template": {"name": template["name"], "language": {"code": template["language"]}, **({"components": comps} if comps else {})}}
         kind, body = "template", _render(template.get("body") or "", names, params) or None
         data["params"] = params
+    elif file is not None and file.mime_type in AUDIO_MIME:  # a voice note recorded in the chat
+        if not practice and not window_open(ws_id, phone):
+            raise ApiError(409, "whatsapp_window_closed", f"{entity.name} hasn't messaged you in the last 24 hours, so WhatsApp only allows approved templates. "
+                           "Voice notes can be sent once they reply.")
+        kind_, media = ("audio", {}) if practice else _media(i, file)
+        payload, kind, body = {"to": phone, "type": "audio", "audio": media}, "audio", None
+        data.update({"type": "audio", "voice": True})
     elif file is not None:
         if not practice and not window_open(ws_id, phone):
             mt = (i.config or {}).get("media_template")
@@ -310,7 +324,9 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
                         data={**data, **({"filename": file.filename, "doc_kind": file.doc_kind} if file else {})}, **links)
     db.session.add(m)
     db.session.flush()
-    if file is not None:
+    if kind == "audio":
+        title = "WhatsApp: sent a voice note"
+    elif file is not None:
         what = DOC_KINDS.get(file.doc_kind or "other", "Document").lower()
         title = f"WhatsApp: sent {what} {file.filename}" + (f" for {unit_label(unit)}" if unit else "")
     elif template:
