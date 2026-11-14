@@ -44,7 +44,7 @@ echo  [ok] backend\.env found (Postgres port %DB_PORT%, API port %API_PORT%)
 rem ---------------------------------------------------------------- Docker
 set "DOCKER_EXE="
 if exist "%ProgramFiles%\Docker\Docker\Docker Desktop.exe" set "DOCKER_EXE=%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
-if not defined DOCKER_EXE if exist "%LOCALAPPDATA%\Docker\Docker Desktop.exe" set "DOCKER_EXE=%LOCALAPPDATA%\Docker\Docker Desktop.exe"
+if not defined DOCKER_EXE if exist "C:\Users\Kamal Rajput\AppData\Local\Programs\DockerDesktop\Docker Desktop.exe" set "DOCKER_EXE=C:\Users\Kamal Rajput\AppData\Local\Programs\DockerDesktop\Docker Desktop.exe"
 
 where docker >nul 2>&1
 if not errorlevel 1 goto docker_cli_ok
