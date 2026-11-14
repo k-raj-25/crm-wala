@@ -27,7 +27,9 @@ export function platform(): Platform {
 }
 
 let reg: ServiceWorkerRegistration | null = null;
+let registering: Promise<ServiceWorkerRegistration | null> | null = null;
 let reloading = false;
+const DEV = process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_PWA_DEV !== "1";
 
 if (typeof window !== "undefined") {
   state = { ...state, standalone: isStandalone() };
@@ -40,11 +42,11 @@ if (typeof window !== "undefined") {
 /** Registers the worker once per page load. Only in built apps: in `next dev` code changes on every save, and a worker
  *  holding old copies would only get in the way. NEXT_PUBLIC_PWA_DEV=1 turns it on in dev for testing. */
 export function registerServiceWorker() {
-  if (typeof window === "undefined" || !("serviceWorker" in navigator) || reg) return;
-  if (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_PWA_DEV !== "1") return;
+  if (typeof window === "undefined" || !("serviceWorker" in navigator) || registering) return;
+  if (DEV) return;
   // a worker only runs on https (or localhost); an http IP would just throw
   if (!window.isSecureContext) return;
-  navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).then((r) => {
+  registering = navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).then((r) => {
     reg = r;
     const watch = (w: ServiceWorker | null) => w?.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) set({ updateReady: true }); });
     // a new version that finished downloading earlier but wasn't applied yet
@@ -55,7 +57,8 @@ export function registerServiceWorker() {
     const check = () => { if (document.visibilityState === "visible") r.update().catch(() => {}); };
     document.addEventListener("visibilitychange", check);
     setInterval(check, 30 * 60_000);
-  }).catch(() => { /* no worker: the site still works, just not offline */ });
+    return r;
+  }).catch(() => null /* no worker: the site still works, just not offline */);
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (reloading) window.location.reload(); });
 }
 
@@ -68,12 +71,35 @@ export function applyUpdate() {
   setTimeout(() => window.location.reload(), 3000); // in case the switch-over message never arrives
 }
 
-/** Asks the server for a newer version now (Settings → Install the app → Check for updates). */
-export async function checkForUpdate(): Promise<"ready" | "latest" | "unavailable"> {
-  if (!reg) return "unavailable";
-  try { await reg.update(); } catch { return "unavailable"; }
-  await new Promise((r) => setTimeout(r, 1500)); // give a found update a moment to download
-  return reg.waiting || state.updateReady ? "ready" : "latest";
+/** The version the server is handing out right now, read from the worker file's first line (it is never cached).
+ *  Throws when the server can't be reached. */
+async function serverVersion(): Promise<string | null> {
+  const res = await fetch("/sw.js", { cache: "no-store" });
+  if (!res.ok) throw new Error(String(res.status));
+  return (await res.text()).match(/service worker, version (\S+) \*\//)?.[1] ?? null;
+}
+
+/** Asks the server for a newer version now (Settings → Install the app → Check for updates).
+ *  "ready": a newer version is waiting (Refresh applies it). "latest": nothing newer. "offline": the server couldn't be
+ *  reached. "dev": a development copy (`next dev`), which reloads itself on every code change, so there's nothing to check.
+ *  Works without the worker too (plain http, an older browser, or the worker still starting): then it compares the
+ *  server's version with this page's, and Refresh simply reloads. */
+export async function checkForUpdate(): Promise<"ready" | "latest" | "offline" | "dev"> {
+  if (DEV) return "dev";
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
+  const r = reg ?? (registering ? await registering : null); // the page may have opened straight on Settings
+  if (r) {
+    try {
+      await r.update();
+      await new Promise((ok) => setTimeout(ok, 1500)); // give a found update a moment to download
+      if (r.waiting || state.updateReady) { set({ updateReady: true }); return "ready"; }
+      return "latest";
+    } catch { /* the worker's own check failed: ask the server directly below, which tells offline from a newer version */ }
+  }
+  let live: string | null;
+  try { live = await serverVersion(); } catch { return "offline"; }
+  if (live && VERSION && live !== VERSION) { set({ updateReady: true }); return "ready"; }
+  return "latest";
 }
 
 /** Shows the browser's own "Install CRM Wala?" box. Resolves true when they said yes. */

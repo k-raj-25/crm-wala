@@ -32,6 +32,8 @@
   --toggle: #2a4fd6;
   --ring: rgba(42, 79, 214, 0.3);
   --success: #0f9d58; --success-soft: rgba(15, 157, 88, 0.11);
+  /* "go" buttons (Reply on WhatsApp, the lead's Do this next): a deep green that keeps white text readable in light and dark */
+  --go: #15803d; --go-hover: #166534;
   --warning: #c26a00; --warning-soft: rgba(230, 140, 20, 0.13);
   --danger: #d92d2d; --danger-soft: rgba(217, 45, 45, 0.1);
   --info: #0a7bb8; --info-soft: rgba(10, 123, 184, 0.1);
@@ -243,7 +245,7 @@
   --color-surface-hover: var(--surface-hover); --color-surface-solid: var(--surface-solid); --color-surface-pop: var(--surface-pop); --color-border: var(--border); --color-border-strong: var(--border-strong);
   --color-fg: var(--fg); --color-fg-muted: var(--fg-muted); --color-fg-subtle: var(--fg-subtle);
   --color-primary: var(--primary); --color-primary-hover: var(--primary-hover); --color-primary-soft: var(--primary-soft); --color-primary-fg: var(--primary-fg); --color-toggle: var(--toggle);
-  --color-success: var(--success); --color-success-soft: var(--success-soft); --color-warning: var(--warning); --color-warning-soft: var(--warning-soft);
+  --color-success: var(--success); --color-success-soft: var(--success-soft); --color-go: var(--go); --color-go-hover: var(--go-hover); --color-warning: var(--warning); --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger); --color-danger-soft: var(--danger-soft); --color-info: var(--info); --color-info-soft: var(--info-soft);
   /* every corner is half of what it was; the Tailwind defaults for xs, 2xl and 3xl are halved here too */
   --radius-xs: 1px; --radius-sm: 4px; --radius-md: 6px; --radius-lg: 9px; --radius-xl: 11px; --radius-2xl: 8px; --radius-3xl: 12px;

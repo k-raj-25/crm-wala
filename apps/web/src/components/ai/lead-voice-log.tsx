@@ -11,7 +11,7 @@ type Out = { proposal: AiProposal; whatsapp_message: string | null; phone: strin
 const nowLocal = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
 /** "Log by voice": say how the visit or call went, the assistant prepares the log, follow-up and a thank-you message. */
-export function LeadVoiceLog({ leadId, phone }: { leadId: string; phone?: string | null }) {
+export function LeadVoiceLog({ leadId, phone, iconOnly }: { leadId: string; phone?: string | null; /** a square icon button (the lead page header) */ iconOnly?: boolean }) {
   const on = useAiFeature("visit_log");
   const [open, setOpen] = React.useState(false); const [kind, setKind] = React.useState<"visit" | "call">("visit");
   const [text, setText] = React.useState(""); const [when, setWhen] = React.useState(""); const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState<string | null>(null);
@@ -26,7 +26,8 @@ export function LeadVoiceLog({ leadId, phone }: { leadId: string; phone?: string
   };
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)}><Mic /> <span className="hidden sm:inline">Log by voice</span></Button>
+      {iconOnly ? <Button variant="secondary" size="icon" onClick={() => setOpen(true)} aria-label="Log by voice" title="Log by voice: say how the call or visit went"><Mic /></Button>
+        : <Button variant="secondary" onClick={() => setOpen(true)}><Mic /> <span className="hidden sm:inline">Log by voice</span></Button>}
       <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
         <DialogContent size="lg" title={<span className="flex items-center gap-2"><Sparkles className="size-4 text-primary" /> Log by voice</span>} description="Tell me how it went, in English or Hindi. I'll prepare the log and the next step for you to check.">
           {out ? (

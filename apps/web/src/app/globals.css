@@ -158,3 +158,72 @@ html:not(.dark) body:has(.noir) {
   /* no browser around it, so long-pressing a button or the nav shouldn't select its text like on a web page */
   nav, button, [role="button"], [role="tab"] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 }
+
+/* ---- WhatsApp chat: drawn like WhatsApp itself (lead/client WhatsApp tab) ---------------------------------------------- */
+/* WhatsApp's own colours, light by default and swapped under .dark (the app's theme, not the OS's). The wallpaper is an original doodle tile. */
+.wa-chat {
+  --wa-wall: #efeae2; --wa-bar: #f0f2f5; --wa-field: #ffffff; --wa-text: #111b21; --wa-meta: #667781;
+  --wa-in: #ffffff; --wa-out: #d9fdd3; --wa-read: #53bdeb; --wa-name: #1f8a70; --wa-green: #00a884; --wa-doc: rgba(11, 20, 26, 0.05);
+  --wa-notice: #ffeecd; --wa-notice-fg: #54656f; --wa-info: #e1f3fb; --wa-info-fg: #3b5a66; --wa-day: #ffffff; --wa-day-fg: #54656f;
+  --wa-doodle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' fill='none' stroke='%23785f3c' stroke-opacity='0.11' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 44 34 30l16 14M22 41v17h24V41M30 58V48h8v10'/%3E%3Ccircle cx='160' cy='30' r='8'/%3E%3Cpath d='M168 30h22M184 30v6M178 30v5'/%3E%3Crect x='96' y='12' width='26' height='18' rx='2'/%3E%3Cpath d='m96 13 13 10 13-10'/%3E%3Cpath d='M84 72h36a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H98l-8 8v-8h-6a6 6 0 0 1-6-6V78a6 6 0 0 1 6-6z'/%3E%3Ccircle cx='92' cy='85' r='1.3'/%3E%3Ccircle cx='102' cy='85' r='1.3'/%3E%3Ccircle cx='112' cy='85' r='1.3'/%3E%3Cpath d='M206 96c-6-8-18-2-12 8l12 12 12-12c6-10-6-16-12-8z'/%3E%3Cpath d='m40 100 4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/%3E%3Cpath d='M170 176c-10-12-14-18-14-24a14 14 0 0 1 28 0c0 6-4 12-14 24z'/%3E%3Ccircle cx='170' cy='152' r='5'/%3E%3Crect x='70' y='140' width='30' height='50' rx='2'/%3E%3Cpath d='M77 148h5M88 148h5M77 158h5M88 158h5M77 168h5M88 168h5M81 190v-10h8v10'/%3E%3Cpath d='M20 186c0 14 12 26 26 26l5-7-7-6-5 4c-5-3-8-6-11-11l4-5-6-7z'/%3E%3Cpath d='M200 220c-14 0-20-10-18-24 14-2 24 4 24 18M184 218l14-14'/%3E%3Ccircle cx='128' cy='214' r='7'/%3E%3Cpath d='M128 199v4M128 225v4M113 214h4M139 214h4M118 204l3 3M135 221l3 3M118 224l3-3M135 207l3-3'/%3E%3Cpath d='M136 120h20v28h-20zM140 120v-4h12v4M146 128v12M140 134h12'/%3E%3Cpath d='M214 150c4-6 12-6 14 0 6 0 8 8 2 10h-18c-6-2-4-10 2-10z'/%3E%3Ccircle cx='60' cy='80' r='2'/%3E%3Ccircle cx='150' cy='80' r='2'/%3E%3Ccircle cx='220' cy='54' r='2'/%3E%3Ccircle cx='110' cy='164' r='2'/%3E%3Ccircle cx='22' cy='140' r='2'/%3E%3Ccircle cx='196' cy='186' r='2'/%3E%3Cpath d='M120 46q4-6 8 0t8 0M188 128q4-6 8 0t8 0M48 158q4-6 8 0t8 0'/%3E%3C/svg%3E");
+  background: var(--wa-wall); color: var(--wa-text);
+}
+.dark .wa-chat {
+  --wa-wall: #0b141a; --wa-bar: #202c33; --wa-field: #2a3942; --wa-text: #e9edef; --wa-meta: #8696a0;
+  --wa-in: #202c33; --wa-out: #005c4b; --wa-name: #53bdeb; --wa-doc: rgba(0, 0, 0, 0.18);
+  --wa-notice: #182229; --wa-notice-fg: #ffd279; --wa-info: #182229; --wa-info-fg: #7fd6c2; --wa-day: #182229; --wa-day-fg: #8696a0;
+  --wa-doodle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' fill='none' stroke='%23ffffff' stroke-opacity='0.06' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 44 34 30l16 14M22 41v17h24V41M30 58V48h8v10'/%3E%3Ccircle cx='160' cy='30' r='8'/%3E%3Cpath d='M168 30h22M184 30v6M178 30v5'/%3E%3Crect x='96' y='12' width='26' height='18' rx='2'/%3E%3Cpath d='m96 13 13 10 13-10'/%3E%3Cpath d='M84 72h36a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H98l-8 8v-8h-6a6 6 0 0 1-6-6V78a6 6 0 0 1 6-6z'/%3E%3Ccircle cx='92' cy='85' r='1.3'/%3E%3Ccircle cx='102' cy='85' r='1.3'/%3E%3Ccircle cx='112' cy='85' r='1.3'/%3E%3Cpath d='M206 96c-6-8-18-2-12 8l12 12 12-12c6-10-6-16-12-8z'/%3E%3Cpath d='m40 100 4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/%3E%3Cpath d='M170 176c-10-12-14-18-14-24a14 14 0 0 1 28 0c0 6-4 12-14 24z'/%3E%3Ccircle cx='170' cy='152' r='5'/%3E%3Crect x='70' y='140' width='30' height='50' rx='2'/%3E%3Cpath d='M77 148h5M88 148h5M77 158h5M88 158h5M77 168h5M88 168h5M81 190v-10h8v10'/%3E%3Cpath d='M20 186c0 14 12 26 26 26l5-7-7-6-5 4c-5-3-8-6-11-11l4-5-6-7z'/%3E%3Cpath d='M200 220c-14 0-20-10-18-24 14-2 24 4 24 18M184 218l14-14'/%3E%3Ccircle cx='128' cy='214' r='7'/%3E%3Cpath d='M128 199v4M128 225v4M113 214h4M139 214h4M118 204l3 3M135 221l3 3M118 224l3-3M135 207l3-3'/%3E%3Cpath d='M136 120h20v28h-20zM140 120v-4h12v4M146 128v12M140 134h12'/%3E%3Cpath d='M214 150c4-6 12-6 14 0 6 0 8 8 2 10h-18c-6-2-4-10 2-10z'/%3E%3Ccircle cx='60' cy='80' r='2'/%3E%3Ccircle cx='150' cy='80' r='2'/%3E%3Ccircle cx='220' cy='54' r='2'/%3E%3Ccircle cx='110' cy='164' r='2'/%3E%3Ccircle cx='22' cy='140' r='2'/%3E%3Ccircle cx='196' cy='186' r='2'/%3E%3Cpath d='M120 46q4-6 8 0t8 0M188 128q4-6 8 0t8 0M48 158q4-6 8 0t8 0'/%3E%3C/svg%3E");
+}
+/* "local" makes the doodles scroll with the messages, as they do in WhatsApp. */
+.wa-wall { background: var(--wa-doodle) repeat 0 0 / 210px, var(--wa-wall); background-attachment: local; }
+.wa-bar { background: var(--wa-bar); color: var(--wa-text); }
+.wa-field { background: var(--wa-field); color: var(--wa-text); }
+.wa-panel { background: var(--wa-field); }
+.wa-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; flex-shrink: 0; border-radius: 9999px; color: var(--wa-meta); transition: background 120ms; }
+.wa-icon:hover { background: color-mix(in srgb, var(--wa-meta) 16%, transparent); }
+.wa-icon:focus-visible, .wa-send:focus-visible { outline: 2px solid var(--wa-green); outline-offset: 1px; }
+.wa-listening, .wa-listening:hover { color: #fff; background: #ea0038; animation: wa-listen 1.2s ease-in-out infinite; }
+@keyframes wa-listen { 50% { opacity: 0.6; } }
+.wa-send { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; flex-shrink: 0; border-radius: 9999px; background: var(--wa-green); color: #fff; }
+.wa-send:disabled { opacity: 0.55; }
+.wa-bubble {
+  position: relative; max-width: min(85%, 34rem); padding: 0.375rem 0.5rem 0.5rem 0.5625rem; border-radius: 0.5rem;
+  font-size: 0.875rem; line-height: 1.3rem; color: var(--wa-text); box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+}
+.wa-in { background: var(--wa-in); }
+.wa-out { background: var(--wa-out); }
+/* The little tail on the first bubble of a run: top-left for theirs, top-right for ours. */
+.wa-tail.wa-in { border-top-left-radius: 0; }
+.wa-tail.wa-out { border-top-right-radius: 0; }
+.wa-tail::before { content: ""; position: absolute; top: 0; width: 8px; height: 13px; background: inherit; }
+.wa-tail.wa-in::before { left: -8px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.wa-tail.wa-out::before { right: -8px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+/* Time and ticks sit in the bottom-right corner; an invisible spacer at the end of the text keeps room for them. */
+.wa-meta { position: absolute; right: 0.4375rem; bottom: 0.25rem; display: inline-flex; align-items: center; gap: 0.1875rem; font-size: 0.6875rem; line-height: 1; color: var(--wa-meta); white-space: nowrap; }
+.wa-meta-space { display: inline-block; width: 3.75rem; height: 0.5rem; }
+.wa-meta-space-out { width: 5rem; }
+.wa-doc { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; padding: 0.5rem 0.625rem; border-radius: 0.375rem; background: var(--wa-doc); font-weight: 500; }
+.wa-day, .wa-notice {
+  width: fit-content; max-width: min(90%, 30rem); margin: 0.75rem auto 0.25rem; padding: 0.3125rem 0.75rem; border-radius: 0.5rem;
+  text-align: center; font-size: 0.75rem; line-height: 1.1rem; box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+}
+.wa-day { background: var(--wa-day); color: var(--wa-day-fg); text-transform: uppercase; letter-spacing: 0.02em; font-size: 0.6875rem; }
+.wa-notice { background: var(--wa-notice); color: var(--wa-notice-fg); }
+.wa-notice-info { background: var(--wa-info); color: var(--wa-info-fg); }
+/* Photos, videos, stickers, voice notes and documents in a chat bubble. */
+.wa-has-media { max-width: min(85%, 18.375rem); padding: 0.1875rem 0.1875rem 0.375rem; }
+.wa-has-media > p:not(.wa-doc) { padding: 0 0.375rem; }
+.wa-has-media .wa-doc { margin-bottom: 0; }
+.wa-photo { display: block; width: min(18rem, 100%); max-height: 20rem; object-fit: cover; border-radius: 0.375rem; }
+.wa-media-load { display: flex; align-items: center; justify-content: center; width: 18rem; max-width: 100%; height: 12rem; border-radius: 0.375rem; background: var(--wa-doc); color: var(--wa-meta); }
+.wa-media-missing { width: 18rem; max-width: 100%; }
+.wa-sticker, .wa-sticker.wa-in, .wa-sticker.wa-out { background: transparent; box-shadow: none; padding: 0; }
+.wa-sticker-img { display: block; width: 9rem; height: 9rem; object-fit: contain; }
+.wa-meta-over { right: 0.5rem; bottom: 0.5rem; padding: 0.125rem 0.375rem; border-radius: 9999px; color: #fff; background: rgba(11, 20, 26, 0.45); }
+.wa-video { position: relative; display: flex; align-items: center; justify-content: center; width: 18rem; max-width: 100%; height: 11rem; border-radius: 0.375rem; background: linear-gradient(160deg, #3b4a54, #111b21); color: #fff; }
+.wa-video-meta { position: absolute; left: 0.5rem; bottom: 0.4rem; display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.6875rem; }
+.wa-play { display: inline-flex; align-items: center; justify-content: center; width: 3.25rem; height: 3.25rem; border-radius: 9999px; background: rgba(11, 20, 26, 0.55); color: #fff; }
+.wa-play-sm { width: 2.25rem; height: 2.25rem; flex-shrink: 0; background: var(--wa-green); }
+.wa-audio { width: min(17rem, 70vw); height: 2.5rem; }
+/* Recording a voice note: a pulsing red dot beside the timer. */
+.wa-rec-dot { width: 0.625rem; height: 0.625rem; flex-shrink: 0; border-radius: 9999px; background: #ea0038; animation: wa-listen 1.2s ease-in-out infinite; }

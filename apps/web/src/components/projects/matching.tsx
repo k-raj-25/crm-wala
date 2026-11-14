@@ -14,14 +14,14 @@ import { STATUS, priceLine } from "@/lib/realestate";
 import type { Unit } from "@/lib/realestate";
 
 /** On a lead: the flats that fit what they asked for. One tap opens the flat on its building. */
-export function MatchingFlats({ leadId, hasRequirement, firstName, phone }: { leadId: string; hasRequirement: boolean; firstName?: string; phone?: string | null }) {
+export function MatchingFlats({ leadId, hasRequirement, firstName, phone, bare }: { leadId: string; hasRequirement: boolean; firstName?: string; phone?: string | null; bare?: boolean }) {
   const { can } = useAccess();
   const { resolved } = useTheme();
   const aiOn = useAiFeature("matching"); const [mode, setMode] = React.useState<"all" | "ai">("all");
   const q = useQuery({ queryKey: ["lead-matches", leadId, hasRequirement], enabled: can("units.read"), queryFn: () => api.get<Unit[]>(`/api/v1/leads/${leadId}/matches`) });
   if (!can("units.read")) return null;
   return (
-    <FoldCard fold="lead-flats" card="flats" icon={<Sparkles />} title="Flats that fit" count={q.data?.length} peek="Based on their budget, size and what they're looking to do">
+    <FoldCard bare={bare} fold="lead-flats" card="flats" icon={<Sparkles />} title="Flats that fit" count={q.data?.length} peek="Based on their budget, size and what they're looking to do">
       <div>
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2"><p className="min-w-0 text-[0.8125rem] text-fg-muted">{mode === "ai" ? `The assistant's best 3 for ${firstName || "this lead"}, with reasons` : "Based on their budget, size and what they're looking to do"}</p>
           {aiOn && hasRequirement && <Segmented size="sm" value={mode} onChange={setMode} options={[{ value: "all", label: "All" }, { value: "ai", label: "Best 3", icon: <Sparkles /> }]} />}</div>

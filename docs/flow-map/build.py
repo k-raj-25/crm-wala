@@ -264,6 +264,27 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("14 Nov 2026", "Sending a flat's photo or file on WhatsApp no longer fails with a vague \"something went wrong\". The message now says why: the client isn't on the allowed list of Meta's test number, "
+                    "the file is missing from storage and must be uploaded again, the WhatsApp connection needs reconnecting, or WhatsApp rejected the file. "
+                    "Outside the 24-hour window a photo goes out as a document under the brochure template, which Meta accepts."),
+    ("14 Nov 2026", "The lead page has a new layout: a bar with Home / Leads / name, a Lead actions menu and a blue Stage button; a tinted header with the name, warmth and score, first-call time, what they want, area, source, last WhatsApp message, follow-up and owner, beside big Call lead and green Reply on WhatsApp buttons (with a count of their messages waiting for a reply). Below, tabs on the left (Activities with the green Do this next card and the latest activity as cards or the full log, then Matches, WhatsApp, Summary and the rest) and, on the right, Lead Profile & Requirements and Notes & Follow-ups with a Speak button for quick spoken notes. The actions column down the right edge is gone; everything it held is in the header or Lead actions. "
+                    "Nothing a rep can do, or who may do it, has changed, and phone numbers stay hidden the same way."),
+    ("14 Nov 2026", "Fixed: a WhatsApp photo or sticker that showed once could later say \"Something went wrong on our side\". The CRM's saved copy had been deleted from the server's disk "
+                    "(a server that keeps uploads on its own disk loses them on every deploy or restart). Now, when the saved copy is missing, opening it fetches it again from WhatsApp "
+                    "while Meta still has it (about 30 days); otherwise the bubble says plainly that the copy is gone. The local uploads folder is also always backend/uploads now, "
+                    "whichever folder the server was started from."),
+    ("14 Nov 2026", "Reps can now send WhatsApp voice notes from the chat: press the green mic when the message box is empty, speak, and press send (the bin throws it away). "
+                    "Chrome, Edge and Android recordings are repacked on the server into the Ogg Opus format WhatsApp uses for voice notes, without re-recording and without any extra server software; "
+                    "Firefox already records that way; Safari's recording goes as an audio file. Voice notes go only inside the 24-hour window and stop at 5 minutes. "
+                    "Voice typing (speak and it types) moved to a small speaking-head button inside the message box."),
+    ("14 Nov 2026", "Photos, videos, stickers, voice notes and documents that clients send on WhatsApp now show in the chat bubble instead of just the words [Photo] or [Sticker]. "
+                    "Meta only sends the CRM an ID for each file, so the CRM now downloads the file from Meta straight away and keeps it with the lead or client (it also appears on their Files). "
+                    "Press a photo to see it big and download it; videos and voice notes play when pressed; documents download. Only people who can see that lead can open its files. "
+                    "Files over 25 MB, unusual file types and files Meta no longer has (after about 30 days) show a note saying why. Photos and brochures you send now show as a picture or file card too. "
+                    "Files received before this change can't be brought back."),
+    ("14 Nov 2026", "The WhatsApp tab on a lead or client now looks like a real WhatsApp chat: a header with their photo initials, name, number, search and a menu; a doodle wallpaper; their messages in white or dark grey on the left and yours in green on the right with small tails; the clock time (like 2:09 pm) and grey or blue ticks inside each bubble; Today / Yesterday separators; centred notice pills; templates as a bubble with a bold title and grey footer; and a bottom bar with attach (templates), emoji, the message box and mic or send. Your own messages no longer say You. Sending and receiving work exactly as before."),
+    ("14 Nov 2026", "The website now has a Privacy Policy page at /privacy, open to anyone without logging in. It is linked from the website footer, the sign-in and sign-up pages, and Help. It explains what is collected, which providers get data (WhatsApp, Exotel or Twilio, company email, AI keys, portals), how long it is kept, security and people's rights. The company name, address and privacy email are placeholders to fill in before launch."),
+    ("13 Nov 2026", "Check for updates (Settings, Install the app) no longer says Couldn't check right now when you are online. It now also works before the app has finished starting up and in browsers that run without the app's background helper, and only shows that message when the server really can't be reached."),
     ("13 Nov 2026", "More where-to-find tips: the small i now also sits beside the Exotel, 99acres, Slack and webhook fields on Integrations, and in Settings beside the company email fields (with app password steps for Google, Microsoft and Zoho), the AI key and model boxes, the welcome WhatsApp template and the logo link. Nothing else changes."),
     ("13 Nov 2026", "Connect WhatsApp Business now has a small i beside each of its four fields (Phone number ID, WhatsApp Business Account ID, Access token, App secret). Hover, tap or tab to it and a note says exactly where to find that value in Meta for Developers. Nothing else changes."),
     ("11 Nov 2026", "Tables now use the full width of the screen (Leads, Clients, Builders, Inventory, Projects list, Reports, Attendance, the Team and other table pages in Settings, and every table in the admin console) and their rows are shorter, "
@@ -329,6 +350,7 @@ UNVERIFIED = [
     "99acres pulling has not been tried with a real 99acres account yet; the 99acres feed format is unpublished, so the account manager may need to switch API access on.",
     "Several Integrations cards are demo-only (they never call the real service): Microsoft Teams, Zoom, Stripe and Razorpay on client records, Mailchimp, Meta Lead Ads and Google Analytics. They are not drawn as lead sources for that reason.",
     "Welcome messages on WhatsApp need an approved template on the company's number; they were read from the code, not sent to a real phone for this chart.",
+    "Showing received WhatsApp photos, videos, stickers and voice notes was tested against a stand-in for Meta's media download, not a real phone yet.",
     "WhatsApp campaigns were tested against a stand-in for Meta, not sent from a real number yet; template approval times and Meta's daily limits come from Meta.",
     "There is no buyer payment schedule (instalments, demand letters, receipts) in the CRM today. A deal holds one value and the flat's status; \"payments\" in the app means your own subscription billing.",
     "Exotel calling, WhatsApp Business and company email were read from the code, not re-tested against live accounts for this chart.",
@@ -375,7 +397,8 @@ def page():
 
     S.append('<section><div class="sec-head"><span class="eyebrow">Up close</span><h2>Each part of the CRM</h2></div>')
     S.append(area("setup", "Getting a company set up",
-                  "The owner signs up, the company's workspace is created with sensible defaults, and the owner invites the team and connects the channels they use.",
+                  "The owner signs up, the company's workspace is created with sensible defaults, and the owner invites the team and connects the channels they use. "
+                  "The public website, sign-in and sign-up pages link to the Privacy Policy (/privacy), which anyone can read without logging in.",
                   fig(D.setup(), "Six steps from sign-up to a working CRM. Each invited person gets a role and, optionally, a manager they report to.")))
     S.append(area("intake", "Leads coming in",
                   "Six ways in. Leads that arrive on their own (99acres, the website form, a new WhatsApp chat) go straight to a rep, unless the owner chose to review portal leads first. "
@@ -398,10 +421,12 @@ def page():
                   fig(D.statuses(), "The happy path runs left to right. Any open lead can be marked Not interested or Lost.")))
     S.append(area("lead-view", "Opening a lead",
                   "Click a lead anywhere in the CRM and it slides in from the right on top of the page you were on (a greyed-out strip of the list stays visible on the left, and the list keeps its search and filters). "
-                  "One view holds everything a rep needs: the name and a strip of the key facts (mobile, status, how hot, source, who it is assigned to, next follow-up), "
-                  "a short summary of the lead's details and requirements (Show all opens every field to edit in place), the activity feed with its tabs, and cards for Do this next and Follow-ups. "
-                  "Visits, Lead summary, Flats that fit and Societies to suggest start closed with one line saying what is inside, and open with one click; each person's browser remembers what they keep open. "
-                  "A column of actions runs down the right edge (call, WhatsApp, email, edit, convert, delete); on a phone the same actions sit in a row under the name. "
+                  "One view holds everything a rep needs. A bar at the top shows where you are (Home / Leads / name), a Lead actions menu (log a call, follow up, visit, note, email, edit, convert, refresh, copy link, delete) and a blue Stage button. "
+                  "Under it a tinted header shows the name, how warm the lead is (score and first tag), how fast the first call was, and one line with what they want, their area, source, when they last messaged on WhatsApp, the next follow-up and the owner. "
+                  "On its right are the big Call lead button and the green Reply on WhatsApp button, which counts the buyer's messages still waiting for a reply, plus small buttons for voice log, WhatsApp helper, visit, follow-up, email and edit. "
+                  "Below, the left side has tabs: Activities first (the green Do this next card and the latest activity as cards, with Full log for the whole timeline), then Matches, WhatsApp, Summary, Notes, Tasks, Emails, Calls, Site visits and Files. "
+                  "The right side has Lead Profile & Requirements (Show more opens every field to edit in place) and Notes & Follow-ups (Speak to say a quick note, + for a follow-up), then Visits, which starts closed; each person's browser remembers what they keep open. "
+                  "On a phone it all stacks in that order. "
                   "Edit opens a side drawer with three tabs: Basic details, Contact info and Requirements. Close with the X, Esc or the Back button. "
                   "A pasted link or a refresh shows the same lead as a full page, so shared links still work. The slide-in and the edit drawer are the same in every look.",
                   ""))
@@ -416,7 +441,8 @@ def page():
                   "Once Exotel is connected, the Call button never shows anyone's number to the other side, so the client stays with the company if a rep leaves.",
                   fig(D.calling(), "Three phones, read top to bottom. Outgoing calls ring the rep first, then the client. Callbacks ring whoever handles that lead.")))
     S.append(area("whatsapp", "WhatsApp",
-                  "Each company connects its own WhatsApp Business number. Meta's rule decides what can be sent: anything within 24 hours of the client's last message, otherwise only an approved template.",
+                  "Each company connects its own WhatsApp Business number. Meta's rule decides what can be sent: anything within 24 hours of the client's last message, otherwise only an approved template. "
+                  "Photos, videos, stickers, voice notes and documents a client sends are fetched from Meta and shown in the chat.",
                   fig(D.whatsapp(), "Top: sending. Bottom: what happens to a reply. A message from an unknown number becomes a new lead.")))
     S.append(area("email", "Email",
                   "The owner connects the company's email account once in Settings, Email. Everyone's CRM email then goes through it, under their own name.",
