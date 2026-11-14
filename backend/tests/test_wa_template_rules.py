@@ -55,10 +55,16 @@ def test_header_and_footer_are_read():
     assert ids(FINE[0], header_type="IMAGE", header_text="Festive offer") == set()  # an unused leftover header line isn't sent
 
 
-def test_ad_style_and_vague_messages():
-    assert "promo_style" in ids("Hi {{1}}!! Your visit is confirmed 🎉🔥 GREAT NEWS TODAY")
-    assert "not_specific" in ids("Congratulations {{1}}!")
-    assert "not_specific" in ids("Hi {{1}}, we have something for you. Talk soon.")
+@pytest.mark.parametrize("body", ["", "Hi {{1}}, ", "Hi {{1}}, we", "Hi {{1}}, we have something for you. Talk soon.", "Hi {{1}}!! Your visit is confirmed 🎉"])
+def test_empty_half_written_or_plain_templates_get_no_warning(body):
+    assert ids(body) == set()  # nothing concrete broken, so no box, even if vague or a bit excited
+
+
+def test_ad_style_and_vague_are_extra_reasons_only():
+    assert {"offer", "promo_style"} <= ids("Hi {{1}}!! Big Diwali offer 🎉🔥 GREAT NEWS TODAY")
+    assert "not_specific" in ids("Hi {{1}}, we have a special price for you this week at our site.")
+    assert "not_specific" not in ids("Hi {{1}}, your visit is confirmed. Also a special price this week.")
+    assert ids("Congratulations {{1}}!") == {"greeting"}
 
 
 def test_marketing_templates_are_never_warned():
