@@ -116,7 +116,7 @@ export function SettingsDialog({ open, onOpenChange, s }: { open: boolean; onOpe
     setBusy(true);
     try {
       const r = await api.put<Overview>("/api/v1/wa-campaigns/settings", { daily_limit: f.daily_limit, quiet_start: f.quiet_start, quiet_end: f.quiet_end, gap_days: f.gap_days,
-        exclude_tags: f.exclude_tags, price_marketing: Number(f.price_marketing), price_utility: Number(f.price_utility) });
+        exclude_tags: f.exclude_tags, price_marketing: Number(f.price_marketing), price_utility: Number(f.price_utility), gst: Number(f.gst) });
       qc.setQueryData(OVERVIEW_KEY, r); qc.invalidateQueries({ queryKey: ["wa-campaigns"] }); toast.success("Campaign settings saved"); onOpenChange(false);
     } catch (e) { toast.error("Couldn't save", (e as Error).message); } finally { setBusy(false); }
   };
@@ -141,9 +141,12 @@ export function SettingsDialog({ open, onOpenChange, s }: { open: boolean; onOpe
           </Field>
           <Field label="Never send to these tags" hint="New campaigns start with these left out; you can change it per campaign."><TagInput value={f.exclude_tags} onChange={(v) => set({ exclude_tags: v })} /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Meta's price per offer message (₹)" hint="India, before GST. Used for the cost estimate."><Input inputMode="decimal" value={String(f.price_marketing)} onChange={(e) => set({ price_marketing: e.target.value.replace(/[^\d.]/g, "") as unknown as number })} /></Field>
+            <Field label="Meta's price per offer message (₹)" hint="India, before GST. GST is added on top in the cost estimate."><Input inputMode="decimal" value={String(f.price_marketing)} onChange={(e) => set({ price_marketing: e.target.value.replace(/[^\d.]/g, "") as unknown as number })} /></Field>
             <Field label="Per update message (₹)" hint="Utility templates."><Input inputMode="decimal" value={String(f.price_utility)} onChange={(e) => set({ price_utility: e.target.value.replace(/[^\d.]/g, "") as unknown as number })} /></Field>
           </div>
+          <Field label="GST on Meta's price (%)" hint="Meta adds this on its bill. Cost estimates show the total with GST and the price before it. India is 18%; use 0 to see prices before GST only.">
+            <Input inputMode="decimal" value={String(f.gst)} onChange={(e) => set({ gst: e.target.value.replace(/[^\d.]/g, "") as unknown as number })} />
+          </Field>
         </div>
         <DialogFooter><Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={save} loading={busy}>Save</Button></DialogFooter>
       </DialogContent>

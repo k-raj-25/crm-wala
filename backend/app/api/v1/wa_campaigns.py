@@ -67,6 +67,7 @@ class SettingsIn(Schema):
     exclude_tags: list[str] | None = Field(default=None, max_length=50)
     price_marketing: float | None = Field(default=None, ge=0, le=100)
     price_utility: float | None = Field(default=None, ge=0, le=100)
+    gst: float | None = Field(default=None, ge=0, le=40)
 
 
 @bp.put("/settings")

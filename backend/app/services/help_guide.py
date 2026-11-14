@@ -337,7 +337,7 @@ ARTICLES: list[dict] = [
        keywords="campaign bulk broadcast mass whatsapp marketing offer launch blast many buyers send all schedule brevo",
        tips=["Messages go out only within your sending hours and up to your daily limit (Campaigns, Settings). The rest carry on the next day.",
              "People with a do-not-contact tag, a +1 number, no mobile, or who got a campaign in the last few days are left out automatically.",
-             "Meta charges about ₹0.86 plus GST for each delivered offer message in India; the cost estimate is shown before you launch.",
+             "Meta charges about ₹0.86 plus GST for each delivered offer message in India; the cost estimate before you launch already includes 18% GST and also shows the amount before GST. Change the prices or the GST % in Campaigns, Settings.",
              "A campaign pauses itself if WhatsApp needs reconnecting, the template stops being approved, Meta rates your number's quality low, or ten messages in a row fail."]),
     _a("whatsapp-templates", "messages", "Write a WhatsApp template and get it approved",
        "Write campaign and update templates in the CRM and send them to Meta for approval.",

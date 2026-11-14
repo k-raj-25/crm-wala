@@ -244,6 +244,12 @@ def test_audience_leaves_out_who_it_should_and_says_why(app, meta):
     p2 = owner.post("/api/v1/wa-campaigns/preview", json={"audience": {"consent": "allowed_or_recent"}, "category": "MARKETING"}).get_json()["data"]
     assert p2["count"] == 2 and "no_consent" not in p2["excluded"]
     assert abs(p2["cost"] - round(0.8631 * 1.18 * 2, 2)) < 0.01
+    # the owner can change the GST %: 0 shows the price before GST
+    assert owner.put("/api/v1/wa-campaigns/settings", json={"gst": 0}).status_code == 200
+    p0 = owner.post("/api/v1/wa-campaigns/preview", json={"audience": {"consent": "allowed_or_recent"}, "category": "MARKETING"}).get_json()["data"]
+    assert abs(p0["cost"] - round(0.8631 * 2, 2)) < 0.01
+    assert owner.put("/api/v1/wa-campaigns/settings", json={"gst": 99}).status_code in (400, 422)
+    owner.put("/api/v1/wa-campaigns/settings", json={"gst": 18})
     # filters: only the project
     p3 = owner.post("/api/v1/wa-campaigns/preview", json={"audience": {"consent": "allowed_or_recent", "project_ids": [pid]}}).get_json()["data"]
     assert p3["count"] == 1

@@ -264,6 +264,7 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("14 Nov 2026", "Campaign cost estimates now say how much GST they include and show the amount before GST too. The owner can change the GST % in Campaigns, Settings (18% by default)."),
     ("14 Nov 2026", "Writing a WhatsApp template as an Update (Meta's Utility) now warns, as you type, when it reads like marketing: offers or discounts, price pitches, \"book now\", urgency, launches, "
                     "event invites, chasing quiet buyers, greetings, one-time codes, sales buttons or links, ad-style emojis and capitals, or no mention of the buyer's own visit, booking or payment. "
                     "The yellow box says why Meta may move it to Marketing (costs more, only reaches buyers who allowed offers) and offers Make it Marketing. It never stops saving. "
