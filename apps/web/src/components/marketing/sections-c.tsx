@@ -136,7 +136,8 @@ export function FinalCTA() {
 }
 
 export function Footer() {
-  const cols: [string, [string, string][]][] = [["Product", [["Building view", "#product"], ["Features", "#features"], ["AI assistant", "#ai"], ["Automation", "#automation"], ["Pricing", "#pricing"]]], ["Company", [["Sign in", "/login"], ["Start free trial", "/signup"], ["FAQ", "#faq"]]]];
+  // "/#..." so the links also work from other public pages such as /privacy
+  const cols: [string, [string, string][]][] = [["Product", [["Building view", "/#product"], ["Features", "/#features"], ["AI assistant", "/#ai"], ["Automation", "/#automation"], ["Pricing", "/#pricing"]]], ["Company", [["Sign in", "/login"], ["Start free trial", "/signup"], ["FAQ", "/#faq"], ["Privacy Policy", "/privacy"]]]];
   return (
     <footer className="border-t border-border py-12">
       <Container className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr]">
@@ -144,7 +145,7 @@ export function Footer() {
         {cols.map(([t, ls]) => <div key={t}><p className="mb-3 text-sm font-semibold">{t}</p><ul className="space-y-2">{ls.map(([l, h]) => <li key={l}><a href={h} className="text-sm text-fg-muted hover:text-fg">{l}</a></li>)}</ul></div>)}
       </Container>
       <Container className="mt-10 flex flex-col gap-2 text-xs text-fg-subtle sm:flex-row sm:items-center sm:justify-between">
-        <span>© {new Date().getFullYear()} CRM Wala. All rights reserved.</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1"><span>© {new Date().getFullYear()} CRM Wala. All rights reserved.</span><a href="/privacy" className="text-fg-muted hover:text-fg underline-offset-2 hover:underline">Privacy Policy</a></span>
         <span>Developed By <a href="https://www.linkedin.com/in/kr25" target="_blank" rel="noopener noreferrer" className="text-fg-muted hover:text-fg underline-offset-2 hover:underline">Kamal Rajput</a></span>
       </Container>
     </footer>

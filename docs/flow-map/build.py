@@ -264,6 +264,7 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("14 Nov 2026", "The website now has a Privacy Policy page at /privacy, open to anyone without logging in. It is linked from the website footer, the sign-in and sign-up pages, and Help. It explains what is collected, which providers get data (WhatsApp, Exotel or Twilio, company email, AI keys, portals), how long it is kept, security and people's rights. The company name, address and privacy email are placeholders to fill in before launch."),
     ("13 Nov 2026", "Check for updates (Settings, Install the app) no longer says Couldn't check right now when you are online. It now also works before the app has finished starting up and in browsers that run without the app's background helper, and only shows that message when the server really can't be reached."),
     ("13 Nov 2026", "Connect WhatsApp Business now has a small i beside each of its four fields (Phone number ID, WhatsApp Business Account ID, Access token, App secret). Hover, tap or tab to it and a note says exactly where to find that value in Meta for Developers. Nothing else changes."),
     ("11 Nov 2026", "Tables now use the full width of the screen (Leads, Clients, Builders, Inventory, Projects list, Reports, Attendance, the Team and other table pages in Settings, and every table in the admin console) and their rows are shorter, "
@@ -375,7 +376,8 @@ def page():
 
     S.append('<section><div class="sec-head"><span class="eyebrow">Up close</span><h2>Each part of the CRM</h2></div>')
     S.append(area("setup", "Getting a company set up",
-                  "The owner signs up, the company's workspace is created with sensible defaults, and the owner invites the team and connects the channels they use.",
+                  "The owner signs up, the company's workspace is created with sensible defaults, and the owner invites the team and connects the channels they use. "
+                  "The public website, sign-in and sign-up pages link to the Privacy Policy (/privacy), which anyone can read without logging in.",
                   fig(D.setup(), "Six steps from sign-up to a working CRM. Each invited person gets a role and, optionally, a manager they report to.")))
     S.append(area("intake", "Leads coming in",
                   "Six ways in. Leads that arrive on their own (99acres, the website form, a new WhatsApp chat) go straight to a rep, unless the owner chose to review portal leads first. "

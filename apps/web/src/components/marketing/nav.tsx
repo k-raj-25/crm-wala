@@ -6,7 +6,8 @@ import { Button, Logo, ThemeToggle, cn } from "@crm/ui";
 import { Container } from "./primitives";
 import { LanguageMenu } from "../i18n/language-picker";
 
-const LINKS = [["Building view", "#product"], ["Features", "#features"], ["AI", "#ai"], ["Automation", "#automation"], ["Pricing", "#pricing"], ["FAQ", "#faq"]];
+// "/#..." so the menu also works from other public pages such as /privacy
+const LINKS = [["Building view", "/#product"], ["Features", "/#features"], ["AI", "/#ai"], ["Automation", "/#automation"], ["Pricing", "/#pricing"], ["FAQ", "/#faq"]];
 
 export function Nav() {
   const [scrolled, setScrolled] = useState(false);
