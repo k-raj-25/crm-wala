@@ -19,6 +19,7 @@ import { AreaInput, AsyncSelect, MemberSelect, TagInput, fromLocalInput, toLocal
 import { FORMS, LEAD_EDIT_GROUPS, RecordForm } from "../forms/record-form";
 import { Markdown } from "../markdown";
 import { PageContainer } from "../shell/page";
+import { LeadSkeleton, RecordSkeleton } from "../shell/route-skeleton";
 import { LeadView } from "./lead-view";
 import { useUI } from "../shell/ui-context";
 import { InlineField } from "./inline-field";
@@ -102,7 +103,7 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
   const runAi = async () => { setAiBusy(true); try { const r = await api.post<{ summary: string; ai: boolean }>("/api/v1/ai/summarize", { entity, id }); setAi(r); qc.invalidateQueries({ queryKey: ["ai-usage"] }); } catch (e) { toast.error("Couldn't summarize", (e as Error).message); } finally { setAiBusy(false); } };
   React.useEffect(() => { if (entity === "deal" && has("ai_assistant")) api.get<{ suggested: number; reasons: string[] }>(`${base}/${id}/ai/probability`).then(setAiSug).catch(() => {}); }, [entity, id, base, has, (rec as Deal | undefined)?.stage_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (q.isLoading) return <PageContainer><Skeleton className="h-6 w-24" /><div className="mt-6 flex gap-4"><Skeleton className="size-14 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-8 w-72" /><Skeleton className="h-4 w-48" /></div></div><div className="mt-8 grid gap-6 lg:grid-cols-[1fr_380px]"><Skeleton className="h-96" /><Skeleton className="h-96" /></div></PageContainer>;
+  if (q.isLoading) return entity === "lead" ? <LeadSkeleton bare={panel} /> : <RecordSkeleton />;
   if (q.isError || !rec) return <PageContainer><ErrorState kind={(q.error as { status?: number })?.status === 404 ? "generic" : "unavailable"} title={(q.error as { status?: number })?.status === 404 ? `This ${entity} doesn't exist` : undefined} description={(q.error as { status?: number })?.status === 404 ? "It may have been deleted, or you may not have access." : undefined} onRetry={() => q.refetch()} action={<Button variant="secondary" asChild><Link href={listHref}>Back to {plural}</Link></Button>} /></PageContainer>;
 
   const name: string = (rec as Contact).name ?? (rec as Lead).name ?? "";
