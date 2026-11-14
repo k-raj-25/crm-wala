@@ -660,7 +660,7 @@
 "Winning a deal marks its flat Sold or Rented.": "ਡੀਲ ਜਿੱਤਣ ਤੇ ਉਸਦਾ ਫਲੈਟ ਵਿਕਿਆ ਜਾਂ ਕਿਰਾਏ ਤੇ ਹੋ ਜਾਂਦਾ ਹੈ।",
 "Winning a deal marks its flat Sold or Rented; losing it frees the flat.": "ਡੀਲ ਜਿੱਤਣ ਤੇ ਉਸਦਾ ਫਲੈਟ ਵਿਕਿਆ ਜਾਂ ਕਿਰਾਏ ਤੇ ਹੋ ਜਾਂਦਾ ਹੈ; ਹਾਰਨ ਤੇ ਫਲੈਟ ਖਾਲੀ ਹੋ ਜਾਂਦਾ ਹੈ।",
 "With Less motion on, the card and sound still come but the money doesn't fall.": "ਘੱਟ ਹਿਲਜੁਲ (Less motion) ਚਾਲੂ ਹੋਵੇ ਤਾਂ ਕਾਰਡ ਤੇ ਆਵਾਜ਼ ਆਉਂਦੇ ਹਨ, ਪਰ ਪੈਸੇ ਨਹੀਂ ਡਿੱਗਦੇ।",
-"Within 24 hours of the client's last message you can send anything: text, photos, brochures and floor plans.": "ਕਲਾਇੰਟ ਦੇ ਆਖਰੀ ਸੁਨੇਹੇ ਦੇ 24 ਘੰਟਿਆਂ ਅੰਦਰ ਤੁਸੀਂ ਕੁਝ ਵੀ ਭੇਜ ਸਕਦੇ ਹੋ: ਟੈਕਸਟ, ਫ਼ੋਟੋ, ਬਰੋਸ਼ਰ ਅਤੇ ਫ਼ਲੋਰ ਪਲਾਨ।",
+"Within 24 hours of the client's last message you can send anything: text, photos, brochures and floor plans. Photos and files you send show as a picture or file card in the chat.": "ਕਲਾਇੰਟ ਦੇ ਆਖਰੀ ਸੁਨੇਹੇ ਦੇ 24 ਘੰਟਿਆਂ ਅੰਦਰ ਤੁਸੀਂ ਕੁਝ ਵੀ ਭੇਜ ਸਕਦੇ ਹੋ: ਟੈਕਸਟ, ਫ਼ੋਟੋ, ਬਰੋਸ਼ਰ ਅਤੇ ਫ਼ਲੋਰ ਪਲਾਨ। ਤੁਸੀਂ ਜੋ ਫ਼ੋਟੋਆਂ ਅਤੇ ਫ਼ਾਈਲਾਂ ਭੇਜਦੇ ਹੋ, ਉਹ ਚੈਟ ਵਿੱਚ ਤਸਵੀਰ ਜਾਂ ਫ਼ਾਈਲ ਕਾਰਡ ਵਜੋਂ ਦਿਸਦੀਆਂ ਹਨ।",
 "Without company calling connected, use Log a call to record a call made from your own phone.": "ਕੰਪਨੀ ਕਾਲਿੰਗ ਜੁੜੀ ਨਾ ਹੋਵੇ ਤਾਂ ਆਪਣੇ ਫ਼ੋਨ ਤੋਂ ਕੀਤੀ ਕਾਲ ਦਰਜ ਕਰਨ ਲਈ ਕਾਲ ਦਰਜ ਕਰੋ ਵਰਤੋ।",
 "Work a lead": "ਲੀਡ ਤੇ ਕੰਮ ਕਰੋ",
 "Work your leads": "ਆਪਣੀਆਂ ਲੀਡਾਂ ਤੇ ਕੰਮ ਕਰੋ",
@@ -794,5 +794,16 @@
 "On the right: Do this next and Follow-ups are always open. Visits, Lead summary, Flats that fit and Societies to suggest start closed with one line saying what is inside; click the title to open one. The CRM remembers on your device which ones you keep open.": "ਸੱਜੇ ਪਾਸੇ: ਹੁਣ ਇਹ ਕਰੋ ਅਤੇ ਫਾਲੋ-ਅੱਪ ਹਮੇਸ਼ਾ ਖੁੱਲ੍ਹੇ ਰਹਿੰਦੇ ਹਨ। ਵਿਜ਼ਿਟ, ਲੀਡ ਸਾਰ, ਫਿੱਟ ਹੋਣ ਵਾਲੇ ਫਲੈਟ ਅਤੇ ਸੁਝਾਉਣ ਲਾਇਕ ਸੋਸਾਇਟੀਆਂ ਬੰਦ ਸ਼ੁਰੂ ਹੁੰਦੇ ਹਨ ਅਤੇ ਇੱਕ ਲਾਈਨ ਦੱਸਦੀ ਹੈ ਕਿ ਅੰਦਰ ਕੀ ਹੈ; ਖੋਲ੍ਹਣ ਲਈ ਸਿਰਲੇਖ 'ਤੇ ਕਲਿੱਕ ਕਰੋ। CRM ਤੁਹਾਡੇ ਡਿਵਾਈਸ 'ਤੇ ਯਾਦ ਰੱਖਦਾ ਹੈ ਕਿ ਤੁਸੀਂ ਕਿਹੜੇ ਖੁੱਲ੍ਹੇ ਰੱਖਦੇ ਹੋ।",
 "Who can see which lead": "ਕਿਹੜੀ ਲੀਡ ਕੌਣ ਵੇਖ ਸਕਦਾ ਹੈ",
 "A rep sees only the leads assigned to them, plus every lead nobody has been given yet. The owner decides how much more managers and reps see.": "ਰੈਪ ਸਿਰਫ਼ ਆਪਣੀਆਂ ਸੌਂਪੀਆਂ ਲੀਡਾਂ ਵੇਖਦਾ ਹੈ, ਅਤੇ ਉਹ ਲੀਡਾਂ ਜੋ ਹਾਲੇ ਕਿਸੇ ਨੂੰ ਨਹੀਂ ਦਿੱਤੀਆਂ ਗਈਆਂ। ਮਾਲਕ ਤੈਅ ਕਰਦਾ ਹੈ ਕਿ ਮੈਨੇਜਰ ਅਤੇ ਰੈਪ ਇਸ ਤੋਂ ਕਿੰਨਾ ਵੱਧ ਵੇਖਣ।",
-"A small icon shows the kind of step: a phone for a call, a chat bubble for WhatsApp, a calendar for a visit, a clock for a follow-up and a tick list for a to-do. There are no red dots; the word beside it (Now, Overdue, Today) says how soon.": "ਛੋਟਾ ਆਈਕਨ ਦੱਸਦਾ ਹੈ ਕਿ ਕਦਮ ਕਿਸ ਤਰ੍ਹਾਂ ਦਾ ਹੈ: ਕਾਲ ਲਈ ਫ਼ੋਨ, WhatsApp ਲਈ ਚੈਟ ਬੱਬਲ, ਵਿਜ਼ਿਟ ਲਈ ਕੈਲੰਡਰ, ਫਾਲੋ-ਅੱਪ ਲਈ ਘੜੀ ਅਤੇ ਕੰਮ ਲਈ ਟਿੱਕ ਸੂਚੀ। ਕੋਈ ਲਾਲ ਬਿੰਦੂ ਨਹੀਂ ਹੈ; ਨਾਲ ਦਾ ਸ਼ਬਦ (ਹੁਣੇ, ਦੇਰ ਹੋ ਚੁੱਕੀ, ਅੱਜ) ਦੱਸਦਾ ਹੈ ਕਿ ਕਿੰਨੀ ਜਲਦੀ ਕਰਨਾ ਹੈ।"
+"A small icon shows the kind of step: a phone for a call, a chat bubble for WhatsApp, a calendar for a visit, a clock for a follow-up and a tick list for a to-do. There are no red dots; the word beside it (Now, Overdue, Today) says how soon.": "ਛੋਟਾ ਆਈਕਨ ਦੱਸਦਾ ਹੈ ਕਿ ਕਦਮ ਕਿਸ ਤਰ੍ਹਾਂ ਦਾ ਹੈ: ਕਾਲ ਲਈ ਫ਼ੋਨ, WhatsApp ਲਈ ਚੈਟ ਬੱਬਲ, ਵਿਜ਼ਿਟ ਲਈ ਕੈਲੰਡਰ, ਫਾਲੋ-ਅੱਪ ਲਈ ਘੜੀ ਅਤੇ ਕੰਮ ਲਈ ਟਿੱਕ ਸੂਚੀ। ਕੋਈ ਲਾਲ ਬਿੰਦੂ ਨਹੀਂ ਹੈ; ਨਾਲ ਦਾ ਸ਼ਬਦ (ਹੁਣੇ, ਦੇਰ ਹੋ ਚੁੱਕੀ, ਅੱਜ) ਦੱਸਦਾ ਹੈ ਕਿ ਕਿੰਨੀ ਜਲਦੀ ਕਰਨਾ ਹੈ।",
+"See photos, videos and stickers a client sends": "ਕਲਾਇੰਟ ਦੀਆਂ ਭੇਜੀਆਂ ਫ਼ੋਟੋਆਂ, ਵੀਡੀਓ ਅਤੇ ਸਟਿੱਕਰ ਵੇਖੋ",
+"Photos, videos, stickers, voice notes and documents from a client show right in the WhatsApp chat.": "ਕਲਾਇੰਟ ਦੀਆਂ ਫ਼ੋਟੋਆਂ, ਵੀਡੀਓ, ਸਟਿੱਕਰ, ਵੌਇਸ ਨੋਟ ਅਤੇ ਦਸਤਾਵੇਜ਼ ਸਿੱਧੇ WhatsApp ਚੈਟ ਵਿੱਚ ਦਿਸਦੇ ਹਨ।",
+"Open the WhatsApp tab on the lead or client. A photo or sticker shows in its bubble, with any caption under it.": "ਲੀਡ ਜਾਂ ਕਲਾਇੰਟ ਤੇ WhatsApp ਟੈਬ ਖੋਲ੍ਹੋ। ਫ਼ੋਟੋ ਜਾਂ ਸਟਿੱਕਰ ਆਪਣੇ ਬਬਲ ਵਿੱਚ ਦਿਸਦਾ ਹੈ, ਅਤੇ ਕੈਪਸ਼ਨ ਉਸਦੇ ਹੇਠਾਂ।",
+"Press a photo or sticker to see it big, then press Download to save it.": "ਵੱਡਾ ਵੇਖਣ ਲਈ ਫ਼ੋਟੋ ਜਾਂ ਸਟਿੱਕਰ ਦਬਾਓ, ਫਿਰ ਸੇਵ ਕਰਨ ਲਈ Download ਦਬਾਓ।",
+"Press a video or voice note to play it, and a document to download it.": "ਚਲਾਉਣ ਲਈ ਵੀਡੀਓ ਜਾਂ ਵੌਇਸ ਨੋਟ ਦਬਾਓ, ਅਤੇ ਡਾਊਨਲੋਡ ਕਰਨ ਲਈ ਦਸਤਾਵੇਜ਼।",
+"New files also appear on the lead's or client's Files, marked as from WhatsApp.": "ਨਵੀਆਂ ਫ਼ਾਈਲਾਂ ਲੀਡ ਜਾਂ ਕਲਾਇੰਟ ਦੀਆਂ Files ਵਿੱਚ ਵੀ ਦਿਸਦੀਆਂ ਹਨ, WhatsApp ਤੋਂ ਆਈਆਂ ਵਜੋਂ।",
+"Only people who can see that lead can open its files.": "ਉਸ ਲੀਡ ਦੀਆਂ ਫ਼ਾਈਲਾਂ ਸਿਰਫ਼ ਉਹੀ ਲੋਕ ਖੋਲ੍ਹ ਸਕਦੇ ਹਨ ਜੋ ਉਹ ਲੀਡ ਵੇਖ ਸਕਦੇ ਹਨ।",
+"WhatsApp doesn't send the file itself, only a link the CRM must fetch, so a new photo can take a few seconds to appear. If it says it couldn't get it, press the retry arrow.": "WhatsApp ਫ਼ਾਈਲ ਆਪ ਨਹੀਂ ਭੇਜਦਾ, ਸਿਰਫ਼ ਇੱਕ ਲਿੰਕ ਜੋ CRM ਨੂੰ ਲਿਆਉਣਾ ਪੈਂਦਾ ਹੈ, ਇਸ ਲਈ ਨਵੀਂ ਫ਼ੋਟੋ ਦਿਸਣ ਵਿੱਚ ਕੁਝ ਸਕਿੰਟ ਲੱਗ ਸਕਦੇ ਹਨ। ਜੇ ਲਿਖਿਆ ਹੋਵੇ ਕਿ ਨਹੀਂ ਲਿਆ ਸਕਿਆ, ਤਾਂ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਵਾਲਾ ਤੀਰ ਦਬਾਓ।",
+"Files over 25 MB, unusual file types, and files older than about 30 days (WhatsApp deletes them) can't be shown. Open them in WhatsApp on your phone.": "25 MB ਤੋਂ ਵੱਡੀਆਂ ਫ਼ਾਈਲਾਂ, ਅਸਾਧਾਰਨ ਫ਼ਾਈਲ ਕਿਸਮਾਂ, ਅਤੇ ਲਗਭਗ 30 ਦਿਨ ਤੋਂ ਪੁਰਾਣੀਆਂ ਫ਼ਾਈਲਾਂ (WhatsApp ਉਹਨਾਂ ਨੂੰ ਮਿਟਾ ਦਿੰਦਾ ਹੈ) ਨਹੀਂ ਦਿਸ ਸਕਦੀਆਂ। ਉਹਨਾਂ ਨੂੰ ਆਪਣੇ ਫ਼ੋਨ ਤੇ WhatsApp ਵਿੱਚ ਖੋਲ੍ਹੋ।",
+"Files that arrived before this feature was added only show as [Photo] or [Sticker] and can't be brought back.": "ਇਸ ਸਹੂਲਤ ਤੋਂ ਪਹਿਲਾਂ ਆਈਆਂ ਫ਼ਾਈਲਾਂ ਸਿਰਫ਼ [Photo] ਜਾਂ [Sticker] ਦਿਸਦੀਆਂ ਹਨ ਅਤੇ ਵਾਪਸ ਨਹੀਂ ਲਿਆਂਦੀਆਂ ਜਾ ਸਕਦੀਆਂ।",
+"Kept files count towards your plan's storage.": "ਰੱਖੀਆਂ ਫ਼ਾਈਲਾਂ ਤੁਹਾਡੇ ਪਲਾਨ ਦੀ ਸਟੋਰੇਜ ਵਿੱਚ ਗਿਣੀਆਂ ਜਾਂਦੀਆਂ ਹਨ।"
 }
