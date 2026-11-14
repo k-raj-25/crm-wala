@@ -264,6 +264,7 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("14 Nov 2026", "A finished WhatsApp campaign's page keeps refreshing for three days, so read and delivered receipts that arrive later show up without reloading. The Read figure explains that people with read receipts off never count as read, and a campaign with no receipts at all after ten minutes warns that WhatsApp isn't reaching the CRM's webhook."),
     ("14 Nov 2026", "Someone already signed in who opens the Sign in, Sign up or Forgot password page now goes straight to their dashboard (or to company setup for an owner who hasn't finished it, or to the page a ?next= link asked for). The server checks the sign-in before the form is drawn; a stale or expired sign-in just shows the form. Sign out still lands on Sign in."),
     ("14 Nov 2026", "The \"Meta may treat this as Marketing\" warning on Update templates now appears only when the template actually breaks one of Meta's rules (an offer, price pitch, "
                     "book-now push, urgency, launch, invite, chasing a quiet buyer, greeting, one-time code, or a sales button or link). Picking Update on a new or plain template shows nothing."),
