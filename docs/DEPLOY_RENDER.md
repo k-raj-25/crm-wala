@@ -17,7 +17,7 @@ Two Blueprints are provided:
 - Free instances have 512 MB RAM and the Next.js builds are heavy. They worked on Render in testing only without a Node heap cap; if a build still fails with an out-of-memory error, see "If a build fails".
 
 ### Steps
-1. **Merge to `main`** (or choose branch `claude/zealous-hamilton-vz3nn9` in Render). GitHub Actions only runs schedules from the default branch.
+1. Make sure your changes are merged into **`main`** (the default branch). GitHub Actions only runs schedules from the default branch.
 2. In Render: **New > Blueprint** > select the repo > Render shows `crmwala-db`, `crmwala-redis`, `crmwala-api`, `crmwala-web`, `crmwala-admin` - all on the **Free** plan, total **$0**.
    (If it still shows paid plans you are on `render.paid.yaml`; use the default `render.yaml`.)
 3. Fill in the prompts (they depend on the final public URLs, which are `https://<service-name>.onrender.com` unless the name is already taken - if so, rename the services in `render.yaml` first, e.g. add your initials):
@@ -80,7 +80,7 @@ See "Going to production" in the paid section below, then move to `render.paid.y
 \*Check render.com/pricing. Roughly **$35-40/month** all-in. Free web instances sleep and can't run the private API/worker, and free Postgres is deleted after 30 days, so there is no truly free way to run this stack properly.
 
 ### 1. Prepare
-1. Get the code onto GitHub (it is already at `k-raj-25/crm-wala`). Merge `claude/zealous-hamilton-vz3nn9` into `main`, or choose that branch when creating the Blueprint.
+1. Get the code onto GitHub (it is already at `k-raj-25/crm-wala`). Use the `main` branch (the default) when creating the Blueprint.
 2. Generate the encryption key (used to encrypt 2FA secrets and integration tokens). Keep it safe; losing it makes stored secrets unreadable.
    ```
    python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
