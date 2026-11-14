@@ -202,7 +202,7 @@ export function LeadView(p: LeadViewProps) {
         {st && <span className="hidden shrink-0 sm:inline-flex"><ColorChip color={st.color}>{st.label}</ColorChip></span>}
       </nav>
       <div data-tour="record-actions" className="flex w-full items-center gap-2 @2xl:w-auto [&>*]:flex-1 @2xl:[&>*]:flex-none">
-        <DropdownMenu><DropdownTrigger asChild><Button variant="secondary" data-action="lead-actions" className="min-w-0 justify-between @2xl:min-w-[10rem]">Lead actions <ChevronDown className="!size-4 opacity-60" /></Button></DropdownTrigger>
+        <DropdownMenu><DropdownTrigger asChild><Button variant="secondary" data-action="lead-actions" className="min-w-0 shrink justify-between @2xl:min-w-[10rem] [&>span]:w-full [&>span]:justify-between">Lead actions <ChevronDown className="!size-4 opacity-60" /></Button></DropdownTrigger>
           <DropdownContent align="end">
             {p.companyCall && can("meetings.create") && <DropdownItem icon={<Phone />} onSelect={() => ui.openCreate("call", { lead_id: id })}>Log a call</DropdownItem>}
             {can("tasks.create") && <DropdownItem icon={<CheckSquare />} onSelect={followUp}>Follow up</DropdownItem>}
@@ -219,7 +219,7 @@ export function LeadView(p: LeadViewProps) {
             {can("leads.delete") && <><DropdownSeparator /><DropdownItem danger icon={<Trash2 />} onSelect={() => p.setDel(true)}>Delete lead</DropdownItem></>}
           </DropdownContent></DropdownMenu>
         {canEdit && lead.status !== "converted" ? (
-          <DropdownMenu><DropdownTrigger asChild><Button data-action="status" className="min-w-0 justify-between overflow-hidden @2xl:min-w-[11rem]"><span className="min-w-0 truncate">{stageBtn}</span> <ChevronDown className="!size-4 opacity-80" /></Button></DropdownTrigger>
+          <DropdownMenu><DropdownTrigger asChild><Button data-action="status" className="min-w-0 shrink justify-between overflow-hidden @2xl:min-w-[11rem] [&>span]:min-w-0 [&>span]:w-full [&>span]:justify-between"><span className="min-w-0 truncate">{stageBtn}</span> <ChevronDown className="!size-4 opacity-80" /></Button></DropdownTrigger>
             <DropdownContent align="end">{statuses.filter((s) => s.key !== "converted").map((s) => <DropdownItem key={s.key} onSelect={() => lead.status !== s.key && save({ status: s.key })}><span className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: s.color ?? "var(--fg-subtle)" }} />{s.label}{s.key === lead.status && <span className="text-xs text-fg-subtle">· current</span>}</span></DropdownItem>)}</DropdownContent></DropdownMenu>
         ) : <span className="inline-flex h-9 items-center rounded-lg bg-primary-soft px-4 text-sm font-medium text-primary" data-action="status">{stageBtn}</span>}
       </div>
