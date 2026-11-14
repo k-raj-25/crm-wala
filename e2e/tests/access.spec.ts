@@ -31,6 +31,76 @@ test.describe("signing in", () => {
   });
 });
 
+test.describe("already signed in", () => {
+  test.use({ storageState: authFile("owner") });
+
+  test("opening Sign in goes straight to the dashboard", async ({ page }) => {
+    await page.goto("/login");
+    await expect(page).toHaveURL(/\/app$/);
+    await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
+  });
+
+  test("Sign up and Forgot password go to the dashboard too", async ({ page }) => {
+    await page.goto("/signup");
+    await expect(page).toHaveURL(/\/app$/);
+    await page.goto("/forgot-password");
+    await expect(page).toHaveURL(/\/app$/);
+  });
+
+  test("a ?next= on this site is followed, one to another site is not", async ({ page }) => {
+    await page.goto("/login?next=%2Fapp%2Fleads");
+    await expect(page).toHaveURL(/\/app\/leads$/);
+    await page.goto("/login?next=%2F%2Fexample.com");
+    await expect(page).toHaveURL(/localhost:\d+\/app$/);
+  });
+});
+
+// These sign in fresh, so refreshing or signing out never spends the shared owner session the other tests use.
+async function freshOwner(browser: import("@playwright/test").Browser) {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const r = await page.request.post("/api/v1/auth/login", { data: { email: ROLES.owner.email, password: PASSWORD } });
+  expect(r.ok()).toBeTruthy();
+  return { ctx, page };
+}
+
+test.describe("signed in with only the refresh cookie left, or signed out", () => {
+  test("after the 15-minute access cookie lapses, Sign in still goes to the dashboard", async ({ browser }) => {
+    const { ctx, page } = await freshOwner(browser);
+    await ctx.clearCookies({ name: "crm_access" });
+    await page.goto("/login");
+    await expect(page).toHaveURL(/\/app$/, { timeout: 15_000 });
+    await ctx.close();
+  });
+
+  test("Sign out lands on the sign-in form and stays there", async ({ browser }) => {
+    const { ctx, page } = await freshOwner(browser);
+    await page.goto("/app");
+    await expect(page).toHaveURL(/\/app$/);
+    // where the Sign out button sends you: never bounced back, even if the sign-out call had not reached the server
+    await page.goto("/login?signed_out=1");
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+    await api(page, "POST", "/api/v1/auth/logout");
+    await page.goto("/login");
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(page).toHaveURL(/\/login$/);
+    await ctx.close();
+  });
+
+  test("a stale session cookie shows the form instead of bouncing between pages", async ({ browser }) => {
+    const ctx = await browser.newContext();
+    await ctx.addCookies([{ name: "crm_access", value: "not-a-real-token", url: test.info().project.use.baseURL ?? "http://localhost:3055" }, { name: "crm_csrf", value: "x", url: test.info().project.use.baseURL ?? "http://localhost:3055" }]);
+    const page = await ctx.newPage();
+    await page.goto("/app/leads");
+    await page.waitForURL(/\/login/);
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(page).toHaveURL(/\/login/);
+    await ctx.close();
+  });
+});
+
 for (const role of ["owner", "manager", "rep"] as const) {
   test.describe(`${role} after sign in`, () => {
     test.use({ storageState: authFile(role) });

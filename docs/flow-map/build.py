@@ -264,6 +264,7 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("14 Nov 2026", "Someone already signed in who opens the Sign in, Sign up or Forgot password page now goes straight to their dashboard (or to company setup for an owner who hasn't finished it, or to the page a ?next= link asked for). The server checks the sign-in before the form is drawn; a stale or expired sign-in just shows the form. Sign out still lands on Sign in."),
     ("14 Nov 2026", "The \"Meta may treat this as Marketing\" warning on Update templates now appears only when the template actually breaks one of Meta's rules (an offer, price pitch, "
                     "book-now push, urgency, launch, invite, chasing a quiet buyer, greeting, one-time code, or a sales button or link). Picking Update on a new or plain template shows nothing."),
     ("14 Nov 2026", "Campaign cost estimates now say how much GST they include and show the amount before GST too. The owner can change the GST % in Campaigns, Settings (18% by default)."),
@@ -413,7 +414,8 @@ def page():
     S.append('<section><div class="sec-head"><span class="eyebrow">Up close</span><h2>Each part of the CRM</h2></div>')
     S.append(area("setup", "Getting a company set up",
                   "The owner signs up, the company's workspace is created with sensible defaults, and the owner invites the team and connects the channels they use. "
-                  "The public website, sign-in and sign-up pages link to the Privacy Policy (/privacy), which anyone can read without logging in.",
+                  "The public website, sign-in and sign-up pages link to the Privacy Policy (/privacy), which anyone can read without logging in. "
+                  "Someone already signed in who opens Sign in, Sign up or Forgot password goes straight to their dashboard instead.",
                   fig(D.setup(), "Six steps from sign-up to a working CRM. Each invited person gets a role and, optionally, a manager they report to.")))
     S.append(area("intake", "Leads coming in",
                   "Six ways in. Leads that arrive on their own (99acres, the website form, a new WhatsApp chat) go straight to a rep, unless the owner chose to review portal leads first. "
