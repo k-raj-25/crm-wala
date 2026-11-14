@@ -1,3 +1,3 @@
-import { RecordSkeleton } from "@/components/shell/route-skeleton";
+import { LeadSkeleton } from "@/components/shell/route-skeleton";
 
-export default function Loading() { return <RecordSkeleton />; }
+export default function Loading() { return <LeadSkeleton />; }
