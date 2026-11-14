@@ -23,7 +23,7 @@ export function useCanCall() {
 }
 
 /** "Call" through the company number: rings the member's own phone, then the client. Neither sees the other's number. */
-export function CallButton({ entity, id, name, size = "md", variant = "secondary", iconOnly, className }: { entity: "lead" | "contact"; id: string; name: string; size?: "xs" | "sm" | "md"; variant?: "secondary" | "primary" | "ghost"; iconOnly?: boolean; className?: string }) {
+export function CallButton({ entity, id, name, size = "md", variant = "secondary", iconOnly, className, label }: { entity: "lead" | "contact"; id: string; name: string; size?: "xs" | "sm" | "md" | "lg"; variant?: "secondary" | "primary" | "ghost" | "go"; iconOnly?: boolean; className?: string; /** replaces the word "Call" */ label?: React.ReactNode }) {
   const qc = useQueryClient(); const toast = useToast(); const ok = useCanCall(); const practice = !!useCalling().data?.practice;
   const [busy, setBusy] = React.useState(false);
   if (!ok) return null;
@@ -41,7 +41,7 @@ export function CallButton({ entity, id, name, size = "md", variant = "secondary
     } finally { setBusy(false); qc.invalidateQueries({ queryKey: ["calling-status"] }); }
   };
   const btnSize = iconOnly ? (size === "xs" ? "icon-xs" : size === "sm" ? "icon-sm" : "icon") : size;
-  return <Button size={btnSize} variant={variant} loading={busy} onClick={call} className={className} aria-label={`Call ${name} from the company number`} title="Call from the company number"><PhoneCall />{!iconOnly && <span className={size === "md" ? "hidden sm:inline" : undefined}>Call</span>}</Button>;
+  return <Button size={btnSize} variant={variant} loading={busy} onClick={call} className={className} aria-label={`Call ${name} from the company number`} title="Call from the company number"><PhoneCall />{!iconOnly && (label ?? <span className={size === "md" ? "hidden sm:inline" : undefined}>Call</span>)}</Button>;
 }
 
 function useTicker(on: boolean) {

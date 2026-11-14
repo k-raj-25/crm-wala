@@ -11,7 +11,7 @@ type Out = { summary: string; reply: string; language?: string; hot: boolean; si
 const GOALS = ["Book a site visit", "Share price list", "Negotiate"];
 
 /** Paste-based WhatsApp helper: reads the chat, sums it up, drafts a reply and suggests updates to the lead. */
-export function LeadWhatsApp({ leadId, phone }: { leadId: string; phone?: string | null }) {
+export function LeadWhatsApp({ leadId, phone, iconOnly }: { leadId: string; phone?: string | null; /** a square icon button (the lead page header) */ iconOnly?: boolean }) {
   const on = useAiFeature("whatsapp");
   const [open, setOpen] = React.useState(false); const [chat, setChat] = React.useState(""); const [goal, setGoal] = React.useState("");
   const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState<string | null>(null); const [out, setOut] = React.useState<Out | null>(null); const [reply, setReply] = React.useState("");
@@ -25,7 +25,8 @@ export function LeadWhatsApp({ leadId, phone }: { leadId: string; phone?: string
   };
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)}><MessageCircle /> <span className="hidden sm:inline">WhatsApp helper</span></Button>
+      {iconOnly ? <Button variant="secondary" size="icon" onClick={() => setOpen(true)} aria-label="WhatsApp helper" title="WhatsApp helper: sum up a chat and draft your reply"><Sparkles /></Button>
+        : <Button variant="secondary" onClick={() => setOpen(true)}><MessageCircle /> <span className="hidden sm:inline">WhatsApp helper</span></Button>}
       <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
         <DialogContent size="lg" title={<span className="flex items-center gap-2"><Sparkles className="size-4 text-primary" /> WhatsApp helper</span>} description="Paste the chat (or just the last few messages). I'll sum it up and draft your reply.">
           {out ? (
