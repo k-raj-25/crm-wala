@@ -9,10 +9,10 @@ import { Footer } from "@/components/marketing/sections-c";
    FILL THESE IN BEFORE GOING LIVE, then have a lawyer review the whole policy.
    Anything still in [square brackets] is drawn as a dashed yellow box on the page so it can't be missed.
    --------------------------------------------------------------------------------------------------------------------------- */
-const COMPANY = "[Company legal name]";
+const COMPANY = "CRM Wala";
 const BRAND = "CRM Wala";
-const ADDRESS = "[Registered office address]";
-const EMAIL = "[privacy@yourdomain.com]";
+const ADDRESS = "Spaze iTech Park, Sector 49, Gurugram, Haryana, India";
+const EMAIL = "[rajput.kamal97@gmail.com.com]";
 const GRIEVANCE = "[Grievance Officer name]";
 const UPDATED = "14 November 2026";
 
