@@ -264,6 +264,10 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("14 Nov 2026", "Fixed: a WhatsApp photo or sticker that showed once could later say \"Something went wrong on our side\". The CRM's saved copy had been deleted from the server's disk "
+                    "(a server that keeps uploads on its own disk loses them on every deploy or restart). Now, when the saved copy is missing, opening it fetches it again from WhatsApp "
+                    "while Meta still has it (about 30 days); otherwise the bubble says plainly that the copy is gone. The local uploads folder is also always backend/uploads now, "
+                    "whichever folder the server was started from."),
     ("14 Nov 2026", "Reps can now send WhatsApp voice notes from the chat: press the green mic when the message box is empty, speak, and press send (the bin throws it away). "
                     "Chrome, Edge and Android recordings are repacked on the server into the Ogg Opus format WhatsApp uses for voice notes, without re-recording and without any extra server software; "
                     "Firefox already records that way; Safari's recording goes as an audio file. Voice notes go only inside the 24-hour window and stop at 5 minutes. "
