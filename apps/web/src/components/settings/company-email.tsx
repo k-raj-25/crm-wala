@@ -10,6 +10,12 @@ import { SettingsSection } from "./ui";
 type Preset = { key: string; label: string; host: string; port: number; help: string };
 type CompanyEmail = { status: string; last_error?: string | null; preset?: string; host?: string; port?: number; username?: string; from_address: string; from_name?: string; own_address: boolean; has_password?: boolean; presets?: Preset[] };
 
+const PASSWORD_INFO: Record<string, string> = {
+  google: "Not your normal Gmail password. Turn on 2-Step Verification, then open myaccount.google.com/apppasswords, type a name like CRM Wala and press Create. Copy the 16-letter password (no spaces needed).",
+  microsoft: "The mailbox password. If your company uses multi-factor sign-in, create an app password at mysignins.microsoft.com → Security info → Add sign-in method → App password. Your admin may need to turn on Authenticated SMTP in the Microsoft 365 admin center.",
+  zoho: "With two-factor sign-in on, open accounts.zoho.in → Security → App passwords → Generate new password, name it CRM Wala and copy it. Otherwise use the mailbox password.",
+  other: "The password for this mailbox. If your host uses two-step sign-in, create an app password in its security settings and use that instead.",
+};
 /** Owner sets up the firm's own email account once; everyone's CRM email then goes out through it. */
 export function CompanyEmailSettings() {
   const { data: me } = useMe(); const qc = useQueryClient(); const toast = useToast(); const owner = me?.role?.key === "owner";
@@ -56,13 +62,13 @@ export function CompanyEmailSettings() {
           <Field label="Email provider" hint={preset?.help}>
             <NativeSelect value={f.preset} onChange={(e) => setF({ ...f, preset: e.target.value })}>{d?.presets?.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</NativeSelect>
           </Field>
-          <Field label="Company email address" hint="Emails go out from this address." error={err?.from_address}><Input type="email" value={f.from_address} onChange={(e) => setF({ ...f, from_address: e.target.value })} placeholder="sales@yourcompany.com" /></Field>
+          <Field label="Company email address" info="The shared mailbox you want clients to see, such as sales@ or info@ on your company domain. It must be a real mailbox you can sign in to." hint="Emails go out from this address." error={err?.from_address}><Input type="email" value={f.from_address} onChange={(e) => setF({ ...f, from_address: e.target.value })} placeholder="sales@yourcompany.com" /></Field>
           {custom && <div className="grid gap-3 sm:grid-cols-[1fr_110px]">
-            <Field label="SMTP server" error={err?.host}><Input value={f.host} onChange={(e) => setF({ ...f, host: e.target.value })} placeholder="smtp.yourcompany.com" /></Field>
-            <Field label="Port"><Input inputMode="numeric" value={String(f.port)} onChange={(e) => setF({ ...f, port: Number(e.target.value.replace(/\D/g, "")) || 0 })} /></Field>
+            <Field label="SMTP server" info="Your email host lists it in its help pages or control panel, usually under Email accounts → Connect devices / Mail client settings → Outgoing (SMTP) server. It looks like smtp.yourhost.com or mail.yourcompany.com." error={err?.host}><Input value={f.host} onChange={(e) => setF({ ...f, host: e.target.value })} placeholder="smtp.yourcompany.com" /></Field>
+            <Field label="Port" info="Shown next to the SMTP server in your host's mail client settings. 587 (STARTTLS) works almost everywhere; use 465 if your host says SSL."><Input inputMode="numeric" value={String(f.port)} onChange={(e) => setF({ ...f, port: Number(e.target.value.replace(/\D/g, "")) || 0 })} /></Field>
           </div>}
-          <Field label="Login" hint="Leave blank if it's the same as the address above."><Input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} placeholder={f.from_address || "Usually the email address"} /></Field>
-          <Field label={f.preset === "google" ? "App password" : "Password"} hint={d?.has_password ? "Leave blank to keep the saved password." : undefined} error={err?.password ?? err?.form}>
+          <Field label="Login" info="The username you sign in to this mailbox with. For Google, Microsoft and Zoho it is the full email address." hint="Leave blank if it's the same as the address above."><Input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} placeholder={f.from_address || "Usually the email address"} /></Field>
+          <Field label={f.preset === "google" ? "App password" : "Password"} info={PASSWORD_INFO[f.preset] ?? PASSWORD_INFO.other} hint={d?.has_password ? "Leave blank to keep the saved password." : undefined} error={err?.password ?? err?.form}>
             <Input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} placeholder={d?.has_password ? "••••••••" : ""} />
           </Field>
           <Field label="Company name in the sender (optional)" hint={`Shows as "${me?.user?.name ?? "Ravi"}${f.from_name ? ` | ${f.from_name}` : ""}".`}><Input value={f.from_name} onChange={(e) => setF({ ...f, from_name: e.target.value })} placeholder={me?.workspace?.name ?? ""} maxLength={80} /></Field>
