@@ -268,7 +268,7 @@ ARTICLES: list[dict] = [
         "Type in the box at the bottom and press Enter or the green send button. The smiley adds an emoji, the speaking-head button inside the box types what you say, and the paperclip opens Template.",
         "To send a voice note, press the green mic when the box is empty, speak, then press send. The bin throws it away. Voice notes can go only within 24 hours of the client's last message, and stop at 5 minutes.",
         "The search and ⋮ buttons at the top search the chat, switch to a template, or jump to the latest message.",
-        "Replies come back to the lead's timeline. A colleague's message shows their name on top, automatic ones say Automation, and campaign messages show “Campaign · its name”."],
+        "Replies come back to the lead's timeline. Every sent message has the sender's name just above it (yours, a colleague's, Automation for automatic ones, or “Campaign · its name”), because everyone uses one company number."],
        "/app/leads", keywords="whatsapp message send template 24 hour window chat reply brochure ticks blue read delivered emoji search voice note record audio mic"),
     _a("whatsapp-photos", "messages", "See photos, videos and stickers a client sends",
        "Photos, videos, stickers, voice notes and documents from a client show right in the WhatsApp chat.",
