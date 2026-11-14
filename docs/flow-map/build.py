@@ -267,6 +267,12 @@ CHANGES = [
     ("14 Nov 2026", "Sending a flat's photo or file on WhatsApp no longer fails with a vague \"something went wrong\". The message now says why: the client isn't on the allowed list of Meta's test number, "
                     "the file is missing from storage and must be uploaded again, the WhatsApp connection needs reconnecting, or WhatsApp rejected the file. "
                     "Outside the 24-hour window a photo goes out as a document under the brochure template, which Meta accepts."),
+    ("14 Nov 2026", "The lead page has a new layout: a bar with Home / Leads / name, a Lead actions menu and a blue Stage button; a tinted header with the name, warmth and score, first-call time, what they want, area, source, last WhatsApp message, follow-up and owner, beside big Call lead and green Reply on WhatsApp buttons (with a count of their messages waiting for a reply). Below, tabs on the left (Activities with the green Do this next card and the latest activity as cards or the full log, then Matches, WhatsApp, Summary and the rest) and, on the right, Lead Profile & Requirements and Notes & Follow-ups with a Speak button for quick spoken notes. The actions column down the right edge is gone; everything it held is in the header or Lead actions. "
+                    "Nothing a rep can do, or who may do it, has changed, and phone numbers stay hidden the same way."),
+    ("14 Nov 2026", "Fixed: a WhatsApp photo or sticker that showed once could later say \"Something went wrong on our side\". The CRM's saved copy had been deleted from the server's disk "
+                    "(a server that keeps uploads on its own disk loses them on every deploy or restart). Now, when the saved copy is missing, opening it fetches it again from WhatsApp "
+                    "while Meta still has it (about 30 days); otherwise the bubble says plainly that the copy is gone. The local uploads folder is also always backend/uploads now, "
+                    "whichever folder the server was started from."),
     ("14 Nov 2026", "Reps can now send WhatsApp voice notes from the chat: press the green mic when the message box is empty, speak, and press send (the bin throws it away). "
                     "Chrome, Edge and Android recordings are repacked on the server into the Ogg Opus format WhatsApp uses for voice notes, without re-recording and without any extra server software; "
                     "Firefox already records that way; Safari's recording goes as an audio file. Voice notes go only inside the 24-hour window and stop at 5 minutes. "
@@ -414,10 +420,12 @@ def page():
                   fig(D.statuses(), "The happy path runs left to right. Any open lead can be marked Not interested or Lost.")))
     S.append(area("lead-view", "Opening a lead",
                   "Click a lead anywhere in the CRM and it slides in from the right on top of the page you were on (a greyed-out strip of the list stays visible on the left, and the list keeps its search and filters). "
-                  "One view holds everything a rep needs: the name and a strip of the key facts (mobile, status, how hot, source, who it is assigned to, next follow-up), "
-                  "a short summary of the lead's details and requirements (Show all opens every field to edit in place), the activity feed with its tabs, and cards for Do this next and Follow-ups. "
-                  "Visits, Lead summary, Flats that fit and Societies to suggest start closed with one line saying what is inside, and open with one click; each person's browser remembers what they keep open. "
-                  "A column of actions runs down the right edge (call, WhatsApp, email, edit, convert, delete); on a phone the same actions sit in a row under the name. "
+                  "One view holds everything a rep needs. A bar at the top shows where you are (Home / Leads / name), a Lead actions menu (log a call, follow up, visit, note, email, edit, convert, refresh, copy link, delete) and a blue Stage button. "
+                  "Under it a tinted header shows the name, how warm the lead is (score and first tag), how fast the first call was, and one line with what they want, their area, source, when they last messaged on WhatsApp, the next follow-up and the owner. "
+                  "On its right are the big Call lead button and the green Reply on WhatsApp button, which counts the buyer's messages still waiting for a reply, plus small buttons for voice log, WhatsApp helper, visit, follow-up, email and edit. "
+                  "Below, the left side has tabs: Activities first (the green Do this next card and the latest activity as cards, with Full log for the whole timeline), then Matches, WhatsApp, Summary, Notes, Tasks, Emails, Calls, Site visits and Files. "
+                  "The right side has Lead Profile & Requirements (Show more opens every field to edit in place) and Notes & Follow-ups (Speak to say a quick note, + for a follow-up), then Visits, which starts closed; each person's browser remembers what they keep open. "
+                  "On a phone it all stacks in that order. "
                   "Edit opens a side drawer with three tabs: Basic details, Contact info and Requirements. Close with the X, Esc or the Back button. "
                   "A pasted link or a refresh shows the same lead as a full page, so shared links still work. The slide-in and the edit drawer are the same in every look.",
                   ""))

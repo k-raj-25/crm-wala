@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import logging
 import uuid
 from urllib.parse import quote
 
@@ -18,6 +19,8 @@ from app.models.base import utcnow
 from app.models import Contact, FileAsset, Integration, Lead, Unit, WhatsAppCampaign, WhatsAppMessage
 from app.schemas.common import Schema, parse
 from app.services import audit, integrations, lead_visibility, privacy, sandbox, storage, wa_media, whatsapp as svc
+
+log = logging.getLogger("app.whatsapp")
 
 bp = Blueprint("whatsapp", __name__, url_prefix="/api/v1/whatsapp")
 inbound_bp = Blueprint("whatsapp_inbound", __name__, url_prefix="/api/v1/inbound/whatsapp")
@@ -285,7 +288,10 @@ def message_media(mid):
                "no_space": "Your plan's storage is full, so this file wasn't kept. Free up space or upgrade.",
                "failed": "Couldn't get this file from WhatsApp yet. Try again in a minute."}.get(status, "This file is no longer available.")
         raise ApiError(404 if status != "failed" else 502, f"media_{status or 'missing'}", msg)
-    content = storage.get_storage().read(fa.storage_key)
+    try:
+        content = storage.get_storage().read(fa.storage_key)
+    except storage.MissingFile:
+        content, fa = _recover_lost(m, fa)
     download = request.args.get("download") == "1" or not fa.mime_type.startswith(("image/", "video/", "audio/"))
     resp = Response(content, mimetype=fa.mime_type)
     ascii_name = fa.filename.encode("ascii", "ignore").decode() or "whatsapp-file"
@@ -294,6 +300,25 @@ def message_media(mid):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Cache-Control"] = "private, max-age=3600"
     return resp
+
+
+def _recover_lost(m: WhatsAppMessage, fa: FileAsset) -> tuple[bytes, FileAsset]:
+    """The saved copy of this chat file is missing from storage. A received file is fetched again from WhatsApp while Meta
+    still has it; otherwise say plainly what happened instead of a generic server error."""
+    log.warning("whatsapp media %s: saved file %s missing from storage", m.id, fa.storage_key)
+    i = integrations.get(g.workspace.id, "whatsapp")
+    if m.direction == "inbound" and (m.data or {}).get("media_id") and i is not None and i.credentials_enc:
+        status = wa_media.refetch_lost(i, m, fa)
+        db.session.commit()
+        if status == "ready":
+            new = db.session.get(FileAsset, m.file_id)
+            return storage.get_storage().read(new.storage_key), new
+        if status == "failed":
+            raise ApiError(502, "media_failed", "The CRM's saved copy of this file is gone, and WhatsApp didn't send it again yet. Try again in a minute.")
+        raise ApiError(404, "media_lost", "The CRM's saved copy of this file is gone from the server, and WhatsApp no longer has it "
+                                          "(WhatsApp keeps files for about 30 days). Open it in WhatsApp on your phone.")
+    raise ApiError(404, "media_lost", "The CRM's saved copy of this file is gone from the server, so it can't be shown. "
+                                      "Usually this means the server's file storage was reset. Ask your admin to keep files on cloud storage.")
 
 
 # ---- Meta webhook ------------------------------------------------------------------------------------------------

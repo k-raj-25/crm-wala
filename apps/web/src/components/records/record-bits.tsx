@@ -30,10 +30,21 @@ export function useFold(key: string, def = false) {
 }
 
 /** A card that starts closed and shows one line of what is inside (`peek`); the header opens it. Buttons in `actions` stay usable while it is closed. */
-export function FoldCard({ fold, card, title, icon, count, peek, actions, defaultOpen = false, children }: {
-  fold: string; card?: string; title: React.ReactNode; icon?: React.ReactNode; count?: number; peek?: React.ReactNode; actions?: React.ReactNode; defaultOpen?: boolean; children: React.ReactNode;
+export function FoldCard({ fold, card, title, icon, count, peek, actions, defaultOpen = false, bare, children }: {
+  fold: string; card?: string; title: React.ReactNode; icon?: React.ReactNode; count?: number; peek?: React.ReactNode; actions?: React.ReactNode; defaultOpen?: boolean;
+  /** always open, with no fold button (when it already sits in its own tab) */ bare?: boolean; children: React.ReactNode;
 }) {
   const [open, setOpen] = useFold(fold, defaultOpen); const body = React.useId();
+  if (bare) return (
+    <section className="rounded-xl border border-border bg-surface shadow-xs" data-card={card ?? fold} data-open="">
+      <div className="flex items-center gap-2.5 px-4 py-2.5">
+        {icon && <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary [&>svg]:size-4">{icon}</span>}
+        <h3 className="flex min-w-0 flex-1 items-center gap-1.5 text-[0.9375rem] font-semibold leading-tight"><span className="truncate">{title}</span>{count !== undefined && <span className="font-normal text-fg-subtle">({count})</span>}</h3>
+        {actions}
+      </div>
+      <div className="border-t border-border/60 px-4 pb-3 pt-3">{children}</div>
+    </section>
+  );
   return (
     <section className="rounded-xl border border-border bg-surface shadow-xs" data-card={card ?? fold} data-open={open ? "" : undefined}>
       <div className="flex items-center gap-2 py-2 pl-2 pr-3">

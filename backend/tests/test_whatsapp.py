@@ -313,6 +313,41 @@ def test_media_fetch_retries_when_the_chat_opens(client, meta, meta_media, monke
     assert r.status_code == 200 and r.data == b"\xff\xd8jpeg-bytes"
 
 
+def test_lost_saved_media_is_fetched_again_or_explained(client, meta, meta_media, app, monkeypatch):
+    """A sticker shown once can vanish from a server whose disk is wiped on deploy: fetch it again from Meta, or say why not."""
+    from app.models import FileAsset
+    from app.services import storage
+
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Naina", "phone": "+91 98765 43212"}).get_json()["data"]
+    _hook(client, _inbound_media("wamid.L1", "919876543212", "sticker", {"id": "STK1", "mime_type": "image/webp"}))
+    _hook(client, _inbound_media("wamid.L2", "919876543212", "image", {"id": "IMG1", "mime_type": "image/jpeg"}))
+    by = {m["wa_message_id"]: m for m in client.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]["messages"]}
+
+    def wipe(mid):
+        with app.app_context():
+            from app.core.tenant import bypass_scope
+            from app.extensions import db
+            from app.models import WhatsAppMessage
+            with bypass_scope():
+                fa = db.session.get(FileAsset, db.session.get(WhatsAppMessage, mid).file_id)
+                storage.get_storage().delete(fa.storage_key)
+                return fa.id
+
+    old = wipe(by["wamid.L1"]["id"])
+    r = client.c.get(f"/api/v1/whatsapp/messages/{by['wamid.L1']['id']}/media", headers=client._h())
+    assert r.status_code == 200 and r.data == b"RIFFwebp" and r.mimetype == "image/webp"
+    files = client.get(f"/api/v1/files?lead_id={lead['id']}").get_json()["data"]
+    assert str(old) not in {f["id"] for f in files}  # the dead record is replaced, not counted twice
+
+    # Meta no longer has it: a clear reason instead of "something went wrong"
+    wipe(by["wamid.L2"]["id"])
+    monkeypatch.setattr(whatsapp.httpx, "get", lambda url, **kw: meta._r(404, {"error": {"message": "gone", "code": 100}}))
+    r = client.c.get(f"/api/v1/whatsapp/messages/{by['wamid.L2']['id']}/media", headers=client._h())
+    assert r.status_code == 404 and r.get_json()["error"]["code"] == "media_lost"
+    assert "WhatsApp no longer has it" in r.get_json()["error"]["message"]
+
+
 def test_sent_photos_and_brochures_show_as_media(client, meta):
     _connect(client)
     lead = client.post("/api/v1/leads", json={"first_name": "Rohit", "phone": "+91 98765 43210"}).get_json()["data"]
