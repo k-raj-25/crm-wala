@@ -15,6 +15,7 @@ export const buttonVariants = cva(
         soft: "bg-primary-soft text-primary hover:brightness-95",
         ghost: "text-fg-muted hover:bg-surface-hover hover:text-fg",
         danger: "bg-danger text-white shadow-xs hover:brightness-110",
+        go: "bg-go text-white shadow-xs hover:bg-go-hover hover:shadow-sm",
         "danger-soft": "bg-danger-soft text-danger hover:brightness-95",
         link: "h-auto p-0 text-primary underline-offset-4 hover:underline active:scale-100",
       },
