@@ -11,7 +11,9 @@ import { ApiError, Button, Field, Input } from "@crm/ui";
 import { AuthShell, GoogleButton, OrDivider, PasswordInput } from "@/components/auth/auth-shell";
 import { api } from "@/lib/api";
 import { applyApiErrors } from "@/lib/forms";
+import { homeFor } from "@/lib/home";
 import { keys } from "@/lib/queries";
+import { useRedirectIfSignedIn } from "@/lib/session";
 import type { Me } from "@/lib/types";
 
 const schema = z.object({ email: z.string().email("Enter a valid email"), password: z.string().min(1, "Enter your password") });
@@ -29,11 +31,11 @@ function LoginForm() {
   const [mfa, setMfa] = useState<{ token: string } | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  useRedirectIfSignedIn();
 
   const finish = async (me: Me) => {
     qc.setQueryData(keys.me, me);
-    const dest = next && next.startsWith("/") ? next : me.workspace && !me.workspace.onboarding_completed_at && me.role?.key === "owner" ? "/onboarding" : "/app";
-    router.replace(dest);
+    router.replace(homeFor(me, next));
   };
   const onSubmit = async (v: V) => {
     setFormError(null);

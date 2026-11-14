@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import { COMPANY_SIZES, INDUSTRIES, ROLES_TITLES } from "@/lib/constants";
 import { applyApiErrors } from "@/lib/forms";
 import { keys } from "@/lib/queries";
+import { useRedirectIfSignedIn } from "@/lib/session";
 import type { Me } from "@/lib/types";
 
 const schema = z.object({
@@ -30,6 +31,7 @@ export default function SignupPage() {
   const pw = useWatch({ control, name: "password" }) ?? "";
   const [formError, setFormError] = useState<string | null>(null);
   const days = cfg.data?.trial_days ?? 3;
+  useRedirectIfSignedIn();
 
   const onSubmit = async (v: V) => {
     setFormError(null);
