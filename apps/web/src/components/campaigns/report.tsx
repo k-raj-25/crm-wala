@@ -248,7 +248,7 @@ function ReasonsCard({ reasons, sent, onShow }: { reasons?: Reason[]; sent: numb
   return (
     <Card className="mb-5" data-testid="campaign-reasons">
       <CardHeader title="Why some people didn't get it" description="Grouped by the reason WhatsApp gave, biggest first, with what you can do." />
-      <ul className="grid gap-3 p-5 pt-4 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid gap-3 p-5 pt-4 grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]">
         {reasons.map((r, i) => (
           <li key={i} className="flex min-w-0 flex-col rounded-xl border border-border p-4">
             <div className="flex items-start justify-between gap-3">

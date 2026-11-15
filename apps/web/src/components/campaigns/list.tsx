@@ -78,13 +78,13 @@ export function CampaignsPage() {
             { value: v, label: <>{l}<span className="tabular text-fg-subtle">{tabCount[v]}</span></> }))} />
           <div className="w-full sm:ml-auto sm:w-64"><Input className="h-9" icon={<Search />} placeholder="Search campaigns" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search campaigns" /></div>
         </div>
-        {list.isError ? <ErrorState onRetry={() => list.refetch()} /> : !list.data ? <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-52 rounded-2xl" />)}</div> : !list.data.length ? (
+        {list.isError ? <ErrorState onRetry={() => list.refetch()} /> : !list.data ? <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))]">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-52 rounded-2xl" />)}</div> : !list.data.length ? (
           <Card><EmptyState icon={<Megaphone />} title={view === "all" ? "No campaigns yet" : "Nothing here"}
             description="Write a template, pick who gets it, and send it now or at a time you choose. Only buyers who allowed WhatsApp offers (or enquired recently, if you choose) get it."
             action={<Button onClick={create} loading={creating}><Plus /> New campaign</Button>}
             secondary={<Button variant="ghost" asChild><Link href="/app/campaigns/templates">Write a template</Link></Button>} /></Card>
         ) : !shown.length ? <Card><EmptyState compact title="No campaign matches" description="Try another name." /></Card> : (
-          <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3" data-testid="campaign-cards">{shown.map((c) => <CampaignCard key={c.id} c={c} />)}</ul>
+          <ul className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))]" data-testid="campaign-cards">{shown.map((c) => <CampaignCard key={c.id} c={c} />)}</ul>
         )}
       </>}
       {o && <SettingsDialog open={settings} onOpenChange={setSettings} s={o.settings} />}
