@@ -11,6 +11,7 @@ Kept files count towards the plan's storage like any upload.
 """
 from __future__ import annotations
 
+import datetime as dt
 import logging
 import threading
 
@@ -39,8 +40,21 @@ EXT = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/
        "video/quicktime": ".mov", "audio/aac": ".aac", "audio/mp4": ".m4a", "audio/mpeg": ".mp3", "audio/amr": ".amr", "audio/ogg": ".ogg",
        "audio/opus": ".opus", "application/pdf": ".pdf", "text/plain": ".txt", "text/csv": ".csv"}
 MAX_ATTEMPTS = 3
-# pending: not fetched yet · ready: kept in our storage · failed: couldn't fetch (retried) · expired: Meta no longer has it
-# too_large / unsupported: deliberately not kept · no_space: the plan's storage is full
+# Meta deletes received media after about 30 days. Only a file at least this old is called "expired"; a younger file that
+# Meta won't give us is a connection or permission problem, and the chat says that instead of blaming the 30 days.
+META_KEEPS = dt.timedelta(days=28)
+# pending: not fetched yet · ready: kept in our storage · failed: couldn't fetch yet (retried in the background)
+# error: Meta refused or kept failing, with the reason in media_error (retried only when someone opens it)
+# expired: Meta no longer has it (30 days) · too_large / unsupported: deliberately not kept · no_space: plan storage full
+RETRYABLE = ("pending", "failed", "error")
+REASONS = {
+    "token": "WhatsApp's access token has expired or was revoked, so the CRM can't download files. Reconnect WhatsApp in Integrations, then try again.",
+    "blocked": "Meta blocked the CRM's access to WhatsApp files ({detail}). Fix it in Meta Business settings or reconnect WhatsApp in Integrations, then try again.",
+    "not_found": "WhatsApp wouldn't hand over this file ({detail}). It's too new to have expired, so the WhatsApp connection is usually missing a "
+                 "permission or uses a token from another Meta app. Reconnect WhatsApp in Integrations, then try again.",
+    "unreachable": "Couldn't reach WhatsApp to get this file. Try again in a minute.",
+    "meta_error": "WhatsApp didn't send this file ({detail}). Try again in a minute.",
+}
 
 
 def max_bytes() -> int:
@@ -77,19 +91,59 @@ def _set(m: WhatsAppMessage, status: str, **extra) -> str:
     return status
 
 
+def _age(m: WhatsAppMessage) -> dt.timedelta:
+    created = m.created_at or utcnow()
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=dt.timezone.utc)
+    return utcnow() - created
+
+
+def can_retry(m: WhatsAppMessage) -> bool:
+    """Worth asking Meta again: still waiting, failed, refused for a fixable reason, or marked expired too early (older
+    versions called every refusal "expired", even for a file received yesterday)."""
+    data = m.data or {}
+    status = data.get("media_status")
+    return bool(data.get("media_id")) and (status in RETRYABLE or (status == "expired" and _age(m) < META_KEEPS))
+
+
+def _meta_error(r: httpx.Response) -> tuple[int | None, int | None, str]:
+    try:
+        e = r.json().get("error", {}) or {}
+    except ValueError:
+        return None, None, r.text[:160]
+    detail = (e.get("error_data", {}) or {}).get("details") or e.get("message") or r.text[:160]
+    return e.get("code"), e.get("error_subcode"), str(detail)[:160]
+
+
+def _refused(i: Integration, m: WhatsAppMessage, r: httpx.Response, attempts: int) -> str:
+    """Meta answered GET /<media id> with an error. Say what really happened: only an old file can have expired."""
+    code, sub, detail = _meta_error(r)
+    log.warning("whatsapp media %s refused by Meta: %s code=%s sub=%s %s", (m.data or {}).get("media_id"), r.status_code, code, sub, detail)
+    meta = {"media_attempts": attempts, "media_meta_code": code, "media_meta_detail": detail}
+    if code == 190 or r.status_code == 401:
+        i.status, i.last_error = "reconnect", "WhatsApp access token expired or was revoked. Reconnect to keep messaging."
+        return _set(m, "error", media_error="token", **meta)
+    if code in (3, 10, 200) or (code is not None and 200 <= code <= 299) or r.status_code == 403:
+        return _set(m, "error", media_error="blocked", **meta)
+    if code in (4, 80007, 130429) or r.status_code == 429 or r.status_code >= 500:
+        return _set(m, "failed" if attempts < MAX_ATTEMPTS else "error", media_error="meta_error", **meta)
+    if _age(m) >= META_KEEPS:  # 400/404 "does not exist" on a file this old: Meta's 30 days are up
+        return _set(m, "expired", media_error=None, **meta)
+    return _set(m, "error", media_error="not_found", **meta)
+
+
 def fetch(i: Integration, m: WhatsAppMessage) -> str:
     """Download one received file from Meta into our storage. Returns the new media_status; never raises."""
     data = m.data or {}
-    if data.get("media_status") not in ("pending", "failed") or not data.get("media_id"):
+    if not can_retry(m):
         return data.get("media_status") or "none"
     attempts = int(data.get("media_attempts", 0)) + 1
     token = integrations.get_creds(i).get("access_token")
     graph = f"https://graph.facebook.com/{current_app.config['WHATSAPP_GRAPH_VERSION']}"
     try:
         r = httpx.get(f"{graph}/{data['media_id']}", headers={"Authorization": f"Bearer {token}"}, timeout=15)
-        if r.status_code in (400, 404):  # Meta has deleted it (about 30 days) or the ID is unknown
-            return _set(m, "expired", media_attempts=attempts)
-        r.raise_for_status()
+        if r.status_code >= 400:
+            return _refused(i, m, r, attempts)
         info = r.json()
         mime = base_mime(info.get("mime_type") or data.get("mime_type"))
         size = int(info.get("file_size") or 0)
@@ -106,7 +160,8 @@ def fetch(i: Integration, m: WhatsAppMessage) -> str:
             return _set(m, "no_space", mime_type=mime, size_bytes=size, media_attempts=attempts)
         # The download URL is only valid for a few minutes and needs the same bearer token.
         dl = httpx.get(info["url"], headers={"Authorization": f"Bearer {token}"}, timeout=60, follow_redirects=True)
-        dl.raise_for_status()
+        if dl.status_code >= 400:
+            return _refused(i, m, dl, attempts)
         content = dl.content
         if len(content) > max_bytes():
             return _set(m, "too_large", mime_type=mime, size_bytes=len(content), media_attempts=attempts)
@@ -114,7 +169,9 @@ def fetch(i: Integration, m: WhatsAppMessage) -> str:
             raise ValueError("empty download")
     except (httpx.HTTPError, ValueError, KeyError) as e:
         log.warning("whatsapp media %s fetch failed (attempt %s): %r", data.get("media_id"), attempts, e)
-        return _set(m, "failed" if attempts < MAX_ATTEMPTS else "expired", media_attempts=attempts)
+        why = "unreachable" if isinstance(e, httpx.TransportError) else "meta_error"
+        return _set(m, "failed" if attempts < MAX_ATTEMPTS else "error", media_error=why, media_attempts=attempts,
+                    media_meta_detail=None if why == "unreachable" else str(e)[:160])
     import io
 
     name = _safe_name(m, mime)
@@ -125,7 +182,22 @@ def fetch(i: Integration, m: WhatsAppMessage) -> str:
     db.session.add(fa)
     db.session.flush()
     m.file_id = fa.id
-    return _set(m, "ready", mime_type=mime, size_bytes=len(content), media_attempts=attempts, fetched_at=utcnow().isoformat())
+    return _set(m, "ready", mime_type=mime, size_bytes=len(content), media_attempts=attempts, fetched_at=utcnow().isoformat(),
+                media_error=None, media_meta_code=None, media_meta_detail=None)
+
+
+def reason(m: WhatsAppMessage) -> str | None:
+    """Plain-English reason a received file couldn't be fetched, or None."""
+    data = m.data or {}
+    status = data.get("media_status")
+    if status == "expired":
+        if _age(m) >= META_KEEPS:
+            return "No longer available. WhatsApp keeps files for about 30 days."
+        return "Couldn't get this from WhatsApp. Try again."  # marked expired by an older version; it's too new for that
+    if status not in ("failed", "error"):
+        return None
+    detail = data.get("media_meta_detail") or "no reason given"
+    return REASONS.get(data.get("media_error") or "", REASONS["meta_error"]).format(detail=detail)
 
 
 def refetch_lost(i: Integration, m: WhatsAppMessage, lost: FileAsset) -> str:
@@ -177,15 +249,20 @@ def media_view(m: WhatsAppMessage, file: FileAsset | None) -> dict | None:
         if t not in MEDIA_TYPES or not data.get("media_id"):
             return None
         status = data.get("media_status", "pending")
+        why = reason(m)
         if status == "ready" and file is None:
-            status = "expired"  # the kept file was deleted from the record's Files
+            status, why = "removed", "This file was deleted from the CRM."  # the kept file was deleted from the record's Files
+        elif status == "expired" and can_retry(m):
+            status = "error"  # an older version called it expired; it's too new, so offer a retry
         mime = file.mime_type if file else data.get("mime_type")
         return {"type": t, "status": status, "mime_type": mime, "filename": file.filename if file else data.get("filename"),
-                "size_bytes": file.size_bytes if file else data.get("size_bytes"), "voice": bool(data.get("voice"))}
+                "size_bytes": file.size_bytes if file else data.get("size_bytes"), "voice": bool(data.get("voice")), "reason": why}
     if file is None:
         if data.get("filename"):  # sent, but the file has since been deleted
-            return {"type": "document", "status": "expired", "mime_type": None, "filename": data["filename"], "size_bytes": None, "voice": False}
+            return {"type": "document", "status": "removed", "mime_type": None, "filename": data["filename"], "size_bytes": None, "voice": False,
+                    "reason": "This file was deleted from the CRM."}
         return None
     m_ = file.mime_type
     t = "image" if m_.startswith("image/") else "video" if m_.startswith("video/") else "audio" if m_.startswith("audio/") else "document"
-    return {"type": t, "status": "ready", "mime_type": m_, "filename": file.filename, "size_bytes": file.size_bytes, "voice": bool(data.get("voice"))}
+    return {"type": t, "status": "ready", "mime_type": m_, "filename": file.filename, "size_bytes": file.size_bytes, "voice": bool(data.get("voice")),
+            "reason": None}
