@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { signOut } from "@/lib/session";
 import { usePwa } from "@/lib/pwa";
 import { OfflineBanner } from "@/components/pwa/pwa";
-import { MOBILE_PRIMARY, NAV, navKey } from "@/lib/nav";
+import { MOBILE_PRIMARY, NAV, NAV_GROUPS, navKey } from "@/lib/nav";
 import { useAccess, useAppearance, useMe } from "@/lib/queries";
 import { ComposeEmail } from "../forms/compose-email";
 import { AiDock } from "../ai/ai-dock";
@@ -105,6 +105,7 @@ function MobileNav() {
   const primary = items.filter((i) => MOBILE_PRIMARY.includes(i.href)); const rest = items.filter((i) => !MOBILE_PRIMARY.includes(i.href));
   const act = (h: string) => (h === "/app" ? pathname === "/app" : pathname.startsWith(h));
   React.useEffect(() => setMore(false), [pathname]);
+  const tile = (i: (typeof items)[number]) => <Link key={i.href} href={i.href} data-tour={navKey(i.href)} aria-current={act(i.href) ? "page" : undefined} className={cn("flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-center text-xs font-medium hover:bg-surface-hover", act(i.href) && "border-primary/40 bg-primary-soft text-primary")}><i.icon className="size-5 text-primary" />{i.label}</Link>;
   return (
     <>
       <nav data-refract className="glass-pop fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-full border border-border shadow-lg md:hidden" aria-label="Primary">
@@ -119,7 +120,14 @@ function MobileNav() {
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-[var(--overlay)] md:hidden" onClick={() => setMore(false)} />
             <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 420, damping: 38 }} className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto glass-pop rounded-t-2xl border-t border-border p-4 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-lg md:hidden" role="dialog" aria-label="More">
               <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border-strong" />
-              <div className="grid grid-cols-3 gap-2">{rest.map((i) => <Link key={i.href} href={i.href} className="flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-xs font-medium hover:bg-surface-hover"><i.icon className="size-5 text-primary" />{i.label}</Link>)}
+              {/* Same sections as the computer's sidebar, all shown (a phone sheet has room and nothing to fold). */}
+              {NAV_GROUPS.map((g) => ({ ...g, items: rest.filter((i) => i.group === g.key) })).filter((g) => g.items.length).map((g) => (
+                <section key={g.key} aria-label={g.label} className="mb-4">
+                  <h3 className="mb-2 px-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-subtle">{g.label}</h3>
+                  <div className="grid grid-cols-3 gap-2">{g.items.map(tile)}</div>
+                </section>
+              ))}
+              <div className="grid grid-cols-3 gap-2 border-t border-border pt-4">{rest.filter((i) => !i.group).map(tile)}
                 <Link href="/app/help" data-tour="help" className="flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-xs font-medium hover:bg-surface-hover"><HelpCircle className="size-5 text-primary" />Help</Link>
                 {!standalone && <Link href="/app/settings/install" className="flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-xs font-medium hover:bg-surface-hover"><Smartphone className="size-5 text-primary" />Install app</Link>}</div>
               <div className="mt-4 space-y-1 border-t border-border pt-3"><WorkspaceSwitcher /><UserMenu /></div>
