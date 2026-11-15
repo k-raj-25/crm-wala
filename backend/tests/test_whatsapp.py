@@ -206,7 +206,7 @@ def test_chat_sends_photo_and_pdf_header_templates(client, meta):
                                         header_type="DOCUMENT", header_file_id=sample["id"], body="Hi {{1}}, here are the details for {{2}} you asked about."))
         db.session.commit()
     tpls = {t["name"]: t for t in client.get("/api/v1/whatsapp/templates").get_json()["data"]}
-    assert tpls["property_brochure"]["header_file"] == {"id": sample["id"], "filename": "Ireo brochure.pdf", "mime_type": "application/pdf"}
+    assert tpls["property_brochure"]["header_file"] == {"id": sample["id"], "filename": "Ireo brochure.pdf", "mime_type": "application/pdf", "missing": False}
     assert tpls["hello_world"]["header_file"] is None
 
     send = {"lead_id": lead["id"], "template": {"name": "property_brochure", "language": "en", "params": ["Rohit", "Ireo"]}}
@@ -214,6 +214,20 @@ def test_chat_sends_photo_and_pdf_header_templates(client, meta):
     r = client.post("/api/v1/whatsapp/send", json={**send, "file_id": sample["id"]})
     assert r.status_code == 201, r.get_json()
     assert meta.messages[-1]["template"]["components"][0] == {"type": "header", "parameters": [{"type": "document", "document": {"id": "MEDIA1", "filename": "Ireo brochure.pdf"}}]}
+
+    # files on the lead that can go at the top; one whose saved copy is gone is flagged, and the send says so
+    other = _upload(client, "Flat comparison 1202-1203.pdf", lead_id=lead["id"])
+    choices = {f["filename"]: f for f in client.get(f"/api/v1/whatsapp/header-files?lead_id={lead['id']}").get_json()["data"]}
+    assert choices["Flat comparison 1202-1203.pdf"]["missing"] is False
+    with client.app.app_context(), bypass_scope():
+        from app.models import FileAsset
+        from app.services import storage
+
+        storage.get_storage().delete(db.session.get(FileAsset, other["id"]).storage_key)
+    choices = {f["filename"]: f for f in client.get(f"/api/v1/whatsapp/header-files?lead_id={lead['id']}").get_json()["data"]}
+    assert choices["Flat comparison 1202-1203.pdf"]["missing"] is True
+    r = client.post("/api/v1/whatsapp/send", json={**send, "file_id": other["id"]})
+    assert r.status_code == 409 and r.get_json()["error"]["code"] == "file_missing"
 
     # a buyer who asked to stop offers: Marketing templates are refused with the reason, Update ones still go
     assert client.post("/api/v1/wa-campaigns/consent", json={"entity_type": "lead", "ids": [lead["id"]], "status": "stopped"}).status_code == 200
