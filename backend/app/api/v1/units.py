@@ -1,19 +1,21 @@
 """Units (flats, shops, villas, plots): CRUD, one-tap status changes with holds, history, and matching buyers."""
 from __future__ import annotations
 
+import datetime as dt
+
 from flask import Blueprint, g, request
 from sqlalchemy import func, literal_column, select
 
 from app.core.auth import protect
-from app.core.crud import CrudResource
-from app.core.errors import conflict, not_found
+from app.core.crud import CrudResource, csv_list
+from app.core.errors import bad_request, conflict, not_found
 from app.core.responses import ok
 from app.extensions import db
 from app.models import Contact, Lead, Project, Tower, Unit, UnitEvent
 from app.models.base import utcnow
 from app.schemas.common import parse
 from app.schemas.realestate import StatusIn, UnitIn, UnitPatchIn
-from app.services import audit, inventory, lead_visibility, places
+from app.services import audit, custom_fields, inventory, lead_visibility, places
 
 bp = Blueprint("units", __name__, url_prefix="/api/v1/units")
 
@@ -81,6 +83,24 @@ class UnitResource(CrudResource):
         kind = (request.args.get("bhk_type") or "").strip()[:40]  # "3 BHK" also finds "3BHK" and "3 BHK + study"
         if kind:
             q = q.where(Unit.bhk.op("~*")(inventory.bhk_regex(kind)))
+        # The Inventory page's Filters: the project's stage, type and custom fields, a floor range, and how long a flat has sat in its status.
+        project = [Project.stage.in_(v) for v in [csv_list("project_stage")] if v] + [Project.kind.in_(v) for v in [csv_list("project_kind")] if v]
+        project += custom_fields.filter_conditions(g.workspace.id, "project", Project.custom, request.args)
+        if project:
+            q = q.where(Unit.project_id.in_(select(Project.id).where(Project.workspace_id == g.workspace.id, *project)))
+        for suffix, op in (("_min", lambda c, v: c >= v), ("_max", lambda c, v: c <= v)):
+            v = request.args.get("floor" + suffix)
+            if v not in (None, ""):
+                try:
+                    q = q.where(op(Unit.floor, int(v)))
+                except ValueError:
+                    raise bad_request(f"Invalid number for floor{suffix}")
+        days = request.args.get("status_days_min")
+        if days not in (None, ""):
+            try:
+                q = q.where(Unit.status_changed_at <= utcnow() - dt.timedelta(days=max(0, min(int(days), 3650))))
+            except ValueError:
+                raise bad_request("Invalid number for status_days_min")
         return q
 
     def list(self):
