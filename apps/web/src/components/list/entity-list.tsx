@@ -57,7 +57,7 @@ function MultiFilter({ def, value, onChange }: { def: Extract<FilterDef, { kind:
 
 /** `embedded`: render only the table area (view tabs + toolbar + table) inside another page, using that page's own search/owner/priority filters. */
 export type Embedded = { q?: string; owner_id?: string | null; priority?: string };
-function Wrap({ embedded, children }: { embedded: boolean; children: React.ReactNode }) { return embedded ? <>{children}</> : <PageContainer full>{children}</PageContainer>; }
+function Wrap({ embedded, children }: { embedded: boolean; children: React.ReactNode }) { return embedded ? <>{children}</> : <PageContainer>{children}</PageContainer>; }
 
 /** `actions`: extra buttons for the page header (e.g. "Capture with AI" on leads). */
 export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityConfig; heading?: string; embedded?: Embedded; actions?: React.ReactNode }) {

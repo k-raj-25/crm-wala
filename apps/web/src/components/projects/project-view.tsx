@@ -76,7 +76,7 @@ export function ProjectView() {
     try { await api.delete(`/api/v1/projects/${id}`); toast.success("Project deleted"); router.push("/app/projects"); } catch { toast.error("Couldn't delete the project"); }
   };
 
-  if (project.isError) return <PageContainer wide><ErrorState kind="generic" title="We couldn't find that project" action={<Button asChild><Link href="/app/projects">Back to projects</Link></Button>} /></PageContainer>;
+  if (project.isError) return <PageContainer><ErrorState kind="generic" title="We couldn't find that project" action={<Button asChild><Link href="/app/projects">Back to projects</Link></Button>} /></PageContainer>;
   const p = project.data;
   const b = building.data;
   const bhks = b ? [...new Set(b.floors.flatMap((f) => f.units.map((u) => u.bhk)).filter(Boolean) as string[])].sort() : [];
@@ -116,7 +116,7 @@ export function ProjectView() {
   };
 
   return (
-    <PageContainer wide>
+    <PageContainer>
       {/* breadcrumb + title */}
       <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-1 text-[0.8125rem] text-fg-muted">
         <Link href="/app/projects" className="hover:text-fg">Projects</Link>

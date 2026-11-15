@@ -63,7 +63,7 @@ export function ComparePage() {
   const flatsLabel = list.map((f) => `Flat ${f.number}`).join(", ");
 
   return (
-    <PageContainer wide>
+    <PageContainer>
       <PageHeader title="Compare flats" tabs={<CompareTabs value="flats" />} description={list.length ? `${list.length} of ${MAX_COMPARE} flats, side by side. Green marks the best value.` : "Line flats up side by side and send the comparison to your client."}
         actions={mounted && list.length > 0 && <>
           <Button variant="secondary" onClick={() => setPicker(true)} disabled={list.length >= MAX_COMPARE}><Plus /> Add flats</Button>

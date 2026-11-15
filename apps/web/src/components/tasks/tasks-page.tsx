@@ -29,14 +29,14 @@ function QuickAdd() {
 function BoardCard({ t, overlay }: { t: Task; overlay?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: t.id });
   const overdue = t.status !== "completed" && t.due_at && new Date(t.due_at) < new Date();
-  return <div ref={setNodeRef} {...attributes} {...listeners} className={cn("cursor-grab touch-manipulation rounded-xl border border-border bg-surface p-3.5 shadow-xs active:cursor-grabbing", isDragging && !overlay && "opacity-30", overlay && "rotate-2 shadow-lg ring-2 ring-primary/40")}>
+  return <div ref={setNodeRef} {...attributes} {...listeners} className={cn("cursor-grab touch-manipulation rounded-xl border border-border bg-board-card p-3.5 shadow-xs active:cursor-grabbing", isDragging && !overlay && "opacity-30", overlay && "rotate-2 shadow-lg ring-2 ring-primary/40")}>
     <p className={cn("flex items-center gap-1.5 text-[0.84375rem] font-medium", t.status === "completed" && "text-fg-subtle line-through")}><span>{t.title}</span><AiMarkBadge ai={(t as { ai?: AiMark }).ai} compact /></p>
     {t.related[0] && <p className="mt-0.5 truncate text-xs text-fg-subtle">{t.related[0].label}</p>}
     <div className="mt-3 flex items-center justify-between"><span className={cn("text-xs", overdue ? "font-medium text-danger" : "text-fg-subtle")}>{t.due_at ? formatDate(t.due_at, "datetime") : "No date"}</span><span className="flex items-center gap-2">{t.priority !== "medium" && <Badge tone={t.priority === "urgent" ? "danger" : t.priority === "high" ? "warning" : "neutral"}>{label(t.priority)}</Badge>}{t.assignee && <Avatar name={t.assignee.name} size={22} />}</span></div></div>;
 }
 function BoardCol({ id, title, tasks }: { id: string; title: string; tasks: Task[] }) {
   const { setNodeRef, isOver } = useDroppable({ id });
-  return <section aria-label={title} className="w-[300px] shrink-0 rounded-2xl bg-bg-subtle/70"><h2 className="flex items-center justify-between px-4 pb-2 pt-3.5 text-[0.8125rem] font-semibold">{title}<span className="rounded-full bg-surface px-2 text-xs font-medium text-fg-muted">{tasks.length}</span></h2>
+  return <section aria-label={title} className="w-[300px] shrink-0 rounded-2xl bg-board-col"><h2 className="flex items-center justify-between px-4 pb-2 pt-3.5 text-[0.8125rem] font-semibold">{title}<span className="rounded-full bg-surface px-2 text-xs font-medium text-fg-muted">{tasks.length}</span></h2>
     <div ref={setNodeRef} className={cn("min-h-[140px] space-y-2.5 rounded-b-2xl p-2.5 pt-1 transition-colors", isOver && "bg-primary-soft/50")}>{tasks.map((t) => <BoardCard key={t.id} t={t} />)}{!tasks.length && <p className="rounded-xl border border-dashed border-border-strong py-8 text-center text-xs text-fg-subtle">Drop tasks here</p>}</div></section>;
 }
 
@@ -59,7 +59,7 @@ export function TasksPage() {
   };
   const total = lists.data ? Object.values(lists.data).reduce((a, l) => a + l.length, 0) : 0;
   return (
-    <PageContainer wide>
+    <PageContainer>
       <PageHeader title="Daily Plan" description="Today's follow-ups and to-dos, sorted by what's due."
         actions={<>
           <Segmented size="sm" value={who} onChange={setWho} options={[{ value: "mine", label: "Mine" }, { value: "all", label: "Everyone" }]} />

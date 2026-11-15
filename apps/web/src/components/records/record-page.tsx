@@ -180,11 +180,11 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
       </> : null} />;
     return panel
       ? <div className="flex h-full min-h-0 flex-col">{view}{dialogs}</div>
-      : <PageContainer wide>{view}{dialogs}</PageContainer>;
+      : <PageContainer>{view}{dialogs}</PageContainer>;
   }
 
   return (
-    <PageContainer wide>
+    <PageContainer>
       <Link href={listHref} className="mb-4 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> {label(plural)}</Link>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">

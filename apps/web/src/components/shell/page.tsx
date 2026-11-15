@@ -17,9 +17,10 @@ export function PageHeader({ title, description, actions, tabs, className, back 
   );
 }
 
-/** `full`: no width cap, for pages whose main content is a table, so the table uses the whole screen. */
-export function PageContainer({ children, className, wide, full }: { children: React.ReactNode; className?: string; wide?: boolean; full?: boolean }) {
-  return <div data-page-width={full ? "full" : wide ? "wide" : "normal"} className={cn("mx-auto w-full px-4 py-6 sm:px-8 sm:py-8", full ? "max-w-none" : wide ? "max-w-[1600px]" : "max-w-[1280px]", className)}>{children}</div>;
+/** Every app page uses the whole width of the screen, with no width cap. Pages that hold forms or reading text keep
+ *  their own comfortable column inside (Settings forms, for example), but the page area itself always fills the screen. */
+export function PageContainer({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div data-page-width="full" className={cn("w-full max-w-none px-4 py-6 sm:px-8 sm:py-8", className)}>{children}</div>;
 }
 
 export function Stagger({ children, className }: { children: React.ReactNode; className?: string }) {

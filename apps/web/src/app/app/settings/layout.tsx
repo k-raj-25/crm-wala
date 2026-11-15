@@ -20,7 +20,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   const allowed = (perm?: string) => !perm || (perm === "owner" ? me?.role?.key === "owner" : can(perm));
   const full = TABLE_SECTIONS.has(path.split("/")[3] ?? "");
   return (
-    <PageContainer full>
+    <PageContainer>
       <PageHeader title="Settings" description="Manage your profile, workspace and billing." />
       <div className="grid gap-8 lg:grid-cols-[230px_1fr]">
         <nav aria-label="Settings" className="hide-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
