@@ -284,7 +284,7 @@ def ai():
     f.box(890, 10, 200, 58, "Shown right there", ["table, one record, numbers, chart"], "sale")
     f.arrow([(530, 39), (588, 39)])
     f.arrow([(830, 39), (888, 39)])
-    f.box(590, 92, 240, 58, "New entry or small edit", ["lead, client, deal, task, note, call,", "visit, your leave or check-in"], "ai")
+    f.box(590, 92, 240, 58, "New entry or small edit", ["lead, client, deal, rent agreement, task,", "note, call, visit, leave or check-in"], "ai")
     f.box(890, 92, 200, 58, "Saved at once", ["shown with Undo, marked AI"], "sale")
     f.arrow([(530, 70), (560, 70), (560, 121), (588, 121)])
     f.arrow([(830, 121), (888, 121)])

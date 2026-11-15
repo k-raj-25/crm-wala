@@ -523,13 +523,14 @@ def propose_call(record: dict | str) -> dict:
 # ---- delete (always a tap: there is no undo) -------------------------------------------------------------------------------
 
 DELETABLE = {"lead": ("leads", "leads.delete"), "client": ("contacts", "contacts.delete"), "contact": ("contacts", "contacts.delete"), "deal": ("deals", "deals.delete"),
-             "task": ("tasks", "tasks.delete"), "note": ("notes", "notes.delete"), "visit": ("meetings", "meetings.delete")}
+             "task": ("tasks", "tasks.delete"), "note": ("notes", "notes.delete"), "visit": ("meetings", "meetings.delete"),
+             "rental": ("rentals", "units.delete"), "project": ("projects", "projects.delete"), "flat": ("units", "units.delete")}
 
 
 def propose_delete(what: str, record: str) -> dict:
     t = str(what or "").lower().strip()
     if t not in DELETABLE:
-        raise ActionError("I can delete a lead, client, deal, task, note or site visit.")
+        raise ActionError("I can delete a lead, client, deal, task, note, site visit, rent agreement, project or flat.")
     path, perm = DELETABLE[t]
     _need(perm, f"delete {t}s")
     if t == "lead":
@@ -545,6 +546,17 @@ def propose_delete(what: str, record: str) -> dict:
 
         row = find_task(record)
         label, url = row.title, "/app/tasks"
+    elif t == "rental":
+        from app.services.ai.property_actions import _rental
+
+        row = _rental(record)
+        label, url = f"{row.tenant_name}" + (f", {row.property_label}" if row.property_label else ""), "/app/rentals"
+    elif t == "project":
+        row = find_project(record)
+        label, url = row.name, f"/app/projects/{row.id}"
+    elif t == "flat":
+        row = find_unit(record)
+        label, url = unit_label(row), f"/app/projects/{row.project_id}?tower={row.tower_id}"
     elif t == "visit":
         from app.models import Meeting
 
@@ -622,8 +634,8 @@ SPECS: list[dict] = [
                                                        "send_at": {"type": "string", "description": "Optional ISO date-time to send later"}}, "required": ["record", "subject", "body"]}},
     {"name": "propose_call", "description": "Call a lead or client through the company number (the user's phone or browser rings first).",
      "input_schema": {"type": "object", "properties": {"record": _REC}, "required": ["record"]}},
-    {"name": "propose_delete", "description": "Delete a lead, client, deal, task, note or site visit. Only when the user clearly asks to delete it.",
-     "input_schema": {"type": "object", "properties": {"what": {"type": "string", "enum": ["lead", "client", "deal", "task", "note", "visit"]},
+    {"name": "propose_delete", "description": "Delete a lead, client, deal, task, note, site visit, rent agreement, project (with its towers and flats) or flat. Only when the user clearly asks to delete it.",
+     "input_schema": {"type": "object", "properties": {"what": {"type": "string", "enum": ["lead", "client", "deal", "task", "note", "visit", "rental", "project", "flat"]},
                                                        "record": {"type": "string", "description": "Its id or name (for a task: words from its title; for a visit: the lead's name; for a note: words from it)"}},
                       "required": ["what", "record"]}},
 ]

@@ -183,3 +183,59 @@ def test_voice_rules_for_the_new_kinds():
     assert actions.voice_confirmable({"kind": "place_call", "ops": [op], "undo": None}) and not actions.voice_auto({"kind": "place_call", "ops": [op], "undo": None})
     for kind in ("send_whatsapp", "send_email", "delete", "decide_leave"):
         assert not actions.voice_confirmable({"kind": kind, "ops": [op], "undo": None}), kind
+
+
+def test_rent_agreements_add_renew_and_decide(client, monkeypatch):
+    end = (_today() + dt.timedelta(days=20)).isoformat()
+    r, _ = _ask(client, monkeypatch, [("propose_add_rental", {"tenant": "Anil Mehta", "property_label": "B-402 Green Park", "monthly_rent": 35000, "deposit": 100000, "end_date": end})],
+                voice=True)
+    p = r["proposals"][0]
+    assert p["kind"] == "add_rental" and p["auto"] is True  # a new entry: saved at once in voice, with undo
+    ag = approve(client, p)[0]
+    assert ag["tenant_name"] == "Anil Mehta" and ag["monthly_rent"] == 35000 and ag["end_date"] == end
+    r, seen = _ask(client, monkeypatch, [("list_rentals", {}), ("propose_update_rental", {"rental": "Anil", "action": "not_renewing", "note": "Moving out"})], connect=False)
+    assert "Anil Mehta" in seen[0]
+    p = r["proposals"][0]
+    res = approve(client, p)
+    assert res[0]["renewal_status"] == "not_renewing"
+    undo(client, p, res)
+    new_end = (_today() + dt.timedelta(days=385)).isoformat()
+    r, _ = _ask(client, monkeypatch, [("propose_update_rental", {"rental": "Anil", "action": "renew", "end_date": new_end, "monthly_rent": 37000})], voice=True, connect=False)
+    p = r["proposals"][0]
+    assert p["kind"] == "renew_rental" and not p["auto"]  # a renewal asks first
+    out = approve(client, p)[0]
+    assert out["agreement"]["end_date"] == new_end and out["agreement"]["monthly_rent"] == 37000 and out["previous"]["renewal_status"] == "renewed"
+
+
+def test_projects_towers_floors_and_flats(client, monkeypatch):
+    r, _ = _ask(client, monkeypatch, [("propose_create_project", {"name": "Skyline Heights", "fields": {"city": "Gurugram", "sector": "Sector 65", "stage": "under construction"},
+                                                                  "tower": {"name": "Tower A", "floors": 3, "units_per_floor": 2, "bhk": "3bhk", "sale_price": 15000000}})])
+    p = r["proposals"][0]
+    assert p["kind"] == "create_project" and {c["key"]: c["to"] for c in p["changes"]}["total"] == 8
+    res = approve(client, p)
+    pid = res[0]["id"]
+    assert res[1]["units_created"] == 8
+    _, seen = _ask(client, monkeypatch, [("propose_create_project", {"name": "skyline heights"})], connect=False)
+    assert "already exists" in seen[0]
+    r, _ = _ask(client, monkeypatch, [("propose_add_floors", {"project": "Skyline", "tower": "A", "count": 2, "units_per_floor": 2}),
+                                      ("propose_add_tower", {"project": "Skyline", "name": "Tower B", "floors": 1, "units_per_floor": 1}),
+                                      ("propose_update_project", {"project": "Skyline", "changes": {"rera_id": "RERA-GGM-1", "add_amenities": ["Pool", "Gym"]}})], connect=False)
+    floors, tower_b, upd = r["proposals"]
+    assert approve(client, floors)[0]["floors"] == 5
+    tb = approve(client, tower_b)
+    undo(client, tower_b, tb)  # the new tower and its flats go away again
+    approve(client, upd)
+    got = client.get(f"/api/v1/projects/{pid}").get_json()["data"]
+    assert got["rera_id"] == "RERA-GGM-1" and got["amenities"] == ["Pool", "Gym"]
+    assert client.get(f"/api/v1/projects/{pid}/towers/{tb[0]['id']}/building").status_code == 404  # undone: Tower B is gone
+    r, _ = _ask(client, monkeypatch, [("propose_add_flat", {"project": "Skyline", "tower": "Tower A", "floor": 2})], connect=False)
+    flat = approve(client, r["proposals"][0])[0]
+    r, _ = _ask(client, monkeypatch, [("propose_edit_flat", {"unit": flat["id"], "facing": "East", "area_sqft": 1650})], voice=True, connect=False)
+    p = r["proposals"][0]
+    assert p["auto"] is True
+    approve(client, p)
+    u = client.get(f"/api/v1/units/{flat['id']}").get_json()["data"]
+    assert u["facing"] == "East" and float(u["area_sqft"]) == 1650
+    r, _ = _ask(client, monkeypatch, [("propose_delete", {"what": "flat", "record": flat["id"]})], connect=False)
+    approve(client, r["proposals"][0])
+    assert client.get(f"/api/v1/units/{flat['id']}").status_code == 404
