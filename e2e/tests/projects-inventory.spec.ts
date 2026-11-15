@@ -49,6 +49,24 @@ test.describe("inventory", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the Filters panel narrows flats and shows each filter as a chip", async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto("/app/inventory");
+    await settled(page);
+    await page.getByRole("button", { name: "More filters" }).click();
+    const grid = page.getByTestId("filter-grid");
+    await expect(grid.getByText("Unit type")).toBeVisible();
+    await grid.getByRole("button", { name: "Ready to move" }).click();
+    await grid.getByPlaceholder("Min").last().fill("2");
+    await expect(page).toHaveURL(/project_stage=ready/);
+    await expect(page).toHaveURL(/floor_min=2/);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Remove Project stage filter" })).toBeVisible();
+    await page.getByRole("button", { name: "Remove Project stage filter" }).click();
+    await expect(page).not.toHaveURL(/project_stage=/);
+    expect(errors).toEqual([]);
+  });
+
   test("a sales rep can view inventory too", async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: authFile("rep") });
     const p = await ctx.newPage();

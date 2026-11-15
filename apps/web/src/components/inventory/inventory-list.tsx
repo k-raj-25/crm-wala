@@ -1,17 +1,20 @@
 "use client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, DoorOpen, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, DoorOpen, Filter, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Button, Card, EmptyState, ErrorState, Input, SkeletonRows, cn, useDebounce, useTheme } from "@crm/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Input, Popover, PopoverContent, PopoverTrigger, SkeletonRows, cn, useDebounce, useTheme } from "@crm/ui";
+import { FilterField, filterPanelWidth } from "@/components/list/entity-list";
+import type { FilterDef } from "@/components/list/types";
 import { FilterPill, LocationPill } from "@/components/places/place-filters";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
 import { PLACE_PARAMS, placeFrom, usePlaces } from "@/lib/places";
 import type { PlaceSelection } from "@/lib/places";
-import { AVAILABLE, STATUS, STATUS_ORDER, money } from "@/lib/realestate";
-import type { Unit, UnitStatus } from "@/lib/realestate";
+import { useAccess, useCustomFields } from "@/lib/queries";
+import { AVAILABLE, FACINGS, PROJECT_KINDS, PROJECT_STAGES, STATUS, STATUS_ORDER, UNIT_KINDS, money } from "@/lib/realestate";
+import type { Project, Unit, UnitStatus } from "@/lib/realestate";
 
 const PER_PAGE = 50;
 const BUDGETS = [5e6, 1e7, 1.5e7, 2e7, 3e7, 5e7];
@@ -19,7 +22,38 @@ const BUDGETS = [5e6, 1e7, 1.5e7, 2e7, 3e7, 5e7];
 const STATUSES = [{ value: "available", label: "Available now" }, ...STATUS_ORDER.map((s) => ({ value: s, label: STATUS[s].label }))];
 const SORTS = [{ value: "project", label: "By project" }, { value: "price", label: "Lowest price" }, { value: "-price", label: "Highest price" }, { value: "-area", label: "Biggest first" }];
 const SORT_PARAM: Record<string, string> = { project: "project,tower,-floor,number", price: "sale_price,project", "-price": "-sale_price,project", "-area": "-area_sqft,project" };
-const KEYS = ["status", "bhk", "budget", "sort", ...PLACE_PARAMS] as const;
+/** Quick filters in the pill row. The rest sit in the Filters panel, built from the same pieces as the Leads Filters panel. */
+const PILL_KEYS = ["status", "bhk", "sale_price_max", "sort", ...PLACE_PARAMS] as const;
+const SINCE = [7, 30, 90, 180].map((d) => ({ value: String(d), label: `${d}+ days` }));
+const opts = (xs: readonly (readonly [string, string])[]) => xs.map(([value, label]) => ({ value, label }));
+/** The panel's fixed filters. Towers join once one project is picked; custom project fields are added at the end. */
+const PANEL: FilterDef[] = [
+  { kind: "multi", param: "project_stage", label: "Project stage", options: opts(PROJECT_STAGES) },
+  { kind: "multi", param: "project_kind", label: "Project type", options: opts(PROJECT_KINDS) },
+  { kind: "multi", param: "kind", label: "Unit type", options: opts(UNIT_KINDS) },
+  { kind: "multi", param: "facing", label: "Facing", options: FACINGS.map((v) => ({ value: v, label: v })) },
+  { kind: "range", param: "sale_price", label: "Price (₹)" },
+  { kind: "range", param: "monthly_rent", label: "Rent a month (₹)" },
+  { kind: "range", param: "area_sqft", label: "Area (sq ft)" },
+  { kind: "range", param: "floor", label: "Floor (ground is 0)" },
+  { kind: "select", param: "status_days_min", label: "In this status for", options: SINCE },
+];
+/** The URL params a filter uses: a range is two (min, max). */
+const paramsOf = (d: FilterDef) => (d.kind === "range" ? [d.param + "_min", d.param + "_max"] : [d.param]);
+const short = (n: string, money_: boolean) => (money_ ? money(Number(n)) : Number(n).toLocaleString("en-IN"));
+
+/** "Facing: East, North", "Price (₹): ₹50 L – ₹1 Cr", "Floor: 10 and up": what a panel filter is set to, for its chip. */
+function chipText(d: FilterDef, f: Record<string, string>): string | null {
+  if (d.kind === "range") {
+    const lo = f[d.param + "_min"], hi = f[d.param + "_max"], m = d.param !== "area_sqft" && d.param !== "floor";
+    if (!lo && !hi) return null;
+    return lo && hi ? `${short(lo, m)} – ${short(hi, m)}` : lo ? `${short(lo, m)} and up` : `up to ${short(hi, m)}`;
+  }
+  const v = f[d.param];
+  if (!v) return null;
+  if (d.kind === "multi" || d.kind === "select") return v.split(",").map((x) => d.options?.find((o) => o.value === x)?.label ?? x).join(", ");
+  return v;
+}
 
 function StatusChip({ s }: { s: UnitStatus }) {
   const { resolved } = useTheme();
@@ -54,11 +88,34 @@ function FlatRow({ u }: { u: Unit }) {
 export function InventoryList() {
   const sp = useSearchParams(); const router = useRouter();
   const [q, setQ] = React.useState(sp.get("q") ?? ""); const dq = useDebounce(q);
-  const [f, setF] = React.useState<Record<string, string>>(() => Object.fromEntries(KEYS.map((k) => [k, sp.get(k) ?? ""]).filter(([, v]) => v)));
+  const { has } = useAccess();
+  const customDefs = (useCustomFields("project").data ?? []).filter((d) => has("custom_fields") && ["dropdown", "multi_select", "checkbox"].includes(d.field_type));
+  // Every filter lives in the address bar. An old link's ?budget= is the same as the Price max.
+  const [f, setF] = React.useState<Record<string, string>>(() => {
+    const known = new Set<string>([...PILL_KEYS, ...PANEL.flatMap(paramsOf), "tower_id"]);
+    const out = Object.fromEntries([...sp.entries()].filter(([k, v]) => v && (known.has(k) || k.startsWith("cf_"))));
+    if (sp.get("budget") && !out.sale_price_max) out.sale_price_max = sp.get("budget")!;
+    return out;
+  });
   const [page, setPage] = React.useState(Number(sp.get("page")) || 1);
   const set = (k: string) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setPage(1); };
   const place = placeFrom((k) => f[k] || null);
-  const setPlace = (next: PlaceSelection) => { setF((x) => ({ ...Object.fromEntries(Object.entries(x).filter(([k]) => !(PLACE_PARAMS as readonly string[]).includes(k))), ...next })); setPage(1); };
+  // A new place or project can drop the picked towers, which belong to the old project.
+  const setPlace = (next: PlaceSelection) => { setF((x) => ({ ...Object.fromEntries(Object.entries(x).filter(([k]) => !(PLACE_PARAMS as readonly string[]).includes(k) && (k !== "tower_id" || next.project_id === x.project_id))), ...next })); setPage(1); };
+  const setMany = (p: Record<string, string | null>) => { setF((x) => { const n = { ...x }; Object.entries(p).forEach(([k, v]) => { if (v) n[k] = v; else delete n[k]; }); return n; }); setPage(1); };
+  const setOne = (k: string, v: string | null) => setMany({ [k]: v });
+
+  // Towers can be picked once one project is: they're that project's own.
+  const oneProject = f.project_id && !f.project_id.includes(",") ? f.project_id : null;
+  const towers = useQuery({ queryKey: ["project", oneProject], enabled: !!oneProject, queryFn: () => api.get<Project>(`/api/v1/projects/${oneProject}`) }).data?.towers ?? [];
+  const panel: FilterDef[] = [
+    ...(towers.length > 1 || f.tower_id ? [{ kind: "multi", param: "tower_id", label: "Tower", options: towers.map((t) => ({ value: t.id, label: t.name })) } as FilterDef] : []),
+    ...PANEL,
+    ...customDefs.map((d): FilterDef => d.field_type === "checkbox"
+      ? { kind: "select", param: `cf_${d.key}`, label: d.label, options: [{ value: "true", label: "Yes" }, { value: "false", label: "No" }] }
+      : { kind: "multi", param: `cf_${d.key}`, label: d.label, options: d.options.map((o) => ({ value: o, label: o })) }),
+  ];
+  const panelOn = panel.filter((d) => paramsOf(d).some((k) => f[k]));
 
   React.useEffect(() => {
     const next = new URLSearchParams();
@@ -70,34 +127,64 @@ export function InventoryList() {
   }, [dq, f, page]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => { setPage(1); }, [dq]);
 
+  // Typing a price or floor waits a moment before the list reloads.
+  const df = useDebounce(f, 300);
   const params: Record<string, string | number> = {
-    ...Object.fromEntries(PLACE_PARAMS.filter((k) => f[k]).map((k) => [k, f[k]])),
+    ...Object.fromEntries(Object.entries(df).filter(([k, v]) => v && !["status", "bhk", "sort"].includes(k))),
     ...(dq ? { q: dq } : {}),
-    ...(f.status ? { status: f.status === "available" ? AVAILABLE.join(",") : f.status } : {}),
-    ...(f.bhk ? { bhk_type: f.bhk } : {}),
-    ...(f.budget ? { sale_price_max: f.budget } : {}),
-    sort: SORT_PARAM[f.sort || "project"] ?? SORT_PARAM.project,
+    ...(df.status ? { status: df.status === "available" ? AVAILABLE.join(",") : df.status } : {}),
+    ...(df.bhk ? { bhk_type: df.bhk } : {}),
+    sort: SORT_PARAM[df.sort || "project"] ?? SORT_PARAM.project,
   };
   const list = useQuery({ queryKey: ["units", "inventory", params, page], placeholderData: keepPreviousData, queryFn: () => api.page<Unit>("/api/v1/units", { ...params, page, per_page: PER_PAGE }) });
   const facets = usePlaces(place, { bhks: true }).data;
   const rows = list.data?.data ?? []; const meta = list.data?.meta;
-  const narrowed = Object.values(f).some(Boolean) || !!dq;
-  const clear = () => { setF({}); setQ(""); setPage(1); };
+  const narrowed = Object.entries(f).some(([k, v]) => v && k !== "sort") || !!dq;
+  // The Budget pill and the panel's Price max are one setting; a typed amount shows on the pill too.
+  const budgets = BUDGETS.map(String).concat(f.sale_price_max && !BUDGETS.map(String).includes(f.sale_price_max) ? [f.sale_price_max] : []);
+  const clear = () => { setF((x): Record<string, string> => (x.sort ? { sort: x.sort } : {})); setQ(""); setPage(1); };
 
   return (
     <PageContainer full>
-      <PageHeader title="Inventory" description="Every flat in every project. Narrow it down by place, project, status, size or budget, then open a flat to act on it." />
+      <PageHeader title="Inventory" description="Every flat in every project. Narrow it down by place, project, status, size, budget or anything under Filters, then open a flat to act on it." />
       <div className="mb-5 space-y-3">
         <div className="min-w-0 sm:max-w-80"><Input icon={<Search />} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by flat number or size" aria-label="Search flats" /></div>
         <div className="hide-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           <LocationPill sel={place} onChange={setPlace} bhks />
           <FilterPill label="Status" value={f.status ?? ""} onChange={set("status")} all="Any status" options={STATUSES} />
           {(facets?.bhks?.length ?? 0) > 0 && <FilterPill label="Flat type" value={f.bhk ?? ""} onChange={set("bhk")} all="Any BHK" options={facets!.bhks!.map((b) => ({ value: b, label: b }))} />}
-          <FilterPill label="Budget" value={f.budget ?? ""} onChange={set("budget")} all="Any budget" options={BUDGETS.map((b) => ({ value: String(b), label: `Up to ${money(b)}` }))} />
+          <FilterPill label="Budget" value={f.sale_price_max ?? ""} onChange={set("sale_price_max")} all="Any budget" options={budgets.map((b) => ({ value: b, label: `Up to ${money(Number(b))}` }))} />
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" aria-label="More filters"
+                className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] shadow-xs transition-colors",
+                  panelOn.length ? "border-primary/40 bg-primary-soft text-primary" : "border-border bg-surface text-fg hover:border-border-strong")}>
+                <Filter className="size-3.5" />Filters{panelOn.length > 0 && <Badge tone="primary">{panelOn.length}</Badge>}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" collisionPadding={12} className={cn("flex max-h-[min(80vh,var(--radix-popover-content-available-height))] max-w-[calc(100vw-24px)] flex-col p-0", filterPanelWidth(panel.length))}>
+              <div data-testid="filter-grid" className="@container min-h-0 overflow-y-auto p-4">
+                <div className="grid grid-flow-row-dense grid-cols-1 gap-x-6 gap-y-3.5 @lg:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4">
+                  {panel.map((d) => <FilterField key={d.param} def={d} params={new URLSearchParams(f)} set={setOne} setMany={setMany} />)}
+                </div>
+              </div>
+              <div className="flex shrink-0 justify-end border-t border-border px-4 py-3"><Button variant="ghost" size="sm" disabled={!panelOn.length} onClick={() => setMany(Object.fromEntries(panel.flatMap(paramsOf).map((k) => [k, null])))}>Clear these filters</Button></div>
+            </PopoverContent>
+          </Popover>
           <FilterPill label="Sort flats" value={f.sort && f.sort !== "project" ? f.sort : ""} onChange={set("sort")} all="By project" options={SORTS.slice(1)} />
           {narrowed && <Button size="sm" variant="ghost" className="shrink-0" onClick={clear}><X /> Clear</Button>}
           {meta && <p className="ml-auto hidden shrink-0 text-[0.8125rem] text-fg-muted lg:block"><b className="text-fg">{meta.total.toLocaleString("en-IN")}</b> flat{meta.total === 1 ? "" : "s"}</p>}
         </div>
+        {panelOn.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {panelOn.map((d) => (
+              <span key={d.param} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-2.5 pr-1 text-xs">
+                <span className="shrink-0 text-fg-subtle">{d.label.replace(/\s*\(.*\)$/, "")}:</span><span className="truncate font-medium">{chipText(d, f)}</span>
+                <button type="button" aria-label={`Remove ${d.label} filter`} onClick={() => setMany(Object.fromEntries(paramsOf(d).map((k) => [k, null])))} className="rounded-full p-0.5 hover:bg-bg-subtle"><X className="size-3" /></button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
       {list.isLoading ? <Card className="p-0"><SkeletonRows rows={8} /></Card>
         : list.isError ? <ErrorState kind="unavailable" onRetry={() => list.refetch()} />

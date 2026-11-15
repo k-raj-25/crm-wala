@@ -115,6 +115,35 @@ def test_flats_filtered_by_place_and_project(client):
     assert [r["project_name"] for r in rows][:1] == ["ATS Pristine"] and rows[0]["floor"] == 1
 
 
+def test_inventory_panel_filters(app, client):
+    """The Inventory page's Filters panel: project stage, type and custom fields, unit fields, floor range and time in status."""
+    client.post("/api/v1/custom-fields", json={"entity_type": "project", "label": "Facing park", "field_type": "checkbox"})
+    a = _project(client, "Alpha", stage="ready", kind="residential", custom={"facing_park": True})
+    b = _project(client, "Beta", stage="under_construction", kind="commercial")
+    _tower(client, a["id"], floors=3, units_per_floor=1, bhk="3 BHK")  # ground + 3 floors = 4 flats
+    _tower(client, b["id"], units_per_floor=2)
+    n = lambda qs: len(client.get(f"/api/v1/units?{qs}&per_page=100").get_json()["data"])
+    assert n("project_stage=ready") == 4 and n("project_stage=under_construction,ready") == 8
+    assert n("project_kind=commercial") == 4
+    assert n("cf_facing_park=true") == 4 and n("cf_facing_park=false") == 4
+    assert n("project_stage=ready&project_kind=commercial") == 0
+    assert n("floor_min=2") == 2 and n("floor_min=1&floor_max=1") == 3 and n("floor_max=0") == 3
+    assert client.get("/api/v1/units?floor_min=high").status_code == 400
+    flat = client.get(f"/api/v1/units?project_id={a['id']}&floor_min=3").get_json()["data"][0]
+    assert client.patch(f"/api/v1/units/{flat['id']}", json={"facing": "East", "sale_price": 9000000, "area_sqft": 1800}).status_code == 200
+    assert n("facing=East,West") == 1 and n("sale_price_min=8000000&sale_price_max=10000000") == 1 and n("area_sqft_min=1500") == 1
+    # flats that have sat in their status for a while
+    import datetime as dt
+    from app.extensions import db
+    from app.core.tenant import bypass_scope
+    from app.models import Unit
+    with app.app_context(), bypass_scope():
+        db.session.query(Unit).filter(Unit.project_id == b["id"]).update({Unit.status_changed_at: dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=40)})
+        db.session.commit()
+    assert n("status_days_min=30") == 4 and n("status_days_min=90") == 0
+    assert client.get("/api/v1/units?status_days_min=soon").status_code == 400
+
+
 def test_custom_project_fields(client):
     r = client.post("/api/v1/custom-fields", json={"entity_type": "project", "label": "Facing park", "field_type": "checkbox"})
     assert r.status_code == 201, r.get_json()
