@@ -541,7 +541,7 @@ def list_campaigns():
         q = q.filter(WhatsAppCampaign.status.in_(("done", "cancelled")))
     rows = q.order_by(WhatsAppCampaign.created_at.desc()).limit(200).all()
     n = svc.counts_many([c.id for c in rows])
-    return ok([svc.serialize(c, g.workspace, n.get(c.id, {"total": 0, "sent": 0, "delivered": 0, "read": 0, "replied": 0, "not_sent": 0, "waiting": 0}))
+    return ok([svc.serialize(c, g.workspace, n.get(c.id, {"total": 0, "sent": 0, "delivered": 0, "read": 0, "replied": 0, "not_sent": 0, "waiting": 0, "failed": 0, "opted_out": 0, "skipped": 0}))
                for c in rows])
 
 
@@ -751,10 +751,21 @@ def delete(cid):
     return ok({"deleted": True})
 
 
+@bp.get("/campaigns/<uuid:cid>/insights")
+@protect(PERM)
+def insights(cid):
+    """The report's chart (how sent, delivered, read and replied grew over time) and why people didn't get it, with what to do."""
+    _feature()
+    c = _campaign(cid)
+    return ok({"timeline": svc.timeline(c, g.workspace.timezone), "reasons": svc.reasons(c)})
+
+
 VIEWS = {
     "waiting": lambda R: R.status.in_(("queued", "sending")), "sent": lambda R: R.sent_at.isnot(None), "delivered": lambda R: R.delivered_at.isnot(None),
     "read": lambda R: R.read_at.isnot(None), "replied": lambda R: R.replied_at.isnot(None), "failed": lambda R: R.status == "failed",
     "opted_out": lambda R: R.status == "opted_out", "skipped": lambda R: R.status == "skipped",
+    "not_sent": lambda R: R.status.in_(("failed", "skipped")),
+    "no_reply": lambda R: R.delivered_at.isnot(None) & R.replied_at.is_(None) & (R.status != "opted_out"),
 }
 
 

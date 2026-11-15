@@ -904,10 +904,95 @@ def counts_many(ids: list) -> dict:
     if not ids:
         return {}
     rows = db.session.query(R.campaign_id, func.count(R.id), func.count(R.sent_at), func.count(R.delivered_at), func.count(R.read_at), func.count(R.replied_at),
-                            func.count().filter(R.status.in_(("failed", "opted_out", "skipped"))), func.count().filter(R.status.in_(("queued", "sending")))) \
+                            func.count().filter(R.status.in_(("failed", "opted_out", "skipped"))), func.count().filter(R.status.in_(("queued", "sending"))),
+                            func.count().filter(R.status == "failed"), func.count().filter(R.status == "opted_out"), func.count().filter(R.status == "skipped")) \
         .filter(R.campaign_id.in_(ids)).group_by(R.campaign_id).all()
-    keys = ("total", "sent", "delivered", "read", "replied", "not_sent", "waiting")
+    keys = ("total", "sent", "delivered", "read", "replied", "not_sent", "waiting", "failed", "opted_out", "skipped")
     return {cid: dict(zip(keys, (int(x or 0) for x in rest))) for cid, *rest in rows}
+
+
+# What the owner can do about each reason a message didn't go out (or stopped offers), by Meta error code first.
+TIPS = {
+    131049: "Nothing to fix. WhatsApp caps how many offers one person gets from all businesses. Try them again in a few days; you weren't charged.",
+    131050: "They're marked Stopped and won't get campaigns again. You can still chat with them normally when they message you.",
+    131026: "Check the number with the buyer or call them: it may not be on WhatsApp, or their app needs updating.",
+    131047: "Send them an approved template from their WhatsApp tab to restart the chat.",
+    131051: "Use a template without a video header or unusual buttons for these people.",
+    131053: "Upload the header photo or PDF again (JPG or PNG, or a PDF), then copy the campaign for those people.",
+    130472: "Nothing to fix: Meta is running a test on your number and held these back. Not charged.",
+    131021: "Remove your own business number from the list.",
+}
+TIP_WORDS = [  # (words in the reason, tip) when Meta sent no code we know
+    ("cancelled before", "You cancelled the campaign before their turn. Copy it to reach them later."),
+    ("deleted from the crm", "They were deleted from the CRM, so the message was held back."),
+    ("asked to stop", "They asked to stop offers before their turn, so they were left out."),
+    ("interrupted while sending", "Open their WhatsApp tab to see whether it arrived before sending to them again."),
+    ("reconnect", "Reconnect WhatsApp in Integrations, then resume or copy the campaign."),
+    ("not approved", "Check the template in Campaigns, Templates. Meta may have paused or rejected it."),
+    ("recipient", "Check the number is a WhatsApp number in the right country format."),
+]
+STATUS_TIP = {
+    "failed": "Open one of these people to see their chat. If many fail the same way, check Integrations, WhatsApp.",
+    "skipped": "These were never sent and not charged.",
+    "opted_out": "They won't get campaigns again. Their WhatsApp offers setting now shows Stopped.",
+}
+
+
+def _tip(status: str, code: int | None, detail: str | None) -> str:
+    if code in TIPS:
+        return TIPS[code]
+    low = (detail or "").lower()
+    for words, tip in TIP_WORDS:
+        if words in low:
+            return tip
+    return STATUS_TIP.get(status, STATUS_TIP["failed"])
+
+
+def reasons(c: WhatsAppCampaign) -> list[dict]:
+    """People who didn't get the message (or stopped offers) grouped by reason, biggest first, each with what to do."""
+    R = WhatsAppCampaignRecipient
+    rows = db.session.query(R.status, R.error_code, R.detail, func.count()).filter(
+        R.campaign_id == c.id, R.status.in_(("failed", "skipped", "opted_out"))).group_by(R.status, R.error_code, R.detail).all()
+    groups: dict[tuple, dict] = {}
+    for status, code, detail, n in rows:
+        label = ERRORS.get(code) if code in ERRORS else (detail or ("Replied STOP or tapped Stop promotions" if status == "opted_out" else "No reason given by WhatsApp"))
+        key = (status, code if code in ERRORS else None, label)
+        g = groups.setdefault(key, {"status": status, "code": key[1], "reason": label, "count": 0, "tip": _tip(status, code, detail)})
+        g["count"] += int(n)
+    return sorted(groups.values(), key=lambda g: (-g["count"], g["reason"]))
+
+
+def timeline(c: WhatsAppCampaign, tz: str | None) -> dict:
+    """Sent, delivered, read and replied counted per hour (or per day once a campaign spans more than two days), in the workspace's time zone."""
+    import zoneinfo
+
+    R = WhatsAppCampaignRecipient
+    try:
+        zone = zoneinfo.ZoneInfo(tz or "Asia/Kolkata")
+    except Exception:  # noqa: BLE001 - a bad zone name falls back to India
+        zone = zoneinfo.ZoneInfo("Asia/Kolkata")
+    cols = {"sent": R.sent_at, "delivered": R.delivered_at, "read": R.read_at, "replied": R.replied_at}
+    first, last = db.session.query(func.min(R.sent_at), func.greatest(func.max(R.sent_at), func.max(R.delivered_at), func.max(R.read_at), func.max(R.replied_at))) \
+        .filter(R.campaign_id == c.id).one()
+    if first is None:
+        return {"unit": "hour", "points": []}
+    unit = "day" if (last or first) - first > dt.timedelta(hours=48) else "hour"
+    out: dict[str, dict] = {}
+    for key, col in cols.items():
+        b = func.date_trunc(unit, func.timezone(str(zone), col))
+        for at, n in db.session.query(b, func.count()).filter(R.campaign_id == c.id, col.isnot(None)).group_by(b).all():
+            out.setdefault(at.isoformat(), {"at": at.isoformat(), "sent": 0, "delivered": 0, "read": 0, "replied": 0})[key] = int(n)
+    # fill the gaps so the chart doesn't jump across empty hours (capped so a long campaign stays light)
+    step = dt.timedelta(days=1) if unit == "day" else dt.timedelta(hours=1)
+    keys = sorted(out)
+    if keys:
+        cur, end, filled = dt.datetime.fromisoformat(keys[0]), dt.datetime.fromisoformat(keys[-1]), []
+        while cur <= end and len(filled) < 240:
+            k = cur.isoformat()
+            filled.append(out.get(k, {"at": k, "sent": 0, "delivered": 0, "read": 0, "replied": 0}))
+            cur += step
+        return {"unit": unit, "points": filled}
+    return {"unit": unit, "points": []}
 
 
 def next_send_note(ws: Workspace, c: WhatsAppCampaign) -> str | None:
@@ -947,7 +1032,13 @@ def serialize(c: WhatsAppCampaign, ws: Workspace, n: dict | None = None, *, full
     d["counts"] = n
     if n is not None:
         delivered = n.get("delivered", 0)
-        d["spent"] = float(round(price(cfg, (c.template or {}).get("category")) * delivered, 2))
+        each = price(cfg, (c.template or {}).get("category"))
+        d["spent"] = float(round(each * delivered, 2))
+        # the likely final bill: delivered so far, plus sent and not yet confirmed, plus everyone still waiting their turn
+        out_now = n.get("failed", 0) + n.get("opted_out", 0) if "failed" in n else n.get("not_sent", 0)
+        likely = delivered + n.get("waiting", 0) + max(n.get("sent", 0) - delivered - out_now, 0)
+        d["estimate"] = float(round(each * likely, 2))
+        d["price_each"] = float(round(each, 2))
     d["note"] = next_send_note(ws, c) if full else None
     d["receipts_note"] = receipts_note(c, n) if full and n is not None else None
     return d
