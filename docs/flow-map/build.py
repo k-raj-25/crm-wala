@@ -264,6 +264,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("15 Nov 2026", "WhatsApp campaigns can now go to people the owner picks by hand from the CRM (search, filters, tick a page or everyone that matches) and to an uploaded CSV or Excel list of numbers, on top of or instead of the filters. "
+                    "An uploaded list is checked first: good numbers, rows that can't be used and why, and repeats. Consent rules still apply; new numbers only count when their row says yes or the owner confirms the whole list agreed, and they are saved as clients tagged \"campaign upload\" at launch."),
     ("15 Nov 2026", "When Meta blocks the WhatsApp account as a whole (API access blocked, a missing permission, a policy block, a locked account or a payment problem), the send error now says which, and what to do in Meta. "
                     "The WhatsApp card in Integrations shows the same warning, running campaigns pause instead of failing every message, and the warning clears by itself once a message goes through again."),
     ("15 Nov 2026", "Fixed: WhatsApp stickers and photos received a day earlier said \"No longer available. WhatsApp keeps files for about 30 days.\" The CRM showed that for any refusal from Meta. "
