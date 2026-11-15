@@ -269,10 +269,6 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
-    ("16 Nov 2026", "Voice assistant now sounds like a person and lets people pause: answers are short and spoken (no lists or symbols read out), "
-                    "it picks the most natural voice on the device (or the one you choose), says a quick \"one sec\" when an answer is slow, and waits for about two seconds of silence "
-                    "(longer after \"and\" or \"aur\") before answering, with Quick / Normal / Long to choose. Hinglish is now heard by the Hindi listener and read aloud by a Hindi voice, "
-                    "while the screen shows it in English letters; basic mode understands common Hinglish questions too."),
     ("16 Nov 2026", "The owner can now run WhatsApp campaigns through the AI assistant: make one with an approved template, its blanks (like first name or project) and who gets it "
                     "(leads or clients, status, source, project, area, tags, rep, BHK, budget), save it as a draft, send it now or schedule it, then pause, resume, cancel, copy or delete it, "
                     "and ask how campaigns did. The card shows how many people get it and roughly what it costs, and sending always needs a tap. "
