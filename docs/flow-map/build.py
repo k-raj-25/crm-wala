@@ -269,6 +269,9 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("16 Nov 2026", "The AI assistant can now share with buyers: send a lead or client the society page, a comparison PDF of 2 to 4 societies or several flats, or an approved WhatsApp template with its blanks filled in. "
+                    "When the client wrote in the last 24 hours the link or PDF goes from the company WhatsApp number; otherwise the card gives a WhatsApp button with the message ready to send from the person's own phone, or the assistant offers a template. "
+                    "Email goes from the company email. All of these always wait for a tap on Approve, even in Voice."),
     ("16 Nov 2026", "The AI assistant can now look after properties too: add a rent agreement, renew it (new end date and rent), mark it as not renewing or edit it, and list the ones ending soon; "
                     "add a project with its first tower and flats, edit a project's details and amenities, add a tower, add floors on top, add a single flat and edit a flat's size, area or facing; "
                     "and delete a rent agreement, project or flat. New agreements and small edits are saved at once in Voice; renewals, new projects, towers and floors ask first, and deletes always need a tap."),
@@ -551,7 +554,7 @@ def page():
                   "It answers aloud and shows the result right there: a table for a list, the details for one lead, client or deal, figures and a chart for numbers. Nobody has to open the CRM pages. "
                   "It can do what the person could do on the screens, within their role: leads, clients and deals (stage, value, won or lost), tasks, notes, calls, site visits, flats, "
                   "their own check-in, check-out and leave (apply or cancel), approving or turning down their team's leave, fixing a teammate's day, WhatsApp messages, emails, calls through the company number, "
-                  "rent agreements (add, renew, not renewing, edit), projects, towers, floors and flats (add or edit), and deleting a record. "
+                  "rent agreements (add, renew, not renewing, edit), projects, towers, floors and flats (add or edit), sending a client the society page, a comparison PDF or an approved WhatsApp template, and deleting a record. "
                   "Asked to add a lead, client, deal, task, note, call or site visit, apply for leave, check in or out, or make a small edit, it saves it at once and shows what it saved, with Undo where possible. "
                   "It asks first only when something is missing or the change is important (holding, booking or repricing a flat, converting a lead, a deal won or lost, moving or cancelling a visit or leave, calling a client, a possible duplicate). "
                   "Sending a WhatsApp or email, deleting, approving leave and many leads at once always need a tap on Approve. "

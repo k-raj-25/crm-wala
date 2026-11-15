@@ -10,6 +10,7 @@ from tests.conftest import signup
 from tests.test_ai_assistant import FakeResponse, _lead, approve, undo
 from tests.test_attendance import _no_offs, _today, _user_id
 from tests.test_phone_privacy import _member
+from tests.test_whatsapp import meta  # noqa: F401  (fixture)
 
 HERE = {"lat": 28.4595, "lng": 77.0266, "accuracy": 20}
 
@@ -239,3 +240,72 @@ def test_projects_towers_floors_and_flats(client, monkeypatch):
     r, _ = _ask(client, monkeypatch, [("propose_delete", {"what": "flat", "record": flat["id"]})], connect=False)
     approve(client, r["proposals"][0])
     assert client.get(f"/api/v1/units/{flat['id']}").status_code == 404
+
+
+def _wa(client, meta, lead_phone="919876543210"):
+    """Company WhatsApp connected and the lead wrote in the last 24 hours, so a free message (link or PDF) can go from the company number."""
+    from tests.test_whatsapp import _connect as _wa_connect, _hook, _inbound
+
+    _wa_connect(client)
+    assert _hook(client, _inbound("wamid.IN1", lead_phone, "Hi, please share details")).status_code == 200
+
+
+def test_share_society_page_from_the_company_number(client, meta, monkeypatch):
+    from tests.test_comparisons import _societies
+
+    a, b, _ = _societies(client)
+    lead = _lead(client, email="priya@example.com")
+    _wa(client, meta)
+    r, _ = _ask(client, monkeypatch, [("propose_share_society", {"project": a, "record": {"type": "lead", "id": lead["id"]}})], voice=True)
+    p = r["proposals"][0]
+    assert p["kind"] == "share_society" and not p["auto"] and not p["voice_confirm"]  # goes to a client: always a tap
+    monkeypatch.setattr(httpx, "post", meta.post)  # from here on httpx.post is Meta
+    res = approve(client, p)
+    sent = meta.messages[-1]
+    assert sent["type"] == "text" and res[0]["url"] in sent["text"]["body"] and sent["text"]["body"].startswith("Hi Priya")
+    # by email: the share endpoint emails the page link
+    r, _ = _ask(client, monkeypatch, [("propose_share_society", {"project": a, "record": {"type": "lead", "id": lead["id"]}, "channel": "email"})], connect=False)
+    p = r["proposals"][0]
+    assert p["ops"][0]["body"]["channel"] == "email" and p["ops"][0]["body"]["to"] == ["priya@example.com"]
+    # a comparison PDF from the company number: uploaded to WhatsApp and sent as a document
+    r, _ = _ask(client, monkeypatch, [("propose_send_comparison", {"record": {"type": "lead", "id": lead["id"]}, "projects": [a, b]})], connect=False)
+    p = r["proposals"][0]
+    assert p["kind"] == "send_comparison" and len(p["ops"]) == 2
+    monkeypatch.setattr(httpx, "post", meta.post)
+    approve(client, p)
+    assert meta.uploads and meta.messages[-1]["type"] == "document"
+    _, seen = _ask(client, monkeypatch, [("propose_send_comparison", {"record": {"type": "lead", "id": lead["id"]}, "projects": [a]})], connect=False)
+    assert "2 to 4" in seen[0]
+
+
+def test_share_without_the_company_number_gives_a_whatsapp_button(client, monkeypatch):
+    from tests.test_comparisons import _societies
+
+    a, _, _ = _societies(client)
+    lead = _lead(client)
+    r, _ = _ask(client, monkeypatch, [("propose_share_society", {"project": a, "record": {"type": "lead", "id": lead["id"]}, "message": "Have a look"})])
+    p = r["proposals"][0]
+    assert p["open_label"] == "Open WhatsApp" and len(p["ops"]) == 1
+    res = approve(client, p)
+    assert res[0]["whatsapp_url"].startswith("https://wa.me/?text=Have")  # no number in the link: it may be hidden from a rep
+
+
+def test_whatsapp_templates_list_and_send(client, meta, monkeypatch):
+    from tests.test_whatsapp import _connect as _wa_connect
+
+    lead = _lead(client)
+    _wa_connect(client)  # no message from the lead: outside the 24-hour window, templates still work
+    rec = {"type": "lead", "id": lead["id"]}
+    r, seen = _ask(client, monkeypatch, [("list_whatsapp_templates", {}),
+                                         ("propose_send_whatsapp_template", {"record": rec, "template": "site_visit_reminder", "params": ["Priya", "Skyline", "Sunday 11 AM"]})])
+    assert "site_visit_reminder" in seen[0]
+    p = r["proposals"][0]
+    assert p["kind"] == "send_whatsapp_template" and not p.get("auto")
+    assert "a reminder about your site visit to Skyline on Sunday 11 AM" in {c["key"]: c["to"] for c in p["changes"]}["preview"]
+    monkeypatch.setattr(httpx, "post", meta.post)
+    approve(client, p)
+    assert meta.messages[-1]["template"]["name"] == "site_visit_reminder"
+    _, seen = _ask(client, monkeypatch, [("propose_send_whatsapp_template", {"record": rec, "template": "site_visit_reminder", "params": ["Priya"]})], connect=False)
+    assert "needs 3 value" in seen[0]
+    _, seen = _ask(client, monkeypatch, [("propose_send_whatsapp_template", {"record": rec, "template": "no_such_one"})], connect=False)
+    assert "no approved template" in seen[0]

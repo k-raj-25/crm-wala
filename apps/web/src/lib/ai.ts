@@ -20,6 +20,8 @@ export type AiProposal = {
   needs_location?: "ask" | "require" | null;
   /** A call through the company number: in browser-calling mode this page then connects the call. */
   dial?: boolean;
+  /** The button shown after approving, e.g. "Open WhatsApp" when open_result is a wa.me link. */
+  open_label?: string;
 };
 /** What a voice answer puts on the screen besides its words. */
 export type AiViewColumn = { key: string; label: string; format?: "money" | "percent" | "date" | "datetime" | "label" };
@@ -54,7 +56,9 @@ function fill(v: unknown, values: Record<string, unknown>, results: Results): un
   if (typeof v === "string") {
     const m = v.match(PH);
     if (m) { const k = m[1]; if (k.startsWith("result.")) { const [, i, f] = k.split("."); return results[Number(i)]?.[f]; } return values[k]; }
-    return v.replace(/\{\{result\.(\d+)\.(\w+)\}\}/g, (_, i, f) => String(results[Number(i)]?.[f] ?? ""));
+    // inside a longer text: earlier results, and card values (a message the person may have edited); other {{...}} stay for the server
+    return v.replace(/\{\{result\.(\d+)\.(\w+)\}\}/g, (_, i, f) => String(results[Number(i)]?.[f] ?? ""))
+      .replace(/\{\{(\w+)\}\}/g, (all, k: string) => (k in values && values[k] != null ? String(values[k]) : all));
   }
   if (Array.isArray(v)) return v.map((x) => fill(x, values, results));
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x, values, results)]));
@@ -107,7 +111,7 @@ export async function runUndo(p: AiProposal, results: Results) {
 }
 export const reportOutcome = (p: AiProposal, outcome: "approved" | "cancelled" | "undone" | "failed", error?: string, resultUrl?: string | null) => {
   if (outcome !== "failed") { p.status = outcome; if (resultUrl) p.result_url = resultUrl; } // keeps the card settled if it re-mounts
-  return api.post("/api/v1/ai/proposals/outcome", { kind: p.kind, title: p.title.slice(0, 300), outcome, calls: p.ops.length, error: error?.slice(0, 300), proposal_id: p.id, result_url: resultUrl ?? undefined }).catch(() => undefined);
+  return api.post("/api/v1/ai/proposals/outcome", { kind: p.kind, title: p.title.slice(0, 300), outcome, calls: p.ops.length, error: error?.slice(0, 300), proposal_id: p.id, result_url: resultUrl?.startsWith("/app/") ? resultUrl.slice(0, 300) : undefined }).catch(() => undefined);
 };
 
 export const waLink = (phone?: string | null, text?: string) => {
