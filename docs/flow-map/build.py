@@ -242,7 +242,7 @@ def cards(items, pending=False):
     return f'<div class="cards">{"".join(out)}</div>'
 
 
-MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My Day."), ("Projects", "Societies, towers and flats, drawn as a building; details in a popup. Filter by location; bulk upload and compare from here."),
+MENU = [("Home", "Dashboard for Team or Me: key numbers strip, Do this next and Today's Focus beside inventory, then charts, first-call speed, My Day."), ("Projects", "Societies, towers and flats, drawn as a building; details in a popup. Filter by location; bulk upload and compare from here."),
         ("Inventory", "Every flat from every project in one list, filtered by location, project, status, size and budget."),
         ("Leads", "Every enquiry; filters (including location and project), Do next column, Awaiting review."), ("Clients", "People who became clients, with full history."),
         ("Pipeline", "Deals as cards on a board; drag between stages."), ("Calendar", "Site visits, meetings and follow-ups."),
@@ -264,6 +264,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("15 Nov 2026", "Home dashboard tidied up: the eight key numbers now sit in one strip at the top (two rows on smaller screens), Do this next and a slimmer Today's Focus sit on the left with Your inventory beside them, and the charts follow in an even three-column grid. "
+                    "Recent activity sits beside the sales forecast and scrolls inside its card. Nothing was removed; Team/Me, 7d/30d/90d, My month and Customize work as before."),
     ("15 Nov 2026", "WhatsApp campaigns can now go to people the owner picks by hand from the CRM (search, filters, tick a page or everyone that matches) and to an uploaded CSV or Excel list of numbers, on top of or instead of the filters. "
                     "An uploaded list is checked first: good numbers, rows that can't be used and why, and repeats. Consent rules still apply; new numbers only count when their row says yes or the owner confirms the whole list agreed, and they are saved as clients tagged \"campaign upload\" at launch."),
     ("15 Nov 2026", "When Meta blocks the WhatsApp account as a whole (API access blocked, a missing permission, a policy block, a locked account or a payment problem), the send error now says which, and what to do in Meta. "

@@ -123,9 +123,10 @@ export function DoThisNext({ scope = "mine" }: { scope?: "mine" | "team" }) {
   const measure = React.useCallback(() => { const el = row.current; if (el) setEdge({ start: el.scrollLeft <= 2, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2 }); }, []);
   React.useEffect(() => { measure(); window.addEventListener("resize", measure); return () => window.removeEventListener("resize", measure); }, [measure, items.length]);
   const page = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth, behavior: "smooth" });
-  const tile = "w-[85%] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-1.5rem)/3)]";
+  // Sized by the card's own width (container query), so the row fits whether Home gives it the full width or a column.
+  const tile = "w-[85%] shrink-0 snap-start @xl:w-[calc((100%-0.75rem)/2)] @3xl:w-[calc((100%-1.5rem)/3)]";
   return (
-    <Card data-tour="do-this-next">
+    <Card data-tour="do-this-next" className="@container">
       <CardHeader title={<span className="flex items-center gap-2"><Zap className="size-4 text-primary" /> Do this next</span>}
         description={q.isLoading ? "Working out the next steps…" : items.length ? `${items.length} ${team ? "team " : ""}lead${items.length === 1 ? "" : "s"} need${items.length === 1 ? "s" : ""} something${urgent ? `, ${urgent} right now` : ""}` : "One clear step for each lead, most urgent first"}
         actions={!edge.start || !edge.end ? <div className="hidden items-center gap-1 sm:flex">

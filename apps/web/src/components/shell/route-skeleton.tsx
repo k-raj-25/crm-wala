@@ -21,10 +21,10 @@ const Status = ({ children }: { children: React.ReactNode }) => <div role="statu
 export function DashboardSkeleton() {
   return (
     <Status><PageContainer>
-      <Header actions={3} />
-      <Skeleton className="h-40 rounded-2xl" />
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}</div>
-      <div className="mt-5 grid gap-4 xl:grid-cols-3"><Skeleton className="h-80 rounded-2xl xl:col-span-2" /><Skeleton className="h-80 rounded-2xl" /></div>
+      <Header actions={4} />
+      <div className="@container"><div className="grid grid-cols-2 gap-3 @xl:grid-cols-4 @[84rem]:grid-cols-8">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-[6.5rem] rounded-lg" />)}</div></div>
+      <div className="mt-4 grid gap-4 xl:grid-cols-12"><div className="flex flex-col gap-4 xl:col-span-8"><Skeleton className="h-48 rounded-lg" /><Skeleton className="h-40 rounded-lg" /></div><Skeleton className="h-[22rem] rounded-lg xl:col-span-4" /></div>
+      <div className="mt-4 grid gap-4 xl:grid-cols-3"><Skeleton className="h-80 rounded-lg xl:col-span-2" /><Skeleton className="h-80 rounded-lg" /></div>
     </PageContainer></Status>
   );
 }
