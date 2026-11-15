@@ -145,3 +145,33 @@ def test_a_list_is_shown_not_read_out(client):
     r = client.post("/api/v1/ai/chat", json={"message": "Which leads have not been contacted in 3 days", "voice": True}).get_json()["data"]
     assert r["views"][0]["type"] == "table" and len(r["views"][0]["rows"]) == 3
     assert "Lead0" in r["answer"] and "Lead0" not in r["speech"] and r["speech"].endswith("ones")  # the headline only; the names are in the table
+
+
+def test_each_voice_session_is_kept_in_history_with_what_was_shown(client):
+    for i in range(2):
+        _lead(client, first_name=f"Lead{i}", phone=f"98765001{i:02d}")
+    r = client.post("/api/v1/ai/chat", json={"message": "Which leads have not been contacted in 3 days", "voice": True, "voice_lang": "hi-Latn"}).get_json()["data"]
+    typed = client.post("/api/v1/ai/chat", json={"message": "hello"}).get_json()["data"]
+    rows = {c["id"]: c for c in client.get("/api/v1/ai/conversations").get_json()["data"]}
+    assert rows[r["conversation_id"]]["voice"] is True and rows[typed["conversation_id"]]["voice"] is False
+    msgs = client.get(f"/api/v1/ai/conversations/{r['conversation_id']}").get_json()["data"]["messages"]
+    assert [m["role"] for m in msgs] == ["user", "assistant"] and all(m["voice"] for m in msgs)
+    assert msgs[1]["views"][0]["type"] == "table" and len(msgs[1]["views"][0]["rows"]) == 2  # the table shown on screen, readable again later
+    assert client.post("/api/v1/ai/chat", json={"message": "hi", "voice": True, "voice_lang": "fr-FR"}).status_code == 422
+
+
+def test_the_picked_language_reaches_the_prompt(client, monkeypatch):
+    calls = []
+
+    def fake_post(url, headers=None, json=None, timeout=None, **kw):
+        calls.append(json)
+        return FakeResponse(200, {"stop_reason": "end_turn", "usage": {"input_tokens": 1, "output_tokens": 1}, "content": [{"type": "text", "text": "Aaj 3 visits hain."}]})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    assert client.put("/api/v1/ai/settings", json={"provider": "anthropic", "api_key": "sk-ant-test-0001"}).status_code == 200
+    client.post("/api/v1/ai/chat", json={"message": "aaj kitne visits hain", "voice": True, "voice_lang": "hi-Latn"})
+    assert "Hinglish" in calls[-1]["system"] and "Latin" in calls[-1]["system"]
+    client.post("/api/v1/ai/chat", json={"message": "aaj kitne visits hain", "voice": True, "voice_lang": "hi-IN"})
+    assert "Devanagari" in calls[-1]["system"]
+    client.post("/api/v1/ai/chat", json={"message": "hello", "voice_lang": "hi-IN"})  # typed chats ignore it
+    assert "Devanagari" not in calls[-1]["system"]
