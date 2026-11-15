@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CalendarClock, FileText, Megaphone, Plus, Rocket, Send, ShieldCheck, Trash2, UploadCloud, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check, FileText, Megaphone, Plus, Rocket, Send, ShieldCheck, Trash2, UploadCloud, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -26,8 +26,8 @@ const cap = (s: string) => s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCa
 
 function Step({ n, title, description, children, done }: { n: number; title: string; description?: string; children: React.ReactNode; done?: boolean }) {
   return (
-    <Card>
-      <CardHeader title={<span className="flex items-center gap-2.5"><span className={cn("flex size-6 items-center justify-center rounded-full text-xs font-semibold", done ? "bg-success text-white" : "bg-primary-soft text-primary")}>{n}</span>{title}</span>} description={description} />
+    <Card id={`step-${n}`} className="scroll-mt-4">
+      <CardHeader title={<span className="flex items-center gap-2.5"><span className={cn("flex size-6 items-center justify-center rounded-full text-xs font-semibold", done ? "bg-success text-white" : "bg-primary-soft text-primary")}>{done ? <Check className="size-3.5" /> : n}</span>{title}</span>} description={description} />
       <CardBody className="pt-0">{children}</CardBody>
     </Card>
   );
@@ -101,6 +101,13 @@ export function CampaignCreator({ c }: { c: Campaign }) {
   const body = t ? fillBody(t.body, t.param_names, values) : "";
   const ready = !!t && params.filter((x) => x.trim()).length >= (t?.body_params ?? 0) && (!(t?.header === "IMAGE" || t?.header === "DOCUMENT") || !!c.header_file_id) && (p?.count ?? 0) > 0 && (when === "now" || !!at);
   const later = when === "later" && at ? new Date(at) : null;
+  const filled = !!t && params.filter((x) => x.trim()).length >= (t?.body_params ?? 0) && (!(t?.header === "IMAGE" || t?.header === "DOCUMENT") || !!c.header_file_id);
+  const steps = [
+    { n: 1, title: "Who gets it", done: (p?.count ?? 0) > 0, sub: p ? `${nf(p.count)} ${p.count === 1 ? "person" : "people"}` : "…" },
+    { n: 2, title: "What it says", done: filled, sub: t ? tplLabel(t.name) : "Pick a template" },
+    { n: 3, title: "When it goes", done: when === "now" || !!at, sub: when === "now" ? "Right away" : at ? formatDate(new Date(at).toISOString(), "datetime") : "Pick a time" },
+    { n: 4, title: "Check and launch", done: false, sub: ready ? "Ready to launch" : "Finish the steps above" },
+  ];
   const quietNote = s && !(s.quiet_start === 0 && s.quiet_end === 24) ? `Messages only go out between ${hourLabel(s.quiet_start)} and ${hourLabel(s.quiet_end)}.` : "";
 
   return (
@@ -108,6 +115,15 @@ export function CampaignCreator({ c }: { c: Campaign }) {
       <PageHeader title={c.name} back={<Button variant="link" asChild className="mb-2 text-fg-muted"><Link href="/app/campaigns"><ArrowLeft /> Campaigns</Link></Button>}
         description="Draft. Pick who gets it, what it says and when it goes. Nothing is sent until you launch."
         actions={<Button variant="ghost" onClick={() => setDel(true)}><Trash2 /> Delete draft</Button>} />
+      <ol className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="Steps" data-testid="campaign-steps">
+        {steps.map((x) => (
+          <li key={x.n} className="min-w-0">
+            <a href={`#step-${x.n}`} className={cn("flex h-full items-center gap-3 rounded-xl border px-3 py-2.5 hover:bg-surface-hover", x.done ? "border-success/40 bg-success-soft/40" : x.n === 4 && ready ? "border-primary bg-primary-soft/50" : "border-border bg-surface")}>
+              <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold", x.done ? "bg-success text-white" : "bg-primary-soft text-primary")}>{x.done ? <Check className="size-4" /> : x.n}</span>
+              <span className="min-w-0"><span className="block truncate text-sm font-medium">{x.title}</span><span translate="no" className="block truncate text-xs text-fg-muted">{x.sub}</span></span>
+            </a>
+          </li>))}
+      </ol>
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-5">
           <Card><CardBody><Field label="Campaign name" hint="Only you see this.">
@@ -171,7 +187,7 @@ export function CampaignCreator({ c }: { c: Campaign }) {
             </div>}
           </Step>
 
-          <Step n={2} title="What it says" description="Choose an approved template and what goes in each blank." done={ready || (!!t && params.every((x) => x.trim()))}>
+          <Step n={2} title="What it says" description="Choose an approved template and what goes in each blank." done={filled}>
             {tpls.isLoading ? <Skeleton className="h-10" /> : <div className="space-y-4">
               <div className="flex flex-wrap items-end gap-2">
                 <Field label="Template" className="min-w-0 flex-1">

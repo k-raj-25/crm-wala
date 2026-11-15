@@ -672,3 +672,41 @@ def test_people_list_and_upload_are_owner_only(app, meta):
     rep = _member(app, owner, "sales_rep", "ravi@acme.io")
     assert rep.get("/api/v1/wa-campaigns/people?kind=leads").status_code == 403
     assert _upload(rep, c["id"], "Phone\n9811100001\n").status_code == 403
+
+
+def test_report_chart_reasons_and_cost_estimate(app, meta):
+    """The report groups why people didn't get it (with what to do), charts receipts over time and shows the likely bill."""
+    owner, _ = signup(app)
+    _connect(owner)
+    _all_day(owner)
+    leads = [_lead(owner, n, f"+91 98000 0001{k}") for k, n in enumerate(["Asha", "Bala", "Chetan", "Divya"], 1)]
+    _allow(owner, *[x["id"] for x in leads])
+    c = _campaign(owner)
+    owner.post(f"/api/v1/wa-campaigns/campaigns/{c['id']}/launch", json={})
+    wamid = {}
+    with app.app_context(), bypass_scope():
+        for m in db.session.query(WhatsAppMessage).filter(WhatsAppMessage.direction == "outbound"):
+            wamid[str(m.lead_id)] = m.wa_message_id
+    a, b, ch, dv = (wamid[x["id"]] for x in leads)
+    _hook(owner, _status_hook(a, "read", "919800000011"))
+    _hook(owner, _inbound("wamid.IN9", "919800000011", "Interested", "Asha"))
+    _hook(owner, _status_hook(b, "failed", "919800000012", {"code": 131026, "title": "Undeliverable"}))
+    _hook(owner, _status_hook(ch, "failed", "919800000013", {"code": 131026, "title": "Undeliverable"}))
+    _hook(owner, _status_hook(dv, "failed", "919800000014", {"code": 131050, "title": "User opted out"}))
+    d = owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}").get_json()["data"]
+    each = round(0.8631 * 1.18, 2)
+    assert d["spent"] == each and d["estimate"] == each and d["price_each"] == each  # only Asha was delivered; nobody waiting
+    i = owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}/insights").get_json()["data"]
+    assert [(r["status"], r["code"], r["count"]) for r in i["reasons"]] == [("failed", 131026, 2), ("opted_out", 131050, 1)]
+    assert "call them" in i["reasons"][0]["tip"] and "Stopped" in i["reasons"][1]["tip"]
+    assert i["timeline"]["unit"] == "hour" and len(i["timeline"]["points"]) == 1
+    pt = i["timeline"]["points"][0]
+    assert (pt["sent"], pt["delivered"], pt["read"], pt["replied"]) == (4, 1, 1, 1)
+    # the new table filters
+    names = lambda v: sorted(x["name"] for x in owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}/recipients?view={v}").get_json()["data"])
+    assert names("not_sent") == ["Bala Test", "Chetan Test"] and names("no_reply") == []
+    listed = owner.get("/api/v1/wa-campaigns/campaigns").get_json()["data"][0]["counts"]
+    assert (listed["failed"], listed["opted_out"], listed["skipped"]) == (2, 1, 0)
+    # owner-only like the rest of the report
+    rep = _member(app, owner, "sales_rep", "ravi@acme.io")
+    assert rep.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}/insights").status_code == 403

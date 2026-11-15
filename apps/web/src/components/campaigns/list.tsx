@@ -1,16 +1,16 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, Megaphone, Plus, Settings2, ShieldCheck } from "lucide-react";
+import { FileText, Megaphone, PencilLine, Plus, Search, Settings2, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import {
-  Badge, Button, Card, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Field, Input, NativeSelect, Progress, Segmented, Skeleton, formatDate, useToast,
+  Badge, Button, Card, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Field, Input, NativeSelect, Progress, Segmented, Skeleton, cn, formatDate, useToast,
 } from "@crm/ui";
 import { TagInput } from "@/components/forms/fields";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
-import { OVERVIEW_KEY, QUALITY, StatusBadge, hourLabel, nf, pct, tierLabel, useOverview, type Campaign, type CampaignSettings, type Overview } from "./shared";
+import { JourneyBar, OVERVIEW_KEY, QUALITY, StatusBadge, hourLabel, nf, pct, rupees, tierLabel, tplLabel, useOverview, whenLine, type Campaign, type CampaignSettings, type Overview } from "./shared";
 
 type View = "all" | "active" | "drafts" | "finished";
 
@@ -44,7 +44,7 @@ export function ConnectionStrip({ o }: { o: Overview }) {
 
 export function CampaignsPage() {
   const router = useRouter(); const toast = useToast();
-  const [view, setView] = React.useState<View>("all");
+  const [view, setView] = React.useState<View>("all"); const [search, setSearch] = React.useState("");
   const [settings, setSettings] = React.useState(false); const [creating, setCreating] = React.useState(false);
   const ov = useOverview();
   const list = useQuery({ queryKey: ["wa-campaigns", "list", view], enabled: !!ov.data?.connected, refetchInterval: (q) => (q.state.data?.some((c) => c.status === "sending") ? 5_000 : false),
@@ -55,6 +55,10 @@ export function CampaignsPage() {
     catch (e) { toast.error("Couldn't start a campaign", (e as Error).message); setCreating(false); }
   };
   const o = ov.data;
+  const by = o?.campaigns ?? {}; const k = (...st: string[]) => st.reduce((a, x) => a + (by[x] ?? 0), 0);
+  const tabCount: Record<View, number> = { all: k("draft", "scheduled", "sending", "paused", "done", "cancelled"), active: k("scheduled", "sending", "paused"), drafts: k("draft"), finished: k("done", "cancelled") };
+  const term = search.trim().toLowerCase();
+  const shown = (list.data ?? []).filter((c) => !term || c.name.toLowerCase().includes(term) || (c.template?.name ?? "").replace(/_/g, " ").toLowerCase().includes(term));
   return (
     <PageContainer>
       <PageHeader title="Campaigns" description="Send one WhatsApp message to many buyers at once: new launches, offers, price changes. Replies land in each buyer's chat."
@@ -68,14 +72,19 @@ export function CampaignsPage() {
           action={<Button asChild><Link href="/app/integrations?connect=whatsapp">Open Integrations</Link></Button>} /></Card>
       ) : <>
         <ConnectionStrip o={o} />
-        <div className="mb-4"><Segmented value={view} onChange={setView} options={[{ value: "all", label: "All" }, { value: "active", label: "Running" }, { value: "drafts", label: "Drafts" }, { value: "finished", label: "Finished" }]} /></div>
-        {list.isError ? <ErrorState onRetry={() => list.refetch()} /> : !list.data ? <Skeleton className="h-60 rounded-2xl" /> : !list.data.length ? (
+        {view === "all" && list.data && <Totals list={list.data} />}
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <Segmented value={view} onChange={setView} className="max-w-full overflow-x-auto" options={([["all", "All"], ["active", "Running"], ["drafts", "Drafts"], ["finished", "Finished"]] as const).map(([v, l]) => (
+            { value: v, label: <>{l}<span className="tabular text-fg-subtle">{tabCount[v]}</span></> }))} />
+          <div className="w-full sm:ml-auto sm:w-64"><Input className="h-9" icon={<Search />} placeholder="Search campaigns" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search campaigns" /></div>
+        </div>
+        {list.isError ? <ErrorState onRetry={() => list.refetch()} /> : !list.data ? <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-52 rounded-2xl" />)}</div> : !list.data.length ? (
           <Card><EmptyState icon={<Megaphone />} title={view === "all" ? "No campaigns yet" : "Nothing here"}
             description="Write a template, pick who gets it, and send it now or at a time you choose. Only buyers who allowed WhatsApp offers (or enquired recently, if you choose) get it."
             action={<Button onClick={create} loading={creating}><Plus /> New campaign</Button>}
             secondary={<Button variant="ghost" asChild><Link href="/app/campaigns/templates">Write a template</Link></Button>} /></Card>
-        ) : (
-          <Card className="overflow-hidden"><ul className="divide-y divide-border">{list.data.map((c) => <Row key={c.id} c={c} />)}</ul></Card>
+        ) : !shown.length ? <Card><EmptyState compact title="No campaign matches" description="Try another name." /></Card> : (
+          <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3" data-testid="campaign-cards">{shown.map((c) => <CampaignCard key={c.id} c={c} />)}</ul>
         )}
       </>}
       {o && <SettingsDialog open={settings} onOpenChange={setSettings} s={o.settings} />}
@@ -83,27 +92,72 @@ export function CampaignsPage() {
   );
 }
 
-function Row({ c }: { c: Campaign }) {
-  const n = c.counts;
-  const when = c.status === "scheduled" && c.scheduled_at ? `Goes out ${formatDate(c.scheduled_at, "datetime")}` : c.finished_at ? `Finished ${formatDate(c.finished_at, "datetime")}`
-    : c.started_at ? `Started ${formatDate(c.started_at, "datetime")}` : `Created ${formatDate(c.created_at)}`;
+/** Headline numbers across the campaigns that went out in the last 30 days. */
+function Totals({ list }: { list: Campaign[] }) {
+  const since = Date.now() - 30 * 86400_000;
+  const recent = list.filter((c) => c.status !== "draft" && c.counts && c.counts.sent > 0 && new Date(c.started_at ?? c.created_at).getTime() >= since);
+  if (!recent.length) return null;
+  const sum = (f: (n: NonNullable<Campaign["counts"]>) => number) => recent.reduce((a, c) => a + f(c.counts!), 0);
+  const sent = sum((n) => n.sent), delivered = sum((n) => n.delivered), read = sum((n) => n.read), replied = sum((n) => n.replied);
+  const spent = recent.reduce((a, c) => a + (c.spent ?? 0), 0);
+  const tiles = [
+    { l: "Campaigns sent", v: nf(recent.length), s: "in the last 30 days" },
+    { l: "People reached", v: nf(delivered), s: `${pct(delivered, sent)}% of ${nf(sent)} sent` },
+    { l: "Read it", v: `${pct(read, delivered)}%`, s: `${nf(read)} people` },
+    { l: "Replied", v: nf(replied), s: `${pct(replied, delivered)}% of reached` },
+    { l: "Spent", v: rupees(spent), s: "incl. GST" },
+  ];
   return (
-    <li>
-      <Link href={`/app/campaigns/${c.id}`} className="grid gap-3 px-4 py-3.5 hover:bg-surface-hover sm:grid-cols-[1fr_auto] sm:items-center sm:px-5">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2"><p translate="no" className="truncate font-medium">{c.name}</p><StatusBadge status={c.status} /></div>
-          <p className="mt-0.5 truncate text-xs text-fg-muted">{c.template ? <span translate="no">{c.template.name.replace(/_/g, " ")}</span> : "No template yet"} · {when}</p>
+    <section aria-label="Last 30 days" className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {tiles.map((t, i) => (
+        <div key={t.l} className={cn("min-w-0 rounded-xl border border-border bg-surface px-4 py-3", i === 0 && "col-span-2 sm:col-span-1")}>
+          <p className="truncate text-xs text-fg-muted">{t.l}</p><p className="mt-0.5 text-xl font-semibold tabular">{t.v}</p><p className="truncate text-xs text-fg-subtle">{t.s}</p>
+        </div>))}
+    </section>
+  );
+}
+
+function CampaignCard({ c }: { c: Campaign }) {
+  const n = c.counts;
+  const started = !!n && n.sent > 0;
+  return (
+    <li className="min-w-0">
+      <Link href={`/app/campaigns/${c.id}`} className="glass flex h-full flex-col rounded-lg border border-border bg-surface p-4 shadow-sm transition-colors hover:border-border-strong hover:bg-surface-hover sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <p translate="no" className="min-w-0 truncate font-semibold">{c.name}</p><StatusBadge status={c.status} />
         </div>
-        {n && n.total > 0 ? (
-          <div className="grid grid-cols-4 gap-3 text-right text-xs sm:w-[360px]">
-            <Num label="People" v={nf(n.total)} /><Num label="Sent" v={nf(n.sent)} /><Num label="Read" v={`${pct(n.read, n.sent)}%`} /><Num label="Replied" v={nf(n.replied)} />
+        <p className="mt-0.5 truncate text-xs text-fg-muted">{c.template ? <span translate="no">{tplLabel(c.template.name)}</span> : "No template yet"} · {whenLine(c)}</p>
+        {c.status === "draft" ? (
+          <div className="mt-4 flex flex-1 items-end"><p className="flex items-center gap-1.5 text-sm text-primary"><PencilLine className="size-4" />Not sent yet. Open to finish it and launch.</p></div>
+        ) : !n || !n.total ? <p className="mt-4 text-sm text-fg-muted">Nobody in it.</p> : <>
+          <div className="mt-4">
+            <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs text-fg-muted">
+              <span><b className="tabular text-fg">{nf(n.sent)}</b> of {nf(n.total)} sent</span>
+              {n.waiting > 0 && <span>{c.status === "scheduled" ? "All waiting for the start time" : `${nf(n.waiting)} waiting`}</span>}
+            </div>
+            <JourneyBar n={n} />
           </div>
-        ) : <span className="text-xs text-fg-subtle">{c.status === "draft" ? "Not sent yet" : ""}</span>}
+          <dl className="mt-4 grid grid-cols-4 gap-2 text-xs">
+            <Num label="Delivered" v={started ? `${pct(n.delivered, n.sent)}%` : "–"} />
+            <Num label="Read" v={started ? `${pct(n.read, n.delivered)}%` : "–"} />
+            <Num label="Replied" v={started ? nf(n.replied) : "–"} good={n.replied > 0} />
+            <Num label="Spent" v={started ? rupees(c.spent ?? 0) : "–"} />
+          </dl>
+          {c.status === "paused" && c.paused_reason && <p className="mt-3 line-clamp-2 text-xs text-warning" title={c.paused_reason}>Paused: {c.paused_reason}</p>}
+          {(n.not_sent ?? 0) > 0 && <p className="mt-3 flex flex-wrap gap-x-3 text-xs">
+            {!!n.failed && <span className="text-danger">{nf(n.failed)} couldn&apos;t be delivered</span>}
+            {!!n.opted_out && <span className="text-warning">{nf(n.opted_out)} stopped offers</span>}
+            {!!n.skipped && <span className="text-fg-muted">{nf(n.skipped)} skipped</span>}
+            {n.failed === undefined && <span className="text-danger">{nf(n.not_sent!)} didn&apos;t get it</span>}
+          </p>}
+        </>}
       </Link>
     </li>
   );
 }
-const Num = ({ label, v }: { label: string; v: string }) => <div className="min-w-0"><p className="text-fg-subtle">{label}</p><p className="text-sm font-semibold tabular text-fg">{v}</p></div>;
+const Num = ({ label, v, good }: { label: string; v: string; good?: boolean }) => (
+  <div className="min-w-0"><dt className="truncate text-fg-subtle">{label}</dt><dd className={cn("text-base font-semibold tabular text-fg", good && "text-success")}>{v}</dd></div>
+);
 
 const LIMITS = [100, 250, 500, 1000, 2000, 5000, 10000];
 
