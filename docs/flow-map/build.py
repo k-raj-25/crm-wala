@@ -264,6 +264,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("15 Nov 2026", "When Meta blocks the WhatsApp account as a whole (API access blocked, a missing permission, a policy block, a locked account or a payment problem), the send error now says which, and what to do in Meta. "
+                    "The WhatsApp card in Integrations shows the same warning, running campaigns pause instead of failing every message, and the warning clears by itself once a message goes through again."),
     ("15 Nov 2026", "Voice assistant basics: start talking while it speaks and it stops and listens; buttons under the sphere stop it talking and mute the microphone. "
                     "It answers in a woman's voice where the device has one, and Hinglish joins English, Hindi and Punjabi, with replies in the language picked. "
                     "Every time it opens a new conversation starts, and earlier voice conversations, with the tables they showed, can be read under History on the AI Assistant page, marked with a mic."),

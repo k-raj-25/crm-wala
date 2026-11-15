@@ -207,6 +207,33 @@ def _json(r: httpx.Response, *path):
         raise ApiError(502, "whatsapp_failed", "WhatsApp sent back an answer we couldn't read, so we can't tell if it went. Check the chat before sending again.")
 
 
+# Meta errors that block every message from this account, not just this one. Only the owner can clear them, in Meta.
+ACCOUNT_BLOCKED_CODES = ("whatsapp_blocked", "whatsapp_permission", "whatsapp_account_locked", "whatsapp_payment")
+
+
+def _account_blocker(code, detail: str) -> tuple[str, str] | None:
+    if (code == 200 and "blocked" in detail.lower()) or "api access blocked" in detail.lower():
+        # Meta has restricted the app (or the account that made the token): even reading the app's own details fails.
+        return "whatsapp_blocked", ("Meta has blocked API access for the app your WhatsApp is connected through, so no message can go out. "
+                                    "This is on Meta's side, not the CRM. Open developers.facebook.com, select your app and read the alert "
+                                    "on its Dashboard, and check business.facebook.com > Business Support Home for restrictions. Fix or "
+                                    "appeal what it asks, then reconnect WhatsApp in Integrations with a new System User token.")
+    if code == 368:
+        return "whatsapp_blocked", ("Meta has temporarily blocked your WhatsApp number for a policy violation. See WhatsApp Manager > "
+                                    "Account quality for the reason and when it lifts, or request a review there.")
+    if code == 131031:
+        return "whatsapp_account_locked", ("Meta has locked your WhatsApp Business account, so messages can't be sent. Open "
+                                           "business.facebook.com > Business Support Home to see why and request a review.")
+    if code == 131042:
+        return "whatsapp_payment", ("Meta won't send this message because of a payment problem on your WhatsApp account. Add or fix the "
+                                    "payment method in WhatsApp Manager > Billing, then send again.")
+    if code in (3, 10, 131005) or (isinstance(code, int) and 200 <= code <= 299):
+        return "whatsapp_permission", (f"Your WhatsApp token is missing a permission Meta needs ({detail}). Create a System User token in "
+                                       "business.facebook.com > Settings > System users with whatsapp_business_messaging and "
+                                       "whatsapp_business_management, then reconnect WhatsApp in Integrations.")
+    return None
+
+
 def _raise_for(i: Integration, r: httpx.Response) -> None:
     try:
         err = r.json().get("error", {})
@@ -217,6 +244,12 @@ def _raise_for(i: Integration, r: httpx.Response) -> None:
         i.status, i.last_error = "reconnect", "WhatsApp access token expired or was revoked. Reconnect to keep messaging."
         db.session.commit()  # keep the state change even though the request fails
         raise ApiError(409, "whatsapp_reconnect", i.last_error)
+    blocker = _account_blocker(code, detail)
+    if blocker:  # every send will fail until the owner fixes it in Meta, so show it on the Integrations card too
+        err_code, message = blocker
+        i.status, i.last_error = "error", message
+        db.session.commit()
+        raise ApiError(409, err_code, message)
     if code == 131047 or "re-engagement" in detail.lower():
         raise ApiError(409, "whatsapp_window_closed", "This client hasn't messaged you in the last 24 hours, so WhatsApp only allows an approved template.")
     if code == 131030:  # Meta's free test number only sends to numbers added to its allowed list
@@ -245,6 +278,8 @@ def _post(i: Integration, payload: dict) -> str:
     if r.status_code >= 400:
         _raise_for(i, r)
     i.last_synced_at = utcnow()
+    if i.status == "error":  # Meta lifted the block: clear the warning on the Integrations card
+        i.status, i.last_error = "connected", None
     return _json(r, "messages", 0, "id")
 
 

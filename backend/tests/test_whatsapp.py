@@ -221,6 +221,33 @@ def test_expired_token_asks_to_reconnect(client, meta):
     assert wa["status"] == "reconnect"
 
 
+def test_meta_api_block_explains_and_flags_integration(client, meta):
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Asha", "phone": "9876500000"}).get_json()["data"]
+    meta.fail_next = {"message": "API access blocked.", "type": "OAuthException", "code": 200}
+    r = client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "template": {"name": "hello_world", "language": "en_US"}})
+    err = r.get_json()["error"]
+    assert r.status_code == 409 and err["code"] == "whatsapp_blocked" and "developers.facebook.com" in err["message"]
+    wa = next(i for i in client.get("/api/v1/integrations").get_json()["data"]["integrations"] if i["provider"] == "whatsapp")
+    assert wa["status"] == "error" and wa["last_error"] == err["message"]
+    # sending still works once Meta lifts the block, and the warning clears
+    assert client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "template": {"name": "hello_world", "language": "en_US"}}).status_code == 201
+    wa = next(i for i in client.get("/api/v1/integrations").get_json()["data"]["integrations"] if i["provider"] == "whatsapp")
+    assert wa["status"] == "connected" and wa["last_error"] is None
+
+
+def test_missing_permission_and_other_account_blocks(client, meta):
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Asha", "phone": "9876500000"}).get_json()["data"]
+    for fail, code in [({"message": "(#10) Application does not have permission for this action", "code": 10}, "whatsapp_permission"),
+                       ({"message": "(#368) Temporarily blocked for policies violations", "code": 368}, "whatsapp_blocked"),
+                       ({"message": "Business account locked", "code": 131031}, "whatsapp_account_locked"),
+                       ({"message": "Business eligibility payment issue", "code": 131042}, "whatsapp_payment")]:
+        meta.fail_next = fail
+        r = client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "template": {"name": "hello_world", "language": "en_US"}})
+        assert r.status_code == 409 and r.get_json()["error"]["code"] == code
+
+
 def test_not_connected(client):
     assert client.get("/api/v1/whatsapp/templates").get_json()["error"]["code"] == "whatsapp_not_connected"
 
