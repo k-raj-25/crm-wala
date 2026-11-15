@@ -1,7 +1,7 @@
 "use client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError, ThemeProvider, ToastProvider, TooltipProvider } from "@crm/ui";
+import { ApiError, CalmBackground, ThemeProvider, ToastProvider, TooltipProvider } from "@crm/ui";
 import { StepUpProvider } from "@/components/step-up";
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -11,6 +11,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <ThemeProvider><TooltipProvider><ToastProvider><StepUpProvider>{children}</StepUpProvider></ToastProvider></TooltipProvider></ThemeProvider>
+      <CalmBackground />
     </QueryClientProvider>
   );
 }
