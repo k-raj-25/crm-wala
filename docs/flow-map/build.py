@@ -267,6 +267,10 @@ CHANGES = [
     ("15 Nov 2026", "Inventory gets a Filters button like Leads: project stage and type, tower (once one project is picked), unit type, facing, price and rent ranges, area, floor, "
                     "how long a flat has sat in its status, and custom project fields. Each one shows as a chip with an x; the Budget pill and the price max are one setting. "
                     "Its list is now a table with a Columns button (facing, unit type, rent, held for and more), remembered per person in their browser. No new data is stored."),
+    ("15 Nov 2026", "Voice assistant basics: start talking while it speaks and it stops and listens; buttons under the sphere stop it talking and mute the microphone. "
+                    "It answers in a woman's voice where the device has one, and Hinglish joins English, Hindi and Punjabi, with replies in the language picked. "
+                    "Every time it opens a new conversation starts, and earlier voice conversations, with the tables they showed, can be read under History on the AI Assistant page, marked with a mic."),
+    ("15 Nov 2026", "The Leads list no longer shows the phone number under each lead's name, on a big screen or a phone; it shows the email there when there is one. The Phone column can still be turned on in Columns, and who may see full numbers has not changed."),
     ("15 Nov 2026", "The AI assistant can now be talked to, and Voice is its default. It opens as a sphere of dots in the middle of the screen, listens straight away in English, Hindi or Punjabi, "
                     "answers aloud and shows the result right there: tables, one record's details, figures and charts. New leads, tasks, notes, calls and site visits, and small edits to a lead or task, are saved at once and shown with Undo; "
                     "important changes are asked first, and changes to many leads still need a tap on Approve. Everything the AI creates or changes now carries an AI mark on leads, tasks and notes. "

@@ -270,13 +270,13 @@ def automations():
 
 
 def ai():
-    f = Fig("ai", 1100, 330, "The AI assistant uses your own key or works in basic mode. You talk to it (the default) or type. Voice shows results on the spot and saves new entries at once; important changes are asked first.")
+    f = Fig("ai", 1100, 330, "The AI assistant uses your own key or works in basic mode. You talk to it (the default) or type. Voice shows results on the spot and saves new entries at once; important changes are asked first. Each time Voice opens is a new conversation, kept under History.")
     f.box(10, 10, 230, 58, "Your AI key", ["OpenAI, Anthropic, Gemini, OpenRouter"], "ai")
     f.box(10, 84, 230, 58, "Platform key", ["if you didn't add one"], "ai")
     f.box(10, 158, 230, 58, "Basic mode", ["rules only, no AI cost"], "neutral")
     f.arrow([(125, 68), (125, 82)], head=True)
     f.arrow([(125, 142), (125, 156)], head=True)
-    f.box(300, 10, 230, 86, "You talk (Voice)", ["a sphere of dots in the middle of", "the screen listens straight away", "and answers aloud"], "work", align="center")
+    f.box(300, 10, 230, 86, "You talk (Voice)", ["a sphere of dots listens in English,", "Hindi, Hinglish or Punjabi; a woman's", "voice answers; talk over it to cut in"], "work", align="center")
     f.box(300, 130, 230, 76, "Or you type (Text)", ["a small chat; every change", "is a card you approve"], "work", align="center")
     f.arrow([(240, 108), (270, 108), (270, 53), (298, 53)])
     f.arrow([(270, 108), (270, 168), (298, 168)])

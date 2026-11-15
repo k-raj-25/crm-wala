@@ -181,7 +181,7 @@ export function InventoryList() {
   const clear = () => { setF((x): Record<string, string> => (x.sort ? { sort: x.sort } : {})); setQ(""); setPage(1); };
 
   return (
-    <PageContainer full>
+    <PageContainer>
       <PageHeader title="Inventory" description="Every flat in every project. Narrow it down by place, project, status, size, budget or anything under Filters, then open a flat to act on it." />
       <div className="mb-5 space-y-3">
         <div className="min-w-0 sm:max-w-80"><Input icon={<Search />} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by flat number or size" aria-label="Search flats" /></div>

@@ -48,6 +48,7 @@ class ChatIn(Schema):
     conversation_id: uuid.UUID | None = None
     page: PageIn | None = None
     voice: bool = False  # spoken to the voice assistant: the answer is worded for reading aloud
+    voice_lang: str | None = Field(default=None, pattern="^(en-IN|hi-IN|hi-Latn|pa-IN)$")  # the language picked in the voice assistant
 
 
 @bp.post("/chat")
@@ -67,15 +68,18 @@ def chat():
     history = [{"role": m["role"], "content": m["content"]} for m in conv.messages] + [{"role": "user", "content": d.message}]
     page = d.page.model_dump() if d.page else None
     g.ai_page = page
-    res, proposals = assistant.ask(history, page, voice=d.voice)
+    res, proposals = assistant.ask(history, page, voice=d.voice, lang=d.voice_lang if d.voice else None)
     now = utcnow().isoformat()
+    spoken = {"voice": True} if d.voice else {}
+    views = _views() if d.voice else []
     # Proposals are kept with the message; /proposals/outcome stamps their status so a reopened conversation shows what already ran.
-    conv.messages = [*conv.messages, {"role": "user", "content": d.message, "at": now},
-                     {"role": "assistant", "content": res.text, "sources": res.sources, "charts": res.charts, "proposals": proposals, "at": now}][-60:]
+    conv.messages = [*conv.messages, {"role": "user", "content": d.message, "at": now, **spoken},
+                     {"role": "assistant", "content": res.text, "sources": res.sources, "charts": res.charts, "proposals": proposals, "at": now,
+                      **spoken, **({"views": views} if views else {})}][-60:]
     analytics.track("ai_chat")
     db.session.commit()
     return ok({"conversation_id": str(conv.id), "answer": res.text, "sources": res.sources, "charts": res.charts, "proposals": proposals, "usage": _usage(),
-               **({"speech": _speech(res.text, proposals, bool(res.charts)), "views": _views()} if d.voice else {})})
+               **({"speech": _speech(res.text, proposals, bool(res.charts)), "views": views} if d.voice else {})})
 
 
 def _speech(text: str, proposals: list[dict], charts: bool = False) -> str:
@@ -108,7 +112,9 @@ def _views() -> list[dict]:
 @protect(**CHAT)
 def conversations():
     rows = db.session.query(AiConversation).filter_by(workspace_id=g.workspace.id, user_id=g.user.id).order_by(AiConversation.updated_at.desc()).limit(30).all()
-    return ok([{"id": str(c.id), "title": c.title, "updated_at": c.updated_at.isoformat()} for c in rows])
+    # voice sessions are kept too, so their transcript can be read again in History
+    return ok([{"id": str(c.id), "title": c.title, "updated_at": c.updated_at.isoformat(),
+                "voice": any(m.get("voice") for m in (c.messages or [])[:2])} for c in rows])
 
 
 @bp.get("/conversations/<uuid:cid>")

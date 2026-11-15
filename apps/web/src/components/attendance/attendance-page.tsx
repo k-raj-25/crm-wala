@@ -457,7 +457,7 @@ export function AttendancePage() {
     </div>
   );
   return (
-    <PageContainer full>
+    <PageContainer>
       <PageHeader title="Attendance" description={team ? "Check in and out, and see who's in today." : "Check in and out, and ask for leave."}
         actions={<><Button variant="secondary" onClick={() => setApply(true)}><Plane /> Apply for leave</Button>{t.data?.can_view_team && <Button variant="secondary" asChild><Link href="/app/settings/attendance">Office hours & leave rules</Link></Button>}</>} />
       {t.data && !t.data.enabled && <p className="mb-4 rounded-xl bg-bg-subtle px-4 py-2.5 text-[0.8125rem] text-fg-muted">Attendance is turned off for this workspace. The owner can turn it on in Settings → Attendance.</p>}
