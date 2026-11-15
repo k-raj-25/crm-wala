@@ -171,6 +171,9 @@ class AnthropicProvider:
         return AIResult("I couldn't finish that. Try a more specific question.", tin, tout, sources, self.model, charts)
 
 
+_NO_REASONING: set[tuple[str, str]] = set()  # (base url, model) that need reasoning_effort=none with function tools
+
+
 class OpenAIProvider:
     """OpenAI's Chat Completions API, and the providers that speak it (Gemini's compatible endpoint, OpenRouter)."""
     name = "openai"
@@ -232,6 +235,22 @@ class OpenAIProvider:
             _fail(self.name, r)
         return AIResult(r.json().get("text", ""), model="whisper-1")
 
+    def _chat_post(self, payload: dict) -> dict:
+        """Some reasoning models (e.g. OpenAI's gpt-6 family) reject function tools on Chat Completions unless reasoning is off
+        ("Function tools with reasoning_effort are not supported ... set reasoning_effort to 'none'"). Turn it off and ask again,
+        and remember that for this model so later questions don't hit the error first."""
+        key = (self.base_url, self.model)
+        if key in _NO_REASONING:
+            payload = {**payload, "reasoning_effort": "none"}
+        try:
+            return self._post(payload)
+        except ApiError as e:
+            if key in _NO_REASONING or e.code != "ai_request_rejected" or "reasoning_effort" not in (e.message or ""):
+                raise
+            _NO_REASONING.add(key)
+            log.info("%s model %s needs reasoning_effort=none with tools; retrying", self.name, self.model)
+            return self._post({**payload, "reasoning_effort": "none"})
+
     def chat(self, system, history, tools, run_tool, max_steps=6):
         msgs = [{"role": "system", "content": system}] + [{"role": m["role"], "content": m["content"] if isinstance(m["content"], str) else json.dumps(m["content"])} for m in history]
         oa_tools = [{"type": "function", "function": {"name": t["name"], "description": t["description"], "parameters": t["input_schema"]}} for t in tools]
@@ -239,7 +258,7 @@ class OpenAIProvider:
         sources: list[dict] = []
         charts: list[dict] = []
         for _ in range(max_steps):
-            d = self._post({"model": self.model, "messages": msgs, "tools": oa_tools})
+            d = self._chat_post({"model": self.model, "messages": msgs, "tools": oa_tools})
             u = d.get("usage") or {}
             tin, tout = tin + (u.get("prompt_tokens") or 0), tout + (u.get("completion_tokens") or 0)
             m = self._message(d)
