@@ -4,7 +4,8 @@ import { ChevronLeft, ChevronRight, DoorOpen, Filter, Search, X } from "lucide-r
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Badge, Button, Card, EmptyState, ErrorState, Input, Popover, PopoverContent, PopoverTrigger, SkeletonRows, cn, useDebounce, useTheme } from "@crm/ui";
+import { Badge, Button, Card, ColumnsPicker, ColumnsScope, EmptyState, ErrorState, Input, Popover, PopoverContent, PopoverTrigger, SkeletonRows, Table, TD, TH, THead, TR, cn, useColumnPrefs, useDebounce, useMediaQuery, useTheme } from "@crm/ui";
+import { navigate } from "@/components/shell/pending-nav";
 import { FilterField, filterPanelWidth } from "@/components/list/entity-list";
 import type { FilterDef } from "@/components/list/types";
 import { FilterPill, LocationPill } from "@/components/places/place-filters";
@@ -63,7 +64,40 @@ function StatusChip({ s }: { s: UnitStatus }) {
   return <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold" style={{ background: resolved === "dark" ? st.bgDark : st.bg, color: resolved === "dark" ? st.inkDark : st.ink }}><Icon className="size-3" />{st.label}</span>;
 }
 
-/** One flat per line: what it is, where it is, its price and its status. Opens the flat on its project's building. */
+/** Columns of the Inventory table, for the Columns button. Flat is always shown; the rest can be switched on or off. */
+const COLUMNS = [
+  { key: "flat", label: "Flat", locked: true }, { key: "floor", label: "Floor" }, { key: "project", label: "Project" }, { key: "tower", label: "Tower" },
+  { key: "where", label: "Location" }, { key: "bhk", label: "Size" }, { key: "area", label: "Area" }, { key: "facing", label: "Facing", off: true },
+  { key: "kind", label: "Unit type", off: true }, { key: "price", label: "Price" }, { key: "rent", label: "Rent a month", off: true },
+  { key: "status", label: "Status" }, { key: "days", label: "Days in status" }, { key: "held", label: "Held for", off: true },
+];
+const sqft = (n: number | null | undefined) => (n ? `${Math.round(n).toLocaleString("en-IN")} sq ft` : "—");
+
+/** One flat per row on a computer: any of the columns above. Clicking a row opens the flat on its project's building. */
+function FlatTableRow({ u }: { u: Unit }) {
+  const router = useRouter();
+  const href = `/app/projects/${u.project_id}?tower=${u.tower_id}&unit=${u.id}`;
+  return (
+    <TR data-row className="group cursor-pointer hover:bg-surface-hover" onMouseEnter={() => router.prefetch(href)} onClick={(e) => { if ((e.target as HTMLElement).closest("a,button")) return; navigate(router, href); }}>
+      <TD col="flat" className="whitespace-nowrap"><Link href={href} className="font-semibold group-hover:text-primary focus-visible:outline-none focus-visible:underline">{u.number}</Link></TD>
+      <TD col="floor" className="whitespace-nowrap text-fg-muted">{u.floor_label}</TD>
+      <TD col="project" className="max-w-[16rem] truncate font-medium">{u.project_name}</TD>
+      <TD col="tower" className="whitespace-nowrap text-fg-muted">{u.tower_name}</TD>
+      <TD col="where" className="max-w-[16rem] truncate text-xs text-fg-muted" title={u.project_where ?? undefined}>{u.project_where || "—"}</TD>
+      <TD col="bhk" className="whitespace-nowrap">{u.bhk || "—"}</TD>
+      <TD col="area" className="whitespace-nowrap text-right tabular-nums text-fg-muted">{sqft(u.area_sqft)}</TD>
+      <TD col="facing" className="whitespace-nowrap text-fg-muted">{u.facing || "—"}</TD>
+      <TD col="kind" className="whitespace-nowrap text-fg-muted">{UNIT_KINDS.find((k) => k[0] === u.kind)?.[1] ?? u.kind}</TD>
+      <TD col="price" className="whitespace-nowrap text-right font-semibold tabular-nums">{u.sale_price ? money(u.sale_price) : "—"}</TD>
+      <TD col="rent" className="whitespace-nowrap text-right tabular-nums">{u.monthly_rent ? `${money(u.monthly_rent)}/mo` : "—"}</TD>
+      <TD col="status"><StatusChip s={u.status} /></TD>
+      <TD col="days" className="whitespace-nowrap text-right text-xs text-fg-subtle">{u.days_in_status != null ? `${u.days_in_status}d` : "—"}</TD>
+      <TD col="held" className="max-w-[12rem] truncate text-xs" translate="no">{u.hold_lead?.name ?? "—"}</TD>
+    </TR>
+  );
+}
+
+/** A flat as a card on a phone: what it is, where it is, its price and its status. */
 function FlatRow({ u }: { u: Unit }) {
   return (
     <Link data-row href={`/app/projects/${u.project_id}?tower=${u.tower_id}&unit=${u.id}`}
@@ -89,6 +123,8 @@ export function InventoryList() {
   const sp = useSearchParams(); const router = useRouter();
   const [q, setQ] = React.useState(sp.get("q") ?? ""); const dq = useDebounce(q);
   const { has } = useAccess();
+  const isMobile = useMediaQuery("(max-width: 767px)");
+  const colPrefs = useColumnPrefs("inventory", COLUMNS);
   const customDefs = (useCustomFields("project").data ?? []).filter((d) => has("custom_fields") && ["dropdown", "multi_select", "checkbox"].includes(d.field_type));
   // Every filter lives in the address bar. An old link's ?budget= is the same as the Price max.
   const [f, setF] = React.useState<Record<string, string>>(() => {
@@ -173,7 +209,10 @@ export function InventoryList() {
           </Popover>
           <FilterPill label="Sort flats" value={f.sort && f.sort !== "project" ? f.sort : ""} onChange={set("sort")} all="By project" options={SORTS.slice(1)} />
           {narrowed && <Button size="sm" variant="ghost" className="shrink-0" onClick={clear}><X /> Clear</Button>}
-          {meta && <p className="ml-auto hidden shrink-0 text-[0.8125rem] text-fg-muted lg:block"><b className="text-fg">{meta.total.toLocaleString("en-IN")}</b> flat{meta.total === 1 ? "" : "s"}</p>}
+          <div className="ml-auto flex shrink-0 items-center gap-3">
+            {meta && <p className="hidden text-[0.8125rem] text-fg-muted lg:block"><b className="text-fg">{meta.total.toLocaleString("en-IN")}</b> flat{meta.total === 1 ? "" : "s"}</p>}
+            {!isMobile && <ColumnsPicker prefs={colPrefs} />}
+          </div>
         </div>
         {panelOn.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
@@ -193,10 +232,14 @@ export function InventoryList() {
             action={narrowed ? <Button variant="secondary" onClick={clear}><X /> Clear filters</Button> : <Button asChild variant="secondary"><Link href="/app/projects">Open projects</Link></Button>} /></Card>
         : (
           <Card data-table="inventory" className={cn("overflow-hidden p-0 transition-opacity", list.isPlaceholderData && "opacity-60")}>
-            <div className="hidden grid-cols-[minmax(0,0.9fr)_minmax(0,1.8fr)_minmax(0,1fr)_7rem_7rem_8.5rem] gap-x-4 border-b border-border px-4 py-2 text-[0.6875rem] font-medium uppercase tracking-wide text-fg-subtle md:grid">
-              <span>Flat</span><span>Project</span><span>Size</span><span className="text-right">Price</span><span>Status</span><span />
-            </div>
-            <div className="divide-y divide-border">{rows.map((u) => <FlatRow key={u.id} u={u} />)}</div>
+            {isMobile ? <div className="divide-y divide-border">{rows.map((u) => <FlatRow key={u.id} u={u} />)}</div> : (
+              <div className="overflow-x-auto">
+                <ColumnsScope prefs={colPrefs}><Table>
+                  <THead><TR className="border-b-0">{COLUMNS.map((c) => <TH key={c.key} col={c.key} className={["area", "price", "rent", "days"].includes(c.key) ? "text-right" : undefined}>{c.label}</TH>)}</TR></THead>
+                  <tbody>{rows.map((u) => <FlatTableRow key={u.id} u={u} />)}</tbody>
+                </Table></ColumnsScope>
+              </div>
+            )}
             {meta && meta.pages > 1 && (
               <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[0.8125rem] text-fg-muted">
                 <span>{((page - 1) * PER_PAGE + 1).toLocaleString("en-IN")}–{Math.min(page * PER_PAGE, meta.total).toLocaleString("en-IN")} of {meta.total.toLocaleString("en-IN")}</span>

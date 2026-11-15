@@ -443,6 +443,7 @@ ARTICLES: list[dict] = [
         "Press Location to pick a country, state, city, region, locality, sector or project, then filter by status, flat type and budget.",
         "Press Filters for more: project stage and type, tower (once one project is picked), unit type, facing, price, rent, area, floor, how long a flat has been in its status, and your own project fields.",
         "Each filter you set under Filters shows as a chip below the row; press its x to take it off, or Clear to start again.",
+        "On a computer, press Columns to show or hide columns such as Facing, Unit type, Rent a month or Held for. Your choice is remembered on this browser.",
         "Sort by project, price or size. Tap a flat to open it on its building, where you can hold it, change its price or share it."],
        "/app/inventory", keywords="inventory all flats units stock available list filter location city state sector project vacant for sale tower facing floor area price rent stage type unsold days",
        perm="units.read"),

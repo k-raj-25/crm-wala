@@ -184,6 +184,7 @@ test.describe("Columns picker on every other table", () => {
     { url: "/app/contacts", id: "contacts" },
     { url: "/app/companies", id: "companies" },
     { url: "/app/deals", id: "deals" },
+    { url: "/app/inventory", id: "inventory" },
   ];
   for (const { url, id } of entityPages) {
     test(`${id} list: hide, show, reset`, async ({ page }) => {
