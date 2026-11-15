@@ -67,7 +67,7 @@ To go back to GitHub's own machines (for example when you get new minutes): dele
 | Runner shows **Offline** | The service is stopped or the PC is asleep. Run `Start-Service actions.runner.*`, make sure the PC is not sleeping. |
 | Check stays **Queued** forever | Runner is offline, or the label does not match. The label must be exactly `crm-pc`, and `CI_RUNNER` must be `["self-hosted","crm-pc"]`. |
 | "Cannot connect to the Docker daemon" | Docker Desktop is not running, or the service account cannot use Docker. Start Docker Desktop. If it persists: `cd C:\actions-runner`, `.\svc.cmd uninstall` (or `.\config.cmd remove --token NEW_TOKEN`), then configure again with your own Windows user at the service-account question. |
-| "port is already allocated" for 55432 or 56379 | A leftover test container. Run `docker rm -f $(docker ps -aq --filter name=ci-)` (PowerShell: `docker ps -aq --filter name=ci- \| ForEach-Object { docker rm -f $_ }`). |
+| "port is already allocated" for 55432 or 56379 | A leftover test container. In PowerShell run: `docker ps -aq --filter name=ci- | ForEach-Object { docker rm -f $_ }`. |
 | "bash: command not found" | Install Git for Windows, then restart the runner service so it sees the new PATH. |
 | Tests fail only on the PC but pass for others | Open the failed run on GitHub, **Artifacts > e2e-report-and-screenshots** shows screenshots. Very slow PC? Close heavy apps while tests run. |
 | Disk filling up | Docker images and the runner `_work` folder grow. Run `docker system prune -f` now and then. |
