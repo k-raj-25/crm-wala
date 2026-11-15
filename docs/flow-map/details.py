@@ -377,10 +377,10 @@ def welcome():
 
 
 def campaigns():
-    f = Fig("cp", 1100, 336, "WhatsApp campaigns: the owner writes a template, Meta approves it, the owner picks who gets it, and the CRM sends it a little at a time within the daily limit and sending hours.")
+    f = Fig("cp", 1100, 354, "WhatsApp campaigns: the owner writes a template, Meta approves it, the owner picks who gets it, and the CRM sends it a little at a time within the daily limit and sending hours.")
     chain(f, [("Owner writes a template", ["in Campaigns, Templates;", "offer or update"], "owner"),
               ("Meta approves it", ["usually minutes;", "rejections say why"], "warn"),
-              ("Pick who gets it", ["filters + WhatsApp offers", "allowed (or recent enquiry)"], "intake"),
+              ("Pick who gets it", ["filters, people ticked by hand", "or an uploaded CSV / Excel list"], "intake"),
               ("Queued and sent", ["daily limit, sending hours,", "now or at a set time"], "work"),
               ("Report", ["sent, delivered, read,", "replied, failed"], "sale")], 10, 20, 196, 80, gap=27)
     f.box(10, 140, 330, 70, "Left out automatically", ["no phone, stopped offers, do-not-contact tags,", "had a campaign in the last few days, US numbers"], "neutral")
@@ -390,6 +390,7 @@ def campaigns():
     f.text(10, 264, "reps can change it, and a buyer who sends STOP is marked stopped on their own. The cost estimate uses Meta's India price plus GST (18%, changeable).", "s")
     f.text(10, 282, "The same number is never messaged twice in one campaign, and two sending runs can never pick the same person.", "s")
     f.text(10, 300, "An Update template that reads like an offer, launch, greeting or push to book shows a warning that Meta may make it Marketing; it never blocks saving.", "s")
+    f.text(10, 336, "Uploaded lists are checked first (bad rows, repeats); new numbers need a yes in the file or the owner's confirmation, and become clients tagged campaign upload at launch.", "s")
     f.text(10, 318, "The report keeps refreshing for 3 days as receipts arrive; Read counts only people with read receipts on, and no receipts after 10 minutes warns the webhook isn't set up.", "s")
     return f.render()
 

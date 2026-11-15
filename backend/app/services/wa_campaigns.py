@@ -3,12 +3,17 @@
 Only the owner runs campaigns (permission `campaigns.manage`, which no other role has by default).
 
 Who gets it
-- The owner filters leads and/or clients (status, source, project, areas, budget, tags, rep, how recent). People are
+- The owner filters leads and/or clients (status, source, project, areas, budget, tags, rep, how recent), and/or ticks
+  people by hand from the CRM, and/or uploads a CSV / Excel list of numbers; all three add up. People are
   left out, with a count per reason, when they have no usable mobile number, asked to stop WhatsApp offers, carry a
   do-not-contact tag, have a +1 (US / Canada) number (Meta blocks marketing to US numbers), already got a campaign in
   the last few days, or share a number with someone already in the list (one message per number).
 - Consent: per campaign the owner picks "only people who allowed WhatsApp offers" or "also people who enquired in the
   last N days" (lead added, or wrote to us on WhatsApp). The preview shows how many each choice reaches.
+- Uploaded numbers: a number already in the CRM counts as that lead / client (their consent and tags apply). A new
+  number only counts as "allowed" when its row says so (a Consent column) or the owner confirms everyone in the file
+  agreed. At launch each new number that gets the message is saved as a client tagged "campaign upload" (so replies,
+  STOP and the chat work as for anyone else), and the consent the owner confirmed is recorded on their timeline.
 - At launch the list is frozen into `whatsapp_campaign_recipients`, so editing leads later doesn't change who gets it.
   A person who asks to stop after launch is still skipped when their turn comes.
 
@@ -190,8 +195,69 @@ def clean_audience(a: dict, cfg: dict) -> dict:
         "recent_days": max(1, min(int(a.get("recent_days") or 90), 365)),
         "exclude_tags": [str(x).lower().strip()[:60] for x in (a["exclude_tags"] if a.get("exclude_tags") is not None else cfg["exclude_tags"]) if str(x).strip()][:50],
         "skip_us": a.get("skip_us", True) is not False,
+        "use_filters": a.get("use_filters", True) is not False,
+        "picked_lead_ids": _ids(a.get("picked_lead_ids"), MAX_PICKED),
+        "picked_contact_ids": _ids(a.get("picked_contact_ids"), MAX_PICKED),
+        "upload": clean_upload(a.get("upload")),
     }
     return out
+
+
+MAX_PICKED = 5000        # people ticked by hand, per kind
+MAX_UPLOADED = 10000     # numbers from uploaded files, per campaign
+UPLOAD_TAG = "campaign upload"
+YES = {"yes", "y", "allowed", "allow", "true", "1", "opted in", "opt in", "optin", "agreed", "consent", "haan", "ha"}
+NO = {"no", "n", "false", "0", "stopped", "stop", "opted out", "opt out", "optout", "unsubscribed", "nahi"}
+
+
+def merge_audience(new: dict, old: dict | None) -> dict:
+    """The page sends the uploaded list back as a summary ({files, agreed, count}, no people): keep the saved numbers."""
+    new = dict(new or {})
+    u = new.get("upload")
+    saved = (old or {}).get("upload") or {}
+    if isinstance(u, dict) and "people" not in u:
+        new["upload"] = {**saved, "agreed": bool(u.get("agreed"))}
+    elif "upload" not in new:
+        new["upload"] = saved
+    return new
+
+
+def audience_view(a: dict) -> dict:
+    """The audience as the page gets it: the uploaded numbers as a count, not thousands of rows."""
+    a = dict(a or {})
+    u = a.get("upload") or {}
+    a["upload"] = {"files": u.get("files") or [], "agreed": bool(u.get("agreed")), "count": len(u.get("people") or [])}
+    a.setdefault("use_filters", True)
+    a.setdefault("picked_lead_ids", [])
+    a.setdefault("picked_contact_ids", [])
+    return a
+
+
+def _ids(v, cap: int) -> list[str]:
+    seen: dict[str, None] = {}
+    for x in v or []:
+        seen[str(uuid.UUID(str(x)))] = None
+        if len(seen) >= cap:
+            break
+    return list(seen)
+
+
+def clean_upload(u) -> dict:
+    """{files: [names], agreed: owner confirmed everyone agreed, people: [{phone, name, consent}]}; one entry per number."""
+    u = u if isinstance(u, dict) else {}
+    people: dict[str, dict] = {}
+    for p in u.get("people") or []:
+        if not isinstance(p, dict):
+            continue
+        phone = re.sub(r"\D", "", str(p.get("phone") or ""))
+        if not (8 <= len(phone) <= 15) or phone in people:
+            continue
+        consent = p.get("consent") if p.get("consent") in ("allowed", "no") else None
+        people[phone] = {"phone": phone, "name": str(p.get("name") or "").strip()[:200], "consent": consent}
+        if len(people) >= MAX_UPLOADED:
+            break
+    files = [str(f)[:120] for f in (u.get("files") or [])][:20]
+    return {"files": files if people else [], "agreed": bool(u.get("agreed")) and bool(people), "people": list(people.values())}
 
 
 def _lead_query(ws_id, a: dict, since: dt.datetime | None):
@@ -256,10 +322,22 @@ def build(ws: Workspace, audience: dict) -> dict:
     since = now - dt.timedelta(days=a["created_days"]) if a["created_days"] else None
     recent_cut = now - dt.timedelta(days=a["recent_days"])
     rows: list[tuple[str, tuple]] = []
-    if a["entity"] in ("contacts", "both"):
-        rows += [("contact", r) for r in _contact_query(ws.id, a, since)]
-    if a["entity"] in ("leads", "both"):
-        rows += [("lead", r) for r in _lead_query(ws.id, a, since)]
+    if a["use_filters"]:
+        if a["entity"] in ("contacts", "both"):
+            rows += [("contact", r) for r in _contact_query(ws.id, a, since)]
+        if a["entity"] in ("leads", "both"):
+            rows += [("lead", r) for r in _lead_query(ws.id, a, since)]
+    rows += _picked_rows(ws.id, a)
+    # The same record found by a filter and ticked by hand (or in the file) is one person, not a "same number".
+    seen_ids: set = set()
+    deduped = []
+    for etype, r in rows:
+        if (etype, r[0]) not in seen_ids:
+            seen_ids.add((etype, r[0]))
+            deduped.append((etype, r))
+    rows = deduped
+    up_rows, grants = _upload_rows(ws.id, a["upload"], seen_ids)
+    rows += up_rows
 
     # Anyone with this number who asked to stop counts for the whole number, whichever record it's on.
     stopped = set()
@@ -280,7 +358,10 @@ def build(ws: Workspace, audience: dict) -> dict:
     rank = {"allowed": 2, "recent": 1, None: 0}
     for etype, r in rows:
         rid, first, last, raw_phone, tags, consent, created = r
-        phone = normalize_phone(raw_phone)
+        phone = normalize_phone(raw_phone) if etype != "upload" else raw_phone
+        grant = (etype, rid) in grants and consent is None
+        if grant:
+            consent = "allowed"
         if not phone:
             out_reasons["no_phone"] += 1
             continue
@@ -298,7 +379,7 @@ def build(ws: Workspace, audience: dict) -> dict:
             continue
         level = "allowed" if consent == "allowed" else ("recent" if (created and created >= recent_cut) or phone in wrote_recently else None)
         cand = {"lead_id": rid if etype == "lead" else None, "contact_id": rid if etype == "contact" else None,
-                "name": f"{first} {last or ''}".strip()[:200], "phone": phone, "level": level}
+                "name": f"{first} {last or ''}".strip()[:200], "phone": phone, "level": level, "grant": grant, "new": etype == "upload"}
         cur = best.get(phone)
         if cur is None:
             best[phone] = cand
@@ -315,7 +396,69 @@ def build(ws: Workspace, audience: dict) -> dict:
     if left_out_consent:
         reasons["no_consent"] = left_out_consent
     return {"audience": a, "matched": len(rows), "recipients": chosen, "count_allowed": len(allowed), "count_allowed_or_recent": len(allowed) + len(recent),
-            "excluded": reasons}
+            "excluded": reasons, "count_new": sum(1 for c in chosen if c["new"])}
+
+
+def _picked_rows(ws_id, a: dict) -> list[tuple[str, tuple]]:
+    """People the owner ticked by hand. They still go through every rule below (consent, stop, tags, +1, recent campaign)."""
+    out: list[tuple[str, tuple]] = []
+    for etype, model, ids in (("lead", Lead, a["picked_lead_ids"]), ("contact", Contact, a["picked_contact_ids"])):
+        if not ids:
+            continue
+        q = db.session.query(model.id, model.first_name, model.last_name, model.phone, model.tags, model.wa_marketing, model.created_at) \
+            .filter(model.workspace_id == ws_id, model.deleted_at.is_(None), model.id.in_(ids))
+        if model is Lead:
+            q = q.filter(Lead.converted_at.is_(None))
+        out += [(etype, r) for r in q]
+    return out
+
+
+def _last10(col):
+    return func.right(func.regexp_replace(func.coalesce(col, ""), r"\D", "", "g"), 10)
+
+
+def match_numbers(ws_id, phones: list[str]) -> dict[str, tuple[str, tuple]]:
+    """Uploaded number -> the CRM lead / client with that number (clients first, as WhatsApp matching does)."""
+    by10: dict[str, list[str]] = {}
+    for p in phones:
+        by10.setdefault(p[-10:], []).append(p)
+    found: dict[str, tuple[str, tuple]] = {}
+    keys = list(by10)
+    for etype, model in (("contact", Contact), ("lead", Lead)):
+        for k in range(0, len(keys), 1000):
+            q = db.session.query(model.id, model.first_name, model.last_name, model.phone, model.tags, model.wa_marketing, model.created_at) \
+                .filter(model.workspace_id == ws_id, model.deleted_at.is_(None), _last10(model.phone).in_(keys[k:k + 1000]))
+            if model is Lead:
+                q = q.filter(Lead.converted_at.is_(None))
+            for r in q.order_by(model.created_at.desc()):
+                d = re.sub(r"\D", "", r[3] or "")[-10:]
+                for p in by10.get(d, []):
+                    found.setdefault(p, (etype, r))
+    return found
+
+
+def _upload_rows(ws_id, up: dict, seen_ids: set) -> tuple[list[tuple[str, tuple]], set]:
+    """Rows for the uploaded numbers, plus which CRM records the file says agreed (applied at launch)."""
+    people = up.get("people") or []
+    if not people:
+        return [], set()
+    found = match_numbers(ws_id, [p["phone"] for p in people])
+    rows: list[tuple[str, tuple]] = []
+    grants: set = set()
+    for p in people:
+        says_yes = p.get("consent") == "allowed" or (up.get("agreed") and p.get("consent") != "no")
+        hit = found.get(p["phone"])
+        if hit:
+            etype, r = hit
+            if says_yes:
+                grants.add((etype, r[0]))
+            if (etype, r[0]) not in seen_ids:
+                seen_ids.add((etype, r[0]))
+                rows.append(hit)
+            continue
+        first, _, last = (p.get("name") or "").partition(" ")
+        rows.append(("upload", (p["phone"], first, last or None, p["phone"], [], "allowed" if says_yes else None, None)))
+    return rows, grants
 
 
 def preview(ws: Workspace, audience: dict, category: str | None = None) -> dict:
@@ -323,8 +466,9 @@ def preview(ws: Workspace, audience: dict, category: str | None = None) -> dict:
     b = build(ws, audience)
     n = len(b["recipients"])
     each = price(cfg, category)
-    return {"audience": b["audience"], "matched": b["matched"], "count": n, "count_allowed": b["count_allowed"],
-            "count_allowed_or_recent": b["count_allowed_or_recent"], "excluded": b["excluded"],
+    return {"audience": audience_view(b["audience"]), "matched": b["matched"], "count": n, "count_allowed": b["count_allowed"],
+            "count_allowed_or_recent": b["count_allowed_or_recent"], "excluded": b["excluded"], "count_new": b["count_new"],
+            "picked": len(b["audience"]["picked_lead_ids"]) + len(b["audience"]["picked_contact_ids"]), "uploaded": len(b["audience"]["upload"]["people"]),
             "sample": [c["name"] for c in b["recipients"][:6]], "cost": float(round(each * n, 2)), "price_each": float(round(each, 4)),
             "days": max(1, math.ceil(n / max(int(cfg["daily_limit"]), 1))) if n else 0}
 
@@ -351,7 +495,9 @@ def context(etype: str, entity, ws: Workspace) -> dict[str, str]:
     rep = db.session.get(User, entity.owner_id) if entity.owner_id else None
     rep_name = (rep.name if rep else "") or ws.name
     area = (entity.locations[0] if etype == "lead" and entity.locations else (entity.location or "").split(";")[0])
-    ctx = {"first_name": entity.first_name or "", "name": entity.name or "", "project": project, "area": area or "", "rep_name": rep_name, "company": ws.name}
+    # A client saved from an uploaded list without a name is named by their number: greet them with "there" instead.
+    named = lambda v: v if re.search(r"[^\W\d_]", v or "") else ""  # noqa: E731
+    ctx = {"first_name": named(entity.first_name), "name": named(entity.name), "project": project, "area": area or "", "rep_name": rep_name, "company": ws.name}
     return {k: (v.strip() or FALLBACKS.get(k, "")) for k, v in ctx.items()}
 
 
@@ -432,6 +578,7 @@ def launch(c: WhatsAppCampaign, ws: Workspace, user: User, when: dt.datetime | N
     if not people:
         raise ApiError(422, "empty_audience", "Nobody in this audience can get the message. Widen the filters or the consent choice.")
     header_media(i, c)
+    _save_uploaded(ws, user, b["audience"], people)
     c.audience = b["audience"]
     for k in range(0, len(people), INSERT_CHUNK):
         rows = [{"id": uuid.uuid4(), "workspace_id": ws.id, "campaign_id": c.id, "lead_id": p["lead_id"], "contact_id": p["contact_id"],
@@ -442,6 +589,27 @@ def launch(c: WhatsAppCampaign, ws: Workspace, user: User, when: dt.datetime | N
     c.started_at = None if when else utcnow()
     c.launched_by, c.paused_reason = user.id, None
     return c.total
+
+
+def _save_uploaded(ws: Workspace, user: User, a: dict, people: list[dict]) -> None:
+    """New numbers from an uploaded file become clients, and consent the file gave is written on each person's record."""
+    files = ", ".join(a["upload"]["files"])[:60] or "an uploaded list"
+    source = f"Campaign list {files}" + (": you confirmed they agreed" if a["upload"]["agreed"] else "")
+    for p in people:
+        if p.get("new"):
+            first, _, last = (p["name"] or "").partition(" ")
+            ct = Contact(workspace_id=ws.id, first_name=(first or f"+{p['phone']}")[:100], last_name=last[:100] if last else None,
+                         phone=f"+{p['phone']}", owner_id=user.id, tags=[UPLOAD_TAG])
+            db.session.add(ct)
+            db.session.flush()
+            p["contact_id"] = ct.id
+            p["name"] = p["name"] or f"+{p['phone']}"
+            set_consent(ct, "allowed", source, user_id=user.id)
+        elif p.get("grant"):
+            model, eid = (Lead, p["lead_id"]) if p["lead_id"] else (Contact, p["contact_id"])
+            entity = db.session.get(model, eid)
+            if entity is not None and entity.wa_marketing is None:
+                set_consent(entity, "allowed", source, user_id=user.id)
 
 
 def kick(workspace_id) -> None:
@@ -774,6 +942,7 @@ def serialize(c: WhatsAppCampaign, ws: Workspace, n: dict | None = None, *, full
     cfg = settings_for(ws)
     d = c.to_dict()
     d.pop("header_media", None)
+    d["audience"] = audience_view(c.audience)
     n = n if n is not None else (counts(c) if full else None)
     d["counts"] = n
     if n is not None:

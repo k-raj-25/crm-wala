@@ -26,6 +26,10 @@ export type Templates = { crm: CrmTemplate[]; approved: ApprovedTemplate[]; erro
 export type Audience = {
   entity: "leads" | "contacts" | "both"; statuses: string[]; sources: string[]; project_ids: string[]; areas: string[]; tags: string[]; owner_ids: string[]; intents: string[]; bhks: string[];
   budget_min: number | null; budget_max: number | null; created_days: number | null; consent: "allowed" | "allowed_or_recent"; recent_days: number; exclude_tags: string[]; skip_us: boolean;
+  /** Off: only people ticked by hand or uploaded get it. */
+  use_filters: boolean; picked_lead_ids: string[]; picked_contact_ids: string[];
+  /** Uploaded numbers stay on the server; the page sees a count. Send `people: []` to remove the list. */
+  upload: { files: string[]; agreed: boolean; count: number; people?: [] };
 };
 export type Counts = { total: number; sent: number; delivered: number; read: number; replied: number; failed?: number; opted_out?: number; skipped?: number; not_sent?: number; waiting: number };
 export type CampaignStatus = "draft" | "scheduled" | "sending" | "paused" | "done" | "cancelled";
@@ -36,6 +40,7 @@ export type Campaign = {
 };
 export type Preview = {
   count: number; matched: number; count_allowed: number; count_allowed_or_recent: number; excluded: Record<string, number>; sample: string[]; cost: number; price_each: number; days: number;
+  count_new: number; picked: number; uploaded: number;
 };
 
 export const OVERVIEW_KEY = ["wa-campaigns", "overview"];
