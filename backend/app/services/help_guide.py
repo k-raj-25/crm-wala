@@ -489,6 +489,7 @@ ARTICLES: list[dict] = [
        "A no-login page with photos, layouts, floor plans and the brochure, with your name as the contact.",
        ["On a project, press Share (Share… on a phone).",
         "Send the link on WhatsApp or email, or copy it.",
+        "Or ask the AI assistant: Send the Skyline page to Priya on WhatsApp, or Send Priya a comparison of Skyline and M3M Golf Estate.",
         "You get an alert when the client opens it."],
        "/app/projects", keywords="society page link share public no login brochure client opened alert"),
 
@@ -661,6 +662,7 @@ ARTICLES: list[dict] = [
         "In Text, check the card, then press Approve, Edit or Cancel.",
         "It can add or change leads, clients and deals (stage, value, won or lost), assign leads, add tasks or mark them done, add notes, log calls, plan, move or cancel site visits, hold or reprice a flat, check you in or out, apply for or cancel your leave, approve or turn down your team's leave, fix a teammate's attendance, send a WhatsApp or email, call through the company number, and delete a record.",
         "It also handles rent agreements (add, renew, not renewing, edit) and projects, towers, floors and flats (add or edit). Renewing, new projects, towers and floors ask first in Voice.",
+        "It can send a client the society page or a comparison PDF of societies or flats, and an approved WhatsApp template, for example: Send Skyline's page to Priya on WhatsApp.",
         "Sending a WhatsApp or email, deleting, approving leave and changes to many records always wait for your tap on Approve, even in Voice. Undo works for 30 seconds where a change can be undone."],
        "/app/ai", keywords="ai do it for me change update approve card undo leave check in deal client whatsapp email call delete chhutti",
        tips=["It can only do what your role allows, and phone numbers stay hidden if they are hidden for you. It can't type passwords or keys, make payments or pick a file from your device; for those it says so and opens the right page."], perm="ai.use"),

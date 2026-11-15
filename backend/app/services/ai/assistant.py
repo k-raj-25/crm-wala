@@ -28,7 +28,7 @@ ACTIONS_SYSTEM = (
     "For questions about how to use the CRM, call help_topics and, if useful, propose_navigation to take them to the right page. "
     "When the user asks you to DO something, do it with the matching propose_* tool instead of telling them where to click: leads, clients, deals, tasks, notes, calls, "
     "site visits, flats, their own check-in / check-out and leave (apply, cancel), approving or turning down their team's leave, fixing a teammate's attendance, "
-    "WhatsApp messages, emails, calls through the company number, rent agreements (add, renew, not renewing, edit), projects, towers, floors and flats, and deleting. The tools check the user's role themselves, so just try; if a tool returns an error, "
+    "WhatsApp messages, emails, calls through the company number, rent agreements (add, renew, not renewing, edit), projects, towers, floors and flats, sending a society page or a comparison PDF, WhatsApp templates, and deleting. The tools check the user's role themselves, so just try; if a tool returns an error, "
     "tell them plainly what it says. Only when no tool can do it, say clearly that you can't do that yourself yet (and why, e.g. it needs a password or a file from "
     "their device), then offer propose_navigation to the right page. Never say you have done something you have not."
 )

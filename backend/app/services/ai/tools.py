@@ -414,6 +414,8 @@ def help_topics(query: str) -> dict:
 READ_SPECS += [
     {"name": "list_rentals", "description": "Rent agreements: view expiring (ending soon and not decided, the default), all, renewed or not_renewing; optional search by tenant or flat.",
      "input_schema": {"type": "object", "properties": {"view": {"type": "string", "enum": ["expiring", "all", "renewed", "not_renewing"]}, "search": {"type": "string"}}}},
+    {"name": "list_whatsapp_templates", "description": "Approved WhatsApp templates (name, language, text, placeholders, can_send). Use before propose_send_whatsapp_template.",
+     "input_schema": {"type": "object", "properties": {}}},
     {"name": "my_attendance", "description": "The user's own attendance: today's check-in/out, this month, leave left this year (balances) and their leave requests.",
      "input_schema": {"type": "object", "properties": {}}},
     {"name": "team_attendance", "description": "Managers/owner: who is in, late, absent or on leave on a day (default today) and leave requests waiting for their approval.",
@@ -436,6 +438,15 @@ READ_SPECS += [
      "input_schema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
 ]
 TOOLS.update({"my_attendance": my_attendance, "team_attendance": team_attendance, "list_rentals": list_rentals})
+
+
+def list_whatsapp_templates() -> dict:
+    from app.services.ai import share_actions
+
+    return share_actions.list_whatsapp_templates()
+
+
+TOOLS["list_whatsapp_templates"] = list_whatsapp_templates
 TOOLS.update({"find_flats": find_flats, "list_projects": list_projects, "list_site_visits": list_site_visits, "run_report": run_report, "list_team": list_team,
               "help_topics": help_topics, "list_calls": list_calls, "recent_activity": recent_activity})
 TOOL_SPECS = READ_SPECS  # kept for callers that only need read tools

@@ -477,7 +477,7 @@ def propose_send_whatsapp(record: dict | str, text: str) -> dict:
         raise ActionError(f"{row.name} has no valid mobile number, so WhatsApp can't reach them.")
     if not sandbox.current() and not whatsapp.window_open(g.workspace.id, phone):
         raise ActionError(f"{row.name} hasn't messaged you on WhatsApp in the last 24 hours, so WhatsApp only allows an approved template, not a typed message. "
-                          "Tell the user this and offer to open their WhatsApp tab (propose_navigation to the lead or client page) to pick a template.")
+                          "Tell the user and offer an approved template instead (list_whatsapp_templates, then propose_send_whatsapp_template).")
     rec = {"type": fk[:-3], "id": str(row.id), "name": row.name, "url": _url(fk, row)}
     return _add(proposal("send_whatsapp", f"Send a WhatsApp to {row.name}", record=rec, changes=[change("text", "Message", None, str(text).strip()[:4096], input="textarea")],
                          description="Goes out from the company WhatsApp number as soon as you approve. A sent message can't be taken back.",

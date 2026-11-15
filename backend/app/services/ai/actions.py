@@ -861,5 +861,8 @@ from app.services.ai import more_actions as _more  # noqa: E402  (it imports the
 from app.services.ai import property_actions as _prop  # noqa: E402  rent agreements, projects, towers, floors and flats
 
 PROPOSERS.update(_more.PROPOSERS)
+from app.services.ai import share_actions as _share  # noqa: E402  society page, comparison PDFs and WhatsApp templates
+
 PROPOSERS.update(_prop.PROPOSERS)
-SPECS[-1:-1] = _more.SPECS + _prop.SPECS  # propose_navigation stays last
+PROPOSERS.update(_share.PROPOSERS)
+SPECS[-1:-1] = _more.SPECS + _prop.SPECS + _share.SPECS  # propose_navigation stays last

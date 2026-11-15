@@ -23,7 +23,8 @@ def _fill(v, values, results):
                 _, i, field = key.split(".", 2)
                 return results[int(i)][field]
             return values[key]
-        return re.sub(r"\{\{result\.(\d+)\.(\w+)\}\}", lambda mm: str(results[int(mm.group(1))][mm.group(2)]), v)
+        v = re.sub(r"\{\{result\.(\d+)\.(\w+)\}\}", lambda mm: str(results[int(mm.group(1))][mm.group(2)]), v)
+        return re.sub(r"\{\{(\w+)\}\}", lambda mm: str(values[mm.group(1)]) if values.get(mm.group(1)) is not None else mm.group(0), v)
     if isinstance(v, dict):
         return {k: _fill(x, values, results) for k, x in v.items()}
     if isinstance(v, list):
