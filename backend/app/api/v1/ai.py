@@ -69,6 +69,9 @@ def chat():
     page = d.page.model_dump() if d.page else None
     g.ai_page = page
     res, proposals = assistant.ask(history, page, voice=d.voice, lang=d.voice_lang if d.voice else None)
+    say = None
+    if d.voice:  # Hinglish answers carry a Devanagari copy for the Hindi voice; it is read aloud, never shown or kept
+        res.text, say = assistant.split_say(res.text)
     now = utcnow().isoformat()
     spoken = {"voice": True} if d.voice else {}
     views = _views() if d.voice else []
@@ -79,11 +82,13 @@ def chat():
     analytics.track("ai_chat")
     db.session.commit()
     return ok({"conversation_id": str(conv.id), "answer": res.text, "sources": res.sources, "charts": res.charts, "proposals": proposals, "usage": _usage(),
-               **({"speech": _speech(res.text, proposals, bool(res.charts)), "views": views} if d.voice else {})})
+               **({"speech": _speech(res.text, proposals, bool(res.charts), say), "views": views} if d.voice else {})})
 
 
-def _speech(text: str, proposals: list[dict], charts: bool = False) -> str:
+def _speech(text: str, proposals: list[dict], charts: bool = False, say: str | None = None) -> str:
     """What is read aloud. Basic mode words its replies for the screen ("press Approve"); when a spoken yes is enough, ask for that instead."""
+    if say:
+        return assistant.speakable(say)
     if _views() or charts:
         # the list or table is on the screen, so only the headline is spoken (basic mode writes the whole list into its answer)
         import re
