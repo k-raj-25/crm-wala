@@ -46,6 +46,8 @@ TABLES: dict[str, tuple[str, str, list[dict]]] = {
     "team_performance": ("reps", "Team performance", [_col("rep", "Person"), _col("deals_won", "Won"), _col("revenue", "Revenue", "money"), _col("win_rate", "Win rate", "percent"),
                                                       _col("new_leads", "New leads"), _col("leads_converted", "Converted")]),
     "list_team": ("members", "Team", [_col("name", "Name")]),
+    "team_attendance": ("people", "Attendance", [_col("name", "Person"), _col("status", "Status", "label"), _col("check_in_at", "In", "datetime"),
+                                                 _col("check_out_at", "Out", "datetime"), _col("mode", "Where", "label")]),
 }
 _FIELDS = [("status", "Status", "label"), ("stage", "Stage", None), ("value", "Value", "money"), ("score", "Score", None), ("owner", "Owner", None), ("phone", "Phone", None),
            ("email", "Email", None), ("company", "Company", None), ("source", "Source", "label"), ("intent", "Looking to", "label"), ("property_type", "Property type", "label"),
@@ -61,6 +63,15 @@ def build(name: str, out: dict) -> list[dict]:
     if name in TABLES:
         key, title, cols = TABLES[name]
         views.append(_table(title, cols, out.get(key) or [], out.get("total") or out.get("count")))
+        if name == "team_attendance":
+            views.append(_table("Leave waiting for you", [_col("user_name", "Person"), _col("label", "Leave"), _col("start_date", "From", "date"), _col("end_date", "To", "date"),
+                                                          _col("days", "Days"), _col("reason", "Reason")], out.get("pending_leave") or []))
+    elif name == "my_attendance":
+        bal = [{"label": f"{b['label']} left", "value": b["left"]} for b in out.get("balances") or [] if b.get("left") is not None]
+        if bal:
+            views.append({"type": "stats", "title": "Leave left this year", "items": bal[:6]})
+        views.append(_table("Your leave", [_col("label", "Leave"), _col("start_date", "From", "date"), _col("end_date", "To", "date"), _col("days", "Days"),
+                                           _col("status", "Status", "label")], out.get("leave") or []))
     elif name == "search_crm":
         for key, title in (("leads", "Leads"), ("contacts", "Clients"), ("deals", "Deals"), ("companies", "Companies")):
             views.append(_table(title, [_col("name", "Name"), _col("company", "Company"), _col("stage", "Stage"), _col("value", "Value", "money")], out.get(key) or []))

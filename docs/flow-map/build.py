@@ -269,6 +269,11 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("15 Nov 2026", "The AI assistant, by voice or text, can now do much more of what people do on the screens, always within their own role: check in and out (with the device's location when the company asks), "
+                    "apply for or cancel their own leave, approve or turn down their team's leave, fix a teammate's attendance, add and edit clients, create deals and move them, including won or lost, "
+                    "send a WhatsApp message or an email, call a lead or client through the company number, and delete a lead, client, deal, task, note or site visit. "
+                    "Its own leave, check-ins and new entries are saved at once in Voice; messages, deletes and leave approvals always wait for a tap. It can also read your leave balance and the team's attendance. "
+                    "When it can't do something itself, it now says why instead of only offering a link. Check-ins, check-outs and leave now also appear in the audit log, marked when the AI did them."),
     ("15 Nov 2026", "The left menu is now grouped: Home on top, Settings pinned at the bottom, and five sections in between: Work (Daily Plan, Inbox, Calendar, Attendance), Sales (Leads, Clients, Pipeline, Campaigns), "
                     "Properties (Projects, Inventory, Builders, Rentals), Insights (Reports, Activities) and Tools (AI Assistant, Automations, Integrations). The More fold is gone. "
                     "Only one section is open at a time; opening another closes the first. The section holding the page you are on opens by itself, and each person's open section is remembered on their device. "
@@ -402,6 +407,7 @@ UNVERIFIED = [
     "99acres pulling has not been tried with a real 99acres account yet; the 99acres feed format is unpublished, so the account manager may need to switch API access on.",
     "Several Integrations cards are demo-only (they never call the real service): Microsoft Teams, Zoom, Stripe and Razorpay on client records, Mailchimp, Meta Lead Ads and Google Analytics. They are not drawn as lead sources for that reason.",
     "Welcome messages on WhatsApp need an approved template on the company's number; they were read from the code, not sent to a real phone for this chart.",
+    "The assistant's new actions (leave, check-in with the device's location, deals, clients, WhatsApp, email, calls, deleting) were tested on the server with a stand-in AI; a real AI key, a real phone's location and a call placed from the assistant were not tried yet.",
     "Showing received WhatsApp photos, videos, stickers and voice notes was tested against a stand-in for Meta's media download, not a real phone yet.",
     "WhatsApp campaigns were tested against a stand-in for Meta, not sent from a real number yet; template approval times and Meta's daily limits come from Meta.",
     "There is no buyer payment schedule (instalments, demand letters, receipts) in the CRM today. A deal holds one value and the flat's status; \"payments\" in the app means your own subscription billing.",
@@ -540,8 +546,12 @@ def page():
     S.append(area("ai", "AI assistant",
                   "Ask in plain words, by talking or typing. The assistant opens in Voice: a sphere of dots appears in the middle of the screen over a blurred page and listens straight away, in English, Hindi or Punjabi. "
                   "It answers aloud and shows the result right there: a table for a list, the details for one lead, client or deal, figures and a chart for numbers. Nobody has to open the CRM pages. "
-                  "Asked to add a lead, task, note, call or site visit, or to make a small edit to a lead or task, it saves it at once and shows what it saved, with Undo. "
-                  "It asks first only when something is missing or the change is important (holding, booking or repricing a flat, converting a lead, moving or cancelling a visit, a possible duplicate); many leads at once always needs a tap on Approve. "
+                  "It can do what the person could do on the screens, within their role: leads, clients and deals (stage, value, won or lost), tasks, notes, calls, site visits, flats, "
+                  "their own check-in, check-out and leave (apply or cancel), approving or turning down their team's leave, fixing a teammate's day, WhatsApp messages, emails, calls through the company number and deleting a record. "
+                  "Asked to add a lead, client, deal, task, note, call or site visit, apply for leave, check in or out, or make a small edit, it saves it at once and shows what it saved, with Undo where possible. "
+                  "It asks first only when something is missing or the change is important (holding, booking or repricing a flat, converting a lead, a deal won or lost, moving or cancelling a visit or leave, calling a client, a possible duplicate). "
+                  "Sending a WhatsApp or email, deleting, approving leave and many leads at once always need a tap on Approve. "
+                  "What it can't do itself (typing a password or key, paying, picking a file from the device) it says plainly and opens the right page. "
                   "Everything the AI creates or changes carries an AI mark on leads, tasks and notes, and the audit log says so too, because the AI can make mistakes. "
                   "Text, a small chat where every change is a card you approve, is one tap away, and each person picks their own default in Settings, AI assistant. "
                   "The assistant reads only what that person is allowed to see, with phone numbers hidden where they are hidden for them. Listening and reading aloud happen in the browser (Chrome, Edge, Safari), so voice adds no extra cost. "

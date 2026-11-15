@@ -16,6 +16,10 @@ export type AiProposal = {
   voice_confirm?: boolean;
   /** From a voice chat: saved straight away without asking (new entries and small edits). `auto_results` lets it be undone. */
   auto?: boolean; auto_results?: Record<string, unknown>[];
+  /** Check-in / check-out: the company wants the device's location ("ask": if allowed, "require": must have it), read just before saving. */
+  needs_location?: "ask" | "require" | null;
+  /** A call through the company number: in browser-calling mode this page then connects the call. */
+  dial?: boolean;
 };
 /** What a voice answer puts on the screen besides its words. */
 export type AiViewColumn = { key: string; label: string; format?: "money" | "percent" | "date" | "datetime" | "label" };
@@ -73,11 +77,29 @@ async function call(op: AiOp, body: unknown) {
   }
 }
 
+/** This device's location for a check-in, or null when the person says no / it isn't available (the server decides if that's allowed). */
+function deviceLocation(): Promise<{ lat: number; lng: number; accuracy: number } | null> {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.resolve(null);
+  return new Promise((resolve) => navigator.geolocation.getCurrentPosition(
+    (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy) }),
+    () => resolve(null), { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 }));
+}
+
 /** Runs the proposal's calls in order as the signed-in user. Later calls can use earlier results ({{result.0.id}}). */
 export async function runProposal(p: AiProposal, edits: Record<string, unknown> = {}) {
   const values: Record<string, unknown> = { ...Object.fromEntries(p.changes.map((c) => [c.key, c.to])), ...edits };
+  if (p.needs_location) {
+    const loc = await deviceLocation();
+    if (!loc && p.needs_location === "require") throw new Error("Your company needs your location to check in. Allow location for this site in the browser, then try again.");
+    values.location = loc ?? undefined;
+  }
   const results: Results = [];
   for (const op of p.ops) { const r = await call({ ...op, path: fill(op.path, values, results) as string }, fill(op.body, values, results)); results.push((r ?? {}) as Record<string, unknown>); }
+  if (p.dial && results[0]?.via === "browser" && typeof results[0].id === "string") {
+    const { dialInBrowser } = await import("@/components/calls/browser-phone");
+    try { await dialInBrowser(results[0].id); }
+    catch (e) { await api.post(`/api/v1/calling/calls/${results[0].id}/end`).catch(() => undefined); throw new Error(`Couldn't start the call here. ${(e as Error).message}`); }
+  }
   return results;
 }
 export async function runUndo(p: AiProposal, results: Results) {

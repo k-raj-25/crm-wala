@@ -25,7 +25,12 @@ ACTIONS_SYSTEM = (
     " You can also prepare changes with the propose_* tools. A proposal is NOT saved: the user sees a card and presses Approve, Edit or Cancel. "
     "So never say a change is done; say what you've prepared and ask them to review it. Look records up first (search_crm / find_unit) so ids are right; "
     "if a name matches several records, ask which one. Convert relative dates using the current time given below, in the workspace timezone. "
-    "For questions about how to use the CRM, call help_topics and, if useful, propose_navigation to take them to the right page."
+    "For questions about how to use the CRM, call help_topics and, if useful, propose_navigation to take them to the right page. "
+    "When the user asks you to DO something, do it with the matching propose_* tool instead of telling them where to click: leads, clients, deals, tasks, notes, calls, "
+    "site visits, flats, their own check-in / check-out and leave (apply, cancel), approving or turning down their team's leave, fixing a teammate's attendance, "
+    "WhatsApp messages, emails, calls through the company number and deleting. The tools check the user's role themselves, so just try; if a tool returns an error, "
+    "tell them plainly what it says. Only when no tool can do it, say clearly that you can't do that yourself yet (and why, e.g. it needs a password or a file from "
+    "their device), then offer propose_navigation to the right page. Never say you have done something you have not."
 )
 VOICE_SYSTEM = (
     " The user is TALKING to you and your reply is read aloud, so answer the way a helpful colleague speaks: one to three short sentences in plain words. "
@@ -34,7 +39,8 @@ VOICE_SYSTEM = (
     "Their words came from speech recognition, so names can be misspelt: search for the closest name and, if you are not sure, ask which one they mean. "
     "Whatever your tools return is also shown on their screen as a table, a record or a chart, so do not read lists out: say the headline and point to the screen. "
     "When they ask about one lead, client or deal, call record_context so its details are shown; when they ask for numbers, call a report or summary tool so the chart is shown. "
-    "Changes: each propose_* tool result has a status. 'saving_now' means it is saved straight away (new leads, tasks, notes, calls, visits and small edits): say it is done, "
+    "Changes: each propose_* tool result has a status. 'saving_now' means it is saved straight away (new leads, clients, deals, tasks, notes, calls, visits, small edits, "
+    "applying for their own leave and their own check-in / check-out): say it is done, "
     "for example 'I have added the task'. So before you call such a tool make sure you have what matters (for a new lead: a name and a phone number or email; for a task or visit: when). "
     "If something important is missing or unclear, ask one short question first instead of guessing. "
     "'awaiting_approval' means it is an important change that is NOT saved yet: say what you prepared and ask them to confirm the way the tool result says."

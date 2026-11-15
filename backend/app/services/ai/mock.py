@@ -202,6 +202,60 @@ class MockProvider:
                         "- *Show me my highest-value opportunities.*\n- *Which salesperson has the highest conversion rate?*\n- *Why is my pipeline declining?*\n- *Summarize Acme Corp*")
         return AIResult(text, sources=sources[:8], model="rules-v1")
 
+    MONTHS = {m: i + 1 for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"))}
+    HI_MONTHS = {"जनवरी": 1, "फरवरी": 2, "मार्च": 3, "अप्रैल": 4, "मई": 5, "जून": 6, "जुलाई": 7, "अगस्त": 8, "सितंबर": 9, "अक्टूबर": 10, "नवंबर": 11, "दिसंबर": 12}
+
+    def _dates(self, q: str) -> list:
+        """Calendar days named in the request: 2026-11-23, 23/11, 23 Nov (2026), 23 नवंबर, tomorrow / kal."""
+        import datetime as dt
+
+        from app.services import attendance as att
+
+        today = att.today(g.workspace)
+        out = []
+        for y, mo, d in re.findall(r"\b(20\d\d)-(\d{1,2})-(\d{1,2})\b", q):
+            out.append(dt.date(int(y), int(mo), int(d)))
+        for d, mo, y in re.findall(r"\b(\d{1,2})/(\d{1,2})(?:/(20\d\d))?\b", q):
+            out.append(dt.date(int(y or today.year), int(mo), int(d)))
+        for d, name, y in re.findall(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+([a-z\u0900-\u097f]+)\.?,?\s*(20\d\d)?", q):
+            mo = self.MONTHS.get(name[:3]) if name.isascii() else self.HI_MONTHS.get(name)
+            if mo:
+                day = dt.date(int(y or today.year), mo, int(d))
+                out.append(day if y or day >= today else day.replace(year=today.year + 1))
+        if not out and re.search(r"\bday after tomorrow|\bparso|परसों", q):
+            out.append(today + dt.timedelta(days=2))
+        elif not out and re.search(r"\btomorrow|\bkal\b|कल", q):
+            out.append(today + dt.timedelta(days=1))
+        elif not out and re.search(r"\btoday|\baaj\b|आज", q):
+            out.append(today)
+        return out
+
+    def _attendance(self, q: str, run_tool: ToolRunner) -> str | None:
+        """Check in / out and leave in plain words (English, Hinglish or Hindi)."""
+        if re.search(r"\bcheck(?:\s+me)?[\s-]?in\b|mark (?:my )?attendance|चेक[\s-]?इन|हाजिरी", q) and not re.search(r"leave|chhutti|छुट्टी", q):
+            out = run_tool("propose_check_in", {"mode": "field" if re.search(r"\bsite\b|field", q) else "remote" if re.search(r"\bhome\b|remote|wfh", q) else "office"})
+            return out.get("error") or "I've prepared your check-in for today. Check the card below and press Approve to save it."
+        if re.search(r"\bcheck(?:\s+me)?[\s-]?out\b|चेक[\s-]?आउट", q):
+            out = run_tool("propose_check_out", {})
+            return out.get("error") or "I've prepared your check-out for today. Check the card below and press Approve to save it."
+        if not re.search(r"\bleave\b|chhutti|chutti|छुट्टी|अवकाश", q):
+            return None
+        days = self._dates(q)
+        if re.search(r"\bcancel|radd|रद्द|कैंसल", q):
+            out = run_tool("propose_cancel_leave", {"date": days[0].isoformat()} if days else {})
+            return out.get("error") or "I've prepared cancelling that leave. Check the card below and press Approve to save it."
+        if not re.search(r"\bapply|\btake|\bneed|\bwant|\bput|\bmark|chahiye|lagao|laga do|kar do|अप्लाई|लगा|चाहिए|कर दो|दे दो", q):
+            return None
+        if not days:
+            return "Which day should the leave be for? For example “Apply leave on 23 Nov”."
+        kind = "sick" if re.search(r"\bsick|bimar|बीमार|medical", q) else "unpaid" if re.search(r"unpaid|without pay", q) else "casual"
+        args = {"start_date": days[0].isoformat(), "end_date": max(days).isoformat(), "kind": kind, "half_day": bool(re.search(r"half|आधा|हाफ", q))}
+        out = run_tool("propose_apply_leave", args)
+        if out.get("error"):
+            return out["error"]
+        when = days[0].strftime("%d %b").lstrip("0") + (" to " + max(days).strftime("%d %b").lstrip("0") if max(days) != days[0] else "")
+        return f"I've prepared your leave request for {when}. It goes to your manager to approve. Check the card below and press Approve to save it."
+
     def _act(self, q: str, page: dict, run_tool: ToolRunner) -> str | None:
         """Basic mode understands a few common requests; everything else needs the workspace's own AI key."""
         import datetime as dt
@@ -234,6 +288,9 @@ class MockProvider:
                 args["record"] = {"type": page["entity"], "id": page["id"]}
             out = run_tool("propose_create_task", args)
             return out.get("error") or f"I've prepared a task **{args['title']}**. Check the card below and press **Approve** to save it."
+        said = self._attendance(q, run_tool)
+        if said is not None:
+            return said
         m = re.search(r"\b(?:mark|move|set|change)\b.*?\b(?:as|to)\s+([a-z ]+?)\s*$", q)
         if m and page.get("entity") == "lead" and page.get("id"):
             out = run_tool("propose_update_lead", {"lead": page["id"], "changes": {"status": m.group(1).strip()}})

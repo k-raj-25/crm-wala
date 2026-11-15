@@ -334,6 +334,50 @@ def list_team() -> dict:
     return {"members": [{"id": str(i), "name": n} for i, n in rows], "you": g.user.name}
 
 
+def my_attendance() -> dict:
+    """The user's own attendance today, this month's totals, leave left this year and their recent leave requests."""
+    from app.models import LeaveRequest
+    from app.services import attendance as att
+
+    cfg = att.settings_for(g.workspace)
+    if not cfg["enabled"]:
+        return {"error": "Attendance is turned off for this company."}
+    t = att.today(g.workspace)
+    start, end = att.month_bounds(None, g.workspace)
+    month = att.person_month(g.workspace, g.member, start, min(end, t))
+    rows = db.session.query(LeaveRequest).filter(LeaveRequest.workspace_id == g.workspace.id, LeaveRequest.user_id == g.user.id) \
+        .order_by(LeaveRequest.start_date.desc()).limit(10).all()
+    leave = att.leave_rows(rows, None, g.user.id)
+    return {"today": att.today_for(g.workspace, g.member), "month": month.get("summary"), "office_hours": f"{cfg['start_time']} to {cfg['end_time']}",
+            "balances": att.balances(g.workspace, g.user.id, t.year),
+            "leave": [{**{k: r[k] for k in ("id", "label", "start_date", "end_date", "half_day", "days", "status", "reason", "decision_note")}, "url": "/app/attendance"} for r in leave]}
+
+
+def team_attendance(date: str | None = None) -> dict:
+    """Managers and the owner: who is in, late, absent or on leave on a day, and leave requests waiting for them."""
+    from app.models import LeaveRequest
+    from app.services import attendance as att
+
+    if not att.settings_for(g.workspace)["enabled"]:
+        return {"error": "Attendance is turned off for this company."}
+    scope = att.scope_for(g.member, g.permissions)
+    if scope is not None and not scope:
+        return {"error": "Only managers and the owner can see the team's attendance."}
+    try:
+        d = dt.date.fromisoformat(date) if date else att.today(g.workspace)
+    except ValueError:
+        d = att.today(g.workspace)
+    day = att.team_day(g.workspace, scope, d)
+    q = db.session.query(LeaveRequest).filter(LeaveRequest.workspace_id == g.workspace.id, LeaveRequest.status == "pending", LeaveRequest.user_id != g.user.id)
+    if scope is not None:
+        q = q.filter(LeaveRequest.user_id.in_(scope))
+    pending = att.leave_rows(q.order_by(LeaveRequest.start_date).limit(20).all(), scope, g.user.id)
+    return {"date": day["date"], "counts": day["counts"], "holiday": day["holiday"],
+            "people": [{"name": p["name"], "status": p["status"], "late": p["late"], "check_in_at": p["check_in_at"], "check_out_at": p["check_out_at"],
+                        "mode": p["mode"], "url": "/app/attendance"} for p in day["people"]],
+            "pending_leave": [{**{k: r[k] for k in ("id", "user_name", "label", "start_date", "end_date", "half_day", "days", "reason")}, "url": "/app/attendance"} for r in pending]}
+
+
 def help_topics(query: str) -> dict:
     from app.services.ai import help as help_kb
 
@@ -341,6 +385,10 @@ def help_topics(query: str) -> dict:
 
 
 READ_SPECS += [
+    {"name": "my_attendance", "description": "The user's own attendance: today's check-in/out, this month, leave left this year (balances) and their leave requests.",
+     "input_schema": {"type": "object", "properties": {}}},
+    {"name": "team_attendance", "description": "Managers/owner: who is in, late, absent or on leave on a day (default today) and leave requests waiting for their approval.",
+     "input_schema": {"type": "object", "properties": {"date": {"type": "string", "description": "YYYY-MM-DD"}}}},
     {"name": "find_flats", "description": "Find flats (units) in inventory. Default: only available ones (vacant / for sale / for rent).",
      "input_schema": {"type": "object", "properties": {"project": {"type": "string"}, "bhk": {"type": "string"}, "status": {"type": "string"}, "max_price": {"type": "number"},
                                                        "min_price": {"type": "number"}, "for_rent": {"type": "boolean"}, "facing": {"type": "string"}, "limit": {"type": "integer"}}}},
@@ -358,6 +406,7 @@ READ_SPECS += [
     {"name": "help_topics", "description": "How-to articles about using CRM Wala (where things are, how to do something).",
      "input_schema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
 ]
+TOOLS.update({"my_attendance": my_attendance, "team_attendance": team_attendance})
 TOOLS.update({"find_flats": find_flats, "list_projects": list_projects, "list_site_visits": list_site_visits, "run_report": run_report, "list_team": list_team,
               "help_topics": help_topics, "list_calls": list_calls, "recent_activity": recent_activity})
 TOOL_SPECS = READ_SPECS  # kept for callers that only need read tools
