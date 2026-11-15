@@ -46,6 +46,8 @@ TABLES: dict[str, tuple[str, str, list[dict]]] = {
     "team_performance": ("reps", "Team performance", [_col("rep", "Person"), _col("deals_won", "Won"), _col("revenue", "Revenue", "money"), _col("win_rate", "Win rate", "percent"),
                                                       _col("new_leads", "New leads"), _col("leads_converted", "Converted")]),
     "list_team": ("members", "Team", [_col("name", "Name")]),
+    "list_rentals": ("rentals", "Rent agreements", [_col("tenant_name", "Tenant"), _col("property_label", "Property"), _col("monthly_rent", "Rent", "money"),
+                                                     _col("end_date", "Ends", "date"), _col("days_left", "Days left"), _col("renewal_status", "Renewal", "label")]),
     "team_attendance": ("people", "Attendance", [_col("name", "Person"), _col("status", "Status", "label"), _col("check_in_at", "In", "datetime"),
                                                  _col("check_out_at", "Out", "datetime"), _col("mode", "Where", "label")]),
 }

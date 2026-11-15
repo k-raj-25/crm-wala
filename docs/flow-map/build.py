@@ -269,6 +269,9 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("16 Nov 2026", "The AI assistant can now look after properties too: add a rent agreement, renew it (new end date and rent), mark it as not renewing or edit it, and list the ones ending soon; "
+                    "add a project with its first tower and flats, edit a project's details and amenities, add a tower, add floors on top, add a single flat and edit a flat's size, area or facing; "
+                    "and delete a rent agreement, project or flat. New agreements and small edits are saved at once in Voice; renewals, new projects, towers and floors ask first, and deletes always need a tap."),
     ("15 Nov 2026", "The AI assistant, by voice or text, can now do much more of what people do on the screens, always within their own role: check in and out (with the device's location when the company asks), "
                     "apply for or cancel their own leave, approve or turn down their team's leave, fix a teammate's attendance, add and edit clients, create deals and move them, including won or lost, "
                     "send a WhatsApp message or an email, call a lead or client through the company number, and delete a lead, client, deal, task, note or site visit. "
@@ -547,7 +550,8 @@ def page():
                   "Ask in plain words, by talking or typing. The assistant opens in Voice: a sphere of dots appears in the middle of the screen over a blurred page and listens straight away, in English, Hindi or Punjabi. "
                   "It answers aloud and shows the result right there: a table for a list, the details for one lead, client or deal, figures and a chart for numbers. Nobody has to open the CRM pages. "
                   "It can do what the person could do on the screens, within their role: leads, clients and deals (stage, value, won or lost), tasks, notes, calls, site visits, flats, "
-                  "their own check-in, check-out and leave (apply or cancel), approving or turning down their team's leave, fixing a teammate's day, WhatsApp messages, emails, calls through the company number and deleting a record. "
+                  "their own check-in, check-out and leave (apply or cancel), approving or turning down their team's leave, fixing a teammate's day, WhatsApp messages, emails, calls through the company number, "
+                  "rent agreements (add, renew, not renewing, edit), projects, towers, floors and flats (add or edit), and deleting a record. "
                   "Asked to add a lead, client, deal, task, note, call or site visit, apply for leave, check in or out, or make a small edit, it saves it at once and shows what it saved, with Undo where possible. "
                   "It asks first only when something is missing or the change is important (holding, booking or repricing a flat, converting a lead, a deal won or lost, moving or cancelling a visit or leave, calling a client, a possible duplicate). "
                   "Sending a WhatsApp or email, deleting, approving leave and many leads at once always need a tap on Approve. "

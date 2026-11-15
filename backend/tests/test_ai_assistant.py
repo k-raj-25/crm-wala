@@ -36,7 +36,8 @@ def approve(cl, p, edits=None):
     values = {c["key"]: c["to"] for c in p["changes"]} | (edits or {})
     results = []
     for op in p["ops"]:
-        r = getattr(cl, op["method"].lower())(op["path"] + "?via=ai", json=_fill(op.get("body"), values, results)) if op["method"] != "DELETE" else cl.delete(op["path"] + "?via=ai")
+        path = _fill(op["path"], values, results) + "?via=ai"  # like the browser: later calls can use earlier results in their path
+        r = getattr(cl, op["method"].lower())(path, json=_fill(op.get("body"), values, results)) if op["method"] != "DELETE" else cl.delete(path)
         assert r.status_code in (200, 201, 204), (op, r.get_json())
         results.append((r.get_json() or {}).get("data") or {})
     return results

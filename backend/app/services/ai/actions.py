@@ -716,7 +716,8 @@ def voice_confirmable(p: dict) -> bool:
 
 
 AUTO_KINDS = {"create_lead", "create_task", "log_note", "log_call", "schedule_visit", "visit_log", "update_lead", "update_task",
-              "apply_leave", "check_in", "check_out", "create_deal", "update_deal", "create_client", "update_client"}
+              "apply_leave", "check_in", "check_out", "create_deal", "update_deal", "create_client", "update_client",
+              "add_rental", "update_rental", "update_project", "edit_flat"}
 # The person's own check-in / check-out and a call that rings their own phone first have no undo, but a misheard "yes"
 # costs nothing that can't be fixed (a manager corrects the day; the call can be hung up). Messages, deletes and leave
 # decisions stay a tap on the screen.
@@ -857,5 +858,8 @@ def run(name: str, args: dict) -> dict:
 # Attendance and leave, deals, clients, messages, calls and deleting live in more_actions.py (same rules as above).
 from app.services.ai import more_actions as _more  # noqa: E402  (it imports the helpers defined above)
 
+from app.services.ai import property_actions as _prop  # noqa: E402  rent agreements, projects, towers, floors and flats
+
 PROPOSERS.update(_more.PROPOSERS)
-SPECS[-1:-1] = _more.SPECS  # propose_navigation stays last
+PROPOSERS.update(_prop.PROPOSERS)
+SPECS[-1:-1] = _more.SPECS + _prop.SPECS  # propose_navigation stays last

@@ -378,6 +378,33 @@ def team_attendance(date: str | None = None) -> dict:
             "pending_leave": [{**{k: r[k] for k in ("id", "user_name", "label", "start_date", "end_date", "half_day", "days", "reason")}, "url": "/app/attendance"} for r in pending]}
 
 
+def list_rentals(view: str = "expiring", search: str | None = None, limit: int = 15) -> dict:
+    """Rent agreements: expiring soon (default), all, renewed or not_renewing; only the ones this person may see."""
+    if not _can("units.read"):
+        return {"error": "You don't have permission to view rent agreements."}
+    from app.models import RentalAgreement
+    from app.services import rentals as svc
+
+    on = svc.today(g.workspace)
+    cfg = svc.settings_for(g.workspace)
+    window = on + dt.timedelta(days=max(cfg["days"] + [cfg["escalate_days"], 30]))
+    q = svc.visible(db.session.query(RentalAgreement).filter(RentalAgreement.workspace_id == g.workspace.id, RentalAgreement.deleted_at.is_(None)),
+                    svc.scope(g.member, g.permissions), g.user.id)
+    if search:
+        like = f"%{search.strip()[:80]}%"
+        q = q.filter(RentalAgreement.tenant_name.ilike(like) | RentalAgreement.property_label.ilike(like) | RentalAgreement.landlord_name.ilike(like))
+    if view == "expiring":
+        q = q.filter(RentalAgreement.renewal_status == "pending", RentalAgreement.end_date <= window).order_by(RentalAgreement.end_date)
+    elif view in ("renewed", "not_renewing"):
+        q = q.filter(RentalAgreement.renewal_status == view).order_by(RentalAgreement.end_date.desc())
+    else:
+        q = q.order_by(RentalAgreement.end_date)
+    total = q.count()
+    rows = svc.rows(q.limit(min(int(limit or 15), 40)).all(), g.workspace)
+    keep = ("id", "tenant_name", "property_label", "monthly_rent", "deposit", "start_date", "end_date", "days_left", "renewal_status", "owner_name")
+    return {"total": total, "view": view, "rentals": [{**{k: r.get(k) for k in keep}, "url": "/app/rentals"} for r in rows]}
+
+
 def help_topics(query: str) -> dict:
     from app.services.ai import help as help_kb
 
@@ -385,6 +412,8 @@ def help_topics(query: str) -> dict:
 
 
 READ_SPECS += [
+    {"name": "list_rentals", "description": "Rent agreements: view expiring (ending soon and not decided, the default), all, renewed or not_renewing; optional search by tenant or flat.",
+     "input_schema": {"type": "object", "properties": {"view": {"type": "string", "enum": ["expiring", "all", "renewed", "not_renewing"]}, "search": {"type": "string"}}}},
     {"name": "my_attendance", "description": "The user's own attendance: today's check-in/out, this month, leave left this year (balances) and their leave requests.",
      "input_schema": {"type": "object", "properties": {}}},
     {"name": "team_attendance", "description": "Managers/owner: who is in, late, absent or on leave on a day (default today) and leave requests waiting for their approval.",
@@ -406,7 +435,7 @@ READ_SPECS += [
     {"name": "help_topics", "description": "How-to articles about using CRM Wala (where things are, how to do something).",
      "input_schema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
 ]
-TOOLS.update({"my_attendance": my_attendance, "team_attendance": team_attendance})
+TOOLS.update({"my_attendance": my_attendance, "team_attendance": team_attendance, "list_rentals": list_rentals})
 TOOLS.update({"find_flats": find_flats, "list_projects": list_projects, "list_site_visits": list_site_visits, "run_report": run_report, "list_team": list_team,
               "help_topics": help_topics, "list_calls": list_calls, "recent_activity": recent_activity})
 TOOL_SPECS = READ_SPECS  # kept for callers that only need read tools
