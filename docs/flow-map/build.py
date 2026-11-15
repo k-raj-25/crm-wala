@@ -266,6 +266,7 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
 CHANGES = [
     ("15 Nov 2026", "Home dashboard tidied up: the eight key numbers now sit in one strip at the top (two rows on smaller screens), Do this next and a slimmer Today's Focus sit on the left with Your inventory beside them, and the charts follow in an even three-column grid. "
                     "Recent activity sits beside the sales forecast and scrolls inside its card. Nothing was removed; Team/Me, 7d/30d/90d, My month and Customize work as before."),
+    ("15 Nov 2026", "The WhatsApp chat's template panel now closes by itself after a template is sent and always has a close (X) button. When only templates are allowed (more than 24 hours since the buyer wrote), the chat shows a \"Send a template\" button instead of keeping the panel open."),
     ("15 Nov 2026", "The \"Send a template\" list in a buyer's WhatsApp chat now shows every approved template, including CRM-written offers with a photo or PDF at the top; it asks for that file (the one Meta approved it with by default, or another one on the lead, or a new upload). "
                     "Templates that can't go to this person stay in the list with the reason: Marketing templates are refused for someone who asked to stop offers."),
     ("15 Nov 2026", "WhatsApp campaigns can now go to people the owner picks by hand from the CRM (search, filters, tick a page or everyone that matches) and to an uploaded CSV or Excel list of numbers, on top of or instead of the filters. "

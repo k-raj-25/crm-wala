@@ -192,7 +192,8 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
   React.useEffect(() => { const el = box.current; if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 144)}px`; } }, [text]);
   const send = async (body: Record<string, unknown>) => {
     setBusy(true);
-    try { await api.post("/api/v1/whatsapp/send", { [`${entity}_id`]: id, ...body }); setText(""); qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Sent on WhatsApp"); }
+    // A sent template closes its panel, so the chat (and the message that just went) is visible again.
+    try { await api.post("/api/v1/whatsapp/send", { [`${entity}_id`]: id, ...body }); setText(""); if (body.template) setMode("text"); qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Sent on WhatsApp"); }
     catch (e) { toast.error("Couldn't send", errText(e)); } finally { setBusy(false); }
   };
   const startVoice = async () => {
@@ -218,7 +219,8 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
   if (conv.isError) return <ErrorState compact title="Couldn't load WhatsApp" description={(conv.error as ApiError)?.status === 404 ? "The server doesn't have WhatsApp messaging yet. Restart the API and run database migrations, then try again." : errText(conv.error)} onRetry={() => conv.refetch()} />;
   if (!c?.connected) return <EmptyState compact icon={<MessageCircle />} title="WhatsApp isn't connected" description="Connect your WhatsApp Business number to message clients from here." action={can("integrations.manage") ? <Button variant="secondary" size="sm" asChild><Link href="/app/integrations?connect=whatsapp">Connect WhatsApp</Link></Button> : undefined} />;
   if (!c.phone) return <EmptyState compact icon={<MessageCircle />} title="No mobile number" description="Add a mobile number to this record to message them on WhatsApp." />;
-  const windowOpen = c.window_open; const tab = windowOpen ? mode : "template"; const canSend = can("emails.create");
+  const windowOpen = c.window_open; // Outside the 24-hour window only a template can go, so the composer is a "Send a template" bar that opens the panel.
+  const tab = mode === "template" ? "template" : windowOpen ? "text" : "closed"; const canSend = can("emails.create");
   const q = search?.trim().toLowerCase() ?? "";
   const shown = q ? c.messages.filter((m) => [m.body, m.data?.filename, m.template_name, m.media?.filename, m.media && (m.media.type === "audio" && m.media.voice ? "voice note" : m.media.type === "image" ? "photo" : m.media.type)].some((v) => v?.toLowerCase().includes(q))) : c.messages;
   const tplByName = new Map((templates.data ?? []).map((t) => [t.name, t]));
@@ -249,7 +251,7 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
             <button type="button" className="wa-icon" aria-label="Search this chat" onClick={() => setSearch("")}><Search className="size-5" /></button>
             <DropdownMenu><DropdownTrigger asChild><button type="button" className="wa-icon" aria-label="Chat menu"><EllipsisVertical className="size-5" /></button></DropdownTrigger><DropdownContent align="end">
               <DropdownItem onSelect={() => setSearch("")}>Search</DropdownItem>
-              {canSend && windowOpen && <DropdownItem onSelect={() => setMode(tab === "template" ? "text" : "template")}>{tab === "template" ? "Type a message" : "Send a template"}</DropdownItem>}
+              {canSend && (windowOpen || !c.practice) && <DropdownItem onSelect={() => setMode(tab === "template" ? "text" : "template")}>{tab === "template" ? (windowOpen ? "Type a message" : "Close template") : "Send a template"}</DropdownItem>}
               <DropdownItem onSelect={toBottom}>Go to latest</DropdownItem>
             </DropdownContent></DropdownMenu>
           </> : <>
@@ -282,10 +284,15 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
           <div className="wa-bar shrink-0 px-2 py-2">
             {tab === "template" ? (
               <div className="wa-panel space-y-3 rounded-xl p-3">
-                <div className="flex items-center gap-2"><p className="flex-1 text-sm font-medium">Send a template</p>{windowOpen && !c.practice && <button type="button" className="wa-icon" aria-label="Back to message" onClick={() => setMode("text")}><X className="size-4" /></button>}</div>
+                <div className="flex items-center gap-2"><p className="flex-1 text-sm font-medium">Send a template</p><button type="button" className="wa-icon" aria-label="Close" title="Close" onClick={() => setMode("text")}><X className="size-4" /></button></div>
                 {templates.isLoading ? <Skeleton className="h-10 w-full" /> : templates.isError ? <p className="text-sm text-danger">{errText(templates.error)}</p> : (
                   <TemplateComposer templates={templates.data ?? []} defaults={[firstName]} busy={busy} entity={entity} id={id} stopped={c.wa_marketing?.status === "stopped"} onSend={(t, params, fileId) => send({ template: { name: t.name, language: t.language, params }, ...(fileId ? { file_id: fileId } : {}) })} />
                 )}
+              </div>
+            ) : tab === "closed" ? (
+              <div className="flex items-center gap-2 px-1">
+                <p className="min-w-0 flex-1 text-xs" style={{ color: "var(--wa-meta)" }}>Only an approved template can go until {firstName} writes back.</p>
+                {!c.practice && <Button size="sm" onClick={() => setMode("template")}><FileText /> Send a template</Button>}
               </div>
             ) : voice.state === "recording" ? (
               <RecordingBar seconds={voice.seconds} busy={busy} onCancel={voice.cancel} onSend={() => void sendVoice()} />
