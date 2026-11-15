@@ -309,3 +309,105 @@ def test_whatsapp_templates_list_and_send(client, meta, monkeypatch):
     assert "needs 3 value" in seen[0]
     _, seen = _ask(client, monkeypatch, [("propose_send_whatsapp_template", {"record": rec, "template": "no_such_one"})], connect=False)
     assert "no approved template" in seen[0]
+
+
+def test_owner_settings_attendance_reminders_and_assignment(app, monkeypatch):
+    owner, _ = signup(app)
+    _connect(owner, monkeypatch)
+    rep = _member(app, owner, "sales_rep", "rep@acme.io")
+    r, seen = _ask(owner, monkeypatch, [("get_settings", {"area": "attendance"}),
+                                        ("propose_update_settings", {"area": "attendance", "changes": {"start_time": "9:30 am", "weekly_off": ["sun", "sat"], "allowances.casual": 10},
+                                                                     "add_holidays": [{"date": "2026-12-25", "name": "Christmas"}]})], voice=True, connect=False)
+    assert "Office starts" in seen[0]
+    p = r["proposals"][0]
+    assert p["kind"] == "update_settings" and not p["auto"] and p["voice_confirm"]  # company-wide: a yes or a tap, never saved on its own
+    approve(owner, p)
+    s = owner.get("/api/v1/attendance/settings").get_json()["data"]["settings"]
+    assert s["start_time"] == "09:30" and s["weekly_off"] == ["sat", "sun"] and s["allowances"]["casual"] == 10 and s["holidays"] == [{"date": "2026-12-25", "name": "Christmas"}]
+    undo(owner, p, [])
+    s = owner.get("/api/v1/attendance/settings").get_json()["data"]["settings"]
+    assert s["start_time"] == "10:00" and s["weekly_off"] == ["sun"] and s["allowances"]["casual"] == 12 and s["holidays"] == []
+    r, _ = _ask(owner, monkeypatch, [("propose_update_settings", {"area": "reminders", "changes": {"lead_minutes": 20, "sound": "off"}}),
+                                     ("propose_update_settings", {"area": "lead_assignment", "changes": {"mode": "review", "pool": ["Rep"]}})], connect=False)
+    rem, la = r["proposals"]
+    approve(owner, rem)
+    approve(owner, la)
+    assert owner.get("/api/v1/reminders/settings").get_json()["data"]["settings"]["lead_minutes"] == 20
+    routing = owner.get("/api/v1/lead-routing/settings").get_json()["data"]["settings"]
+    assert routing["mode"] == "review" and len(routing["pool"]) == 1
+    r, _ = _ask(owner, monkeypatch, [("propose_update_settings", {"area": "welcome", "changes": {"enabled": True, "email.subject": "Welcome {{first_name}}"}})], connect=False)
+    approve(owner, r["proposals"][0])
+    w = owner.get("/api/v1/auto-welcome/settings").get_json()["data"]["settings"]
+    assert w["enabled"] and w["email"]["subject"] == "Welcome {{first_name}}"
+    _, seen = _ask(owner, monkeypatch, [("propose_update_settings", {"area": "welcome", "changes": {"whatsapp.enabled": True}})], connect=False)
+    assert "template" in seen[0]
+    _, seen = _ask(owner, monkeypatch, [("propose_update_settings", {"area": "attendance", "changes": {"end_time": "8 am"}})], connect=False)
+    assert "close after it opens" in seen[0]
+    # a rep can't change company settings through the assistant
+    _, seen = _ask(rep, monkeypatch, [("propose_update_settings", {"area": "reminders", "changes": {"enabled": False}})], connect=False)
+    assert "doesn't allow" in seen[0]
+
+
+def test_team_invites_roles_and_access(app, monkeypatch):
+    owner, _ = signup(app)
+    _connect(owner, monkeypatch)
+    _member(app, owner, "sales_rep", "rahul@acme.io")
+    r, _ = _ask(owner, monkeypatch, [("propose_invite_member", {"email": "neha@acme.io", "role": "sales rep"})], voice=True, connect=False)
+    p = r["proposals"][0]
+    assert p["kind"] == "invite_member" and not p["voice_confirm"]  # an email goes out: a tap
+    approve(owner, p)
+    assert any(i["email"] == "neha@acme.io" for i in owner.get("/api/v1/team/invitations").get_json()["data"])
+    r, _ = _ask(owner, monkeypatch, [("propose_update_member", {"member": "Rahul", "role": "manager"})], connect=False)
+    p = r["proposals"][0]
+    approve(owner, p)
+    team = {m["email"]: m for m in owner.get("/api/v1/team/members").get_json()["data"]}
+    assert team["rahul@acme.io"]["role"]["key"] == "manager"
+    undo(owner, p, [])
+    r, _ = _ask(owner, monkeypatch, [("propose_update_member", {"member": "rahul@acme.io", "status": "disabled"})], voice=True, connect=False)
+    p = r["proposals"][0]
+    assert p["warning"] and not p["voice_confirm"]  # turning someone off signs them out: a tap
+    approve(owner, p)
+    team = {m["email"]: m for m in owner.get("/api/v1/team/members").get_json()["data"]}
+    assert team["rahul@acme.io"]["status"] == "disabled" and team["rahul@acme.io"]["role"]["key"] == "sales_rep"
+    r, _ = _ask(owner, monkeypatch, [("propose_update_member", {"member": "Rahul", "status": "active"}), ("propose_cancel_invite", {"email": "neha@acme.io"})], connect=False)
+    for p in r["proposals"]:
+        approve(owner, p)
+    assert not owner.get("/api/v1/team/invitations").get_json()["data"]
+    r, _ = _ask(owner, monkeypatch, [("propose_remove_member", {"member": "Rahul"})], connect=False)
+    p = r["proposals"][0]
+    assert not p["undo"]
+    approve(owner, p)
+    assert "rahul@acme.io" not in {m["email"] for m in owner.get("/api/v1/team/members").get_json()["data"]}
+    _, seen = _ask(owner, monkeypatch, [("propose_invite_member", {"email": "x@acme.io", "role": "owner"})], connect=False)
+    assert "can't invite" in seen[0]
+
+
+def test_tags_and_lead_statuses(client, monkeypatch):
+    lead = _lead(client, tags=["vip"])
+    r, _ = _ask(client, monkeypatch, [("propose_manage_tag", {"action": "add", "name": "Hot buyer", "color": "red"})])
+    p = r["proposals"][0]
+    res = approve(client, p)
+    assert res[0]["name"] == "Hot buyer" and res[0]["color"] == "#ef4444"
+    undo(client, p, res)
+    assert "Hot buyer" not in {t["name"] for t in client.get("/api/v1/tags").get_json()["data"]}
+    if "vip" not in {t["name"] for t in client.get("/api/v1/tags").get_json()["data"]}:
+        client.post("/api/v1/tags", json={"name": "vip"})
+    r, _ = _ask(client, monkeypatch, [("propose_manage_tag", {"action": "rename", "name": "vip", "new_name": "VIP buyer"})], connect=False)
+    p = r["proposals"][0]
+    approve(client, p)
+    assert client.get(f"/api/v1/leads/{lead['id']}").get_json()["data"]["tags"] == ["VIP buyer"]  # renamed on the lead too
+    undo(client, p, [])
+    assert client.get(f"/api/v1/leads/{lead['id']}").get_json()["data"]["tags"] == ["vip"]
+    r, _ = _ask(client, monkeypatch, [("propose_manage_tag", {"action": "delete", "name": "vip"})], connect=False)
+    p = r["proposals"][0]
+    assert p["warning"] and not p["undo"]
+    r, _ = _ask(client, monkeypatch, [("propose_manage_lead_status", {"action": "add", "label": "Site visit done", "color": "teal"})], connect=False)
+    p = r["proposals"][0]
+    approve(client, p)
+    keys = [s["key"] for s in client.get("/api/v1/workspace").get_json()["data"]["lead_statuses"]]
+    assert "site_visit_done" in keys and keys.index("site_visit_done") < keys.index("converted")
+    undo(client, p, [])
+    _, seen = _ask(client, monkeypatch, [("propose_manage_lead_status", {"action": "remove", "status": "new"})], connect=False)
+    assert "can't be removed" in seen[0]
+    _, seen = _ask(client, monkeypatch, [("propose_manage_lead_status", {"action": "remove", "status": lead["status"]})], connect=False)
+    assert "can't be removed" in seen[0] or "still" in seen[0]
