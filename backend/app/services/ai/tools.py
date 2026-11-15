@@ -418,8 +418,11 @@ READ_SPECS += [
      "input_schema": {"type": "object", "properties": {}}},
     {"name": "list_campaigns", "description": "Owner only: WhatsApp campaigns with status and results (people, sent, delivered, read, replied, not sent). view: active, drafts, finished or all.",
      "input_schema": {"type": "object", "properties": {"view": {"type": "string", "enum": ["active", "drafts", "finished", "all"]}}}},
-    {"name": "get_settings", "description": "Current company settings in one area: attendance (office hours, weekly off, leave a year, holidays), reminders, lead_assignment or welcome.",
-     "input_schema": {"type": "object", "properties": {"area": {"type": "string", "enum": ["attendance", "reminders", "lead_assignment", "welcome"]}}, "required": ["area"]}},
+    {"name": "list_automations", "description": "Automations: name, on/off, when they run, their steps and how often they ran.", "input_schema": {"type": "object", "properties": {}}},
+    {"name": "find_duplicates", "description": "Possible duplicate leads or clients (same email, phone, or name and company), with record ids for merging.",
+     "input_schema": {"type": "object", "properties": {"entity": {"type": "string", "enum": ["lead", "contact"]}}}},
+    {"name": "get_settings", "description": "Current settings in one area (company areas, or the user's own: my_profile, my_look, my_language, my_celebrations, my_notifications). Shows the keys propose_update_settings takes.",
+     "input_schema": {"type": "object", "properties": {"area": {"type": "string", "enum": ["attendance", "reminders", "lead_assignment", "welcome", "first_call", "lead_visibility", "motivation", "rentals", "campaigns", "company", "company_look", "company_language", "my_profile", "my_look", "my_language", "my_celebrations", "my_notifications"]}}, "required": ["area"]}},
     {"name": "my_attendance", "description": "The user's own attendance: today's check-in/out, this month, leave left this year (balances) and their leave requests.",
      "input_schema": {"type": "object", "properties": {}}},
     {"name": "team_attendance", "description": "Managers/owner: who is in, late, absent or on leave on a day (default today) and leave requests waiting for their approval.",
@@ -469,6 +472,21 @@ def list_campaigns(view: str | None = None) -> dict:
 
 
 TOOLS["list_campaigns"] = list_campaigns
+
+
+def list_automations() -> dict:
+    from app.services.ai import admin_actions
+
+    return admin_actions.list_automations()
+
+
+def find_duplicates(entity: str = "lead") -> dict:
+    from app.services.ai import admin_actions
+
+    return admin_actions.find_duplicates(entity)
+
+
+TOOLS.update({"list_automations": list_automations, "find_duplicates": find_duplicates})
 TOOLS.update({"find_flats": find_flats, "list_projects": list_projects, "list_site_visits": list_site_visits, "run_report": run_report, "list_team": list_team,
               "help_topics": help_topics, "list_calls": list_calls, "recent_activity": recent_activity})
 TOOL_SPECS = READ_SPECS  # kept for callers that only need read tools

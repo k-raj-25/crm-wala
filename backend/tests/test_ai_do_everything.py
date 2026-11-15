@@ -487,3 +487,103 @@ def test_only_the_owner_runs_campaigns_through_the_assistant(app, cmeta, monkeyp
     admin = _member(app, owner, "admin", "admin@acme.io")
     _, seen = _ask(admin, monkeypatch, [("list_campaigns", {}), ("propose_create_campaign", {"name": "x", "template": "diwali_offer"})], connect=False)
     assert all("only the owner" in s for s in seen)
+
+
+def test_my_own_settings_and_any_company_setting(app, monkeypatch):
+    owner, _ = signup(app)
+    _connect(owner, monkeypatch)
+    rep = _member(app, owner, "sales_rep", "rep@acme.io")
+    # anyone: their own look, language, notifications and profile, saved at once in voice with undo
+    r, seen = _ask(rep, monkeypatch, [("get_settings", {"area": "my_notifications"}),
+                                      ("propose_update_settings", {"area": "my_look", "changes": {"mode": "dark", "text": "large"}})], voice=True, connect=False)
+    assert "New lead: by email" in seen[0]
+    p = r["proposals"][0]
+    assert p["kind"] == "update_my_settings" and p["auto"] is True
+    approve(rep, p)
+    mine = rep.get("/api/v1/appearance").get_json()["data"]["mine"]
+    assert mine["mode"] == "dark" and mine["text"] == "large"
+    undo(rep, p, [])
+    assert "text" not in rep.get("/api/v1/appearance").get_json()["data"]["mine"]  # back to following the company
+    r, _ = _ask(rep, monkeypatch, [("propose_update_settings", {"area": "my_language", "changes": {"language": "Hinglish"}}),
+                                   ("propose_update_settings", {"area": "my_notifications", "changes": {"prefs.new_lead.email": True}}),
+                                   ("propose_update_settings", {"area": "my_profile", "changes": {"job_role": "Senior advisor"}})], connect=False)
+    for p in r["proposals"]:
+        approve(rep, p)
+    assert rep.get("/api/v1/language").get_json()["data"]["mine"] == "hi-Latn"
+    n = {x["type"]: x for x in rep.get("/api/v1/me/notification-preferences").get_json()["data"]}
+    assert n["new_lead"]["email"] is True and n["new_lead"]["in_app"] is True  # the other switch is kept
+    # company pages: the owner can, a rep can't
+    r, _ = _ask(owner, monkeypatch, [("propose_update_settings", {"area": "first_call", "changes": {"seconds": 120}}),
+                                     ("propose_update_settings", {"area": "lead_visibility", "changes": {"rep": "team"}}),
+                                     ("propose_update_settings", {"area": "company", "changes": {"name": "Acme Realty"}})], connect=False)
+    for p in r["proposals"]:
+        assert p["kind"] == "update_settings"
+        approve(owner, p)
+    assert owner.get("/api/v1/first-call/settings").get_json()["data"]["settings"]["seconds"] == 120
+    assert owner.get("/api/v1/workspace").get_json()["data"]["name"] == "Acme Realty"
+    _, seen = _ask(rep, monkeypatch, [("propose_update_settings", {"area": "lead_visibility", "changes": {"rep": "all"}})], connect=False)
+    assert "Only the owner" in seen[0]
+
+
+def test_pipelines_automations_custom_fields_teams_and_roles(client, monkeypatch):
+    r, _ = _ask(client, monkeypatch, [("propose_manage_pipeline", {"action": "add_stage", "name": "Loan approved", "probability": 80}),
+                                      ("propose_manage_pipeline", {"action": "edit_stage", "stage": "Negotiation", "probability": 65})])
+    add, edit = r["proposals"]
+    approve(client, add)
+    approve(client, edit)
+    stages = {s["name"]: s for s in client.get("/api/v1/pipelines").get_json()["data"][0]["stages"]}
+    assert stages["Loan approved"]["probability"] == 80 and stages["Negotiation"]["probability"] == 65
+    undo(client, edit, [])
+    r, _ = _ask(client, monkeypatch, [("propose_manage_pipeline", {"action": "remove_stage", "stage": "Loan approved"})], connect=False)
+    approve(client, r["proposals"][0])
+    assert "Loan approved" not in {s["name"] for s in client.get("/api/v1/pipelines").get_json()["data"][0]["stages"]}
+    # an automation: new lead -> tag + task to call {{first_name}}
+    r, _ = _ask(client, monkeypatch, [("propose_create_automation", {"name": "New lead call", "trigger": "new lead", "steps": [
+        {"action": "add_tag", "tag": "fresh"}, {"action": "create_task", "title": "Call {{first_name}}", "due_in_days": 0}]})], connect=False)
+    p = r["proposals"][0]
+    res = approve(client, p)
+    a = client.get(f"/api/v1/automations/{res[0]['id']}").get_json()["data"]
+    assert a["is_active"] and a["graph"]["nodes"][2]["data"]["config"]["title"] == "Call {{first_name}}"  # kept for each lead, not filled by the card
+    lead = _lead(client, first_name="Meena")
+    assert "fresh" in client.get(f"/api/v1/leads/{lead['id']}").get_json()["data"]["tags"]
+    r, seen = _ask(client, monkeypatch, [("list_automations", {}), ("propose_update_automation", {"automation": "New lead call", "action": "off"})], connect=False)
+    assert "New lead call" in seen[0]
+    approve(client, r["proposals"][0])
+    assert not client.get(f"/api/v1/automations/{res[0]['id']}").get_json()["data"]["is_active"]
+    # custom field, team, role
+    r, _ = _ask(client, monkeypatch, [("propose_manage_custom_field", {"action": "add", "label": "Loan needed", "on": "lead", "field_type": "dropdown", "options": ["Yes", "No"]}),
+                                      ("propose_manage_team_group", {"action": "add", "name": "Gurgaon sales"}),
+                                      ("propose_manage_role", {"action": "add", "name": "Senior rep", "like": "sales rep", "add": ["leads.delete"]})], connect=False)
+    cf, team, role = r["proposals"]
+    cres = approve(client, cf)
+    assert cres[0]["label"] == "Loan needed" and cres[0]["options"] == ["Yes", "No"]
+    undo(client, cf, cres)
+    approve(client, team)
+    assert "Gurgaon sales" in {t["name"] for t in client.get("/api/v1/teams").get_json()["data"]}
+    rres = approve(client, role)
+    assert "leads.delete" in rres[0]["permissions"] and "leads.read" in rres[0]["permissions"]
+    _, seen = _ask(client, monkeypatch, [("propose_manage_role", {"action": "change", "name": "Sales rep", "add": ["leads.delete"]})], connect=False)
+    assert "built-in" in seen[0]
+
+
+def test_import_pasted_rows_and_merge_duplicates(client, monkeypatch):
+    text = "Name\tPhone\tEmail\tSource\nRavi Kumar\t9811122233\travi@example.com\twebsite\nSita Rao\t9822233344\tsita@example.com\t99acres"
+    r, _ = _ask(client, monkeypatch, [("propose_import", {"entity": "leads", "text": text})])
+    p = r["proposals"][0]
+    assert p["kind"] == "import_rows" and {c["key"]: c["to"] for c in p["changes"]}["check"].startswith("2 ready")
+    res = approve(client, p)
+    assert res[0]["created"] == 2
+    names = {l["first_name"] for l in client.get("/api/v1/leads").get_json()["data"]}
+    assert {"Ravi", "Sita"} <= names
+    # a duplicate of Ravi, found and merged
+    client.post("/api/v1/leads", json={"first_name": "Ravi", "last_name": "K", "email": "ravi@example.com"})
+    r, seen = _ask(client, monkeypatch, [("find_duplicates", {"entity": "lead"}), ("propose_navigation", {"url": "/app/settings/data", "label": "Duplicates"})], connect=False)
+    import json as _json
+
+    group = _json.loads(seen[0])["groups"][0]
+    keep, other = group["records"][0]["id"], group["records"][1]["id"]
+    r, _ = _ask(client, monkeypatch, [("propose_merge_duplicates", {"entity": "lead", "keep": keep, "merge": [other]})], connect=False)
+    p = r["proposals"][0]
+    assert p["warning"] and not p["undo"]
+    assert approve(client, p)[0]["merged"] == 1
+    assert client.get(f"/api/v1/leads/{other}").status_code == 404
