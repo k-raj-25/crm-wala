@@ -64,7 +64,8 @@ function ProjectCard({ p, i }: { p: Project; i: number }) {
   const held = s.counts.on_hold ?? 0;
   const c = CARD[CARD_BY_STAGE[p.stage] ?? (["indigo", "rose", "steel"] as const)[i % 3]];
   const types = bhksOf(p).sort(byBhk).slice(0, 3);
-  // The card is as tall as what it holds: photo, then the panel tucked 30px up under it. The panel's text starts below
+  // Every card is as tall as the tallest one (the grid uses equal rows); the panel grows to fill, so a card without a
+  // BHK row keeps the same height. Photo first, then the panel tucked 30px up under it. The panel's text starts below
   // the folder-tab step (22px down on the right) so a long name is never clipped by it.
   return (
     <Link href={`/app/projects/${p.id}`} style={{ background: c.art }} title={`${s.available} of ${s.total} flats free`}
@@ -219,7 +220,7 @@ export function ProjectList() {
               </div>
               <div className="divide-y divide-border">{items.map((p) => <ProjectRow key={p.id} p={p} />)}</div>
             </Card>
-          : <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:[grid-template-columns:repeat(auto-fill,minmax(340px,380px))]">{items.map((p, i) => <ProjectCard key={p.id} p={p} i={i} />)}</div>}
+          : <div className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:[grid-template-columns:repeat(auto-fill,minmax(340px,380px))]">{items.map((p, i) => <ProjectCard key={p.id} p={p} i={i} />)}</div>}
       {list.hasNextPage && (
         <div className="mt-5 flex flex-col items-center gap-1.5">
           <Button variant="secondary" loading={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>Show more projects</Button>
