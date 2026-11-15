@@ -868,4 +868,7 @@ PROPOSERS.update(_share.PROPOSERS)
 from app.services.ai import settings_actions as _set  # noqa: E402  owner settings: team, attendance, reminders, lead assignment, welcome, tags, statuses
 
 PROPOSERS.update(_set.PROPOSERS)
-SPECS[-1:-1] = _more.SPECS + _prop.SPECS + _share.SPECS + _set.SPECS  # propose_navigation stays last
+from app.services.ai import campaign_actions as _camp  # noqa: E402  WhatsApp campaigns and consent
+
+PROPOSERS.update(_camp.PROPOSERS)
+SPECS[-1:-1] = _more.SPECS + _prop.SPECS + _share.SPECS + _set.SPECS + _camp.SPECS  # propose_navigation stays last

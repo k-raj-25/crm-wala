@@ -4,6 +4,7 @@ small, undoable entries straight away."""
 import datetime as dt
 
 import httpx
+import pytest
 
 from app.services.ai import actions
 from tests.conftest import signup
@@ -411,3 +412,78 @@ def test_tags_and_lead_statuses(client, monkeypatch):
     assert "can't be removed" in seen[0]
     _, seen = _ask(client, monkeypatch, [("propose_manage_lead_status", {"action": "remove", "status": lead["status"]})], connect=False)
     assert "can't be removed" in seen[0] or "still" in seen[0]
+
+
+@pytest.fixture()
+def cmeta(monkeypatch):
+    from app.services import wa_templates, whatsapp
+    from tests.test_wa_campaigns import CampaignMeta
+
+    m = CampaignMeta()
+    for mod in (whatsapp, wa_templates):
+        monkeypatch.setattr(mod.httpx, "get", m.get)
+        monkeypatch.setattr(mod.httpx, "post", m.post)
+    return m
+
+
+def test_whatsapp_campaigns_made_sent_and_paused(app, cmeta, monkeypatch):
+    from tests.test_wa_campaigns import _all_day, _allow, _lead as _wlead
+    from tests.test_whatsapp import _connect as _wa_connect
+
+    owner, _ = signup(app)
+    _wa_connect(owner)
+    _all_day(owner)
+    a = _wlead(owner, "Asha", "+91 98000 00001")
+    b = _wlead(owner, "Bala", "+91 98000 00002")
+    _wlead(owner, "Chetan", "+91 98000 00003")  # never agreed to offers: left out
+    _allow(owner, a["id"], b["id"])
+    _connect(owner, monkeypatch)
+    r, _ = _ask(owner, monkeypatch, [("propose_create_campaign", {"name": "Diwali offer", "template": "diwali_offer", "params": ["{{first_name}}", "{{project}}"],
+                                                                  "audience": {"entity": "leads", "sources": ["99acres"]}, "send": "now"})], voice=True, connect=False)
+    p = r["proposals"][0]
+    rows = {c["key"]: c["to"] for c in p["changes"]}
+    assert p["kind"] == "create_campaign" and p["warning"] and not p["voice_confirm"] and not p["undo"]  # many people, can't be undone: a tap
+    assert rows["count"].startswith("2 people") and rows["params"] == ["{{first_name}}", "{{project}}"]
+    monkeypatch.setattr(httpx, "post", cmeta.post)
+    res = approve(owner, p)
+    assert res[2]["status"] in ("sending", "done") and res[2]["total"] == 2
+    assert {m["to"] for m in cmeta.messages if m.get("type") == "template"} == {"919800000001", "919800000002"}
+    assert cmeta.messages[-1]["template"]["components"][0]["parameters"][0]["text"] in ("Asha", "Bala")  # each person's own name, not "{{first_name}}"
+    # a draft, then scheduled, then paused (they just got one, so the gap between campaigns is turned off for the test)
+    _, seen = _ask(owner, monkeypatch, [("propose_create_campaign", {"name": "Again", "template": "diwali_offer", "params": ["a", "b"], "send": "now"})], connect=False)
+    assert "Nobody" in seen[0] and "left out" in seen[0]
+    owner.put("/api/v1/wa-campaigns/settings", json={"gap_days": 0})
+    later = (dt.datetime.now() + dt.timedelta(days=2)).replace(microsecond=0).isoformat()
+    r, _ = _ask(owner, monkeypatch, [("propose_create_campaign", {"name": "Weekend visit", "template": "diwali_offer", "params": ["{{first_name}}", "Skyline"]})], connect=False)
+    p = r["proposals"][0]
+    assert p["undo"]
+    approve(owner, p)
+    r, seen = _ask(owner, monkeypatch, [("list_campaigns", {}), ("propose_campaign_action", {"campaign": "Weekend", "action": "send", "scheduled_at": later})], connect=False)
+    assert "Weekend visit" in seen[0] and "Diwali offer" in seen[0]
+    approve(owner, r["proposals"][0])
+    r, _ = _ask(owner, monkeypatch, [("propose_campaign_action", {"campaign": "Weekend visit", "action": "pause"})], voice=True, connect=False)
+    p = r["proposals"][0]
+    assert p["voice_confirm"]  # pausing can be undone (resume): a yes is enough
+    approve(owner, p)
+    listed = {c["name"]: c["status"] for c in owner.get("/api/v1/wa-campaigns/campaigns").get_json()["data"]}
+    assert listed["Weekend visit"] == "paused"
+    _, seen = _ask(owner, monkeypatch, [("propose_campaign_action", {"campaign": "Diwali offer", "action": "resume"})], connect=False)
+    assert "can't be" in seen[0]
+    _, seen = _ask(owner, monkeypatch, [("propose_create_campaign", {"name": "x", "template": "diwali_offer", "params": ["Hi"]})], connect=False)
+    assert "2 blank" in seen[0]
+    # consent: Chetan agreed on the phone
+    r, _ = _ask(owner, monkeypatch, [("propose_set_wa_consent", {"record": {"type": "lead", "name": "Chetan Test"}, "status": "allowed", "note": "on call"})], connect=False)
+    approve(owner, r["proposals"][0])
+    leads = {x["first_name"]: x for x in owner.get("/api/v1/leads").get_json()["data"]}
+    assert leads["Chetan"]["wa_marketing"] == "allowed"
+
+
+def test_only_the_owner_runs_campaigns_through_the_assistant(app, cmeta, monkeypatch):
+    from tests.test_whatsapp import _connect as _wa_connect
+
+    owner, _ = signup(app)
+    _wa_connect(owner)
+    _connect(owner, monkeypatch)
+    admin = _member(app, owner, "admin", "admin@acme.io")
+    _, seen = _ask(admin, monkeypatch, [("list_campaigns", {}), ("propose_create_campaign", {"name": "x", "template": "diwali_offer"})], connect=False)
+    assert all("only the owner" in s for s in seen)
