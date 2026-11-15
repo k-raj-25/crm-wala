@@ -14,6 +14,8 @@
   color-scheme: light;
   --bg: #eef1f8;
   --bg-subtle: rgba(30, 41, 94, 0.05);
+  --board-col: rgba(30, 41, 94, 0.1); /* Pipeline/Tasks board columns: darker than bg-subtle so they stand out in light */
+  --board-card: rgba(255, 255, 255, 0.82); /* cards on those columns stay bright over the darker column */
   --surface: rgba(255, 255, 255, 0.56);
   --surface-2: rgba(255, 255, 255, 0.38);
   --surface-hover: rgba(30, 41, 94, 0.055);
@@ -63,6 +65,8 @@
   color-scheme: dark;
   --bg: #050914;
   --bg-subtle: rgba(255, 255, 255, 0.045);
+  --board-col: color-mix(in oklab, var(--bg-subtle) 70%, transparent);
+  --board-card: var(--surface);
   --surface: rgba(32, 42, 68, 0.38);
   --surface-2: rgba(32, 42, 68, 0.26);
   --surface-hover: rgba(255, 255, 255, 0.065);
@@ -187,7 +191,7 @@
    ------------------------------------------------------------------------------------------------ */
 /* Simple: solid surfaces, no see-through glass, no blur, no glowing backdrop. `:root` lifts these above the accent blocks. */
 :root[data-look="simple"] {
-  --bg: #f1f3f7; --bg-subtle: #eceef3;
+  --bg: #f1f3f7; --bg-subtle: #eceef3; --board-col: #dfe3eb; --board-card: #ffffff;
   --surface: #ffffff; --surface-2: #f7f8fa; --surface-solid: #ffffff; --surface-pop: #ffffff; --surface-hover: #eef0f5;
   --border: #dde1ea; --border-strong: #c5cbd8;
   --glass-edge: 0 0 0 transparent; --glass-btn: #ffffff; --glass-btn-hover: #f3f5f9;
@@ -196,7 +200,7 @@
   --glow: var(--bg); --display: transparent;
 }
 :root.dark[data-look="simple"] {
-  --bg: #0b0f19; --bg-subtle: #121826;
+  --bg: #0b0f19; --bg-subtle: #121826; --board-col: color-mix(in oklab, #121826 70%, transparent); --board-card: var(--surface);
   --surface: #141a28; --surface-2: #10151f; --surface-solid: #141a28; --surface-pop: #182031; --surface-hover: #1d2536;
   --border: #252d3f; --border-strong: #353f55;
   --glass-btn: #1a2131; --glass-btn-hover: #222b3e;
@@ -220,6 +224,8 @@
   --success: #4be3a0; --warning: #ffbf4d; --danger: #ff8a8a; --info: #7ccfff;
 }
 :root[data-look="simple"][data-contrast="high"] { --surface: #ffffff; --surface-2: #ffffff; }
+:root:not(.dark)[data-contrast="high"] { --board-col: rgba(10, 16, 40, 0.13); --board-card: #ffffff; }
+:root:not(.dark)[data-look="simple"][data-contrast="high"] { --board-col: #d7dce6; }
 :root.dark[data-look="simple"][data-contrast="high"] { --surface: #121827; --surface-2: #121827; }
 
 /* Text size. Every font size is in rem, so it follows <html>; spacing is in px (`--spacing` below), so layouts hold their shape. */
@@ -241,7 +247,7 @@
 @theme { --spacing: 4px; }
 @theme inline {
   --font-sans: "Inter Variable", "Noto Sans Devanagari Variable", "Noto Sans Gurmukhi Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --color-bg: var(--bg); --color-bg-subtle: var(--bg-subtle); --color-surface: var(--surface); --color-surface-2: var(--surface-2);
+  --color-bg: var(--bg); --color-bg-subtle: var(--bg-subtle); --color-board-col: var(--board-col); --color-board-card: var(--board-card); --color-surface: var(--surface); --color-surface-2: var(--surface-2);
   --color-surface-hover: var(--surface-hover); --color-surface-solid: var(--surface-solid); --color-surface-pop: var(--surface-pop); --color-border: var(--border); --color-border-strong: var(--border-strong);
   --color-fg: var(--fg); --color-fg-muted: var(--fg-muted); --color-fg-subtle: var(--fg-subtle);
   --color-primary: var(--primary); --color-primary-hover: var(--primary-hover); --color-primary-soft: var(--primary-soft); --color-primary-fg: var(--primary-fg); --color-toggle: var(--toggle);
