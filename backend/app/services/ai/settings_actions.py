@@ -55,11 +55,128 @@ AREAS: dict[str, tuple[str, str, dict[str, tuple]]] = {
         "rules.skip_duplicates": ("bool", "Skip possible duplicates"), "rules.sources": ("list", "Only from sources (empty = all)"),
         "rules.exclude_tags": ("list", "Not for leads tagged"),
     }),
+    "first_call": ("/api/v1/first-call/settings", "/app/settings/first-call", {
+        "enabled": ("bool", "First-call clock on"), "seconds": ((30, 60, 90, 120, 180, 300, 600), "Call within (seconds)"),
+        "office_hours_only": ("bool", "Only in office hours"), "alert_rep": ("bool", "Alert the rep"), "alert_manager": ("bool", "Alert the manager"),
+        "daily_summary": ("bool", "Daily summary to managers"),
+    }),
+    "lead_visibility": ("/api/v1/lead-visibility/settings", "/app/settings/lead-visibility", {
+        "manager": (("own", "team", "all"), "Managers see"), "rep": (("own", "team", "all"), "Sales reps see"),
+    }),
+    "motivation": ("/api/v1/motivation/settings", "/app/settings/motivation", {
+        "celebrate": ("bool", "Money rain when a deal is won"), "sound": ("bool", "Cash sound"), "team_wins": ("bool", "Show team wins to everyone"),
+        "leaderboard": ("bool", "Everyone sees the leaders"), "target_value": ("int", "Monthly sales target each (₹, 0 = none)"),
+        "target_deals": ("int", "Monthly deals target each (0 = none)"),
+    }),
+    "rentals": ("/api/v1/rentals/settings", "/app/settings/rentals", {
+        "enabled": ("bool", "Rent renewal reminders on"), "days": ("ints", "Remind this many days before the end"), "on_expiry": ("bool", "Remind on the end day"),
+        "overdue": ("bool", "Remind when overdue"), "create_task": ("bool", "Make a task"), "tell_manager": ("bool", "Tell the manager"),
+        "escalate_days": ((30, 15, 7, 3, 0), "Escalate if undecided (days before, 0 = off)"),
+    }),
+    "campaigns": ("/api/v1/wa-campaigns/settings", "/app/campaigns", {
+        "daily_limit": ("int", "Campaign messages a day"), "quiet_start": ("int", "No sending from (hour 0-23)"), "quiet_end": ("int", "Sending again from (hour 1-24)"),
+        "gap_days": ("int", "Days between campaigns to one person"), "exclude_tags": ("list", "Never send to leads tagged"),
+    }),
+    "company": ("/api/v1/workspace", "/app/settings/workspace", {
+        "name": ("text", "Company name"), "timezone": ("text", "Time zone"), "currency": ("text", "Currency"), "website": ("text", "Website"),
+        "industry": ("text", "Industry"), "brand_color": ("text", "Brand colour (#hex)"), "hide_phones": ("bool", "Hide client phone numbers from employees"),
+    }),
+    "company_look": ("/api/v1/appearance", "/app/settings/appearance", {
+        "look": (("glass", "simple"), "Look"), "mode": (("system", "light", "dark"), "Light or dark"), "accent": (("blue", "violet", "teal", "rose", "amber"), "Colour"),
+        "text": (("normal", "large", "xl"), "Text size"), "density": (("normal", "compact", "roomy"), "Spacing"), "contrast": (("normal", "high"), "Contrast (sunlight)"),
+        "bold": ("bool", "Bold text"), "motion": (("full", "reduced"), "Motion"), "allow_personal": ("bool", "Let employees pick their own look"),
+    }),
+    "company_language": ("/api/v1/language", "/app/settings/workspace", {
+        "language": (("en", "hi", "hi-Latn", "pa"), "Starting language for everyone"),
+    }),
+    # the person's own settings: anyone can change these for themselves
+    "my_profile": ("/api/v1/me/preferences", "/app/settings/profile", {
+        "name": ("text", "Your name"), "job_role": ("text", "Job title"), "phone": ("text", "Your mobile number"),
+        "date_format": (("DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"), "Date format"),
+    }),
+    "my_look": ("/api/v1/appearance/me", "/app/settings/appearance", {
+        "look": (("glass", "simple"), "Look"), "mode": (("system", "light", "dark"), "Light or dark"), "accent": (("blue", "violet", "teal", "rose", "amber"), "Colour"),
+        "text": (("normal", "large", "xl"), "Text size"), "density": (("normal", "compact", "roomy"), "Spacing"), "contrast": (("normal", "high"), "Contrast (sunlight)"),
+        "bold": ("bool", "Bold text"), "motion": (("full", "reduced"), "Motion"),
+    }),
+    "my_language": ("/api/v1/language/me", "/app/settings/profile", {"language": (("en", "hi", "hi-Latn", "pa"), "Your language")}),
+    "my_celebrations": ("/api/v1/motivation/me", "/app/settings/motivation", {
+        "celebrate": ("bool", "Money rain when I win"), "sound": ("bool", "Cash sound"), "team_wins": ("bool", "Show me team wins"),
+    }),
+    "my_notifications": ("/api/v1/me/notification-preferences", "/app/settings/notifications", {}),  # filled below from NOTIFICATION_TYPES
 }
+
+
+def _fill_notification_fields() -> None:
+    from app.services.notifications import NOTIFICATION_TYPES
+
+    for t, label in NOTIFICATION_TYPES.items():
+        AREAS["my_notifications"][2][f"prefs.{t}.in_app"] = ("bool", f"{label}: in the CRM")
+        AREAS["my_notifications"][2][f"prefs.{t}.email"] = ("bool", f"{label}: by email")
+
+
+_fill_notification_fields()
+PERSONAL = {"my_profile", "my_look", "my_language", "my_celebrations", "my_notifications"}
+METHOD = {"company": "PATCH", "my_profile": "PATCH"}
+PERM = {"campaigns": "campaigns.manage", "lead_visibility": "owner", "company_look": "owner", "company_language": "owner"}
+LANG_LABELS = {"en": "English", "hi": "Hindi", "hi-Latn": "Hinglish", "pa": "Punjabi"}
+TITLES = {"attendance": "Change attendance settings", "reminders": "Change reminder pop-ups", "lead_assignment": "Change how new leads are assigned",
+          "welcome": "Change welcome messages", "first_call": "Change the first-call clock", "lead_visibility": "Change who sees which leads",
+          "motivation": "Change celebrations and targets", "rentals": "Change rent renewal reminders", "campaigns": "Change campaign sending rules",
+          "company": "Change company details", "company_look": "Change how the CRM looks for everyone", "company_language": "Change the starting language",
+          "my_profile": "Change your profile", "my_look": "Change how the CRM looks for you", "my_language": "Change your language",
+          "my_celebrations": "Change your celebrations", "my_notifications": "Change your notifications"}
+
+
+def _current(a: str) -> dict:
+    """The values the page shows now (for "from → to" and for undo)."""
+    from app.services import (appearance, attendance, auto_welcome, first_call, language, lead_routing, lead_visibility, motivation, reminders, rentals,
+                              wa_campaigns)
+    from app.services.notifications import NOTIFICATION_TYPES, prefs_for
+
+    ws, u = g.workspace, g.user
+    if a == "company":
+        return {"name": ws.name, "timezone": ws.timezone, "currency": ws.currency, "website": ws.website, "industry": ws.industry,
+                "brand_color": ((ws.settings or {}).get("branding") or {}).get("brand_color") or getattr(ws, "brand_color", None),
+                "hide_phones": bool((ws.settings or {}).get("hide_phones"))}
+    if a == "company_look":
+        return appearance.company_for(ws)
+    if a == "company_language":
+        return {"language": language.company(ws)}
+    if a == "my_profile":
+        return {"name": u.name, "job_role": u.job_role, "phone": u.phone, "date_format": (u.preferences or {}).get("date_format") or "DD/MM/YYYY"}
+    if a == "my_look":
+        return {**appearance.company_for(ws), **appearance.personal_for(u)}
+    if a == "my_language":
+        return {"language": language.mine(u) or language.company(ws)}
+    if a == "my_celebrations":
+        return {**{k: v for k, v in motivation.settings_for(ws).items() if k in ("celebrate", "sound", "team_wins")}, **motivation.personal_for(u)}
+    if a == "my_notifications":
+        return {"prefs": {t: prefs_for(g.member, t) for t in NOTIFICATION_TYPES}}
+    return {"attendance": attendance, "reminders": reminders, "lead_assignment": lead_routing, "welcome": auto_welcome, "first_call": first_call,
+            "lead_visibility": lead_visibility, "motivation": motivation, "rentals": rentals, "campaigns": wa_campaigns}[a].settings_for(ws)
+
+
+def _check_perm(a: str) -> None:
+    if a in PERSONAL:
+        return
+    p = PERM.get(a, "settings.manage")
+    if p == "owner":
+        if g.member.role.key != "owner":
+            raise ActionError("Only the owner can change this.")
+        return
+    _need(p, "change the company's settings")
 AREA_ALIASES = {"leave": "attendance", "office hours": "attendance", "office_hours": "attendance", "holidays": "attendance", "reminder": "reminders",
                 "popups": "reminders", "pop-ups": "reminders", "lead_routing": "lead_assignment", "assignment": "lead_assignment",
-                "welcome_messages": "welcome", "auto_welcome": "welcome"}
+                "welcome_messages": "welcome", "auto_welcome": "welcome", "first_call_sla": "first_call", "sla": "first_call", "visibility": "lead_visibility",
+                "lead_access": "lead_visibility", "celebrations": "motivation", "targets": "motivation", "rent_reminders": "rentals", "wa_campaigns": "campaigns",
+                "workspace": "company", "company_details": "company", "phone_privacy": "company", "appearance": "my_look", "theme": "my_look", "look": "my_look",
+                "language": "my_language", "profile": "my_profile", "me": "my_profile", "notifications": "my_notifications", "my_appearance": "my_look",
+                "company_appearance": "company_look"}
 LABELS = {"off": "Off", "ask": "Ask (can skip)", "require": "Required", "always": "Whenever the CRM is open", "checked_in": "Only while checked in",
+          "en": "English", "hi": "Hindi", "hi-Latn": "Hinglish", "pa": "Punjabi", "own": "Only their own leads", "team": "Their team's leads", "all": "All leads",
+          "glass": "Glass", "simple": "Simple", "system": "Same as the device", "light": "Light", "dark": "Dark", "large": "Large", "xl": "Extra large",
+          "normal": "Normal", "compact": "Compact", "roomy": "Roomy", "high": "High", "full": "Full", "reduced": "Less motion",
           "auto": "Assigned to a rep automatically", "review": "Reviewed first (Awaiting review)", "chime": "Chime", "bell": "Bell", "soft": "Soft"}
 
 
@@ -67,7 +184,7 @@ def _area(area: str) -> str:
     a = str(area or "").strip().lower().replace(" ", "_")
     a = AREA_ALIASES.get(a, AREA_ALIASES.get(a.replace("_", " "), a))
     if a not in AREAS:
-        raise ActionError("Settings I can change: attendance (office hours, weekly off, leave a year, holidays), reminders, lead_assignment, welcome. "
+        raise ActionError("Settings I can change: " + ", ".join(AREAS) + ". "
                           "For anything else, offer propose_navigation to Settings.")
     return a
 
@@ -149,7 +266,12 @@ def _value(kind, v, label: str):
         return [str(find_member(x).id) for x in (v if isinstance(v, list) else [v])]
     if kind == "list":
         return [str(x).strip().lower() for x in (v if isinstance(v, list) else str(v).split(",")) if str(x).strip()]
-    return str(v)
+    if kind == "ints":
+        try:
+            return sorted({int(float(x)) for x in (v if isinstance(v, list) else re.split(r"[,\s]+", str(v))) if str(x).strip()}, reverse=True)
+        except ValueError as e:
+            raise ActionError(f"{label} needs numbers, like 60, 30, 7.") from e
+    return str(v).strip()
 
 
 def _diff(key: str, label: str, old, new) -> dict:
@@ -165,8 +287,8 @@ def _show(kind, v):
     if kind == "members":
         names = dict(db.session.query(User.id, User.name).filter(User.id.in_([_uuid(x) for x in v if _uuid(x)])).all()) if v else {}
         return ", ".join(names.get(_uuid(x), "?") for x in v) if v else "Everyone who sells (no one picked)"
-    if kind == "list":
-        return ", ".join(v) if v else "None"
+    if kind in ("list", "ints"):
+        return ", ".join(str(x) for x in v) if v else "None"
     if isinstance(kind, tuple):
         return LABELS.get(str(v), str(v))
     return v
@@ -176,11 +298,11 @@ def settings_view(area: str) -> dict:
     """Current values of one settings page, as the assistant reads them (read tool)."""
     try:
         a = _area(area)
-        if a == "welcome":
-            _need("settings.manage", "see the welcome message settings")
+        if a in ("welcome", "campaigns"):
+            _check_perm(a)
     except ActionError as e:
         return {"error": str(e)}
-    cur = _svc(a).settings_for(g.workspace)
+    cur = _current(a)
     out = {"area": a, "url": AREAS[a][1], "settings": {label: _show(kind, _get(cur, k)) for k, (kind, label) in AREAS[a][2].items()}}
     if a == "attendance":
         out["settings"]["Holidays"] = [f"{h['date']} {h['name']}" for h in cur.get("holidays") or []]
@@ -189,10 +311,10 @@ def settings_view(area: str) -> dict:
 
 def propose_update_settings(area: str, changes: dict, add_holidays: list[dict] | None = None, remove_holidays: list[str] | None = None) -> dict:
     """Change the workspace's settings in one area. Only the keys given change; undo puts the old values back."""
-    _need("settings.manage", "change the workspace's settings")
     a = _area(area)
+    _check_perm(a)
     path, page, fields = AREAS[a]
-    cur = _svc(a).settings_for(g.workspace)
+    cur = _current(a)
     body: dict = {}
     before: dict = {}
     rows = []
@@ -231,11 +353,25 @@ def propose_update_settings(area: str, changes: dict, add_holidays: list[dict] |
         start, end = body.get("start_time", cur["start_time"]), body.get("end_time", cur["end_time"])
         if end <= start:
             raise ActionError("The office must close after it opens.")
-    title = {"attendance": "Change attendance settings", "reminders": "Change reminder pop-ups", "lead_assignment": "Change how new leads are assigned",
-             "welcome": "Change welcome messages"}[a]
-    return _add(proposal("update_settings", title, changes=rows, url=page, record={"type": "settings", "id": a, "name": title, "url": page},
-                         description="This changes it for everyone in the company. Undo puts the old values back.",
-                         ops=[{"method": "PUT", "path": path, "body": _jsonable(body)}], undo=[{"method": "PUT", "path": path, "body": _jsonable(before)}]))
+    if a == "my_notifications":  # the page saves both switches of a kind together
+        for t, sw in (body.get("prefs") or {}).items():
+            for k in ("in_app", "email"):
+                sw.setdefault(k, cur["prefs"][t][k])
+                before["prefs"][t].setdefault(k, cur["prefs"][t][k])
+    if a in PERSONAL:  # undo goes back to following the company where the person hadn't picked their own
+        from app.services import appearance, language, motivation
+
+        mine = {"my_look": appearance.personal_for(g.user), "my_celebrations": motivation.personal_for(g.user),
+                "my_language": {"language": language.mine(g.user)}}.get(a)
+        if mine is not None:
+            before = {k: mine.get(k) for k in body}
+    if a == "company" and "hide_phones" in body and g.member.role.key != "owner":
+        raise ActionError("Only the owner can change who sees client phone numbers.")
+    method = METHOD.get(a, "PUT")
+    return _add(proposal("update_my_settings" if a in PERSONAL else "update_settings", TITLES[a], changes=rows, url=page,
+                         record={"type": "settings", "id": a, "name": TITLES[a], "url": page},
+                         description=("Only for you. " if a in PERSONAL else "This changes it for everyone in the company. ") + "Undo puts the old values back.",
+                         ops=[{"method": method, "path": path, "body": _jsonable(body)}], undo=[{"method": method, "path": path, "body": _jsonable(before)}]))
 
 
 def _day(v) -> dt.date:
@@ -500,10 +636,12 @@ PROPOSERS = {"propose_update_settings": propose_update_settings, "propose_invite
 _ACT = {"type": "string"}
 SPECS: list[dict] = [
     {"name": "propose_update_settings",
-     "description": "Change company settings (owner/admin). area: attendance (office start/end time, grace minutes, half day hours, weekly off days, location at check-in, "
-                    "leave a year: allowances.casual/sick/earned/comp_off, holidays via add_holidays/remove_holidays), reminders (pop-ups on, minutes before, sound, kinds), "
-                    "lead_assignment (mode auto|review, pool = rep names who get new leads), welcome (on/off, email subject/body, daily limit, rules). "
-                    "Call get_settings first to see the keys and current values. Only the keys given change.",
+     "description": "Change any setting the user could change on the Settings pages. The user's OWN settings (anyone): my_profile (name, job_role, phone, date_format), "
+                    "my_look (mode light/dark/system, accent, text size, density, contrast, bold, motion, look), my_language (en, hi, hi-Latn, pa), my_celebrations, "
+                    "my_notifications (prefs.<type>.in_app / .email). Company settings (owner/admin): attendance (start_time, end_time, grace_minutes, half_day_hours, weekly_off, "
+                    "location, allowances.casual/sick/earned/comp_off, holidays via add_holidays/remove_holidays), reminders, lead_assignment (mode auto|review, pool = rep names), "
+                    "welcome, first_call, lead_visibility, motivation (targets), rentals, campaigns (sending hours, daily limit), company (name, timezone, currency, hide_phones), "
+                    "company_look, company_language. Call get_settings first to see the keys and current values. Only the keys given change.",
      "input_schema": {"type": "object", "properties": {"area": {"type": "string", "enum": list(AREAS)}, "changes": {"type": "object", "description": "{key: new value}, e.g. {\"start_time\": \"9:30 am\", \"weekly_off\": [\"sun\", \"sat\"]}"},
                                                        "add_holidays": {"type": "array", "items": {"type": "object", "properties": {"date": {"type": "string"}, "name": {"type": "string"}}}},
                                                        "remove_holidays": {"type": "array", "items": {"type": "string"}}}, "required": ["area"]}},
