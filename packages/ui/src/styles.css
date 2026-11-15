@@ -363,3 +363,7 @@
 /* Hindi and Punjabi letters reach above the top line and below the base, so the big word needs a taller line not to be cut */
 :root:is([lang="hi"], [lang="pa"]) .display-word { line-height: 1.15; }
 .hide-scrollbar { scrollbar-width: none; } .hide-scrollbar::-webkit-scrollbar { display: none; }
+
+/* The voice assistant's backdrop: the page blurs away behind a wash of the theme's own background, light or dark. */
+.voice-veil { background-color: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(26px) saturate(140%); backdrop-filter: blur(26px) saturate(140%); }
+:root[data-look="simple"] .voice-veil { background-color: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }

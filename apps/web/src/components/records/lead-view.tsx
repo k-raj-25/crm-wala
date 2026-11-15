@@ -1,4 +1,6 @@
 "use client";
+import { AiMarkBadge } from "@/components/ai/ai-mark";
+import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Calendar, CalendarPlus, CheckSquare, ChevronDown, ClipboardList, Copy, ExternalLink, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, MessageCircle, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Tag, Trash2, User, UserCheck, UserX, Wallet, X } from "lucide-react";
 import Link from "next/link";
@@ -238,6 +240,7 @@ export function LeadView(p: LeadViewProps) {
                 <Flame className="size-3.5" /> <span>{HEAT(lead.score)}</span><span translate="no">{`(${lead.score}/100)`}</span>{tags.length > 0 && <span className="hidden font-normal sm:inline"><span aria-hidden>·</span> <span>Tag:</span> <span translate="no">{tags[0]}</span>{tags.length > 1 && <span translate="no">{` +${tags.length - 1}`}</span>}</span>}
               </span>
               <FirstCallDone fc={fc} />
+              <AiMarkBadge ai={(lead as { ai?: AiMark }).ai} />
             </div>
             <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-fg-muted" data-strip="meta">
               <Meta k="wants" icon={<Home className="text-primary" />}><span className="font-semibold text-fg">{wants || "Requirement not noted yet"}</span></Meta>

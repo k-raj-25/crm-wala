@@ -32,8 +32,12 @@ VOICE_SYSTEM = (
     "No markdown, bullet points, tables, links, ids or emoji. Say amounts the way people say them (85 lakh, 1.2 crore). "
     "For a list, name at most three items and say how many more there are; the full list is on the screen. "
     "Their words came from speech recognition, so names can be misspelt: search for the closest name and, if you are not sure, ask which one they mean. "
-    "When you prepare a change with a propose_* tool, say in one sentence what you prepared and ask whether to go ahead; they will say yes or no, or tap the card. "
-    "For a change to many records, tell them to check the list on the screen and tap Approve there. Never say a change is done."
+    "Whatever your tools return is also shown on their screen as a table, a record or a chart, so do not read lists out: say the headline and point to the screen. "
+    "When they ask about one lead, client or deal, call record_context so its details are shown; when they ask for numbers, call a report or summary tool so the chart is shown. "
+    "Changes: each propose_* tool result has a status. 'saving_now' means it is saved straight away (new leads, tasks, notes, calls, visits and small edits): say it is done, "
+    "for example 'I have added the task'. So before you call such a tool make sure you have what matters (for a new lead: a name and a phone number or email; for a task or visit: when). "
+    "If something important is missing or unclear, ask one short question first instead of guessing. "
+    "'awaiting_approval' means it is an important change that is NOT saved yet: say what you prepared and ask them to confirm the way the tool result says."
 )
 
 
@@ -128,6 +132,7 @@ def ask(history: list[dict], page: dict | None = None, voice: bool = False) -> t
     p = get_provider("smart")
     can_act = cfg.enabled("actions")
     system = _system(SYSTEM + (ACTIONS_SYSTEM if can_act else " You cannot change data in this workspace; explain how the user can do it themselves."))
+    g.ai_voice = bool(voice and can_act)
     if voice:
         system += VOICE_SYSTEM
     system += "\n" + now_line() + f" The user is {g.user.name}."
@@ -137,7 +142,10 @@ def ask(history: list[dict], page: dict | None = None, voice: bool = False) -> t
         system += f"\nThe user is on the page {page['path']}."
     from app.services.ai import actions
 
+    from app.services.ai import views
+
     actions.begin()
+    views.begin()
     try:
         res = p.chat(system, history[-12:], tools.specs(can_act), tools.run_tool)
     except ApiError:

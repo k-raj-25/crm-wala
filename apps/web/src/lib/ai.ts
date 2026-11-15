@@ -14,7 +14,17 @@ export type AiProposal = {
   status?: "approved" | "cancelled" | "undone"; result_url?: string | null;
   /** From a voice chat: true when saying "yes" may approve this card. Bigger or irreversible changes need a tap. */
   voice_confirm?: boolean;
+  /** From a voice chat: saved straight away without asking (new entries and small edits). `auto_results` lets it be undone. */
+  auto?: boolean; auto_results?: Record<string, unknown>[];
 };
+/** What a voice answer puts on the screen besides its words. */
+export type AiViewColumn = { key: string; label: string; format?: "money" | "percent" | "date" | "datetime" | "label" };
+export type AiView =
+  | { type: "table"; title: string; columns: AiViewColumn[]; rows: (Record<string, unknown> & { url?: string | null })[]; total: number }
+  | { type: "detail"; title: string; entity?: string; url?: string | null; fields: { label: string; value: unknown; format?: AiViewColumn["format"] }[]; activity: { type?: string; title: string; when: string }[]; notes: string[] }
+  | { type: "stats"; title: string; items: { label: string; value: unknown; format?: AiViewColumn["format"] }[] };
+/** On any record the assistant created or changed (see services/ai_marks.py). */
+export type AiMark = { created: boolean; updated: boolean; at?: string; by?: string | null };
 export type AssistantMode = "voice" | "text";
 
 /** Lets the voice assistant press Approve or Cancel on a card that is on the screen, after the person says yes or no. */

@@ -381,6 +381,10 @@ def run_tool(name: str, args: dict) -> dict:
         return {"error": f"Unknown tool {name}"}
     allowed = {k: v for k, v in (args or {}).items() if k in fn.__code__.co_varnames[:fn.__code__.co_argcount]}
     try:
-        return fn(**allowed)
+        out = fn(**allowed)
     except TypeError:
         return {"error": "Invalid arguments"}
+    from app.services.ai import views
+
+    views.collect(name, out)  # the same result, shaped for the screen (voice shows it as a table, a record or numbers)
+    return out

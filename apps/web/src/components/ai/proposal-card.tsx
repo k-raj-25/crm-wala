@@ -68,6 +68,7 @@ export function ProposalCard({ p, onDone, compact }: { p: AiProposal; onDone?: (
         <span className={cn("mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full", state === "done" ? "bg-success text-white" : "bg-primary text-primary-fg")}>{state === "done" ? <Check className="size-3.5" /> : <Sparkles className="size-3.5" />}</span>
         <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.title}</p>{p.description && <p className="mt-0.5 text-xs text-fg-muted">{p.description}</p>}
           {p.record && <Link href={p.record.url ?? "#"} className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">{p.record.name}<ExternalLink className="size-3" /></Link>}</div>
+        {state === "done" && p.auto && <Badge tone="primary" title="The assistant saved this for you. Check it, mistakes are possible.">Made by AI</Badge>}
         {state === "done" && <Badge tone="success">Done</Badge>}{state === "undone" && <Badge>Undone</Badge>}
       </div>
       {p.changes.length > 0 && <dl className="divide-y divide-border px-4">{p.changes.map((c) => (
@@ -88,7 +89,8 @@ export function ProposalCard({ p, onDone, compact }: { p: AiProposal; onDone?: (
         </> : state === "done" ? <>
           {result && <Button size="sm" variant="secondary" onClick={() => router.push(result)}>Open <ArrowRight /></Button>}
           {p.url && !result && <Button size="sm" variant="secondary" asChild><Link href={p.url}>Open <ArrowRight /></Link></Button>}
-          <span className="text-xs text-fg-subtle">{earlier ? "Approved earlier." : p.undo?.length ? <span className="inline-flex items-center gap-1"><Undo2 className="size-3" /> You can undo from the message at the bottom for 30 seconds.</span> : "Saved."}</span>
+          {p.auto && p.auto_results && !!p.undo?.length && <Button size="sm" variant="ghost" onClick={async () => { try { await runUndo(p, p.auto_results ?? []); p.status = "undone"; setState("undone"); reportOutcome(p, "undone"); refresh(); } catch (e) { toast.error("Couldn't undo", (e as Error).message); } }}><Undo2 /> Undo</Button>}
+          <span className="text-xs text-fg-subtle">{p.auto ? "Saved by the assistant and marked as made by AI." : earlier ? "Approved earlier." : p.undo?.length ? <span className="inline-flex items-center gap-1"><Undo2 className="size-3" /> You can undo from the message at the bottom for 30 seconds.</span> : "Saved."}</span>
         </> : <span className="text-xs text-fg-subtle">This change was undone.</span>}
       </div>
     </div>

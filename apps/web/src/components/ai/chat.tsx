@@ -5,12 +5,12 @@ import Link from "next/link";
 import * as React from "react";
 import { BarsChart, Button, LineTrend, cn, formatMoneyCompact, useToast } from "@crm/ui";
 import { Markdown } from "@/components/markdown";
-import { type AiChart, type AiProposal, useDictation } from "@/lib/ai";
+import { type AiChart, type AiProposal, type AiView, useDictation } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { ProposalList } from "./proposal-card";
 
 export type ChatMsg = { role: "user" | "assistant"; content: string; sources?: { label: string; url: string; type: string }[]; charts?: AiChart[]; proposals?: AiProposal[] };
-export type ChatReply = { conversation_id: string; answer: string; sources: ChatMsg["sources"]; charts?: AiChart[]; proposals?: AiProposal[]; speech?: string };
+export type ChatReply = { conversation_id: string; answer: string; sources: ChatMsg["sources"]; charts?: AiChart[]; proposals?: AiProposal[]; speech?: string; views?: AiView[] };
 export type PageCtx = { path: string; entity?: string; id?: string; label?: string };
 
 /** The page the person is looking at, so "move this lead to Interested" knows which lead. */

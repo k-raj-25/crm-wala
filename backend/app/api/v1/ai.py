@@ -68,11 +68,6 @@ def chat():
     page = d.page.model_dump() if d.page else None
     g.ai_page = page
     res, proposals = assistant.ask(history, page, voice=d.voice)
-    if d.voice:  # which cards a spoken "yes" may approve; the rest need a tap (see actions.voice_confirmable)
-        from app.services.ai import actions
-
-        for p in proposals:
-            p["voice_confirm"] = actions.voice_confirmable(p)
     now = utcnow().isoformat()
     # Proposals are kept with the message; /proposals/outcome stamps their status so a reopened conversation shows what already ran.
     conv.messages = [*conv.messages, {"role": "user", "content": d.message, "at": now},
@@ -80,15 +75,33 @@ def chat():
     analytics.track("ai_chat")
     db.session.commit()
     return ok({"conversation_id": str(conv.id), "answer": res.text, "sources": res.sources, "charts": res.charts, "proposals": proposals, "usage": _usage(),
-               **({"speech": _speech(res.text, proposals)} if d.voice else {})})
+               **({"speech": _speech(res.text, proposals, bool(res.charts)), "views": _views()} if d.voice else {})})
 
 
-def _speech(text: str, proposals: list[dict]) -> str:
+def _speech(text: str, proposals: list[dict], charts: bool = False) -> str:
     """What is read aloud. Basic mode words its replies for the screen ("press Approve"); when a spoken yes is enough, ask for that instead."""
-    s = assistant.speakable(text)
-    if any(p.get("voice_confirm") for p in proposals):
-        s = s.replace("Check the card below and press Approve to save it.", "Shall I go ahead?")
+    if _views() or charts:
+        # the list or table is on the screen, so only the headline is spoken (basic mode writes the whole list into its answer)
+        import re
+
+        head = re.split(r"\n\s*(?:[-*•]|\d+[.)]|\|)", text or "", maxsplit=1)[0].strip()
+        text = head or text
+    s = assistant.speakable(text).rstrip(":").strip()
+    screen = ("Check the card below and press Approve to save it.", "Review it below and press Approve.")
+    if proposals and all(p.get("auto") for p in proposals):
+        s = s.replace("I've prepared", "I've added")
+        for t in screen:
+            s = s.replace(t, "It's on your screen.")
+    elif any(p.get("voice_confirm") for p in proposals):
+        for t in screen:
+            s = s.replace(t, "Shall I go ahead?")
     return s
+
+
+def _views() -> list[dict]:
+    from app.services.ai import views
+
+    return views.collected()
 
 
 @bp.get("/conversations")

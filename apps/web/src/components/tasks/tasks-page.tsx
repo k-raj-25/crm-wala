@@ -1,4 +1,6 @@
 "use client";
+import { AiMarkBadge } from "@/components/ai/ai-mark";
+import type { AiMark } from "@/lib/ai";
 import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, CheckCircle2, Columns3, List, Plus } from "lucide-react";
@@ -28,7 +30,7 @@ function BoardCard({ t, overlay }: { t: Task; overlay?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: t.id });
   const overdue = t.status !== "completed" && t.due_at && new Date(t.due_at) < new Date();
   return <div ref={setNodeRef} {...attributes} {...listeners} className={cn("cursor-grab touch-manipulation rounded-xl border border-border bg-surface p-3.5 shadow-xs active:cursor-grabbing", isDragging && !overlay && "opacity-30", overlay && "rotate-2 shadow-lg ring-2 ring-primary/40")}>
-    <p className={cn("text-[0.84375rem] font-medium", t.status === "completed" && "text-fg-subtle line-through")}>{t.title}</p>
+    <p className={cn("flex items-center gap-1.5 text-[0.84375rem] font-medium", t.status === "completed" && "text-fg-subtle line-through")}><span>{t.title}</span><AiMarkBadge ai={(t as { ai?: AiMark }).ai} compact /></p>
     {t.related[0] && <p className="mt-0.5 truncate text-xs text-fg-subtle">{t.related[0].label}</p>}
     <div className="mt-3 flex items-center justify-between"><span className={cn("text-xs", overdue ? "font-medium text-danger" : "text-fg-subtle")}>{t.due_at ? formatDate(t.due_at, "datetime") : "No date"}</span><span className="flex items-center gap-2">{t.priority !== "medium" && <Badge tone={t.priority === "urgent" ? "danger" : t.priority === "high" ? "warning" : "neutral"}>{label(t.priority)}</Badge>}{t.assignee && <Avatar name={t.assignee.name} size={22} />}</span></div></div>;
 }

@@ -44,9 +44,9 @@ function MyAssistantSettings() {
   if (!status.data) return <Skeleton className="h-36" />;
   return (
     <SettingsSection title="Your assistant" description="This is your own choice. It doesn't change anything for your team.">
-      <FieldRow label="Open the assistant in" hint="You can still switch between Voice and Text any time, at the top of the assistant.">
+      <FieldRow label="Open the assistant in" hint="You can still switch any time: the keyboard button in Voice, or Voice at the top of the Text chat.">
         <Segmented value={mode} onChange={pick} options={[{ value: "voice", label: "Voice", icon: <Mic /> }, { value: "text", label: "Text", icon: <Keyboard /> }]} />
-        <p className="mt-2 text-xs text-fg-muted">{mode === "voice" ? "Tap the mic and talk. The assistant reads its answer aloud and asks before it changes anything. Voice works in Chrome, Edge and Safari; other browsers open in Text." : "Type your question. You can still dictate with the small mic in the message box."}</p>
+        <p className="mt-2 text-xs text-fg-muted">{mode === "voice" ? "A sphere of dots opens in the middle of the screen and listens straight away. Just talk: it answers aloud and shows the result right there. New entries are saved at once and marked as made by AI; important changes ask first. Voice works in Chrome, Edge and Safari; other browsers open in Text." : "A small chat opens where you type your question. Every change is shown as a card you approve."}</p>
       </FieldRow>
     </SettingsSection>
   );

@@ -56,6 +56,15 @@ def _add(p: dict) -> dict:
     if not hasattr(g, "ai_proposals"):
         g.ai_proposals = []
     g.ai_proposals.append(p)
+    if getattr(g, "ai_voice", False):
+        p["voice_confirm"] = voice_confirmable(p)
+        p["auto"] = voice_auto(p)
+        if p["auto"]:
+            return {"proposal_id": p["id"], "status": "saving_now", "title": p["title"],
+                    "note": "This is saved straight away and shown on the user's screen, marked as made by AI. Tell them it is done; do not ask for confirmation."}
+        return {"proposal_id": p["id"], "status": "awaiting_approval", "title": p["title"],
+                "note": "Important change: shown as a card and NOT saved yet. Ask the user to confirm"
+                        + (" by saying yes." if p["voice_confirm"] else " by checking the card and pressing Approve on the screen.")}
     return {"proposal_id": p["id"], "status": "awaiting_approval", "title": p["title"],
             "note": "Shown to the user as a card with Approve / Edit / Cancel. It is NOT saved until they approve."}
 
@@ -704,6 +713,16 @@ def voice_confirmable(p: dict) -> bool:
     because a misheard word must never run them."""
     return bool(p.get("kind") not in ("navigate", "bulk_update_leads") and p.get("undo") and 0 < len(p.get("ops") or []) <= 3
                 and not p.get("warning") and not p.get("duplicates") and not p.get("items"))
+
+
+AUTO_KINDS = {"create_lead", "create_task", "log_note", "log_call", "schedule_visit", "visit_log", "update_lead", "update_task"}
+
+
+def voice_auto(p: dict) -> bool:
+    """In voice, is this saved straight away without asking? New entries and small edits to one lead or task, as long as
+    they can be undone and nothing looks off (no warning, no possible duplicate). Everything else is "important" and waits
+    for a yes or a tap: flats (hold, booked, sold, price), converting a lead, cancelling or moving a visit, many leads at once."""
+    return p.get("kind") in AUTO_KINDS and voice_confirmable(p)
 
 
 # ---- inventory -----------------------------------------------------------------------------------------------------------
