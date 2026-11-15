@@ -31,7 +31,7 @@ jobs:
     steps:
       - name: Use Git's bash on Windows (plain "bash" there can be the WSL one, which breaks)
         if: runner.os == 'Windows'
-        shell: pwsh
+        shell: powershell
         run: Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\Git\bin"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
