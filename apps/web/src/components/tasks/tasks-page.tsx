@@ -59,7 +59,7 @@ export function TasksPage() {
   };
   const total = lists.data ? Object.values(lists.data).reduce((a, l) => a + l.length, 0) : 0;
   return (
-    <PageContainer wide>
+    <PageContainer>
       <PageHeader title="Daily Plan" description="Today's follow-ups and to-dos, sorted by what's due."
         actions={<>
           <Segmented size="sm" value={who} onChange={setWho} options={[{ value: "mine", label: "Mine" }, { value: "all", label: "Everyone" }]} />

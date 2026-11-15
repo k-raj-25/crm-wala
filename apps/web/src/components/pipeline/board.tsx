@@ -123,7 +123,7 @@ export function PipelineBoard() {
   const totals = board.data?.columns.filter((c) => c.stage.kind === "open").reduce((a, c) => ({ v: a.v + c.total_value, w: a.w + c.weighted_value, n: a.n + c.count }), { v: 0, w: 0, n: 0 });
   const cur = current?.currency ?? "INR";
   return (
-    <PageContainer wide className="!pb-4">
+    <PageContainer className="!pb-4">
       <PageHeader title="Pipeline" description={totals ? `${totals.n} open deals · ${formatMoneyCompact(totals.v, cur)} total · ${formatMoneyCompact(totals.w, cur)} weighted` : " "}
         actions={<>
           <Segmented value={mode} onChange={setMode} options={[{ value: "board", label: "Board", icon: <LayoutGrid /> }, { value: "list", label: "List", icon: <List /> }]} />

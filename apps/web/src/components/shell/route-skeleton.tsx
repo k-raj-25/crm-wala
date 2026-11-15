@@ -20,7 +20,7 @@ const Status = ({ children }: { children: React.ReactNode }) => <div role="statu
 
 export function DashboardSkeleton() {
   return (
-    <Status><PageContainer wide>
+    <Status><PageContainer>
       <Header actions={3} />
       <Skeleton className="h-40 rounded-2xl" />
       <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}</div>
@@ -32,7 +32,7 @@ export function DashboardSkeleton() {
 /** Leads, clients, companies and inventory: full-width tables (see EntityList), with the toolbar inside the card. */
 export function ListSkeleton() {
   return (
-    <Status><PageContainer full>
+    <Status><PageContainer>
       <Header actions={3} />
       <div className="-mt-1 mb-6 flex gap-1 overflow-hidden">{[64, 80, 96, 72].map((w, i) => <Skeleton key={i} className="h-8 shrink-0 rounded-lg" style={{ width: w }} />)}</div>
       <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
@@ -46,7 +46,7 @@ export function ListSkeleton() {
 /** Contacts, companies and deals: the classic record layout from RecordPage. */
 export function RecordSkeleton() {
   return (
-    <Status><PageContainer wide>
+    <Status><PageContainer>
       <Skeleton className="h-5 w-24" />
       <div className="mt-4 flex gap-4"><Skeleton className="size-14 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-8 w-72 max-w-full" /><Skeleton className="h-4 w-48" /></div></div>
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]"><Skeleton className="h-96" /><Skeleton className="h-96" /></div>
@@ -76,22 +76,22 @@ export function LeadSkeleton({ bare }: { bare?: boolean }) {
       </div>
     </div>
   );
-  return <Status>{bare ? <div className="px-2 pt-2 sm:px-3">{body}</div> : <PageContainer wide>{body}</PageContainer>}</Status>;
+  return <Status>{bare ? <div className="px-2 pt-2 sm:px-3">{body}</div> : <PageContainer>{body}</PageContainer>}</Status>;
 }
 
 export function BoardSkeleton() {
   return (
-    <Status><PageContainer wide>
+    <Status><PageContainer>
       <Header actions={3} />
       <div className="flex gap-4 overflow-hidden">{[0, 1, 2, 3].map((i) => <div key={i} className="w-[256px] shrink-0 space-y-3 rounded-2xl bg-board-col p-3"><Skeleton className="h-6 w-28" />{[0, 1].map((j) => <Skeleton key={j} className="h-28" />)}</div>)}</div>
     </PageContainer></Status>
   );
 }
 
-/** Matches ProjectList's own loading grid: full width, cards 340-380px wide. */
+/** Matches ProjectList's own loading grid: cards 340-380px wide. Every skeleton, like every page, is full width. */
 export function CardsSkeleton() {
   return (
-    <Status><PageContainer full>
+    <Status><PageContainer>
       <Header actions={2} />
       <div className="mb-5 flex gap-2"><Skeleton className="h-9 min-w-0 flex-1 rounded-lg sm:max-w-80" /><Skeleton className="ml-auto hidden h-9 w-32 rounded-full sm:block" /><Skeleton className="h-9 w-24 rounded-lg" /></div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:[grid-template-columns:repeat(auto-fill,minmax(340px,380px))]">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[300px] rounded-[11px]" />)}</div>
@@ -101,16 +101,16 @@ export function CardsSkeleton() {
 
 export function ProjectSkeleton() {
   return (
-    <Status><PageContainer wide>
+    <Status><PageContainer>
       <Skeleton className="h-6 w-24" /><Skeleton className="mt-4 h-9 w-72" />
       <div className="mt-6 grid gap-5 lg:grid-cols-[260px_1fr_300px]"><Skeleton className="h-96" /><Skeleton className="h-[560px]" /><Skeleton className="h-96" /></div>
     </PageContainer></Status>
   );
 }
 
-export function PageSkeleton({ wide, full }: { wide?: boolean; full?: boolean }) {
+export function PageSkeleton() {
   return (
-    <Status><PageContainer wide={wide} full={full}>
+    <Status><PageContainer>
       <Header actions={1} />
       <Skeleton className="h-40 rounded-2xl" />
       <Skeleton className="mt-4 h-72 rounded-2xl" />
@@ -123,10 +123,6 @@ export function SectionSkeleton() {
   return <Status><div className="space-y-4"><Skeleton className="h-7 w-48" /><Skeleton className="h-96 rounded-2xl" /></div></Status>;
 }
 
-/** Keep in step with each page's PageContainer: `full` pages are tables with no width cap, `wide` ones stop at 1600px. */
-const FULL = ["reports", "attendance", "settings"];
-const WIDE = ["tasks", "calendar", "inbox", "ai", "compare"];
-
 /** The skeleton for any /app path, matching the route's own loading.tsx — used while a click is still in flight. */
 export function RouteSkeleton({ path }: { path: string }) {
   const [, , section, id] = path.split("/");
@@ -136,5 +132,5 @@ export function RouteSkeleton({ path }: { path: string }) {
   if (["leads", "contacts", "companies", "inventory"].includes(section)) return <ListSkeleton />;
   if (section === "pipeline" || section === "deals") return <BoardSkeleton />;
   if (section === "projects") return id ? <ProjectSkeleton /> : <CardsSkeleton />;
-  return <PageSkeleton full={FULL.includes(section)} wide={WIDE.includes(section)} />;
+  return <PageSkeleton />;
 }

@@ -175,7 +175,7 @@ export function ProjectList() {
   const hasAny = (anyProjects.data?.meta.total ?? 0) > 0;
 
   return (
-    <PageContainer full>
+    <PageContainer>
       <PageHeader title="Projects" description="Pick a project and see every tower, every floor and every flat — what's free, held, sold or rented — at a glance."
         actions={can("projects.create") ? <div className="flex gap-2">{can("data.import") && <Button variant="secondary" asChild><Link href="/app/settings/data?import=projects"><FileUp /> Import</Link></Button>}<Button onClick={() => setOpen(true)}><Plus /> New project</Button></div> : undefined} />
       {(hasAny || narrowed) && (
