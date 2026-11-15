@@ -34,7 +34,8 @@ Set-ExecutionPolicy -Scope LocalMachine -ExecutionPolicy RemoteSigned -Force
    ```
    .\config.cmd --url https://github.com/k-raj-25/crm-wala --token YOUR_TOKEN --labels crm-pc --name crm-pc --runasservice
    ```
-   Answer the questions: press Enter to accept the default runner group and work folder. When asked "Would you like to run the runner as service?" answer **Y**. When asked for the account, press Enter for the default (NT AUTHORITY\NETWORK SERVICE) **only if Docker works for it**. If tests later say "cannot connect to the Docker daemon", re-run this step and give your own Windows user name and password instead (see Troubleshooting).
+   Answer the questions: press Enter to accept the default runner group and work folder. When asked "Would you like to run the runner as service?" answer **Y**. When asked for the account to run it as, **do not use the default** (NETWORK SERVICE has no access to Docker or the registry, and the tests fail). Type your own Windows user name (like `PCNAME\YourName`, or `.\YourName`) and your Windows password.
+   To change this later without redoing everything: press Win+R, type `services.msc`, find **GitHub Actions Runner (...crm-pc)**, right click > Properties > **Log On** > "This account", enter your user and password, OK, then right click > Restart.
 7. Check it: back on GitHub, **Settings > Actions > Runners** should list **crm-pc** with a green dot and **Idle**. Idle means online and waiting for work.
 8. Tell the workflow to use it. In GitHub go to **Settings > Secrets and variables > Actions > Variables tab > New repository variable**:
    - Name: `CI_RUNNER`
@@ -74,7 +75,7 @@ To go back to GitHub's own machines (for example when you get new minutes): dele
 | `docker: command not found` | Docker Desktop is not installed or not started. Start it, then restart the runner service (`Restart-Service actions.runner.*`) so it sees the new PATH. |
 | Runner shows **Offline** | The service is stopped or the PC is asleep. Run `Start-Service actions.runner.*`, make sure the PC is not sleeping. |
 | Check stays **Queued** forever | Runner is offline, or the label does not match. The label must be exactly `crm-pc`, and `CI_RUNNER` must be `["self-hosted","crm-pc"]`. |
-| "Cannot connect to the Docker daemon" | Docker Desktop is not running, or the service account cannot use Docker. Start Docker Desktop. If it persists: `cd C:\actions-runner`, `.\svc.cmd uninstall` (or `.\config.cmd remove --token NEW_TOKEN`), then configure again with your own Windows user at the service-account question. |
+| "Cannot connect to the Docker daemon", `docker: command not found`, or `Requested registry access is not allowed` | The runner service is running as the wrong account. Switch it to your own Windows user (see step 6: Services > Log On > This account), then restart it. Also make sure Docker Desktop is open and shows "Engine running". |
 | "port is already allocated" for 55432 or 56379 | A leftover test container. In PowerShell run: `docker ps -aq --filter name=ci- | ForEach-Object { docker rm -f $_ }`. |
 | "bash: command not found" | Install Git for Windows, then restart the runner service so it sees the new PATH. |
 | Tests fail only on the PC but pass for others | Open the failed run on GitHub, **Artifacts > e2e-report-and-screenshots** shows screenshots. Very slow PC? Close heavy apps while tests run. |
