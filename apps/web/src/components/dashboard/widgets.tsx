@@ -101,7 +101,7 @@ export function NextBestActions({ items, loading, wide }: { items?: { kind: stri
       <CardHeader title={<span className="flex items-center gap-2"><Sparkles className="size-4 text-primary" /> Next best actions</span>} description="AI-picked, based on your pipeline" />
       <CardBody className="pt-3">
         {loading ? <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-14" />)}</div> : !items?.length ? <p className="py-6 text-center text-sm text-fg-muted">Nothing urgent — your pipeline is in good shape. 🎉</p> : (
-          <ul className={wide ? "grid gap-2 md:grid-cols-2 xl:grid-cols-3" : "space-y-2"}>{items.slice(0, wide ? 6 : 5).map((a, i) => (
+          <ul className={wide ? "grid gap-2 grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]" : "space-y-2"}>{items.slice(0, wide ? 6 : 5).map((a, i) => (
             <li key={i}><Link href={a.url} className="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:border-primary/40 hover:bg-primary-soft/40">
               <span className="min-w-0 flex-1"><span className="block truncate text-[0.84375rem] font-medium">{a.title}</span><span className="mt-0.5 line-clamp-2 block text-xs text-fg-muted">{a.reason}</span></span><span className="shrink-0 text-xs font-medium text-primary">{a.cta} →</span></Link></li>
           ))}</ul>
@@ -120,7 +120,7 @@ export function GettingStarted({ steps }: { steps: { done: boolean; title: strin
       <CardHeader title="Get started in 5 minutes" description={`${done} of ${steps.length} done — from your first project to your first sale`} actions={<button onClick={() => setHidden(true)} className="text-xs font-medium text-fg-subtle hover:text-fg">Hide</button>} />
       <CardBody className="pt-4">
         <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-bg-subtle"><div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${(done / steps.length) * 100}%` }} /></div>
-        <ol className="grid gap-2 md:grid-cols-2 xl:grid-cols-5">
+        <ol className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))]">
           {steps.map((s, i) => (
             <li key={s.title}><Link href={s.href} className={cn("flex h-full gap-3 rounded-lg border p-3.5 transition-colors", s.done ? "border-success/30 bg-success-soft/40" : "border-border hover:border-primary/40 hover:bg-primary-soft/40")}>
               <span className={cn("mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold", s.done ? "bg-success text-white" : "bg-bg-subtle text-fg-muted")}>{s.done ? <CheckCircle2 className="size-4" /> : i + 1}</span>

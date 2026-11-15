@@ -207,7 +207,7 @@ export function ProjectList() {
           </div>
         </div>
       )}
-      {list.isLoading ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:[grid-template-columns:repeat(auto-fill,minmax(340px,380px))]">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[300px] rounded-[11px]" />)}</div>
+      {list.isLoading ? <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),23.75rem))]">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[300px] rounded-[11px]" />)}</div>
         : list.isError ? <ErrorState kind="unavailable" onRetry={() => list.refetch()} />
         : !items.length ? <Card><EmptyState icon={<Building2 />} title={narrowed ? "No projects match" : "Add your first project"}
             description={narrowed ? "Try a different search, or loosen a filter." : "Create a project, tell us how many floors and flats it has, and we'll draw the building for you."}
@@ -220,7 +220,7 @@ export function ProjectList() {
               </div>
               <div className="divide-y divide-border">{items.map((p) => <ProjectRow key={p.id} p={p} />)}</div>
             </Card>
-          : <div className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:[grid-template-columns:repeat(auto-fill,minmax(340px,380px))]">{items.map((p, i) => <ProjectCard key={p.id} p={p} i={i} />)}</div>}
+          : <div className="grid auto-rows-fr gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),23.75rem))]">{items.map((p, i) => <ProjectCard key={p.id} p={p} i={i} />)}</div>}
       {list.hasNextPage && (
         <div className="mt-5 flex flex-col items-center gap-1.5">
           <Button variant="secondary" loading={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>Show more projects</Button>

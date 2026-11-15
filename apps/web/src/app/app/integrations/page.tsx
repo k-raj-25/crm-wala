@@ -58,8 +58,8 @@ export default function IntegrationsPage() {
         <div className="hide-scrollbar flex gap-1 overflow-x-auto">{cats.map((c) => <button key={c} onClick={() => setCat(c)} className={cn("shrink-0 rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium", cat === c ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover")}>{c}</button>)}</div>
         <div className="ml-auto w-full sm:w-64"><Input icon={<Search />} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search integrations…" aria-label="Search integrations" /></div>
       </div>
-      {q.isLoading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-44" />)}</div> : !shown.length ? <EmptyState icon={<Plug />} title="No integrations match" description="Try a different search or category." /> : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {q.isLoading ? <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-44" />)}</div> : !shown.length ? <EmptyState icon={<Plug />} title="No integrations match" description="Try a different search or category." /> : (
+        <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]">
           {shown.map((i) => { const [tone, lbl] = STATUS[i.status]; const locked = !!i.feature && !has(i.feature); return (
             <Card key={i.provider} hover className="flex flex-col p-5">
               <div className="flex items-start justify-between gap-3"><span className="flex size-11 items-center justify-center rounded-xl text-lg font-bold text-white shadow-sm" style={{ background: COLORS[i.provider] ?? "#64748b" }}>{i.name[0]}</span><div className="flex flex-col items-end gap-1"><Badge tone={tone} dot>{lbl}</Badge>{i.mode === "sandbox" && i.status === "connected" && <Badge tone="warning">Sandbox</Badge>}</div></div>

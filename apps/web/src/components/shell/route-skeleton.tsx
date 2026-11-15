@@ -94,7 +94,7 @@ export function CardsSkeleton() {
     <Status><PageContainer>
       <Header actions={2} />
       <div className="mb-5 flex gap-2"><Skeleton className="h-9 min-w-0 flex-1 rounded-lg sm:max-w-80" /><Skeleton className="ml-auto hidden h-9 w-32 rounded-full sm:block" /><Skeleton className="h-9 w-24 rounded-lg" /></div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:[grid-template-columns:repeat(auto-fill,minmax(340px,380px))]">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[300px] rounded-[11px]" />)}</div>
+      <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),23.75rem))]">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[300px] rounded-[11px]" />)}</div>
     </PageContainer></Status>
   );
 }
