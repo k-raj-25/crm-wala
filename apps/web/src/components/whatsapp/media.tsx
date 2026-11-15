@@ -6,9 +6,12 @@ import { api } from "@/lib/api";
 
 export type WaMediaInfo = {
   type: "image" | "video" | "audio" | "sticker" | "document";
-  /** pending: still being fetched from WhatsApp · ready: kept in the CRM · the rest can't be shown here */
-  status: "pending" | "ready" | "failed" | "expired" | "too_large" | "unsupported" | "no_space";
+  /** pending: still being fetched from WhatsApp · ready: kept in the CRM · failed / error: WhatsApp didn't hand it over
+   * (reason says why; a retry can fix it) · the rest can't be shown here */
+  status: "pending" | "ready" | "failed" | "error" | "expired" | "removed" | "too_large" | "unsupported" | "no_space";
   mime_type: string | null; filename: string | null; size_bytes: number | null; voice: boolean;
+  /** the true reason it can't be shown, in plain English (only "expired" means WhatsApp's 30 days are up) */
+  reason?: string | null;
 };
 
 const LABEL = { image: "Photo", video: "Video", audio: "Audio", sticker: "Sticker", document: "Document" } as const;
@@ -16,6 +19,7 @@ const label = (m: WaMediaInfo) => (m.type === "audio" && m.voice ? "Voice note" 
 const size = (b: number | null) => (!b ? "" : b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / (1024 * 1024)).toFixed(1)} MB`);
 const WHY: Partial<Record<WaMediaInfo["status"], string>> = {
   expired: "No longer available. WhatsApp keeps files for about 30 days.",
+  removed: "This file was deleted from the CRM.",
   too_large: "Too big to keep in the CRM. Open it in WhatsApp on your phone.",
   unsupported: "The CRM can't show this kind of file. Open it in WhatsApp on your phone.",
   no_space: "Not kept: your plan's storage is full.",
@@ -74,15 +78,20 @@ export function WaMedia({ messageId, media, from }: { messageId: string; media: 
   const [open, setOpen] = React.useState(false);
   const [play, setPlay] = React.useState(false);
   const visual = media.type === "image" || media.type === "sticker";
-  const ready = media.status === "ready";
+  const retryable = media.status === "failed" || media.status === "error";
+  const ready = media.status === "ready" || (retryable && !!f.url);
   const { load } = f;
-  // Photos and stickers load straight away (like WhatsApp); videos, audio and documents only when pressed.
-  React.useEffect(() => { if (ready && visual) void load(); }, [ready, visual, load]);
+  // Photos and stickers load straight away (like WhatsApp); videos, audio and documents only when pressed. One that
+  // WhatsApp didn't hand over yet is asked for again once, so it shows as soon as the cause is fixed.
+  React.useEffect(() => { if ((media.status === "ready" || retryable) && visual) void load(); }, [media.status, retryable, visual, load]);
   const name = media.filename || label(media);
 
   if (media.status === "pending") return <Placeholder media={media} text={`Getting the ${label(media).toLowerCase()} from WhatsApp…`} busy onRetry={() => undefined} />;
-  if (media.status === "failed") return <Placeholder media={media} text="Couldn't get this from WhatsApp yet." busy={f.state === "loading"} onRetry={() => void load()} />;
-  if (!ready) return <Placeholder media={media} text={WHY[media.status] ?? "Not available."} />;
+  if (retryable && !f.url) {
+    const text = f.state === "error" ? f.error ?? "Couldn't get this from WhatsApp." : media.reason ?? "Couldn't get this from WhatsApp yet.";
+    return <Placeholder media={media} text={text} busy={f.state === "loading"} onRetry={() => void load()} />;
+  }
+  if (!ready) return <Placeholder media={media} text={media.reason ?? WHY[media.status] ?? "Not available."} />;
   if (f.state === "error") return <Placeholder media={media} text={f.error ?? "Couldn't load this file."} busy={false} onRetry={() => void load()} />;
 
   if (visual) {

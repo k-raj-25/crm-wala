@@ -113,23 +113,24 @@ def email():
 
 
 def inventory():
-    f = Fig("iv", 1100, 340, "Projects hold towers, towers hold floors of flats; each flat moves between statuses, and holds and deals change them automatically.")
+    f = Fig("iv", 1100, 354, "Projects hold towers, towers hold floors of flats; each flat moves between statuses, and holds and deals change them automatically.")
     chain(f, [("Project / society", ["place, photos, RERA,", "amenities, own fields"], "stock"), ("Sizes and layouts", ["2 BHK 1,250 sq ft…", "with floor plans"], "stock"),
               ("Towers", ["floors can have", "different flat counts"], "stock"), ("Flats", ["001, 101, 1001…", "price, size, facing"], "stock")], 10, 10, 230, 70, gap=46)
     f.text(10, 104, "Projects, flats (Inventory page) and leads filter by country, state, city, region, locality, sector or project. Bulk upload takes the same columns.", "s")
-    f.text(10, 128, "FLAT STATUS", "ch")
-    f.box(10, 146, 170, 58, "Vacant", ["not listed yet"], "neutral", align="center")
-    f.box(230, 146, 170, 58, "For sale / For rent", ["listed"], "stock", align="center")
-    f.box(460, 146, 170, 58, "On hold", ["1 hour to 30 days", "default 48 hours"], "warn", align="center")
-    f.box(690, 146, 170, 58, "Booked", ["token paid"], "warn", align="center")
-    f.box(920, 146, 170, 58, "Sold / Rented", ["deal won"], "sale", align="center")
-    f.arrow([(180, 175), (228, 175)])
-    f.arrow([(400, 175), (458, 175)], "hold", 429, 167)
-    f.arrow([(630, 175), (688, 175)])
-    f.arrow([(860, 175), (918, 175)], "deal won", 889, 167, cls="a2")
-    f.arrow([(545, 204), (545, 250), (315, 250), (315, 206)], "hold runs out: back on sale (checked every 10 min)", 430, 270, cls="a2", dashed=True)
-    f.arrow([(775, 204), (775, 296), (300, 296), (300, 206)], "deal lost: flat freed", 540, 314, cls="a2", dashed=True)
-    f.box(920, 240, 170, 58, "Self occupied", ["lived in by owner"], "neutral", align="center")
+    f.text(10, 118, "Inventory's Filters add project stage and type, tower, unit type, facing, price, rent, area, floor, days in status and custom project fields.", "s")
+    f.text(10, 142, "FLAT STATUS", "ch")
+    f.box(10, 160, 170, 58, "Vacant", ["not listed yet"], "neutral", align="center")
+    f.box(230, 160, 170, 58, "For sale / For rent", ["listed"], "stock", align="center")
+    f.box(460, 160, 170, 58, "On hold", ["1 hour to 30 days", "default 48 hours"], "warn", align="center")
+    f.box(690, 160, 170, 58, "Booked", ["token paid"], "warn", align="center")
+    f.box(920, 160, 170, 58, "Sold / Rented", ["deal won"], "sale", align="center")
+    f.arrow([(180, 189), (228, 189)])
+    f.arrow([(400, 189), (458, 189)], "hold", 429, 181)
+    f.arrow([(630, 189), (688, 189)])
+    f.arrow([(860, 189), (918, 189)], "deal won", 889, 181, cls="a2")
+    f.arrow([(545, 218), (545, 264), (315, 264), (315, 220)], "hold runs out: back on sale (checked every 10 min)", 430, 284, cls="a2", dashed=True)
+    f.arrow([(775, 218), (775, 310), (300, 310), (300, 220)], "deal lost: flat freed", 540, 328, cls="a2", dashed=True)
+    f.box(920, 254, 170, 58, "Self occupied", ["lived in by owner"], "neutral", align="center")
     return f.render()
 
 

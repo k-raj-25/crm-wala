@@ -300,13 +300,15 @@ def test_received_photos_stickers_and_voice_notes_show_in_the_chat(client, meta,
     photo = by["wamid.P1"]
     # the caption is the message text; the photo was fetched from Meta straight after the webhook
     assert photo["body"] == "This view from the balcony?" and photo["kind"] == "image"
-    assert photo["media"] == {"type": "image", "status": "ready", "mime_type": "image/jpeg", "filename": photo["media"]["filename"], "size_bytes": 12, "voice": False}
+    assert photo["media"] == {"type": "image", "status": "ready", "mime_type": "image/jpeg", "filename": photo["media"]["filename"], "size_bytes": 12, "voice": False, "reason": None}
     assert "media_id" not in photo["data"]
     assert by["wamid.S1"]["media"]["type"] == "sticker" and by["wamid.S1"]["media"]["status"] == "ready" and by["wamid.S1"]["body"] is None
     assert by["wamid.V1"]["media"]["voice"] is True and by["wamid.V1"]["media"]["mime_type"] == "audio/ogg"
     assert by["wamid.B1"]["media"]["status"] == "too_large"
     assert by["wamid.X1"]["media"]["status"] == "unsupported" and by["wamid.X1"]["media"]["filename"] == "setup.exe"
-    assert by["wamid.G1"]["media"]["status"] == "expired"
+    # Meta refused a file received just now: that's not WhatsApp's 30 days, so say what really happened and offer a retry
+    gone = by["wamid.G1"]["media"]
+    assert gone["status"] == "error" and "30 days" not in gone["reason"] and "Reconnect WhatsApp" in gone["reason"]
 
     r = client.c.get(f"/api/v1/whatsapp/messages/{photo['id']}/media", headers=client._h())
     assert r.status_code == 200 and r.data == b"\xff\xd8jpeg-bytes" and r.mimetype == "image/jpeg"
@@ -367,12 +369,87 @@ def test_lost_saved_media_is_fetched_again_or_explained(client, meta, meta_media
     files = client.get(f"/api/v1/files?lead_id={lead['id']}").get_json()["data"]
     assert str(old) not in {f["id"] for f in files}  # the dead record is replaced, not counted twice
 
-    # Meta no longer has it: a clear reason instead of "something went wrong"
+    # Meta won't send a day-old file again: the true reason, never "30 days"
     wipe(by["wamid.L2"]["id"])
     monkeypatch.setattr(whatsapp.httpx, "get", lambda url, **kw: meta._r(404, {"error": {"message": "gone", "code": 100}}))
     r = client.c.get(f"/api/v1/whatsapp/messages/{by['wamid.L2']['id']}/media", headers=client._h())
-    assert r.status_code == 404 and r.get_json()["error"]["code"] == "media_lost"
-    assert "WhatsApp no longer has it" in r.get_json()["error"]["message"]
+    assert r.status_code == 502 and "30 days" not in r.get_json()["error"]["message"] and "gone" in r.get_json()["error"]["message"]
+
+    # a file older than Meta keeps them: now it really is the 30 days
+    _age_message(app, by["wamid.L2"]["id"], days=31)
+    r = client.c.get(f"/api/v1/whatsapp/messages/{by['wamid.L2']['id']}/media", headers=client._h())
+    assert r.status_code == 404 and r.get_json()["error"]["code"] == "media_expired"
+    assert "30 days" in r.get_json()["error"]["message"]
+
+
+def _age_message(app, mid, days):
+    import datetime as dt
+
+    with app.app_context():
+        from app.core.tenant import bypass_scope
+        from app.extensions import db
+        from app.models import WhatsAppMessage
+        with bypass_scope():
+            m = db.session.get(WhatsAppMessage, mid)
+            m.created_at = m.created_at - dt.timedelta(days=days)
+            db.session.commit()
+
+
+def _set_media(app, mid, **data):
+    with app.app_context():
+        from app.core.tenant import bypass_scope
+        from app.extensions import db
+        from app.models import WhatsAppMessage
+        with bypass_scope():
+            m = db.session.get(WhatsAppMessage, mid)
+            m.data = {**(m.data or {}), **data}
+            db.session.commit()
+
+
+def test_sticker_refused_for_a_bad_token_says_so_and_loads_after_reconnect(client, meta, meta_media, app, monkeypatch):
+    """A day-old sticker that Meta won't hand over because the token expired must say that, not "WhatsApp keeps files for 30 days"."""
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Kavya", "phone": "+91 98765 43213"}).get_json()["data"]
+    real = whatsapp.httpx.get
+    monkeypatch.setattr(whatsapp.httpx, "get", lambda url, **kw: meta._r(401, {"error": {"message": "Session has expired", "code": 190}}))
+    _hook(client, _inbound_media("wamid.T1", "919876543213", "sticker", {"id": "STK1", "mime_type": "image/webp"}))
+    m = client.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]["messages"][-1]
+    assert m["media"]["status"] == "error" and "access token" in m["media"]["reason"] and "30 days" not in m["media"]["reason"]
+    r = client.c.get(f"/api/v1/whatsapp/messages/{m['id']}/media", headers=client._h())
+    assert r.status_code == 502 and "access token" in r.get_json()["error"]["message"]
+
+    # Meta blocking API access (error 200) is named too
+    monkeypatch.setattr(whatsapp.httpx, "get", lambda url, **kw: meta._r(400, {"error": {"message": "API access blocked.", "code": 200}}))
+    r = client.c.get(f"/api/v1/whatsapp/messages/{m['id']}/media", headers=client._h())
+    assert r.status_code == 502 and "API access blocked" in r.get_json()["error"]["message"]
+
+    # once the connection is fixed, opening the chat loads it
+    monkeypatch.setattr(whatsapp.httpx, "get", real)
+    r = client.c.get(f"/api/v1/whatsapp/messages/{m['id']}/media", headers=client._h())
+    assert r.status_code == 200 and r.data == b"RIFFwebp" and r.mimetype == "image/webp"
+
+
+def test_day_old_media_wrongly_marked_expired_is_retried(client, meta, meta_media, app, monkeypatch):
+    """Older versions called every refusal "expired"; a file that new gets a retry instead of the 30-day message."""
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Arjun", "phone": "+91 98765 43214"}).get_json()["data"]
+    real, down = whatsapp.httpx.get, {"on": True}
+
+    def get(url, **kw):
+        if down["on"]:
+            raise httpx.ConnectError("down")
+        return real(url, **kw)
+
+    monkeypatch.setattr(whatsapp.httpx, "get", get)
+    _hook(client, _inbound_media("wamid.E1", "919876543214", "sticker", {"id": "STK1", "mime_type": "image/webp"}))
+    m = client.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]["messages"][-1]
+    _set_media(app, m["id"], media_status="expired", media_attempts=3)
+    m = client.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]["messages"][-1]
+    assert m["media"]["status"] == "error" and "30 days" not in m["media"]["reason"]
+    down["on"] = False
+    r = client.c.get(f"/api/v1/whatsapp/messages/{m['id']}/media", headers=client._h())
+    assert r.status_code == 200 and r.data == b"RIFFwebp"
+
 
 
 def test_sent_photos_and_brochures_show_as_media(client, meta):
