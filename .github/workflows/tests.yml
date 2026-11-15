@@ -29,10 +29,12 @@ jobs:
       E2E_DATABASE_URL: postgresql+psycopg://crm_app:crm_app_dev@localhost:55432/crm_e2e
       REDIS_URL: redis://localhost:56379/0
     steps:
-      - name: Use Git's bash on Windows (plain "bash" there can be the WSL one, which breaks)
+      - name: Use Git's bash and Docker on Windows (plain "bash" there can be the WSL one, which breaks)
         if: runner.os == 'Windows'
         shell: cmd # cmd, not PowerShell: PowerShell scripts can be blocked by the PC's execution policy
-        run: echo C:\Program Files\Git\bin>> "%GITHUB_PATH%"
+        run: |
+          echo C:\Program Files\Git\bin>> "%GITHUB_PATH%"
+          echo C:\Program Files\Docker\Docker\resources\bin>> "%GITHUB_PATH%"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }

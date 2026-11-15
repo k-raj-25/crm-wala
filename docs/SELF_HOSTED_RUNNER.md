@@ -14,6 +14,11 @@ Install these if they are not there already (you probably have most of them):
 
 Check Docker works: open **PowerShell** and run `docker version`. You should see both a Client and a Server section.
 
+Then allow scripts to run (the Python installer used by the tests is a PowerShell script, and Windows blocks those by default). In **PowerShell as Administrator** run:
+```
+Set-ExecutionPolicy -Scope LocalMachine -ExecutionPolicy RemoteSigned -Force
+```
+
 ## One-time setup
 
 1. In your browser open the repo on GitHub: **Settings > Actions > Runners > New self-hosted runner**.
@@ -65,6 +70,8 @@ To go back to GitHub's own machines (for example when you get new minutes): dele
 | What you see | What to do |
 |---|---|
 | `setup-python` fails with `'C:\Users\Kamal' is not recognized` | The runner folder path has a space in it. Remove the runner (see the last section) and set it up again in `C:\actions-runner`. |
+| `running scripts is disabled on this system` | Run the `Set-ExecutionPolicy` command from "Before you start", then re-run the check. |
+| `docker: command not found` | Docker Desktop is not installed or not started. Start it, then restart the runner service (`Restart-Service actions.runner.*`) so it sees the new PATH. |
 | Runner shows **Offline** | The service is stopped or the PC is asleep. Run `Start-Service actions.runner.*`, make sure the PC is not sleeping. |
 | Check stays **Queued** forever | Runner is offline, or the label does not match. The label must be exactly `crm-pc`, and `CI_RUNNER` must be `["self-hosted","crm-pc"]`. |
 | "Cannot connect to the Docker daemon" | Docker Desktop is not running, or the service account cannot use Docker. Start Docker Desktop. If it persists: `cd C:\actions-runner`, `.\svc.cmd uninstall` (or `.\config.cmd remove --token NEW_TOKEN`), then configure again with your own Windows user at the service-account question. |
