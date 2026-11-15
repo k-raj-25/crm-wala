@@ -607,6 +607,105 @@ def propose_schedule_visit(lead: str | dict, starts_at: str, duration_minutes: i
                          ops=[{"method": "POST", "path": "/api/v1/meetings", "body": body}], undo=[{"method": "DELETE", "path": "/api/v1/meetings/{{result.0.id}}"}]))
 
 
+def find_task(ref):
+    """An open task by id, or by words from its title (the person's own tasks first)."""
+    from app.models import Task
+
+    base = lead_visibility.apply_to_lead_id(db.session.query(Task).filter(Task.workspace_id == g.workspace.id, Task.deleted_at.is_(None)), Task.lead_id)
+    rid = _uuid(ref)
+    if rid:
+        t = base.filter(Task.id == rid).first()
+        if t is None:
+            raise ActionError("That task doesn't exist or was deleted.")
+        return t
+    s = str(ref or "").strip().lower()
+    if not s:
+        raise ActionError("Which task? Tell me a few words from it.")
+    q = base.filter(Task.status != "completed", func.lower(Task.title).like(f"%{s}%")).order_by(Task.due_at.asc().nullslast())
+    rows = q.filter(Task.assignee_id == g.user.id).limit(6).all() or q.limit(6).all()
+    if not rows:
+        raise ActionError(f"I couldn't find an open task about “{s}”. Use list_tasks to see the open ones.")
+    if len(rows) > 1:
+        raise ActionError("Several tasks match: " + _candidates(rows, lambda t: f"{t.title} (due {when_label(t.due_at) or 'no date'}, id {t.id})") + ". Ask which one.")
+    return rows[0]
+
+
+def propose_update_task(task: str, status: str | None = None, due_at: str | None = None, priority: str | None = None, assignee: str | None = None) -> dict:
+    _need("tasks.update", "change tasks")
+    t = find_task(task)
+    rows, body, before = [], {}, {}
+    if status:
+        st = {"done": "completed", "complete": "completed", "completed": "completed", "todo": "todo", "open": "todo", "reopen": "todo", "in_progress": "in_progress"}.get(str(status).lower().replace(" ", "_"))
+        if not st:
+            raise ActionError("A task can be marked done, in progress or to do.")
+        labels = [["todo", "To do"], ["in_progress", "In progress"], ["completed", "Done"]]
+        rows.append(change("status", "Status", t.status, st, input="select", options=labels, display_from=dict(labels).get(t.status, t.status), display_to=dict(labels)[st]))
+        body["status"], before["status"] = "{{status}}", t.status
+    if due_at:
+        due = parse_when(due_at)
+        rows.append(change("due_at", "Due", t.due_at, due, input="datetime", display_from=when_label(t.due_at), display_to=when_label(due)))
+        body["due_at"], before["due_at"] = "{{due_at}}", _jsonable(t.due_at)
+    if priority in ("low", "medium", "high", "urgent"):
+        rows.append(change("priority", "Priority", t.priority, priority, input="select", options=[["low", "Low"], ["medium", "Medium"], ["high", "High"], ["urgent", "Urgent"]]))
+        body["priority"], before["priority"] = "{{priority}}", t.priority
+    if assignee:
+        who = find_member(assignee)
+        old = db.session.get(User, t.assignee_id) if t.assignee_id else None
+        rows.append(change("assignee", "For", str(t.assignee_id) if t.assignee_id else None, str(who.id), input="select", display_from=old.name if old else None, display_to=who.name,
+                           options=_member_options()))
+        body["assignee_id"], before["assignee_id"] = "{{assignee}}", str(t.assignee_id) if t.assignee_id else None
+    if not body:
+        raise ActionError("What should change on the task: mark it done, a new date, the priority or who it is for?")
+    return _add(proposal("update_task", f"Update task: {t.title[:80]}", changes=rows, url="/app/tasks",
+                         ops=[{"method": "PATCH", "path": f"/api/v1/tasks/{t.id}", "body": body}], undo=[{"method": "PATCH", "path": f"/api/v1/tasks/{t.id}", "body": before}]))
+
+
+def propose_update_visit(lead: str | dict, action: str = "reschedule", starts_at: str | None = None, notes: str | None = None) -> dict:
+    """Move, cancel or mark as done the lead's site visit (the next one still scheduled, else the latest)."""
+    from app.models import Meeting
+
+    _need("meetings.update", "change site visits")
+    l = find_lead(lead)
+    base = db.session.query(Meeting).filter(Meeting.workspace_id == g.workspace.id, Meeting.deleted_at.is_(None), Meeting.kind == "site_visit", Meeting.lead_id == l.id)
+    m = base.filter(Meeting.status == "scheduled").order_by(Meeting.starts_at.asc()).first() or base.order_by(Meeting.starts_at.desc()).first()
+    if m is None:
+        raise ActionError(f"{l.name} has no site visit yet. Use propose_schedule_visit to plan one.")
+    act = str(action or "").lower()
+    rows = [change("visit", "Visit", None, f"{m.title} · {when_label(m.starts_at)}", input="readonly")]
+    body: dict = {}
+    before: dict = {"status": m.status, "starts_at": _jsonable(m.starts_at), "ends_at": _jsonable(m.ends_at)}
+    if act.startswith("resched") or (starts_at and not act.startswith(("cancel", "complet", "done"))):
+        starts = parse_when(starts_at)
+        if not starts:
+            raise ActionError("When should the site visit move to?")
+        rows.append(change("starts_at", "When", m.starts_at, starts, input="datetime", display_from=when_label(m.starts_at), display_to=when_label(starts)))
+        body = {"starts_at": "{{starts_at}}", "ends_at": (starts + (m.ends_at - m.starts_at)).isoformat(), "status": "scheduled"}
+        title = f"Move {l.name}'s site visit"
+    elif act.startswith("cancel"):
+        rows.append(change("visit_status", "Status", m.status, "canceled", input="readonly", display_from=m.status.title(), display_to="Cancelled"))
+        body, title = {"status": "canceled"}, f"Cancel {l.name}'s site visit"
+    elif act.startswith(("complet", "done")):
+        rows.append(change("visit_status", "Status", m.status, "completed", input="readonly", display_from=m.status.title(), display_to="Done"))
+        body, title = {"status": "completed"}, f"Mark {l.name}'s site visit as done"
+        if notes:
+            rows.append(change("summary", "What happened", None, notes, input="textarea"))
+            body["summary"], before["summary"] = "{{summary}}", m.summary
+    else:
+        raise ActionError("A site visit can be rescheduled, cancelled or marked as done.")
+    return _add(proposal("update_visit", title, record=lead_ref(l), changes=rows, ops=[{"method": "PATCH", "path": f"/api/v1/meetings/{m.id}", "body": body}],
+                         undo=[{"method": "PATCH", "path": f"/api/v1/meetings/{m.id}", "body": before}]))
+
+
+# ---- voice ------------------------------------------------------------------------------------------------------------------
+
+def voice_confirmable(p: dict) -> bool:
+    """Can this card be approved by saying "yes"? Only a small change to one record that can be undone. Changes to many
+    records, anything that can't be undone, and cards carrying a warning or a possible duplicate need a tap on the screen,
+    because a misheard word must never run them."""
+    return bool(p.get("kind") not in ("navigate", "bulk_update_leads") and p.get("undo") and 0 < len(p.get("ops") or []) <= 3
+                and not p.get("warning") and not p.get("duplicates") and not p.get("items"))
+
+
 # ---- inventory -----------------------------------------------------------------------------------------------------------
 
 def propose_update_unit(unit: str | dict, status: str | None = None, hold_hours: int | None = None, lead: str | dict | None = None, project: str | None = None,
@@ -658,7 +757,7 @@ PROPOSERS = {
     "propose_update_lead": propose_update_lead, "propose_create_lead": propose_create_lead, "propose_convert_lead": propose_convert_lead,
     "propose_bulk_update_leads": propose_bulk_update_leads, "propose_create_task": propose_create_task, "propose_log_note": propose_log_note,
     "propose_log_call": propose_log_call, "propose_schedule_visit": propose_schedule_visit, "propose_update_unit": propose_update_unit,
-    "propose_navigation": propose_navigation,
+    "propose_update_task": propose_update_task, "propose_update_visit": propose_update_visit, "propose_navigation": propose_navigation,
 }
 
 _REF = {"type": "object", "description": "The record: {type: lead|contact|deal, id or name}", "properties": {"type": {"type": "string", "enum": ["lead", "contact", "deal"]},
@@ -704,6 +803,13 @@ SPECS: list[dict] = [
     {"name": "propose_schedule_visit", "description": "Prepare a site visit for a lead (optionally at a project / specific flat).",
      "input_schema": {"type": "object", "properties": {"lead": _LEAD, "starts_at": _WHEN, "duration_minutes": {"type": "integer"}, "project": {"type": "string"},
                                                        "unit": {"type": "string"}, "location": {"type": "string"}, "notes": {"type": "string"}}, "required": ["lead", "starts_at"]}},
+    {"name": "propose_update_task", "description": "Prepare a change to an existing task: mark it done, move its date, change priority or who it is for.",
+     "input_schema": {"type": "object", "properties": {"task": {"type": "string", "description": "Task id (preferred, from list_tasks) or words from its title"},
+                                                       "status": {"type": "string", "enum": ["completed", "todo", "in_progress"]}, "due_at": _WHEN,
+                                                       "priority": {"type": "string", "enum": ["low", "medium", "high", "urgent"]}, "assignee": {"type": "string"}}, "required": ["task"]}},
+    {"name": "propose_update_visit", "description": "Prepare rescheduling, cancelling or marking as done a lead's existing site visit.",
+     "input_schema": {"type": "object", "properties": {"lead": _LEAD, "action": {"type": "string", "enum": ["reschedule", "cancel", "complete"]}, "starts_at": _WHEN,
+                                                       "notes": {"type": "string", "description": "What happened, when marking it done"}}, "required": ["lead", "action"]}},
     {"name": "propose_update_unit", "description": "Prepare a change to a flat: status (for_sale, for_rent, on_hold, booked, sold, rented, vacant, self_occupied), a hold for a lead, or price.",
      "input_schema": {"type": "object", "properties": {"unit": {"type": "string", "description": "Flat id, or number like '1204' with project/tower"}, "project": {"type": "string"},
                                                        "status": {"type": "string"}, "hold_hours": {"type": "integer"}, "lead": _LEAD, "sale_price": {"type": "number"},

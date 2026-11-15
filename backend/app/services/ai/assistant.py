@@ -27,6 +27,33 @@ ACTIONS_SYSTEM = (
     "if a name matches several records, ask which one. Convert relative dates using the current time given below, in the workspace timezone. "
     "For questions about how to use the CRM, call help_topics and, if useful, propose_navigation to take them to the right page."
 )
+VOICE_SYSTEM = (
+    " The user is TALKING to you and your reply is read aloud, so answer the way a helpful colleague speaks: one to three short sentences in plain words. "
+    "No markdown, bullet points, tables, links, ids or emoji. Say amounts the way people say them (85 lakh, 1.2 crore). "
+    "For a list, name at most three items and say how many more there are; the full list is on the screen. "
+    "Their words came from speech recognition, so names can be misspelt: search for the closest name and, if you are not sure, ask which one they mean. "
+    "When you prepare a change with a propose_* tool, say in one sentence what you prepared and ask whether to go ahead; they will say yes or no, or tap the card. "
+    "For a change to many records, tell them to check the list on the screen and tap Approve there. Never say a change is done."
+)
+
+
+def speakable(text: str) -> str:
+    """The answer as plain words for reading aloud: no markdown marks, link targets, table bars or emoji."""
+    import re
+
+    t = re.sub(r"```.*?```", " ", text or "", flags=re.S)
+    t = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", t)  # [label](url) -> label
+    t = re.sub(r"https?://\S+", "", t)
+    t = re.sub(r"^\s*\|?[\s:|-]{3,}\|?\s*$", "", t, flags=re.M)  # table rule lines
+    t = re.sub(r"^\s{0,3}(#{1,6}|>|[-*•]|\d+[.)])\s+", "", t, flags=re.M)
+    t = re.sub(r"[*_`~#|]+", " ", t)
+    t = t.replace("₹", "rupees ").replace("—", ", ").replace("→", " to ").replace("·", ", ")
+    t = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]", "", t)
+    t = re.sub(r"\s*\n+\s*", ". ", t.strip())
+    t = re.sub(r"\s{2,}", " ", t)
+    t = re.sub(r"\s+([,.!?:])", r"\1", t)
+    t = re.sub(r"([.!?:,])\s*\.(\s|$)", r"\1\2", t)
+    return t.strip()[:1200]
 
 
 def _limit_error(msg: str) -> ApiError:
@@ -93,7 +120,7 @@ def now_line() -> str:
     return f"Current time: {local.strftime('%A %d %B %Y, %H:%M')} ({tz}, UTC offset {local.strftime('%z')})."
 
 
-def ask(history: list[dict], page: dict | None = None) -> tuple[AIResult, list[dict]]:
+def ask(history: list[dict], page: dict | None = None, voice: bool = False) -> tuple[AIResult, list[dict]]:
     meter("chat")
     cfg = ai_settings.resolve()
     if cfg.problem:  # a key is saved but unusable: say so instead of answering in basic mode as if no key existed
@@ -101,6 +128,8 @@ def ask(history: list[dict], page: dict | None = None) -> tuple[AIResult, list[d
     p = get_provider("smart")
     can_act = cfg.enabled("actions")
     system = _system(SYSTEM + (ACTIONS_SYSTEM if can_act else " You cannot change data in this workspace; explain how the user can do it themselves."))
+    if voice:
+        system += VOICE_SYSTEM
     system += "\n" + now_line() + f" The user is {g.user.name}."
     if page and page.get("entity") and page.get("id"):
         system += f"\nThe user is looking at this {page['entity']} right now (id {page['id']}{', ' + page['label'] if page.get('label') else ''}). 'This', 'him', 'her' or 'it' means this record."

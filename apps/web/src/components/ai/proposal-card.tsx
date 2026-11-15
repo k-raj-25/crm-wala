@@ -5,16 +5,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Badge, Button, Input, NativeSelect, Textarea, cn, useToast } from "@crm/ui";
-import { type AiChange, type AiProposal, fillText, reportOutcome, runProposal, runUndo } from "@/lib/ai";
+import { type AiChange, type AiProposal, fillText, proposalControls, reportOutcome, runProposal, runUndo } from "@/lib/ai";
 
 const show = (v: unknown) => v === null || v === undefined || v === "" ? "—" : Array.isArray(v) ? v.join(", ") || "—" : String(v);
 const toLocal = (iso: unknown) => { if (!iso) return ""; const d = new Date(String(iso)); if (isNaN(+d)) return ""; const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const fmtWhen = (iso: unknown) => { const d = new Date(String(iso)); return isNaN(+d) ? show(iso) : d.toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); };
 
+/** The server sends select options as [value, label] pairs; older cards may hold {value, label}. */
+const opts = (c: AiChange): { value: string; label: string }[] => ((c.options ?? []) as unknown[]).map((o) => Array.isArray(o) ? { value: String(o[0]), label: String(o[1] ?? o[0]) } : o as { value: string; label: string });
+
 function Editor({ c, value, onChange }: { c: AiChange; value: unknown; onChange: (v: unknown) => void }) {
   const id = `ai-${c.key}`;
   switch (c.input) {
-    case "select": return <NativeSelect id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)}>{(c.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect>;
+    case "select": return <NativeSelect id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)}>{opts(c).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect>;
     case "textarea": return <Textarea id={id} rows={3} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />;
     case "number": case "money": return <Input id={id} type="number" inputMode="decimal" value={value === null || value === undefined ? "" : String(value)} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} />;
     case "datetime": return <Input id={id} type="datetime-local" value={toLocal(value)} onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : null)} />;
@@ -34,10 +37,10 @@ export function ProposalCard({ p, onDone, compact }: { p: AiProposal; onDone?: (
   const [err, setErr] = React.useState<string | null>(null); const [result, setResult] = React.useState<string | null>(p.result_url ?? null);
   const editable = p.changes.some((c) => c.input !== "readonly");
   const changed = (c: AiChange) => JSON.stringify(vals[c.key]) !== JSON.stringify(c.to);
-  const display = (c: AiChange) => changed(c) ? (c.input === "datetime" ? fmtWhen(vals[c.key]) : c.input === "select" ? c.options?.find((o) => o.value === vals[c.key])?.label ?? show(vals[c.key]) : show(vals[c.key])) : show(c.display_to);
+  const display = (c: AiChange) => changed(c) ? (c.input === "datetime" ? fmtWhen(vals[c.key]) : c.input === "select" ? opts(c).find((o) => o.value === vals[c.key])?.label ?? show(vals[c.key]) : show(vals[c.key])) : show(c.display_to);
   const refresh = () => qc.invalidateQueries();
 
-  const approve = async () => {
+  const approve = async (): Promise<true | string> => {
     setState("running"); setErr(null);
     try {
       const results = await runProposal(p, vals);
@@ -45,9 +48,17 @@ export function ProposalCard({ p, onDone, compact }: { p: AiProposal; onDone?: (
       setState("done"); onDone?.("approved"); reportOutcome(p, "approved", undefined, open); refresh(); if (open) setResult(open);
       if (p.undo?.length) toast.toast({ tone: "success", title: "Done", description: p.title, duration: 30_000, action: { label: "Undo", onClick: async () => { try { await runUndo(p, results); setState("undone"); reportOutcome(p, "undone"); refresh(); toast.success("Undone"); } catch (e) { toast.error("Couldn't undo", (e as Error).message); } } } });
       else toast.success("Done", p.title);
-    } catch (e) { const m = (e as Error).message; setErr(m); setState("open"); reportOutcome(p, "failed", m); refresh(); }
+      return true;
+    } catch (e) { const m = (e as Error).message; setErr(m); setState("open"); reportOutcome(p, "failed", m); refresh(); return m; }
   };
   const cancel = () => { setState("cancelled"); onDone?.("cancelled"); reportOutcome(p, "cancelled"); };
+  // The voice assistant presses these same two buttons when the person says yes or no.
+  const live = React.useRef({ approve, cancel, state }); live.current = { approve, cancel, state };
+  React.useEffect(() => {
+    if (p.kind === "navigate") return;
+    proposalControls.set(p.id, { approve: () => live.current.approve(), cancel: () => live.current.cancel(), isOpen: () => live.current.state === "open" || live.current.state === "editing" });
+    return () => { proposalControls.delete(p.id); };
+  }, [p.id, p.kind]);
 
   if (p.kind === "navigate") return <Link href={p.url ?? "/app"} className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary-soft/40 px-4 py-3 hover:bg-primary-soft"><Sparkles className="size-4 shrink-0 text-primary" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{p.title}</span>{p.description && <span className="block text-xs text-fg-muted">{p.description}</span>}</span><span className="text-xs font-medium text-primary">Take me there →</span></Link>;
   if (state === "cancelled") return <p className="flex items-center gap-1.5 rounded-xl border border-dashed border-border px-3 py-2 text-xs text-fg-subtle"><X className="size-3.5" /> Cancelled: {p.title}</p>;
@@ -71,7 +82,7 @@ export function ProposalCard({ p, onDone, compact }: { p: AiProposal; onDone?: (
       {err && <p role="alert" className="mx-4 my-2 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{err}</p>}
       <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-2.5">
         {state === "open" || state === "editing" || state === "running" ? <>
-          <Button size="sm" onClick={approve} loading={state === "running"}><Check /> {state === "editing" ? "Save & approve" : "Approve"}</Button>
+          <Button size="sm" onClick={() => void approve()} loading={state === "running"}><Check /> {state === "editing" ? "Save & approve" : "Approve"}</Button>
           {editable && state !== "editing" && <Button size="sm" variant="secondary" onClick={() => setState("editing")}><Pencil /> Edit</Button>}
           <Button size="sm" variant="ghost" onClick={cancel}>Cancel</Button>
         </> : state === "done" ? <>

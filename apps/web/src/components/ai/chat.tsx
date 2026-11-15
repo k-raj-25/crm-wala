@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { ProposalList } from "./proposal-card";
 
 export type ChatMsg = { role: "user" | "assistant"; content: string; sources?: { label: string; url: string; type: string }[]; charts?: AiChart[]; proposals?: AiProposal[] };
+export type ChatReply = { conversation_id: string; answer: string; sources: ChatMsg["sources"]; charts?: AiChart[]; proposals?: AiProposal[]; speech?: string };
 export type PageCtx = { path: string; entity?: string; id?: string; label?: string };
 
 /** The page the person is looking at, so "move this lead to Interested" knows which lead. */
@@ -24,13 +25,14 @@ export function pageContext(pathname: string, label?: string): PageCtx {
 export function useAiChat() {
   const qc = useQueryClient(); const toast = useToast();
   const [id, setId] = React.useState<string | null>(null); const [msgs, setMsgs] = React.useState<ChatMsg[]>([]); const [busy, setBusy] = React.useState(false);
-  const send = async (m: string, page?: PageCtx) => {
+  /** Resolves to the reply, or false when it failed. `voice` asks for an answer worded for reading aloud. */
+  const send = async (m: string, page?: PageCtx, opts?: { voice?: boolean }): Promise<ChatReply | false> => {
     if (!m.trim() || busy) return false; setBusy(true);
     const history = msgs; setMsgs((p) => [...p, { role: "user", content: m }]);
     try {
-      const r = await api.post<{ conversation_id: string; answer: string; sources: ChatMsg["sources"]; charts?: AiChart[]; proposals?: AiProposal[] }>("/api/v1/ai/chat", { message: m, conversation_id: id, page });
+      const r = await api.post<ChatReply>("/api/v1/ai/chat", { message: m, conversation_id: id, page, voice: opts?.voice || undefined });
       setId(r.conversation_id); setMsgs((p) => [...p, { role: "assistant", content: r.answer, sources: r.sources, charts: r.charts, proposals: r.proposals }]);
-      qc.invalidateQueries({ queryKey: ["ai-usage"] }); qc.invalidateQueries({ queryKey: ["ai-convs"] }); return true;
+      qc.invalidateQueries({ queryKey: ["ai-usage"] }); qc.invalidateQueries({ queryKey: ["ai-convs"] }); return r;
     } catch (e) { setMsgs(history); toast.error("The assistant couldn't answer", (e as Error).message); return false; } finally { setBusy(false); }
   };
   const open = async (cid: string) => { const c = await api.get<{ messages: ChatMsg[] }>(`/api/v1/ai/conversations/${cid}`); setId(cid); setMsgs(c.messages); };
@@ -64,7 +66,7 @@ export function Messages({ msgs, busy, compact }: { msgs: ChatMsg[]; busy: boole
 }
 
 /** Text box with a microphone. Enter sends, Shift+Enter adds a line. */
-export function Composer({ onSend, busy, placeholder = "Ask or tell me what to do…", autoFocus }: { onSend: (t: string) => Promise<boolean> | void; busy: boolean; placeholder?: string; autoFocus?: boolean }) {
+export function Composer({ onSend, busy, placeholder = "Ask or tell me what to do…", autoFocus }: { onSend: (t: string) => Promise<unknown> | void; busy: boolean; placeholder?: string; autoFocus?: boolean }) {
   const [text, setText] = React.useState("");
   const dict = useDictation((t) => setText((s) => (s ? s + " " : "") + t));
   const submit = async () => { const t = text.trim(); if (!t || busy) return; dict.stop(); setText(""); const ok = await onSend(t); if (ok === false) setText(t); };
