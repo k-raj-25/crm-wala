@@ -865,4 +865,7 @@ from app.services.ai import share_actions as _share  # noqa: E402  society page,
 
 PROPOSERS.update(_prop.PROPOSERS)
 PROPOSERS.update(_share.PROPOSERS)
-SPECS[-1:-1] = _more.SPECS + _prop.SPECS + _share.SPECS  # propose_navigation stays last
+from app.services.ai import settings_actions as _set  # noqa: E402  owner settings: team, attendance, reminders, lead assignment, welcome, tags, statuses
+
+PROPOSERS.update(_set.PROPOSERS)
+SPECS[-1:-1] = _more.SPECS + _prop.SPECS + _share.SPECS + _set.SPECS  # propose_navigation stays last
