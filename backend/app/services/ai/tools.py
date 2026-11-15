@@ -266,8 +266,46 @@ def list_site_visits(view: str = "upcoming", mine: bool = False, limit: int = 15
         q = q.filter(Meeting.starts_at >= now)
     rows = q.order_by(Meeting.starts_at).limit(limit).all()
     names = {p.id: p.name for p in db.session.query(Project).filter(Project.id.in_({m.project_id for m in rows if m.project_id}))} if rows else {}
-    return {"visits": [{"title": m.title, "starts_at": m.starts_at.isoformat(), "status": m.status, "project": names.get(m.project_id), "location": m.location,
+    return {"visits": [{"id": str(m.id), "title": m.title, "starts_at": m.starts_at.isoformat(), "status": m.status, "project": names.get(m.project_id), "location": m.location,
                         "lead_url": f"/app/leads/{m.lead_id}" if m.lead_id else None, "url": f"/app/leads/{m.lead_id}" if m.lead_id else "/app/calendar"} for m in rows]}
+
+
+def list_calls(days: int = 7, mine: bool = False, outcome: str | None = None, limit: int = 10) -> dict:
+    """Recent phone calls, only for leads this person may see. The numbers themselves are never returned."""
+    if not _can("meetings.read"):
+        return {"error": "You don't have permission to view calls."}
+    from app.models import Call
+
+    since = utcnow() - dt.timedelta(days=max(1, min(int(days or 7), 90)))
+    when = func.coalesce(Call.occurred_at, Call.created_at)
+    q = lead_visibility.apply_to_lead_id(db.session.query(Call).filter(Call.workspace_id == g.workspace.id, Call.deleted_at.is_(None), when >= since), Call.lead_id)
+    if mine:
+        q = q.filter(Call.user_id == g.user.id)
+    if outcome:
+        q = q.filter(Call.outcome == outcome)
+    total = q.count()
+    rows = q.order_by(when.desc()).limit(min(int(limit or 10), 25)).all()
+    leads = {l.id: l.name for l in db.session.query(Lead).filter(Lead.id.in_({c.lead_id for c in rows if c.lead_id}))} if rows else {}
+    users = {u.id: u.name for u in db.session.query(User).filter(User.id.in_({c.user_id for c in rows if c.user_id}))} if rows else {}
+    return {"total": total, "days": days, "calls": [{"id": str(c.id), "lead": leads.get(c.lead_id), "by": users.get(c.user_id), "direction": c.direction, "status": c.status, "outcome": c.outcome,
+                                                     "when": (c.occurred_at or c.created_at).isoformat(), "minutes": round(c.duration_seconds / 60, 1) if c.duration_seconds else None,
+                                                     "notes": (c.notes or "")[:200] or None, "url": f"/app/leads/{c.lead_id}" if c.lead_id else None} for c in rows]}
+
+
+def recent_activity(days: int = 1, mine: bool = False, limit: int = 15) -> dict:
+    """What happened lately across the CRM (the same timeline the Activity page shows), narrowed to leads this person may see."""
+    if not _can("activities.read"):
+        return {"error": "You don't have permission to view activity."}
+    from app.models import Activity
+
+    since = utcnow() - dt.timedelta(days=max(1, min(int(days or 1), 30)))
+    q = lead_visibility.apply_to_lead_id(db.session.query(Activity).filter(Activity.workspace_id == g.workspace.id, Activity.occurred_at >= since), Activity.lead_id)
+    if mine:
+        q = q.filter(Activity.user_id == g.user.id)
+    rows = q.order_by(Activity.occurred_at.desc()).limit(min(int(limit or 15), 30)).all()
+    users = {u.id: u.name for u in db.session.query(User).filter(User.id.in_({a.user_id for a in rows if a.user_id}))} if rows else {}
+    link = lambda a: f"/app/leads/{a.lead_id}" if a.lead_id else f"/app/deals/{a.deal_id}" if a.deal_id else f"/app/contacts/{a.contact_id}" if a.contact_id else None  # noqa: E731
+    return {"days": days, "events": [{"type": a.type, "title": a.title, "by": users.get(a.user_id), "when": a.occurred_at.isoformat(), "url": link(a)} for a in rows]}
 
 
 def run_report(report: str, days: int = 90) -> dict:
@@ -309,6 +347,11 @@ READ_SPECS += [
     {"name": "list_projects", "description": "Projects with how many flats are available, sold, on hold.", "input_schema": {"type": "object", "properties": {}}},
     {"name": "list_site_visits", "description": "Site visits: today, upcoming, or past_7_days.",
      "input_schema": {"type": "object", "properties": {"view": {"type": "string", "enum": ["today", "upcoming", "past_7_days"]}, "mine": {"type": "boolean"}}}},
+    {"name": "list_calls", "description": "Recent phone calls (who was called, by whom, outcome, notes) in the last N days.",
+     "input_schema": {"type": "object", "properties": {"days": {"type": "integer"}, "mine": {"type": "boolean"}, "limit": {"type": "integer"},
+                                                       "outcome": {"type": "string", "enum": ["connected", "no_answer", "follow_up_required", "interested", "not_interested"]}}}},
+    {"name": "recent_activity", "description": "What happened lately in the CRM (new leads, status changes, notes, calls, visits, wins) in the last N days.",
+     "input_schema": {"type": "object", "properties": {"days": {"type": "integer"}, "mine": {"type": "boolean"}, "limit": {"type": "integer"}}}},
     {"name": "run_report", "description": "Run a report and get its numbers (a chart is shown to the user automatically). Use 'leads' or 'conversion' for questions about lead sources.",
      "input_schema": {"type": "object", "properties": {"report": {"type": "string", "enum": list(reporting.REPORT_TYPES)}, "days": {"type": "integer"}}, "required": ["report"]}},
     {"name": "list_team", "description": "Active teammates (for assigning work).", "input_schema": {"type": "object", "properties": {}}},
@@ -316,7 +359,7 @@ READ_SPECS += [
      "input_schema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
 ]
 TOOLS.update({"find_flats": find_flats, "list_projects": list_projects, "list_site_visits": list_site_visits, "run_report": run_report, "list_team": list_team,
-              "help_topics": help_topics})
+              "help_topics": help_topics, "list_calls": list_calls, "recent_activity": recent_activity})
 TOOL_SPECS = READ_SPECS  # kept for callers that only need read tools
 
 
@@ -338,6 +381,10 @@ def run_tool(name: str, args: dict) -> dict:
         return {"error": f"Unknown tool {name}"}
     allowed = {k: v for k, v in (args or {}).items() if k in fn.__code__.co_varnames[:fn.__code__.co_argcount]}
     try:
-        return fn(**allowed)
+        out = fn(**allowed)
     except TypeError:
         return {"error": "Invalid arguments"}
+    from app.services.ai import views
+
+    views.collect(name, out)  # the same result, shaped for the screen (voice shows it as a table, a record or numbers)
+    return out

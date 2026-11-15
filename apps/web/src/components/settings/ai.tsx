@@ -1,9 +1,10 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, ExternalLink, KeyRound, Sparkles, Zap } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Keyboard, KeyRound, Mic, Sparkles, Zap } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Badge, Button, ConfirmDialog, ErrorState, InfoTip, Input, Skeleton, Switch, Textarea, cn, formatDate, useToast } from "@crm/ui";
+import { Badge, Button, ConfirmDialog, ErrorState, InfoTip, Input, Segmented, Skeleton, Switch, Textarea, cn, formatDate, useToast } from "@crm/ui";
+import { type AiStatus, type AssistantMode, useAiStatus } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 import { Divided, FieldRow, SettingsSection } from "./ui";
@@ -27,7 +28,37 @@ const BASIC = "Without a key the assistant still works in basic mode: it reads y
 const num = (v: string) => (v.trim() === "" ? null : Math.max(1, Math.round(Number(v))));
 const fmt = (n: number) => n.toLocaleString("en-IN");
 
+/** Each person's own choice: does the assistant open ready to talk, or ready to type? */
+function MyAssistantSettings() {
+  const qc = useQueryClient(); const toast = useToast(); const status = useAiStatus();
+  const [busy, setBusy] = React.useState(false);
+  const mode: AssistantMode = status.data?.assistant_mode ?? "voice";
+  const pick = async (m: AssistantMode) => {
+    if (m === mode || busy) return; setBusy(true);
+    try {
+      const r = await api.put<{ assistant_mode: AssistantMode }>("/api/v1/ai/preferences", { assistant_mode: m });
+      qc.setQueryData<AiStatus>(["ai-status"], (old) => old ? { ...old, assistant_mode: r.assistant_mode } : old);
+      toast.success(r.assistant_mode === "voice" ? "The assistant now opens in Voice" : "The assistant now opens in Text");
+    } catch (e) { toast.error("Couldn't save", (e as Error).message); } finally { setBusy(false); }
+  };
+  if (!status.data) return <Skeleton className="h-36" />;
+  return (
+    <SettingsSection title="Your assistant" description="This is your own choice. It doesn't change anything for your team.">
+      <FieldRow label="Open the assistant in" hint="You can still switch any time: the keyboard button in Voice, or Voice at the top of the Text chat.">
+        <Segmented value={mode} onChange={pick} options={[{ value: "voice", label: "Voice", icon: <Mic /> }, { value: "text", label: "Text", icon: <Keyboard /> }]} />
+        <p className="mt-2 text-xs text-fg-muted">{mode === "voice" ? "A sphere of dots opens in the middle of the screen and listens straight away. Just talk: it answers aloud and shows the result right there. New entries are saved at once and marked as made by AI; important changes ask first. Voice works in Chrome, Edge and Safari; other browsers open in Text." : "A small chat opens where you type your question. Every change is shown as a card you approve."}</p>
+      </FieldRow>
+    </SettingsSection>
+  );
+}
+
 export function AiSettings() {
+  const { can, has } = useAccess();
+  if (!has("ai_assistant")) return <WorkspaceAiSettings />;
+  return <div className="space-y-6">{can("ai.use") && <MyAssistantSettings />}{can("settings.manage") ? <WorkspaceAiSettings /> : !can("ai.use") && <ErrorState kind="permission" />}</div>;
+}
+
+function WorkspaceAiSettings() {
   const { can, has } = useAccess(); const qc = useQueryClient(); const toast = useToast();
   const allowed = can("settings.manage") && has("ai_assistant");
   const q = useQuery({ queryKey: ["ai-settings"], enabled: allowed, queryFn: () => api.get<AiSettingsData>("/api/v1/ai/settings") });

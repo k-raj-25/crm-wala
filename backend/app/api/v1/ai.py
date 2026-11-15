@@ -47,6 +47,7 @@ class ChatIn(Schema):
     message: str = Field(min_length=1, max_length=4000)
     conversation_id: uuid.UUID | None = None
     page: PageIn | None = None
+    voice: bool = False  # spoken to the voice assistant: the answer is worded for reading aloud
 
 
 @bp.post("/chat")
@@ -66,14 +67,41 @@ def chat():
     history = [{"role": m["role"], "content": m["content"]} for m in conv.messages] + [{"role": "user", "content": d.message}]
     page = d.page.model_dump() if d.page else None
     g.ai_page = page
-    res, proposals = assistant.ask(history, page)
+    res, proposals = assistant.ask(history, page, voice=d.voice)
     now = utcnow().isoformat()
     # Proposals are kept with the message; /proposals/outcome stamps their status so a reopened conversation shows what already ran.
     conv.messages = [*conv.messages, {"role": "user", "content": d.message, "at": now},
                      {"role": "assistant", "content": res.text, "sources": res.sources, "charts": res.charts, "proposals": proposals, "at": now}][-60:]
     analytics.track("ai_chat")
     db.session.commit()
-    return ok({"conversation_id": str(conv.id), "answer": res.text, "sources": res.sources, "charts": res.charts, "proposals": proposals, "usage": _usage()})
+    return ok({"conversation_id": str(conv.id), "answer": res.text, "sources": res.sources, "charts": res.charts, "proposals": proposals, "usage": _usage(),
+               **({"speech": _speech(res.text, proposals, bool(res.charts)), "views": _views()} if d.voice else {})})
+
+
+def _speech(text: str, proposals: list[dict], charts: bool = False) -> str:
+    """What is read aloud. Basic mode words its replies for the screen ("press Approve"); when a spoken yes is enough, ask for that instead."""
+    if _views() or charts:
+        # the list or table is on the screen, so only the headline is spoken (basic mode writes the whole list into its answer)
+        import re
+
+        head = re.split(r"\n\s*(?:[-*•]|\d+[.)]|\|)", text or "", maxsplit=1)[0].strip()
+        text = head or text
+    s = assistant.speakable(text).rstrip(":").strip()
+    screen = ("Check the card below and press Approve to save it.", "Review it below and press Approve.")
+    if proposals and all(p.get("auto") for p in proposals):
+        s = s.replace("I've prepared", "I've added")
+        for t in screen:
+            s = s.replace(t, "It's on your screen.")
+    elif any(p.get("voice_confirm") for p in proposals):
+        for t in screen:
+            s = s.replace(t, "Shall I go ahead?")
+    return s
+
+
+def _views() -> list[dict]:
+    from app.services.ai import views
+
+    return views.collected()
 
 
 @bp.get("/conversations")
@@ -211,7 +239,28 @@ def ai_status():
     spec = ai_settings.PROVIDERS.get(cfg.provider, {})
     return ok({"mode": cfg.source, "provider": cfg.provider, "provider_label": spec.get("label", "Basic (no AI key)"), "model": cfg.smart_model or None,
                "features": {k: cfg.enabled(k) for k in ai_settings.FEATURE_KEYS}, "audio_files": bool(spec.get("audio")), "photos": cfg.provider != "mock",
-               "can_manage": tools._can("settings.manage")})
+               "can_manage": tools._can("settings.manage"), "assistant_mode": _assistant_mode()})
+
+
+ASSISTANT_MODES = ("voice", "text")
+
+
+def _assistant_mode() -> str:
+    """How the assistant opens for this person: talking (the default) or typing. Their own pick, kept on their profile."""
+    v = (g.user.preferences or {}).get("assistant_mode")
+    return v if v in ASSISTANT_MODES else "voice"
+
+
+class PreferencesIn(Schema):
+    assistant_mode: str = Field(pattern="^(voice|text)$")
+
+
+@bp.put("/preferences")
+@protect("ai.use", feature="ai_assistant")
+def put_preferences():
+    g.user.preferences = {**(g.user.preferences or {}), "assistant_mode": parse(PreferencesIn).assistant_mode}
+    db.session.commit()
+    return ok({"assistant_mode": _assistant_mode()})
 
 
 @bp.get("/settings")

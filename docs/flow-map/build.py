@@ -264,6 +264,11 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("15 Nov 2026", "The AI assistant can now be talked to, and Voice is its default. It opens as a sphere of dots in the middle of the screen, listens straight away in English, Hindi or Punjabi, "
+                    "answers aloud and shows the result right there: tables, one record's details, figures and charts. New leads, tasks, notes, calls and site visits, and small edits to a lead or task, are saved at once and shown with Undo; "
+                    "important changes are asked first, and changes to many leads still need a tap on Approve. Everything the AI creates or changes now carries an AI mark on leads, tasks and notes. "
+                    "Each person picks Voice or Text as their default in Settings, AI assistant. Both assistants can also read recent calls and activity, mark a task done or move it, "
+                    "and move, cancel or complete a site visit. No new paid service is used."),
     ("14 Nov 2026", "A finished WhatsApp campaign's page keeps refreshing for three days, so read and delivered receipts that arrive later show up without reloading. The Read figure explains that people with read receipts off never count as read, and a campaign with no receipts at all after ten minutes warns that WhatsApp isn't reaching the CRM's webhook."),
     ("14 Nov 2026", "Someone already signed in who opens the Sign in, Sign up or Forgot password page now goes straight to their dashboard (or to company setup for an owner who hasn't finished it, or to the page a ?next= link asked for). The server checks the sign-in before the form is drawn; a stale or expired sign-in just shows the form. Sign out still lands on Sign in."),
     ("14 Nov 2026", "The \"Meta may treat this as Marketing\" warning on Update templates now appears only when the template actually breaks one of Meta's rules (an offer, price pitch, "
@@ -502,7 +507,14 @@ def page():
                   "The owner or a manager builds simple rules: when something happens, do these steps. This is how auto-assigning leads works.",
                   fig(D.automations(), "Triggers on the left, steps on the right. Violet steps use AI when a key is connected.")))
     S.append(area("ai", "AI assistant",
-                  "Ask in plain words. The assistant never changes anything on its own: it shows a card with the change, and you approve it. Without an AI key it runs in basic mode on simple rules.",
+                  "Ask in plain words, by talking or typing. The assistant opens in Voice: a sphere of dots appears in the middle of the screen over a blurred page and listens straight away, in English, Hindi or Punjabi. "
+                  "It answers aloud and shows the result right there: a table for a list, the details for one lead, client or deal, figures and a chart for numbers. Nobody has to open the CRM pages. "
+                  "Asked to add a lead, task, note, call or site visit, or to make a small edit to a lead or task, it saves it at once and shows what it saved, with Undo. "
+                  "It asks first only when something is missing or the change is important (holding, booking or repricing a flat, converting a lead, moving or cancelling a visit, a possible duplicate); many leads at once always needs a tap on Approve. "
+                  "Everything the AI creates or changes carries an AI mark on leads, tasks and notes, and the audit log says so too, because the AI can make mistakes. "
+                  "Text, a small chat where every change is a card you approve, is one tap away, and each person picks their own default in Settings, AI assistant. "
+                  "The assistant reads only what that person is allowed to see, with phone numbers hidden where they are hidden for them. Listening and reading aloud happen in the browser (Chrome, Edge, Safari), so voice adds no extra cost. "
+                  "Without an AI key it runs in basic mode on simple rules.",
                   fig(D.ai(), "Where the AI comes from, and what happens to a question.")))
     S.append(area("help", "Help: guide and questions",
                   "Help, at the bottom of the menu (More on a phone), opens a step-by-step guide to the whole CRM, organised by area and marked by who can do each thing. "

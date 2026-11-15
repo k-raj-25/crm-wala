@@ -7,6 +7,7 @@ import * as React from "react";
 import { Badge, Button, Kbd, cn, useHotkey, useModKey } from "@crm/ui";
 import { MODE_LABEL, useAiFeature, useAiStatus } from "@/lib/ai";
 import { Composer, Messages, pageContext, useAiChat } from "./chat";
+import { ModeSwitch, VoiceOverlay, onOpenVoiceAssistant, useAssistantMode, useVoice } from "./voice";
 
 export function ModeBadge({ className }: { className?: string }) {
   const s = useAiStatus().data;
@@ -19,25 +20,33 @@ const PROJECT = ["Which flats here are still available?", "Who might want the fl
 const GENERIC = ["What should I do first today?", "Show leads not called in 3 days", "Which source brought the most site visits this month?"];
 const chips = (path: string) => /^\/app\/leads\/[0-9a-f-]{36}/.test(path) ? LEAD : /^\/app\/projects\/[0-9a-f-]{36}/.test(path) ? PROJECT : GENERIC;
 
-/** Floating assistant: a ✨ button bottom right that opens a small chat which knows the page you're on. ⌘J / Ctrl+J toggles it. */
+/** The assistant button, bottom right (⌘J / Ctrl+J). In Voice, the default, it opens the centre-screen voice view: a sphere of
+    dots that listens straight away. In Text it opens the small chat that knows the page you're on. */
 export function AiDock() {
   const on = useAiFeature("chat"); const path = usePathname(); const s = useAiStatus().data;
   const [open, setOpen] = React.useState(false); const chat = useAiChat(); const mod = useModKey();
-  const hidden = !on || path.startsWith("/app/ai");
-  useHotkey("mod+j", (e) => { if (hidden) return; e.preventDefault(); setOpen((o) => !o); }, [hidden]);
-  React.useEffect(() => { if (!open) return; const f = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false); window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [open]);
-  React.useEffect(() => { if (hidden) setOpen(false); }, [hidden]);
+  const { mode, setMode } = useAssistantMode(); const isVoice = mode === "voice";
+  const voice = useVoice(chat, () => pageContext(path), on && open && isVoice);
+  const onAiPage = path.startsWith("/app/ai"); const hidden = !on || (onAiPage && !(open && isVoice)); // the AI page has its own text chat, but Voice opens over it too
+  React.useEffect(() => onOpenVoiceAssistant(() => { setMode("voice"); setOpen(true); }), [setMode]);
+  const close = React.useCallback(() => setOpen(false), []);
+  useHotkey("mod+j", (e) => { if (!on || (onAiPage && !isVoice)) return; e.preventDefault(); setOpen((o) => !o); }, [on, onAiPage, isVoice]);
+  React.useEffect(() => { if (!open || isVoice) return; const f = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false); window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [open, isVoice]);
+  React.useEffect(() => { if (onAiPage && !isVoice) setOpen(false); }, [onAiPage, isVoice]);
   if (hidden) return null;
   const send = (m: string) => chat.send(m, pageContext(path));
+  const panel = open && !isVoice;
   return (
     <>
+      <VoiceOverlay open={open && isVoice} voice={voice} onClose={close} onText={() => { setMode("text"); if (onAiPage) setOpen(false); }} />
       <AnimatePresence>
-        {open && (
+        {panel && (
           <motion.section initial={{ y: 16, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={{ duration: 0.16 }} role="dialog" aria-label="Assistant"
             className="fixed inset-x-3 bottom-[96px] top-20 z-50 flex flex-col overflow-hidden glass-pop rounded-2xl border border-border shadow-lg md:inset-x-auto md:bottom-24 md:right-6 md:top-auto md:h-[min(640px,calc(100dvh-8rem))] md:w-[400px]">
             <header className="flex items-center gap-2 border-b border-border px-4 py-3">
-              <Sparkles className="size-4 text-primary" /><h2 className="text-sm font-semibold">Assistant</h2><ModeBadge />
+              <Sparkles className="size-4 text-primary" /><h2 className="text-sm font-semibold">Assistant</h2>
               <div className="ml-auto flex items-center gap-0.5">
+                <ModeSwitch mode={mode} onChange={setMode} className="mr-1" />
                 <Button size="icon-sm" variant="ghost" aria-label="New chat" title="New chat" onClick={chat.reset} disabled={!chat.msgs.length}><Plus /></Button>
                 <Button size="icon-sm" variant="ghost" asChild><Link href="/app/ai" aria-label="Open full page" title="Open full page" onClick={() => setOpen(false)}><Maximize2 /></Link></Button>
                 <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={() => setOpen(false)}><X /></Button>
@@ -56,11 +65,11 @@ export function AiDock() {
           </motion.section>
         )}
       </AnimatePresence>
-      <button onClick={() => setOpen((o) => !o)} aria-label={open ? "Close assistant" : "Open assistant (Ctrl+J)"} aria-expanded={open} title={`Assistant (${mod} J)`}
+      {!(open && isVoice) && !onAiPage && <button onClick={() => { if (!open) voice.clear(); setOpen((o) => !o); }} aria-label={open ? "Close assistant" : "Open assistant (Ctrl+J)"} aria-expanded={open} title={`Assistant (${mod} J)`}
         className={cn("group fixed bottom-[148px] right-4 z-40 flex size-12 items-center justify-center rounded-full shadow-lg transition-all hover:scale-105 md:bottom-6 md:right-6", open ? "bg-surface text-fg ring-1 ring-border" : "bg-primary text-primary-fg")}>
         {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
         <span className="pointer-events-none absolute right-full mr-2 hidden items-center gap-1 whitespace-nowrap rounded-md bg-surface px-2 py-1 text-xs text-fg-muted opacity-0 shadow-sm ring-1 ring-border transition-opacity group-hover:opacity-100 md:flex">Assistant <Kbd>{mod}</Kbd><Kbd>J</Kbd></span>
-      </button>
+      </button>}
     </>
   );
 }

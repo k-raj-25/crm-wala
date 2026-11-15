@@ -1,4 +1,6 @@
 "use client";
+import { AiMarkBadge } from "@/components/ai/ai-mark";
+import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Calendar, CheckCircle2, Download, FileText, Mail, Paperclip, Phone, Pin, Plus, Trash2, UploadCloud } from "lucide-react";
 import Link from "next/link";
@@ -33,6 +35,7 @@ export function NotesTab({ scope }: { scope: Scope }) {
             <div className="mb-2 flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-[0.8125rem]"><Avatar name={n.author?.name} size={22} /><span className="font-medium">{n.author?.name ?? "Unknown"}</span><span className="text-fg-subtle">· {timeAgo(n.created_at)}</span>{n.pinned && <Pin className="size-3.5 text-warning" />}</span>
               <span className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">{can("notes.update") && <Button variant="ghost" size="icon-xs" aria-label={n.pinned ? "Unpin" : "Pin"} onClick={() => pin.mutate(n)}><Pin /></Button>}{can("notes.delete") && <Button variant="ghost" size="icon-xs" aria-label="Delete note" onClick={() => setDel(n.id)}><Trash2 /></Button>}</span></div>
             <p translate="no" className="whitespace-pre-line text-sm leading-relaxed">{n.body}</p>
+            <AiMarkBadge ai={(n as { ai?: AiMark }).ai} compact className="mt-1" />
           </li>))}</ul>)}
       <ConfirmDialog open={!!del} onOpenChange={(o) => !o && setDel(null)} title="Delete this note?" description="This can't be undone." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/api/v1/notes/${del}`); qc.invalidateQueries({ queryKey: ["notes"] }); toast.success("Note deleted"); }} />
     </div>
@@ -44,7 +47,7 @@ export function TaskRow({ t, onToggle }: { t: Task; onToggle: (t: Task) => void 
   return (
     <li className="group flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-surface-hover">
       <button onClick={() => onToggle(t)} aria-label={done ? "Mark as to do" : "Mark complete"} aria-pressed={done} className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition-all", done ? "border-success bg-success text-white" : "border-border-strong hover:border-primary")}>{done && <CheckCircle2 className="size-5 -m-0.5 fill-success text-white" />}</button>
-      <div className="min-w-0 flex-1"><p className={cn("truncate text-sm", done && "text-fg-subtle line-through")}>{t.title}</p><p className="flex items-center gap-2 text-xs text-fg-subtle">{t.due_at && <span className={cn(overdue && "font-medium text-danger")}>{formatDate(t.due_at, "datetime")}</span>}{t.kind === "follow_up" && <Badge tone="info">Follow-up</Badge>}</p></div>
+      <div className="min-w-0 flex-1"><p className={cn("truncate text-sm", done && "text-fg-subtle line-through")}>{t.title}</p><p className="flex items-center gap-2 text-xs text-fg-subtle">{t.due_at && <span className={cn(overdue && "font-medium text-danger")}>{formatDate(t.due_at, "datetime")}</span>}{t.kind === "follow_up" && <Badge tone="info">Follow-up</Badge>}<AiMarkBadge ai={(t as { ai?: AiMark }).ai} compact /></p></div>
       {t.priority !== "medium" && <Badge tone={t.priority === "urgent" ? "danger" : t.priority === "high" ? "warning" : "neutral"}>{label(t.priority)}</Badge>}
       {t.assignee && <Avatar name={t.assignee.name} size={22} />}
     </li>

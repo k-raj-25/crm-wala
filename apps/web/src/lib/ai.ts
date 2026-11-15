@@ -12,9 +12,26 @@ export type AiProposal = {
   items?: { id: string; name: string; url?: string; hint?: string }[] | null; warning?: string | null; url?: string | null; open_result?: string; duplicates?: { id: string; name: string; type: string; url: string; match?: string }[];
   /** Set once someone approved, cancelled or undid the card, so a reopened chat doesn't ask again. */
   status?: "approved" | "cancelled" | "undone"; result_url?: string | null;
+  /** From a voice chat: true when saying "yes" may approve this card. Bigger or irreversible changes need a tap. */
+  voice_confirm?: boolean;
+  /** From a voice chat: saved straight away without asking (new entries and small edits). `auto_results` lets it be undone. */
+  auto?: boolean; auto_results?: Record<string, unknown>[];
 };
+/** What a voice answer puts on the screen besides its words. */
+export type AiViewColumn = { key: string; label: string; format?: "money" | "percent" | "date" | "datetime" | "label" };
+export type AiView =
+  | { type: "table"; title: string; columns: AiViewColumn[]; rows: (Record<string, unknown> & { url?: string | null })[]; total: number }
+  | { type: "detail"; title: string; entity?: string; url?: string | null; fields: { label: string; value: unknown; format?: AiViewColumn["format"] }[]; activity: { type?: string; title: string; when: string }[]; notes: string[] }
+  | { type: "stats"; title: string; items: { label: string; value: unknown; format?: AiViewColumn["format"] }[] };
+/** On any record the assistant created or changed (see services/ai_marks.py). */
+export type AiMark = { created: boolean; updated: boolean; at?: string; by?: string | null };
+export type AssistantMode = "voice" | "text";
+
+/** Lets the voice assistant press Approve or Cancel on a card that is on the screen, after the person says yes or no. */
+export type ProposalControl = { approve: () => Promise<true | string>; cancel: () => void; isOpen: () => boolean };
+export const proposalControls = new Map<string, ProposalControl>();
 export type AiChart = { type?: "bar" | "line" | "donut"; title?: string; data: Record<string, unknown>[]; x: string; series: { key: string; label: string }[]; format?: string | null };
-export type AiStatus = { mode: "workspace" | "platform" | "basic"; provider: string; provider_label: string; model: string | null; features: Record<string, boolean>; audio_files: boolean; photos: boolean; can_manage: boolean };
+export type AiStatus = { mode: "workspace" | "platform" | "basic"; provider: string; provider_label: string; model: string | null; features: Record<string, boolean>; audio_files: boolean; photos: boolean; can_manage: boolean; assistant_mode?: AssistantMode };
 
 export function useAiStatus() {
   const { has, can } = useAccess();

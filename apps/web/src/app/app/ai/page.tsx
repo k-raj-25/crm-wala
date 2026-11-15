@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, MessageSquare, Plus, Sparkles, Sun, Trash2 } from "lucide-react";
+import { History, MessageSquare, Mic, Plus, Sparkles, Sun, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { Button, Card, ErrorState, Progress, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, cn } from "@crm/ui";
 import { ModeBadge } from "@/components/ai/ai-dock";
 import { Composer, Messages, pageContext, useAiChat } from "@/components/ai/chat";
+import { openVoiceAssistant, useAssistantMode } from "@/components/ai/voice";
 import { Insights } from "@/components/ai/insights";
 import { MyDay } from "@/components/ai/my-day";
 import { PageContainer, PageHeader } from "@/components/shell/page";
@@ -29,10 +30,14 @@ function Chat() {
   const usage = useQuery({ queryKey: ["ai-usage"], queryFn: () => api.get<{ used: number; limit: number | null }>("/api/v1/ai/usage") });
   const convs = useQuery({ queryKey: ["ai-convs"], queryFn: () => api.get<{ id: string; title: string }[]>("/api/v1/ai/conversations") });
   const send = (m: string) => chat.send(m, pageContext(path));
+  // Voice is its own centre-screen view. When it is this person's default, it opens as soon as they come to the assistant.
+  const { mode, canListen, ready } = useAssistantMode(); const opened = React.useRef(false);
+  React.useEffect(() => { if (ready && mode === "voice" && canListen && !opened.current) { opened.current = true; openVoiceAssistant(); } }, [ready, mode, canListen]);
   const u = usage.data; const pct = u?.limit ? (u.used / u.limit) * 100 : 0;
   return (
     <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
       <aside className="space-y-4">
+        {canListen && <Button className="w-full" onClick={openVoiceAssistant}><Mic /> Talk to the assistant</Button>}
         <Button className="w-full" variant="secondary" onClick={chat.reset}><Plus /> New chat</Button>
         <Card className="p-4"><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-subtle">AI usage this month</p>{u ? (u.limit ? <><p className="tabular text-xl font-semibold">{u.used}<span className="text-sm font-normal text-fg-muted"> / {u.limit}</span></p><Progress value={u.used} max={u.limit} tone={pct > 90 ? "danger" : pct > 70 ? "warning" : "primary"} className="mt-2" label="AI usage" />{pct > 80 && <Link href="/app/billing" className="mt-2 block text-xs font-medium text-primary hover:underline">Running low? Upgrade →</Link>}</> : <p className="text-sm text-fg-muted"><span className="tabular text-xl font-semibold text-fg">{u.used}</span> actions · fair use</p>) : <Skeleton className="h-10" />}</Card>
         <div className="hidden lg:block"><p className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-fg-subtle"><History className="size-3.5" /> History</p>

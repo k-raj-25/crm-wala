@@ -27,6 +27,37 @@ ACTIONS_SYSTEM = (
     "if a name matches several records, ask which one. Convert relative dates using the current time given below, in the workspace timezone. "
     "For questions about how to use the CRM, call help_topics and, if useful, propose_navigation to take them to the right page."
 )
+VOICE_SYSTEM = (
+    " The user is TALKING to you and your reply is read aloud, so answer the way a helpful colleague speaks: one to three short sentences in plain words. "
+    "No markdown, bullet points, tables, links, ids or emoji. Say amounts the way people say them (85 lakh, 1.2 crore). "
+    "For a list, name at most three items and say how many more there are; the full list is on the screen. "
+    "Their words came from speech recognition, so names can be misspelt: search for the closest name and, if you are not sure, ask which one they mean. "
+    "Whatever your tools return is also shown on their screen as a table, a record or a chart, so do not read lists out: say the headline and point to the screen. "
+    "When they ask about one lead, client or deal, call record_context so its details are shown; when they ask for numbers, call a report or summary tool so the chart is shown. "
+    "Changes: each propose_* tool result has a status. 'saving_now' means it is saved straight away (new leads, tasks, notes, calls, visits and small edits): say it is done, "
+    "for example 'I have added the task'. So before you call such a tool make sure you have what matters (for a new lead: a name and a phone number or email; for a task or visit: when). "
+    "If something important is missing or unclear, ask one short question first instead of guessing. "
+    "'awaiting_approval' means it is an important change that is NOT saved yet: say what you prepared and ask them to confirm the way the tool result says."
+)
+
+
+def speakable(text: str) -> str:
+    """The answer as plain words for reading aloud: no markdown marks, link targets, table bars or emoji."""
+    import re
+
+    t = re.sub(r"```.*?```", " ", text or "", flags=re.S)
+    t = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", t)  # [label](url) -> label
+    t = re.sub(r"https?://\S+", "", t)
+    t = re.sub(r"^\s*\|?[\s:|-]{3,}\|?\s*$", "", t, flags=re.M)  # table rule lines
+    t = re.sub(r"^\s{0,3}(#{1,6}|>|[-*•]|\d+[.)])\s+", "", t, flags=re.M)
+    t = re.sub(r"[*_`~#|]+", " ", t)
+    t = t.replace("₹", "rupees ").replace("—", ", ").replace("→", " to ").replace("·", ", ")
+    t = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]", "", t)
+    t = re.sub(r"\s*\n+\s*", ". ", t.strip())
+    t = re.sub(r"\s{2,}", " ", t)
+    t = re.sub(r"\s+([,.!?:])", r"\1", t)
+    t = re.sub(r"([.!?:,])\s*\.(\s|$)", r"\1\2", t)
+    return t.strip()[:1200]
 
 
 def _limit_error(msg: str) -> ApiError:
@@ -93,7 +124,7 @@ def now_line() -> str:
     return f"Current time: {local.strftime('%A %d %B %Y, %H:%M')} ({tz}, UTC offset {local.strftime('%z')})."
 
 
-def ask(history: list[dict], page: dict | None = None) -> tuple[AIResult, list[dict]]:
+def ask(history: list[dict], page: dict | None = None, voice: bool = False) -> tuple[AIResult, list[dict]]:
     meter("chat")
     cfg = ai_settings.resolve()
     if cfg.problem:  # a key is saved but unusable: say so instead of answering in basic mode as if no key existed
@@ -101,6 +132,9 @@ def ask(history: list[dict], page: dict | None = None) -> tuple[AIResult, list[d
     p = get_provider("smart")
     can_act = cfg.enabled("actions")
     system = _system(SYSTEM + (ACTIONS_SYSTEM if can_act else " You cannot change data in this workspace; explain how the user can do it themselves."))
+    g.ai_voice = bool(voice and can_act)
+    if voice:
+        system += VOICE_SYSTEM
     system += "\n" + now_line() + f" The user is {g.user.name}."
     if page and page.get("entity") and page.get("id"):
         system += f"\nThe user is looking at this {page['entity']} right now (id {page['id']}{', ' + page['label'] if page.get('label') else ''}). 'This', 'him', 'her' or 'it' means this record."
@@ -108,7 +142,10 @@ def ask(history: list[dict], page: dict | None = None) -> tuple[AIResult, list[d
         system += f"\nThe user is on the page {page['path']}."
     from app.services.ai import actions
 
+    from app.services.ai import views
+
     actions.begin()
+    views.begin()
     try:
         res = p.chat(system, history[-12:], tools.specs(can_act), tools.run_tool)
     except ApiError:
