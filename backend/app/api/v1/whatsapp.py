@@ -275,7 +275,7 @@ def message_media(mid):
     if m is None:
         raise not_found("Message")
     lead_visibility.ensure_visible(m.lead_id)
-    if m.file_id is None and (m.data or {}).get("media_status") in ("pending", "failed"):
+    if m.file_id is None and m.direction == "inbound" and wa_media.can_retry(m):
         i = integrations.get(g.workspace.id, "whatsapp")
         if i is not None and i.credentials_enc:
             wa_media.fetch(i, m)
@@ -285,9 +285,9 @@ def message_media(mid):
         status = (m.data or {}).get("media_status")
         msg = {"too_large": "This file is too big to keep in the CRM. Open it in WhatsApp on your phone.",
                "unsupported": "The CRM can't show this kind of file. Open it in WhatsApp on your phone.",
-               "no_space": "Your plan's storage is full, so this file wasn't kept. Free up space or upgrade.",
-               "failed": "Couldn't get this file from WhatsApp yet. Try again in a minute."}.get(status, "This file is no longer available.")
-        raise ApiError(404 if status != "failed" else 502, f"media_{status or 'missing'}", msg)
+               "no_space": "Your plan's storage is full, so this file wasn't kept. Free up space or upgrade."}.get(status)
+        msg = msg or wa_media.reason(m) or "This file is no longer available."
+        raise ApiError(502 if status in ("failed", "error") else 404, f"media_{status or 'missing'}", msg)
     try:
         content = storage.get_storage().read(fa.storage_key)
     except storage.MissingFile:
@@ -313,8 +313,10 @@ def _recover_lost(m: WhatsAppMessage, fa: FileAsset) -> tuple[bytes, FileAsset]:
         if status == "ready":
             new = db.session.get(FileAsset, m.file_id)
             return storage.get_storage().read(new.storage_key), new
-        if status == "failed":
-            raise ApiError(502, "media_failed", "The CRM's saved copy of this file is gone, and WhatsApp didn't send it again yet. Try again in a minute.")
+        if status in ("failed", "error"):
+            raise ApiError(502, "media_failed", f"The CRM's saved copy of this file is gone, and WhatsApp didn't send it again. {wa_media.reason(m)}")
+        if status != "expired":
+            raise ApiError(404, f"media_{status}", wa_media.reason(m) or "This file can't be shown. Open it in WhatsApp on your phone.")
         raise ApiError(404, "media_lost", "The CRM's saved copy of this file is gone from the server, and WhatsApp no longer has it "
                                           "(WhatsApp keeps files for about 30 days). Open it in WhatsApp on your phone.")
     raise ApiError(404, "media_lost", "The CRM's saved copy of this file is gone from the server, so it can't be shown. "

@@ -304,6 +304,7 @@ ARTICLES: list[dict] = [
        "/app/leads", keywords="whatsapp photo image picture video sticker voice note audio document pdf attachment media not showing visible download",
        tips=["WhatsApp doesn't send the file itself, only a link the CRM must fetch, so a new photo can take a few seconds to appear. If it says it couldn't get it, press the retry arrow.",
              "Files over 25 MB, unusual file types, and files older than about 30 days (WhatsApp deletes them) can't be shown. Open them in WhatsApp on your phone.",
+             "If a new photo or sticker says it couldn't be fetched, the note says why: usually WhatsApp's access token expired or Meta blocked access. Reconnect WhatsApp in Integrations (owner), then press the retry arrow or reopen the chat.",
              "Files that arrived before this feature was added only show as [Photo] or [Sticker] and can't be brought back.",
              "If a photo or sticker that showed before stops loading, the CRM's saved copy was lost (for example the server was reset). Opening it fetches it again from WhatsApp while WhatsApp still has it (about 30 days); after that it says so.",
              "Kept files count towards your plan's storage."]),

@@ -264,6 +264,10 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("15 Nov 2026", "Fixed: WhatsApp stickers and photos received a day earlier said \"No longer available. WhatsApp keeps files for about 30 days.\" The CRM showed that for any refusal from Meta. "
+                    "Now only a file over about 28 days old is called expired; otherwise the bubble gives the real reason (access token expired, Meta blocked access, a missing permission, "
+                    "or WhatsApp not reachable) with a retry arrow, and photos and stickers try again by themselves when the chat opens, so they appear once the WhatsApp connection is fixed. "
+                    "An expired token also flags WhatsApp for reconnecting in Integrations. No new data is stored."),
     ("15 Nov 2026", "Inventory gets a Filters button like Leads: project stage and type, tower (once one project is picked), unit type, facing, price and rent ranges, area, floor, "
                     "how long a flat has sat in its status, and custom project fields. Each one shows as a chip with an x; the Budget pill and the price max are one setting. "
                     "Its list is now a table with a Columns button (facing, unit type, rent, held for and more), remembered per person in their browser. No new data is stored."),
