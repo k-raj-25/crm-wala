@@ -19,7 +19,7 @@ Check Docker works: open **PowerShell** and run `docker version`. You should see
 1. In your browser open the repo on GitHub: **Settings > Actions > Runners > New self-hosted runner**.
 2. Choose **Windows** and **x64**. GitHub shows a list of commands with a long **token**. Keep this page open. The token expires after about an hour.
 3. Open **PowerShell as Administrator** (Start menu, type PowerShell, right click, Run as administrator).
-4. Make a folder for the runner **outside the project folder** and go into it:
+4. Make a folder for the runner **outside the project folder, with no spaces anywhere in its path** (so not under `C:\Users\Your Name\...`; the Python installer in the tests breaks on spaces) and go into it:
    ```
    mkdir C:\actions-runner
    cd C:\actions-runner
@@ -64,6 +64,7 @@ To go back to GitHub's own machines (for example when you get new minutes): dele
 
 | What you see | What to do |
 |---|---|
+| `setup-python` fails with `'C:\Users\Kamal' is not recognized` | The runner folder path has a space in it. Remove the runner (see the last section) and set it up again in `C:\actions-runner`. |
 | Runner shows **Offline** | The service is stopped or the PC is asleep. Run `Start-Service actions.runner.*`, make sure the PC is not sleeping. |
 | Check stays **Queued** forever | Runner is offline, or the label does not match. The label must be exactly `crm-pc`, and `CI_RUNNER` must be `["self-hosted","crm-pc"]`. |
 | "Cannot connect to the Docker daemon" | Docker Desktop is not running, or the service account cannot use Docker. Start Docker Desktop. If it persists: `cd C:\actions-runner`, `.\svc.cmd uninstall` (or `.\config.cmd remove --token NEW_TOKEN`), then configure again with your own Windows user at the service-account question. |

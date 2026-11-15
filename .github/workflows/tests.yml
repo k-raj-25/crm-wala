@@ -29,6 +29,10 @@ jobs:
       E2E_DATABASE_URL: postgresql+psycopg://crm_app:crm_app_dev@localhost:55432/crm_e2e
       REDIS_URL: redis://localhost:56379/0
     steps:
+      - name: Use Git's bash on Windows (plain "bash" there can be the WSL one, which breaks)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\Git\bin"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
