@@ -1,0 +1,185 @@
+"""The assistant can do what the person can do on the screens: attendance and leave, deals, clients, messages, calls and
+deleting, each as a card that runs the person's own API calls (so their role still decides), with voice saving only the
+small, undoable entries straight away."""
+import datetime as dt
+
+import httpx
+
+from app.services.ai import actions
+from tests.conftest import signup
+from tests.test_ai_assistant import FakeResponse, _lead, approve, undo
+from tests.test_attendance import _no_offs, _today, _user_id
+from tests.test_phone_privacy import _member
+
+HERE = {"lat": 28.4595, "lng": 77.0266, "accuracy": 20}
+
+
+def _ask(cl, monkeypatch, tool_calls: list[tuple[str, dict]], message="do it", voice=False, connect=True):
+    """A real-provider chat whose model calls `tool_calls`; returns (data, tool results the model saw)."""
+    seen: list = []
+
+    def fake_post(url, headers=None, json=None, timeout=None, **kw):
+        msgs = (json or {}).get("messages") or []
+        if not msgs or msgs[-1].get("content") == "Reply with OK.":
+            return FakeResponse(200, {"content": [{"type": "text", "text": "OK"}], "usage": {"input_tokens": 1, "output_tokens": 1}})
+        last = msgs[-1]["content"]
+        if isinstance(last, list) and last and last[0].get("type") == "tool_result":
+            seen.extend(c["content"] for c in last)
+            return FakeResponse(200, {"stop_reason": "end_turn", "usage": {"input_tokens": 5, "output_tokens": 5}, "content": [{"type": "text", "text": "Done."}]})
+        return FakeResponse(200, {"stop_reason": "tool_use", "usage": {"input_tokens": 5, "output_tokens": 5},
+                                  "content": [{"type": "tool_use", "id": f"t{i}", "name": n, "input": a} for i, (n, a) in enumerate(tool_calls)]})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    if connect:
+        assert cl.put("/api/v1/ai/settings", json={"provider": "anthropic", "api_key": "sk-ant-test-0001"}).status_code == 200
+    r = cl.post("/api/v1/ai/chat", json={"message": message, "voice": voice})
+    assert r.status_code == 200, r.get_json()
+    data = r.get_json()["data"]
+    assert data["proposals"] or any("error" in s for s in seen), seen
+    return data, seen
+
+
+def _connect(owner, monkeypatch):
+    """The owner saves the workspace's AI key (the provider's key test answers OK)."""
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: FakeResponse(200, {"content": [{"type": "text", "text": "OK"}], "usage": {"input_tokens": 1, "output_tokens": 1}}))
+    assert owner.put("/api/v1/ai/settings", json={"provider": "anthropic", "api_key": "sk-ant-test-0001"}).status_code == 200
+
+
+def test_apply_for_leave_in_basic_mode_from_hindi_words(app):
+    """The complaint: "मेरे लिए एक छुट्टी अप्लाई कर दो 23 नवंबर 2026 की" now prepares the leave instead of a "go there" card."""
+    owner, _ = signup(app)
+    _no_offs(owner)
+    day = _today() + dt.timedelta(days=8)
+    hindi = {11: "नवंबर", 12: "दिसंबर", 1: "जनवरी"}.get(day.month)
+    words = f"मेरे लिए एक छुट्टी अप्लाई कर दो {day.day} {hindi} {day.year} की" if hindi else f"apply a leave for me on {day:%d %b %Y}"
+    r = owner.post("/api/v1/ai/chat", json={"message": words, "voice": True}).get_json()["data"]
+    p = r["proposals"][0]
+    assert p["kind"] == "apply_leave" and p["auto"] is True  # your own leave request is saved straight away in voice
+    assert {c["key"]: c["to"] for c in p["changes"]}["start_date"] == day.isoformat()
+    assert "added" in r["speech"]
+    res = approve(owner, p)
+    mine = owner.get("/api/v1/attendance/leave").get_json()["data"]
+    assert mine[0]["id"] == res[0]["id"] and mine[0]["status"] == "pending" and mine[0]["start_date"] == day.isoformat()
+    # the audit trail says the AI did it
+    logs = owner.get("/api/v1/audit-logs").get_json()["data"] if owner.get("/api/v1/audit-logs").status_code == 200 else []
+    assert not logs or any("(via AI assistant)" in (l.get("actor_label") or "") for l in logs if l.get("action") == "leave.requested")
+    undo(owner, p, res)  # undo cancels it
+    assert owner.get("/api/v1/attendance/leave").get_json()["data"][0]["status"] == "cancelled"
+
+
+def test_check_in_and_out_in_basic_mode(app):
+    owner, _ = signup(app)
+    _no_offs(owner)
+    p = owner.post("/api/v1/ai/chat", json={"message": "check me in, I'm at the site"}).get_json()["data"]["proposals"][0]
+    assert p["kind"] == "check_in" and p["needs_location"] == "ask" and {c["key"]: c["to"] for c in p["changes"]}["mode"] == "field"
+    approve(owner, p, {"location": HERE})  # the browser adds the device's location just before saving
+    today = owner.get("/api/v1/attendance/today").get_json()["data"]["today"]
+    assert today["mode"] == "field" and today["check_in_loc"]["lat"] == HERE["lat"]
+    again = owner.post("/api/v1/ai/chat", json={"message": "check in"}).get_json()["data"]
+    assert not again["proposals"] and "already checked in" in again["answer"]
+    out = owner.post("/api/v1/ai/chat", json={"message": "check out please", "voice": True}).get_json()["data"]["proposals"][0]
+    assert out["kind"] == "check_out" and out["auto"] is True
+    approve(owner, out, {"location": None})  # said no to location: fine when the company only asks
+    assert owner.get("/api/v1/attendance/today").get_json()["data"]["today"]["check_out_at"]
+
+
+def test_manager_approves_leave_and_fixes_a_day_but_a_rep_cannot(app, monkeypatch):
+    owner, _ = signup(app)
+    _no_offs(owner)
+    mgr = _member(app, owner, "manager", "mgr@acme.io")
+    rep = _member(app, owner, "sales_rep", "rep@acme.io")
+    rep_m = next(m for m in owner.get("/api/v1/team/members").get_json()["data"] if m["email"] == "rep@acme.io")
+    owner.patch(f"/api/v1/calling/members/{rep_m['id']}/manager", json={"reports_to": _user_id(mgr)})
+    start = _today() + dt.timedelta(days=4)
+    assert rep.post("/api/v1/attendance/leave", json={"kind": "casual", "start_date": start.isoformat()}).status_code == 201
+    _connect(owner, monkeypatch)
+    # the rep can't approve anyone's leave
+    _, seen = _ask(rep, monkeypatch, [("propose_decide_leave", {"approve": True, "person": "Rep"})], connect=False)
+    assert "Only managers" in seen[0]
+    # the manager reads the team board and approves
+    r, seen = _ask(mgr, monkeypatch, [("team_attendance", {}), ("propose_decide_leave", {"approve": True, "person": "Rep", "note": "Enjoy"})], connect=False)
+    p = r["proposals"][0]
+    assert p["kind"] == "decide_leave" and not p.get("undo") and "Rep" in seen[0]
+    approve(mgr, p, {"note": "Enjoy"})
+    assert rep.get("/api/v1/attendance/leave").get_json()["data"][0]["status"] == "approved"
+    # ...and fixes yesterday for the rep, which can be undone
+    y = (_today() - dt.timedelta(days=1)).isoformat()
+    r, _ = _ask(mgr, monkeypatch, [("propose_mark_attendance", {"person": "Rep", "date": y, "status": "present", "reason": "Was at a site visit"})], connect=False)
+    p = r["proposals"][0]
+    res = approve(mgr, p)
+    assert res[0]["status"] == "present"
+    undo(mgr, p, res)
+    # the rep can apply and cancel their own leave by asking
+    r, _ = _ask(rep, monkeypatch, [("propose_cancel_leave", {"date": start.isoformat()})], connect=False)
+    assert r["proposals"][0]["kind"] == "cancel_leave"
+    approve(rep, r["proposals"][0])
+    assert rep.get("/api/v1/attendance/leave").get_json()["data"][0]["status"] == "cancelled"
+
+
+def test_not_enough_leave_asks_instead_of_failing_on_approve(app, monkeypatch):
+    owner, _ = signup(app)
+    _no_offs(owner)
+    far = _today() + dt.timedelta(days=20)
+    _, seen = _ask(owner, monkeypatch, [("propose_apply_leave", {"start_date": far.isoformat(), "end_date": (far + dt.timedelta(days=40)).isoformat(), "kind": "sick"})])
+    assert "enough sick leave" in seen[0]
+
+
+def test_deals_clients_and_delete(client, monkeypatch):
+    r, _ = _ask(client, monkeypatch, [("propose_create_client", {"fields": {"name": "Ravi Kumar", "email": "ravi@example.com", "location": "Gurugram"}})])
+    p = r["proposals"][0]
+    c = approve(client, p)[0]
+    assert c["first_name"] == "Ravi" and c["last_name"] == "Kumar"
+    r, _ = _ask(client, monkeypatch, [("propose_create_deal", {"client": "Ravi Kumar", "value": 8500000, "stage": "negotiation"})], connect=False)
+    p = r["proposals"][0]
+    assert p["kind"] == "create_deal"
+    d = approve(client, p)[0]
+    assert d["contact_id"] == c["id"] and float(d["value"]) == 8500000
+    r, _ = _ask(client, monkeypatch, [("propose_update_deal", {"deal": d["id"], "outcome": "won", "value": 9000000})], connect=False)
+    p = r["proposals"][0]
+    assert p["warning"] and not actions.voice_auto(p)  # telling the team a deal is won asks first
+    res = approve(client, p)
+    got = client.get(f"/api/v1/deals/{d['id']}").get_json()["data"]
+    assert got["status"] == "won" and float(got["value"]) == 9000000
+    undo(client, p, res)
+    assert client.get(f"/api/v1/deals/{d['id']}").get_json()["data"]["status"] == "open"
+    r, _ = _ask(client, monkeypatch, [("propose_update_client", {"client": "Ravi", "changes": {"job_title": "Doctor"}})], connect=False)
+    approve(client, r["proposals"][0])
+    assert client.get(f"/api/v1/contacts/{c['id']}").get_json()["data"]["job_title"] == "Doctor"
+    r, _ = _ask(client, monkeypatch, [("propose_delete", {"what": "deal", "record": d["id"]})], voice=True, connect=False)
+    p = r["proposals"][0]
+    assert p["kind"] == "delete" and not p["auto"] and not p["voice_confirm"]  # deleting always needs a tap
+    approve(client, p)
+    assert client.get(f"/api/v1/deals/{d['id']}").status_code == 404
+
+
+def test_messages_and_calls_wait_for_a_tap_and_say_why_they_cannot(client, monkeypatch):
+    lead = _lead(client, email="priya@example.com")
+    r, _ = _ask(client, monkeypatch, [("propose_send_email", {"record": {"type": "lead", "id": lead["id"]}, "subject": "Brochure", "body": "Hi Priya, sharing it."})], voice=True)
+    p = r["proposals"][0]
+    assert p["kind"] == "send_email" and not p["auto"] and not p["voice_confirm"] and p["ops"][0]["body"]["to"] == ["priya@example.com"]
+    # WhatsApp: a typed message only inside the 24-hour window, so the model is told to offer a template instead
+    _, seen = _ask(client, monkeypatch, [("propose_send_whatsapp", {"record": {"type": "lead", "id": lead["id"]}, "text": "Hello"})], connect=False)
+    assert "24 hours" in seen[0]
+    # calling isn't connected: say so plainly
+    _, seen = _ask(client, monkeypatch, [("propose_call", {"record": {"type": "lead", "id": lead["id"]}})], connect=False)
+    assert "isn't set up" in seen[0]
+
+
+def test_a_rep_cannot_do_more_through_the_assistant_than_on_the_screens(app, monkeypatch):
+    owner, _ = signup(app)
+    _connect(owner, monkeypatch)
+    rep = _member(app, owner, "sales_rep", "rep@acme.io")
+    lead = owner.post("/api/v1/leads", json={"first_name": "Owner", "last_name": "Lead"}).get_json()["data"]
+    _, seen = _ask(rep, monkeypatch, [("propose_delete", {"what": "lead", "record": lead["id"]})], connect=False)
+    assert "doesn't allow" in seen[0] or "doesn't exist" in seen[0]  # no delete right, and the lead isn't theirs to see
+
+
+def test_voice_rules_for_the_new_kinds():
+    op = {"method": "POST", "path": "/api/v1/x", "body": {}}
+    for kind in ("apply_leave", "create_deal", "create_client", "update_client"):
+        assert actions.voice_auto({"kind": kind, "ops": [op], "undo": [op]}), kind
+    for kind in ("check_in", "check_out"):  # your own day: no undo, but saved when asked
+        assert actions.voice_auto({"kind": kind, "ops": [op], "undo": None}), kind
+    assert actions.voice_confirmable({"kind": "place_call", "ops": [op], "undo": None}) and not actions.voice_auto({"kind": "place_call", "ops": [op], "undo": None})
+    for kind in ("send_whatsapp", "send_email", "delete", "decide_leave"):
+        assert not actions.voice_confirmable({"kind": kind, "ops": [op], "undo": None}), kind

@@ -711,11 +711,16 @@ def voice_confirmable(p: dict) -> bool:
     """Can this card be approved by saying "yes"? Only a small change to one record that can be undone. Changes to many
     records, anything that can't be undone, and cards carrying a warning or a possible duplicate need a tap on the screen,
     because a misheard word must never run them."""
-    return bool(p.get("kind") not in ("navigate", "bulk_update_leads") and p.get("undo") and 0 < len(p.get("ops") or []) <= 3
+    return bool(p.get("kind") not in ("navigate", "bulk_update_leads") and (p.get("undo") or p.get("kind") in YES_WITHOUT_UNDO) and 0 < len(p.get("ops") or []) <= 3
                 and not p.get("warning") and not p.get("duplicates") and not p.get("items"))
 
 
-AUTO_KINDS = {"create_lead", "create_task", "log_note", "log_call", "schedule_visit", "visit_log", "update_lead", "update_task"}
+AUTO_KINDS = {"create_lead", "create_task", "log_note", "log_call", "schedule_visit", "visit_log", "update_lead", "update_task",
+              "apply_leave", "check_in", "check_out", "create_deal", "update_deal", "create_client", "update_client"}
+# The person's own check-in / check-out and a call that rings their own phone first have no undo, but a misheard "yes"
+# costs nothing that can't be fixed (a manager corrects the day; the call can be hung up). Messages, deletes and leave
+# decisions stay a tap on the screen.
+YES_WITHOUT_UNDO = {"check_in", "check_out", "place_call"}
 
 
 def voice_auto(p: dict) -> bool:
@@ -847,3 +852,10 @@ def run(name: str, args: dict) -> dict:
         return {"error": str(e)}
     except TypeError:
         return {"error": "Missing or invalid details for that change."}
+
+
+# Attendance and leave, deals, clients, messages, calls and deleting live in more_actions.py (same rules as above).
+from app.services.ai import more_actions as _more  # noqa: E402  (it imports the helpers defined above)
+
+PROPOSERS.update(_more.PROPOSERS)
+SPECS[-1:-1] = _more.SPECS  # propose_navigation stays last
