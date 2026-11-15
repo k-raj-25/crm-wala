@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Bell, BookOpen, Check, GraduationCap, PlayCircle, ChevronDown, ChevronsUpDown, HelpCircle, Keyboard, LifeBuoy, LogOut, Moon, Palette, PanelLeftClose, PanelLeftOpen, Plus, Settings2, Smartphone, Sun, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -9,7 +9,7 @@ import { Avatar, Badge, Button, DropdownContent, DropdownItem, DropdownLabel, Dr
 import { api } from "@/lib/api";
 import { signOut } from "@/lib/session";
 import { usePwa } from "@/lib/pwa";
-import { NAV, navKey } from "@/lib/nav";
+import { NAV, NAV_GROUPS, type NavGroup, groupOf, navActive, navKey } from "@/lib/nav";
 import { useAccess, useMe, useSetTheme } from "@/lib/queries";
 import { NotificationsPopover } from "./notifications";
 import { usePendingPath } from "./pending-nav";
@@ -111,7 +111,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   const { can } = useAccess();
   const tasks = useQuery({ queryKey: ["tasks-summary-badge"], enabled: can("tasks.read"), queryFn: () => api.get<{ today: number; overdue: number }>("/api/v1/tasks/summary", { mine: "true" }), refetchInterval: 60_000 });
   const badge = (href: string) => (href === "/app/tasks" ? (tasks.data?.overdue ?? 0) + (tasks.data?.today ?? 0) : 0);
-  const active = (href: string) => (href === "/app" ? pathname === "/app" : pathname.startsWith(href) || (href === "/app/pipeline" && pathname.startsWith("/app/deals")));
+  const active = (href: string) => navActive(href, pathname);
   const renderItem = (n: (typeof items)[number]) => {
     const a = active(n.href);
     const b = badge(n.href);
@@ -127,11 +127,20 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
     );
     return collapsed ? <Tooltip key={n.href} content={n.label} side="right">{link}</Tooltip> : link;
   };
-  const main = items.filter((n) => !n.more && n.href !== "/app/settings");
-  const more = items.filter((n) => n.more);
+  const home = items.filter((n) => !n.group && n.href !== "/app/settings");
   const tail = items.filter((n) => n.href === "/app/settings");
-  const [moreOpen, setMoreOpen] = useLocalStorage("nav-more-open", false);
-  const showMore = moreOpen || more.some((n) => active(n.href)); // never hide the page you're on
+  // Same sections for everyone; a section whose pages this person can't open isn't shown at all.
+  const groups = NAV_GROUPS.map((g) => ({ ...g, items: items.filter((n) => n.group === g.key) })).filter((g) => g.items.length);
+  // One section open at a time, remembered per person on this device. Opening a page opens its section.
+  const [open, setOpen] = useLocalStorage<NavGroup | null>(`nav-open-group:${me?.user?.id ?? "anon"}`, "work");
+  const here = groupOf(pathname);
+  React.useEffect(() => { if (here) setOpen(here); }, [here, me?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The guided tour asks for a menu item that may sit in a closed section: open that section for it.
+  React.useEffect(() => {
+    const reveal = (e: Event) => { const g = NAV.find((n) => navKey(n.href) === (e as CustomEvent<string>).detail)?.group; if (g) setOpen(g); };
+    window.addEventListener("crm:reveal-nav", reveal);
+    return () => window.removeEventListener("crm:reveal-nav", reveal);
+  }, [setOpen]);
   const trialLeft = me?.subscription?.status === "trialing" ? me.subscription.access.seconds_left : null;
   return (
     <aside className={cn("glass sticky top-3 my-3 ml-3 hidden h-[calc(100dvh-24px)] shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm transition-[width] duration-200 ease-out md:flex", collapsed ? "w-[68px]" : "w-[248px]")} aria-label="Sidebar">
@@ -140,16 +149,31 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
         {!collapsed && <Tooltip content="Collapse sidebar" shortcut="["><Button variant="ghost" size="icon-sm" onClick={onToggle} aria-label="Collapse sidebar"><PanelLeftClose /></Button></Tooltip>}
       </div>
       <nav className="hide-scrollbar flex-1 space-y-0.5 overflow-y-auto px-3 py-2" aria-label="Main">
-        {main.map(renderItem)}
-        {more.length > 0 && !collapsed && (
-          <button type="button" onClick={() => setMoreOpen(!showMore)} aria-expanded={showMore} className="mt-2 flex h-8 w-full items-center gap-3 rounded-lg px-3 text-xs font-semibold uppercase tracking-wide text-fg-subtle transition-colors hover:text-fg">
-            <ChevronDown className={cn("size-3.5 transition-transform", !showMore && "-rotate-90")} />More{!showMore && <span className="font-normal normal-case tracking-normal">· {more.length}</span>}
-          </button>
-        )}
-        {more.length > 0 && collapsed && <div className="mx-3 my-2 h-px bg-border" />}
-        {(showMore || collapsed) && more.map(renderItem)}
-        {tail.length > 0 && <div className="!mt-2 border-t border-border pt-2">{tail.map(renderItem)}</div>}
+        {home.map(renderItem)}
+        {groups.map((g) => {
+          if (collapsed) return <div key={g.key} role="group" aria-label={g.label} className="space-y-0.5"><div className="mx-3 my-2 h-px bg-border" />{g.items.map(renderItem)}</div>;
+          const isOpen = open === g.key;
+          const due = g.items.reduce((s, n) => s + badge(n.href), 0);
+          return (
+            <div key={g.key} role="group" aria-label={g.label} className="pt-1.5">
+              <button type="button" data-tour={`nav-group-${g.key}`} onClick={() => setOpen(isOpen ? null : g.key)} aria-expanded={isOpen} aria-controls={`nav-group-${g.key}`}
+                className={cn("flex h-8 w-full items-center gap-2 rounded-lg px-3 text-left text-[0.6875rem] font-semibold uppercase tracking-wider transition-colors hover:bg-surface-hover hover:text-fg", isOpen || g.items.some((n) => active(n.href)) ? "text-fg-muted" : "text-fg-subtle")}>
+                <span className="flex-1 truncate">{g.label}</span>
+                {!isOpen && due > 0 && <Badge tone="primary" className="normal-case tracking-normal">{due}</Badge>}
+                <ChevronDown className={cn("size-3.5 shrink-0 transition-transform duration-200", !isOpen && "-rotate-90")} />
+              </button>
+              <AnimatePresence initial={false}>
+                {isOpen && (
+                  <motion.div id={`nav-group-${g.key}`} key="items" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2, ease: "easeOut" }} className="overflow-hidden">
+                    <div className="space-y-0.5 pt-0.5">{g.items.map(renderItem)}</div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          );
+        })}
       </nav>
+      {tail.length > 0 && <div className="border-t border-border px-3 py-2">{tail.map(renderItem)}</div>}
       {!collapsed && trialLeft != null && (
         <Link href="/app/billing" className="mx-3 mb-2 block rounded-lg border border-primary/20 bg-primary-soft/60 p-3 transition-colors hover:bg-primary-soft">
           <p className="text-xs font-semibold text-primary">Free trial</p><p className="mt-0.5 text-[0.8125rem] text-fg">{trialLeft > 0 ? `${humanDuration(trialLeft)} left` : "Ended"}</p>

@@ -242,18 +242,23 @@ def cards(items, pending=False):
     return f'<div class="cards">{"".join(out)}</div>'
 
 
-MENU = [("Home", "Dashboard for Team or Me: key numbers strip, Do this next and Today's Focus beside inventory, then charts, first-call speed, My Day."), ("Projects", "Societies, towers and flats, drawn as a building; details in a popup. Filter by location; bulk upload and compare from here."),
-        ("Inventory", "Every flat from every project in one list, filtered by location, project, status, size and budget."),
-        ("Leads", "Every enquiry; filters (including location and project), Do next column, Awaiting review."), ("Clients", "People who became clients, with full history."),
-        ("Pipeline", "Deals as cards on a board; drag between stages."), ("Calendar", "Site visits, meetings and follow-ups."),
-        ("Daily Plan", "Today's tasks and follow-ups for the person signed in."), ("Attendance", "Check in and out, leave, register, team locations."),
-        ("Inbox", "Emails sent and received through the CRM."), ("Rentals", "Rent agreements, those ending soon first; renew or mark not renewing."), ("Reports", "13 reports, CSV and PDF export, scheduled emails."),
-        ("Builders", "Companies: developers and firms linked to clients and deals."), ("Activities", "The full timeline of everything that happened."),
-        ("Automations", "When X happens, do Y."), ("AI Assistant", "Chat that reads your data and proposes changes."),
-        ("Campaigns", "Owner only, under More: WhatsApp campaigns to many buyers, templates, daily limit and sending hours."),
-        ("Integrations", "WhatsApp, Exotel or Twilio calling, 99acres, Google, Slack, webhooks and more."),
+# Order and tags follow the sidebar's sections (apps/web/src/lib/nav.ts): Home on top, Settings at the bottom.
+MENU = [("Home", "Dashboard for Team or Me: key numbers strip, Do this next and Today's Focus beside inventory, then charts, first-call speed, My Day."),
+        ("Daily Plan", "Today's tasks and follow-ups for the person signed in. When Work is folded, its number shows on the Work heading.", "Work"),
+        ("Inbox", "Emails sent and received through the CRM.", "Work"), ("Calendar", "Site visits, meetings and follow-ups.", "Work"),
+        ("Attendance", "Check in and out, leave, register, team locations.", "Work"),
+        ("Leads", "Every enquiry; filters (including location and project), Do next column, Awaiting review.", "Sales"), ("Clients", "People who became clients, with full history.", "Sales"),
+        ("Pipeline", "Deals as cards on a board; drag between stages.", "Sales"),
+        ("Campaigns", "Owner only: WhatsApp campaigns to many buyers, templates, daily limit and sending hours.", "Sales"),
+        ("Projects", "Societies, towers and flats, drawn as a building; details in a popup. Filter by location; bulk upload and compare from here.", "Properties"),
+        ("Inventory", "Every flat from every project in one list, filtered by location, project, status, size and budget.", "Properties"),
+        ("Builders", "Companies: developers and firms linked to clients and deals.", "Properties"),
+        ("Rentals", "Rent agreements, those ending soon first; renew or mark not renewing.", "Properties"),
+        ("Reports", "13 reports, CSV and PDF export, scheduled emails.", "Insights"), ("Activities", "The full timeline of everything that happened.", "Insights"),
+        ("AI Assistant", "Chat that reads your data and proposes changes.", "Tools"), ("Automations", "When X happens, do Y.", "Tools"),
+        ("Integrations", "WhatsApp, Exotel or Twilio calling, 99acres, Google, Slack, webhooks and more.", "Tools"),
         ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide, a chat that answers how-to questions, the tour, try-its and Training."),
-        ("Settings", "Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, lead visibility (owner), welcome messages, first-call speed, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
+        ("Settings", "Pinned at the bottom of the menu. Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, lead visibility (owner), welcome messages, first-call speed, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
 
 PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parking, discount); a manager approves; they print on the booking form PDF. Plugs into step 3 and Deals.", "PR #19"),
            ("Lead leakage radar", "Owner page that spots leads leaving with a rep (lost leads that came back, unusual number reveals) and a Monday report. Plugs into the owner band.", "PR #20"),
@@ -264,6 +269,11 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("15 Nov 2026", "The left menu is now grouped: Home on top, Settings pinned at the bottom, and five sections in between: Work (Daily Plan, Inbox, Calendar, Attendance), Sales (Leads, Clients, Pipeline, Campaigns), "
+                    "Properties (Projects, Inventory, Builders, Rentals), Insights (Reports, Activities) and Tools (AI Assistant, Automations, Integrations). The More fold is gone. "
+                    "Only one section is open at a time; opening another closes the first. The section holding the page you are on opens by itself, and each person's open section is remembered on their device. "
+                    "Everyone sees the same sections; pages someone can't open are still hidden, and a section with nothing left in it is hidden too. A folded Work section shows the Daily Plan count on its heading. "
+                    "The phone's More sheet uses the same sections. Nothing is stored on the server."),
     ("15 Nov 2026", "When a template carries a PDF or photo, the file list in the chat greys out files whose saved copy is gone from the server (\"lost from storage\") so they can't be picked, and a send that hits one says so next to the Upload button."),
     ("15 Nov 2026", "Home dashboard tidied up: the eight key numbers now sit in one strip at the top (two rows on smaller screens), Do this next and a slimmer Today's Focus sit on the left with Your inventory beside them, and the charts follow in an even three-column grid. "
                     "Recent activity sits beside the sales forecast and scrolls inside its card. Nothing was removed; Team/Me, 7d/30d/90d, My month and Customize work as before."),
@@ -584,7 +594,7 @@ def page():
     S.append('</section>')
 
     S.append('<section id="menu"><div class="sec-head"><span class="eyebrow">Finding things</span><h2>Menu map</h2>'
-             '<p>Where each part lives in the app\'s left menu. Items from Reports down sit under More.</p></div>' + cards(MENU) + '</section>')
+             '<p>Where each part lives in the app\'s left menu. Home is on top and Settings at the bottom; everything else sits in five folding sections (Work, Sales, Properties, Insights, Tools), shown on each card. Only one section is open at a time, and the one holding the page you are on opens by itself.</p></div>' + cards(MENU) + '</section>')
     S.append('<section id="coming"><div class="sec-head"><span class="eyebrow">Built, waiting to go live</span><h2>Coming next</h2>'
              '<p>These are built and waiting in review, but they are not part of the app yet, so the diagrams above leave them out except NoBroker.</p></div>'
              + cards(PENDING, pending=True) + '</section>')

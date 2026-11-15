@@ -25,6 +25,7 @@ function visible(el: Element) {
 function find(target?: string): HTMLElement | null {
   if (!target) return null;
   for (const t of target.split(",").map((x) => x.trim())) {
+    if (t.startsWith("nav-")) window.dispatchEvent(new CustomEvent("crm:reveal-nav", { detail: t })); // opens its folded menu section
     const sel = t === "dialog" ? '[role="dialog"][data-state="open"]' : `[data-tour="${t}"]`;
     const el = Array.from(document.querySelectorAll<HTMLElement>(sel)).find(visible);
     if (el) return el;
