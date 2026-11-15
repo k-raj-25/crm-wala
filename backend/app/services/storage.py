@@ -25,6 +25,7 @@ class Storage(Protocol):
     def signed_url(self, key: str, filename: str, expires: int = 300) -> str: ...
     def open(self, key: str) -> Path: ...
     def read(self, key: str) -> bytes: ...
+    def exists(self, key: str) -> bool: ...
 
 
 class LocalStorage:
@@ -59,6 +60,9 @@ class LocalStorage:
     def open(self, key):
         return self._path(key)
 
+    def exists(self, key):
+        return self._path(key).is_file()
+
     def read(self, key):
         try:
             return self._path(key).read_bytes()
@@ -88,6 +92,16 @@ class S3Storage:
 
     def open(self, key):  # pragma: no cover
         raise NotImplementedError
+
+    def exists(self, key):  # pragma: no cover
+        from botocore.exceptions import ClientError
+
+        try:
+            self.client.head_object(Bucket=self.bucket, Key=key)
+            return True
+        except ClientError as e:
+            # Only a clear "not there" counts as missing; any other hiccup assumes the file is fine and lets the send decide.
+            return e.response.get("Error", {}).get("Code") not in ("404", "NoSuchKey", "NotFound")
 
     def read(self, key):  # pragma: no cover
         try:

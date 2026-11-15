@@ -12,7 +12,7 @@ import { WaMedia, type WaMediaInfo } from "./media";
 import { RecordingBar, useVoiceRecorder, voiceSupported } from "./recorder";
 
 export type WaTemplate = { name: string; language: string; category: string | null; body: string; body_params: number; param_names: string[]; header: string | null; header_text?: string | null; footer?: string | null; supported: boolean; header_file?: HeaderFile | null };
-type HeaderFile = { id: string; filename: string; mime_type: string };
+type HeaderFile = { id: string; filename: string; mime_type: string; missing?: boolean };
 export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null; campaign?: { id: string; name: string } | null; media?: WaMediaInfo | null };
 export type Consent = { status: "allowed" | "stopped" | null; at: string | null; source: string | null };
 type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; messages: WaMessage[]; wa_marketing?: Consent };
@@ -45,7 +45,7 @@ const isMediaHeader = (t?: WaTemplate) => t?.header === "IMAGE" || t?.header ===
 const fitsHeader = (t: WaTemplate, mime: string) => (t.header === "IMAGE" ? mime === "image/jpeg" || mime === "image/png" : ["application/pdf", "image/jpeg", "image/png"].includes(mime));
 
 /** Template picker: every approved template, one input per {{n}} placeholder, a photo / PDF for templates that show one at the top, and a live preview. */
-function TemplateComposer({ templates, defaults, onSend, busy, entity, id, stopped }: { templates: WaTemplate[]; defaults: string[]; onSend: (t: WaTemplate, params: string[], fileId?: string) => void; busy: boolean; entity: "lead" | "contact"; id: string; stopped: boolean }) {
+function TemplateComposer({ templates, defaults, onSend, busy, entity, id, stopped }: { templates: WaTemplate[]; defaults: string[]; onSend: (t: WaTemplate, params: string[], fileId?: string) => Promise<unknown>; busy: boolean; entity: "lead" | "contact"; id: string; stopped: boolean }) {
   const toast = useToast(); const qc = useQueryClient();
   const [key, setKey] = React.useState("");
   const t = templates.find((x) => templateKey(x) === key && !blockedReason(x, stopped));
@@ -55,7 +55,9 @@ function TemplateComposer({ templates, defaults, onSend, busy, entity, id, stopp
   const picker = React.useRef<HTMLInputElement>(null);
   const media = isMediaHeader(t);
   // Files already on this record, for the photo / PDF at the top of the template.
-  const files = useQuery({ queryKey: ["files", entity, id], enabled: media, queryFn: () => api.get<HeaderFile[]>("/api/v1/files", { [`${entity}_id`]: id }) });
+  // Each is marked if its saved copy is gone from the server's storage: WhatsApp can't be sent those, so they can't be picked.
+  const files = useQuery({ queryKey: ["wa-header-files", entity, id], enabled: media, queryFn: () => api.get<HeaderFile[]>("/api/v1/whatsapp/header-files", { [`${entity}_id`]: id }) });
+  const [lost, setLost] = React.useState<string | null>(null);
   const choices = React.useMemo(() => {
     if (!t || !media) return [];
     const list = [...(t.header_file ? [t.header_file] : []), ...(files.data ?? []).filter((f) => f.id !== t.header_file?.id)];
@@ -63,7 +65,8 @@ function TemplateComposer({ templates, defaults, onSend, busy, entity, id, stopp
   }, [t, media, files.data]);
   React.useEffect(() => {
     if (t) setParams(Array.from({ length: t.body_params }, (_, i) => defaults[i] ?? ""));
-    setFileId(t?.header_file && fitsHeader(t, t.header_file.mime_type) ? t.header_file.id : "");
+    setFileId(t?.header_file && !t.header_file.missing && fitsHeader(t, t.header_file.mime_type) ? t.header_file.id : "");
+    setLost(null);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const upload = async (f: File | undefined) => {
     if (!f || !t) return;
@@ -72,11 +75,20 @@ function TemplateComposer({ templates, defaults, onSend, busy, entity, id, stopp
     try {
       const fd = new FormData(); fd.append("file", f); fd.append(`${entity}_id`, id);
       const r = await api.upload<HeaderFile>("/api/v1/files", fd);
-      qc.invalidateQueries({ queryKey: ["files", entity, id] }); setFileId(r.id);
+      qc.invalidateQueries({ queryKey: ["wa-header-files", entity, id] }); qc.invalidateQueries({ queryKey: ["files", entity, id] }); setFileId(r.id); setLost(null);
     } catch (e) { toast.error(`Couldn't upload ${f.name}`, errText(e)); } finally { setUploading(false); if (picker.current) picker.current.value = ""; }
   };
   if (!templates.length) return <p className="text-sm text-fg-muted">No approved templates yet. Write one under Campaigns › Templates, or in WhatsApp Manager, and it shows up here once Meta approves it.</p>;
   const label = (x: WaTemplate) => `${x.name.replace(/_/g, " ")} (${x.language})${x.category ? ` · ${humanise(x.category.toLowerCase())}` : ""}`;
+  const submit = async () => {
+    if (!t) return;
+    const err = await onSend(t, params, media ? fileId : undefined);
+    // The file's saved copy was lost after the list loaded: say so right here, next to Upload, and stop offering it.
+    if (err instanceof ApiError && err.code === "file_missing") {
+      setLost(choices.find((f) => f.id === fileId)?.filename ?? "That file"); setFileId("");
+      qc.invalidateQueries({ queryKey: ["wa-header-files", entity, id] }); qc.invalidateQueries({ queryKey: ["wa-templates"] });
+    }
+  };
   const picked = templates.find((x) => templateKey(x) === key);
   const why = picked ? blockedReason(picked, stopped) : null;
   return (
@@ -88,15 +100,16 @@ function TemplateComposer({ templates, defaults, onSend, busy, entity, id, stopp
           <div className="flex gap-2">
             <NativeSelect className="min-w-0 flex-1" value={fileId} onChange={(e) => setFileId(e.target.value)}>
               <option value="">{files.isLoading ? "Loading files…" : choices.length ? "Choose a file…" : "No files yet: upload one"}</option>
-              {choices.map((f) => <option key={f.id} value={f.id}>{`${f.filename}${f.id === t.header_file?.id ? " (approved with the template)" : ""}`}</option>)}
+              {choices.map((f) => <option key={f.id} value={f.id} disabled={!!f.missing}>{`${f.filename}${f.missing ? " (lost from storage: upload it again)" : f.id === t.header_file?.id ? " (approved with the template)" : ""}`}</option>)}
             </NativeSelect>
             <input ref={picker} type="file" hidden accept={t.header === "IMAGE" ? "image/jpeg,image/png" : "application/pdf,image/jpeg,image/png"} onChange={(e) => void upload(e.target.files?.[0])} />
             <Button type="button" size="sm" variant="secondary" loading={uploading} onClick={() => picker.current?.click()}><UploadCloud /> Upload</Button>
           </div>
+          {lost && <p role="alert" className="mt-1.5 text-xs text-danger">{lost}&apos;s saved copy is gone from the server, so it can&apos;t be sent. Press Upload to add the file again, or choose another.</p>}
         </Field>}
         {params.map((p, i) => <Field key={i} label={/^\d+$/.test(t.param_names[i] ?? "") ? `Placeholder {{${t.param_names[i]}}}` : (t.param_names[i] ?? "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}><Input value={p} onChange={(e) => setParams(params.map((x, j) => (j === i ? e.target.value : x)))} maxLength={200} /></Field>)}
         <p translate="no" className="whitespace-pre-line rounded-lg bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted">{fill(t.body, t.param_names, params)}</p>
-        <div className="flex justify-end"><Button size="sm" loading={busy} disabled={params.some((p) => !p.trim()) || (media && !fileId)} onClick={() => onSend(t, params, media ? fileId : undefined)}><Send /> Send template</Button></div>
+        <div className="flex justify-end"><Button size="sm" loading={busy} disabled={params.some((p) => !p.trim()) || (media && !fileId)} onClick={() => void submit()}><Send /> Send template</Button></div>
       </>}
     </div>
   );
@@ -193,8 +206,8 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
   const send = async (body: Record<string, unknown>) => {
     setBusy(true);
     // A sent template closes its panel, so the chat (and the message that just went) is visible again.
-    try { await api.post("/api/v1/whatsapp/send", { [`${entity}_id`]: id, ...body }); setText(""); if (body.template) setMode("text"); qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Sent on WhatsApp"); }
-    catch (e) { toast.error("Couldn't send", errText(e)); } finally { setBusy(false); }
+    try { await api.post("/api/v1/whatsapp/send", { [`${entity}_id`]: id, ...body }); setText(""); if (body.template) setMode("text"); qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Sent on WhatsApp"); return null; }
+    catch (e) { toast.error("Couldn't send", errText(e)); return e; } finally { setBusy(false); }
   };
   const startVoice = async () => {
     if (dictation.on) dictation.stop();
