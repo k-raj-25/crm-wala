@@ -264,6 +264,7 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("15 Nov 2026", "The Leads list no longer shows the phone number under each lead's name, on a big screen or a phone; it shows the email there when there is one. The Phone column can still be turned on in Columns, and who may see full numbers has not changed."),
     ("15 Nov 2026", "The AI assistant can now be talked to, and Voice is its default. It opens as a sphere of dots in the middle of the screen, listens straight away in English, Hindi or Punjabi, "
                     "answers aloud and shows the result right there: tables, one record's details, figures and charts. New leads, tasks, notes, calls and site visits, and small edits to a lead or task, are saved at once and shown with Undo; "
                     "important changes are asked first, and changes to many leads still need a tap on Approve. Everything the AI creates or changes now carries an AI mark on leads, tasks and notes. "

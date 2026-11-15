@@ -206,7 +206,7 @@ ARTICLES: list[dict] = [
        "/app/leads", keywords="lead page panel slide open work note log call timeline follow up visit details edit drawer budget actions stage lead actions reply whatsapp speak profile requirements matches cards full log", perm="leads.update"),
     _a("find-leads", "leads", "Find and filter leads",
        "Filter, sort and pick columns on the leads list, or search in plain words.",
-       ["Press Filters to open one wide panel with every filter side by side (status, owner, size, budget, source, tags, follow-up and more); on a phone they stack in one list you scroll. Columns lets you choose what shows.",
+       ["Press Filters to open one wide panel with every filter side by side (status, owner, size, budget, source, tags, follow-up and more); on a phone they stack in one list you scroll. Columns lets you choose what shows. Each lead shows its name with the email under it; the phone number is not shown there, so turn on the Phone column in Columns if you want it.",
         "Filters, Location and project: pick a country, state, city, region, locality, sector or project. A lead shows when its project is there, or when one of its preferred areas names that place.",
         "Tick several leads to change status, owner or tags in one go.",
         "Press Ask AI next to search and type, for example: 3BHK buyers in Baner under 1.5 Cr not contacted in 10 days."],
