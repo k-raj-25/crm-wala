@@ -124,7 +124,15 @@ def now_line() -> str:
     return f"Current time: {local.strftime('%A %d %B %Y, %H:%M')} ({tz}, UTC offset {local.strftime('%z')})."
 
 
-def ask(history: list[dict], page: dict | None = None, voice: bool = False) -> tuple[AIResult, list[dict]]:
+VOICE_LANG = {
+    "en-IN": " Reply in simple Indian English.",
+    "hi-IN": " Reply in Hindi, written in Devanagari script, in everyday spoken Hindi (common English words like lead, flat, site visit are fine).",
+    "hi-Latn": " Reply in Hinglish: everyday Hindi mixed with English, written ONLY in English (Latin) letters, for example 'Aaj aapke 3 site visits hain'.",
+    "pa-IN": " Reply in Punjabi, written in Gurmukhi script, in everyday spoken Punjabi.",
+}
+
+
+def ask(history: list[dict], page: dict | None = None, voice: bool = False, lang: str | None = None) -> tuple[AIResult, list[dict]]:
     meter("chat")
     cfg = ai_settings.resolve()
     if cfg.problem:  # a key is saved but unusable: say so instead of answering in basic mode as if no key existed
@@ -134,7 +142,7 @@ def ask(history: list[dict], page: dict | None = None, voice: bool = False) -> t
     system = _system(SYSTEM + (ACTIONS_SYSTEM if can_act else " You cannot change data in this workspace; explain how the user can do it themselves."))
     g.ai_voice = bool(voice and can_act)
     if voice:
-        system += VOICE_SYSTEM
+        system += VOICE_SYSTEM + VOICE_LANG.get(lang or "", " If the user speaks Hindi or Hinglish, reply the same way.")
     system += "\n" + now_line() + f" The user is {g.user.name}."
     if page and page.get("entity") and page.get("id"):
         system += f"\nThe user is looking at this {page['entity']} right now (id {page['id']}{', ' + page['label'] if page.get('label') else ''}). 'This', 'him', 'her' or 'it' means this record."

@@ -26,7 +26,10 @@ export function AiDock() {
   const on = useAiFeature("chat"); const path = usePathname(); const s = useAiStatus().data;
   const [open, setOpen] = React.useState(false); const chat = useAiChat(); const mod = useModKey();
   const { mode, setMode } = useAssistantMode(); const isVoice = mode === "voice";
-  const voice = useVoice(chat, () => pageContext(path), on && open && isVoice);
+  // Voice has its own conversation, separate from the typed chat. Every time it opens it starts a new one; the old ones are in History.
+  const voiceChat = useAiChat(); const voice = useVoice(voiceChat, () => pageContext(path), on && open && isVoice);
+  const clearVoice = voice.clear; const wasOpen = React.useRef(false);
+  React.useEffect(() => { if (open && isVoice && !wasOpen.current) clearVoice(); wasOpen.current = open && isVoice; }, [open, isVoice, clearVoice]);
   const onAiPage = path.startsWith("/app/ai"); const hidden = !on || (onAiPage && !(open && isVoice)); // the AI page has its own text chat, but Voice opens over it too
   React.useEffect(() => onOpenVoiceAssistant(() => { setMode("voice"); setOpen(true); }), [setMode]);
   const close = React.useCallback(() => setOpen(false), []);
@@ -65,7 +68,7 @@ export function AiDock() {
           </motion.section>
         )}
       </AnimatePresence>
-      {!(open && isVoice) && !onAiPage && <button onClick={() => { if (!open) voice.clear(); setOpen((o) => !o); }} aria-label={open ? "Close assistant" : "Open assistant (Ctrl+J)"} aria-expanded={open} title={`Assistant (${mod} J)`}
+      {!(open && isVoice) && !onAiPage && <button onClick={() => setOpen((o) => !o)} aria-label={open ? "Close assistant" : "Open assistant (Ctrl+J)"} aria-expanded={open} title={`Assistant (${mod} J)`}
         className={cn("group fixed bottom-[148px] right-4 z-40 flex size-12 items-center justify-center rounded-full shadow-lg transition-all hover:scale-105 md:bottom-6 md:right-6", open ? "bg-surface text-fg ring-1 ring-border" : "bg-primary text-primary-fg")}>
         {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
         <span className="pointer-events-none absolute right-full mr-2 hidden items-center gap-1 whitespace-nowrap rounded-md bg-surface px-2 py-1 text-xs text-fg-muted opacity-0 shadow-sm ring-1 ring-border transition-opacity group-hover:opacity-100 md:flex">Assistant <Kbd>{mod}</Kbd><Kbd>J</Kbd></span>

@@ -1,14 +1,14 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, Keyboard, Mic, Volume2, VolumeX, X } from "lucide-react";
-import Link from "next/link";
+import { Keyboard, Mic, MicOff, Square, Volume2, VolumeX, X } from "lucide-react";
 import * as React from "react";
-import { Badge, Button, NativeSelect, Segmented, cn, formatDate, formatMoneyCompact } from "@crm/ui";
-import { type AiChart, type AiProposal, type AiView, type AiViewColumn, type AssistantMode, proposalControls, reportOutcome, runProposal, fillText, useAiStatus } from "@/lib/ai";
+import { Button, NativeSelect, Segmented, cn } from "@crm/ui";
+import { type AiChart, type AiProposal, type AiView, type AssistantMode, proposalControls, reportOutcome, runProposal, fillText, useAiStatus } from "@/lib/ai";
 import { useLanguage } from "@/lib/i18n";
 import { ChartView, type ChatReply, type PageCtx } from "./chat";
 import { ProposalList } from "./proposal-card";
+import { DetailView, StatsView, TableView } from "./result-views";
 
 /* The voice assistant. It is its own view, not a chat: a sphere of dots in the middle of the screen that listens as soon as
    it opens, answers aloud, and puts what was asked for (a table, one record, numbers, a chart, the entry it just made)
@@ -18,12 +18,16 @@ import { ProposalList } from "./proposal-card";
    to the same /ai/chat as typing, with the same tools and permissions. New entries and small edits are saved straight
    away (the server marks them `auto`); important changes wait for a spoken yes (`voice_confirm`) or a tap on the card. */
 
-export type VoiceLang = "en-IN" | "hi-IN" | "pa-IN";
-const LANGS: { value: VoiceLang; label: string }[] = [{ value: "en-IN", label: "English" }, { value: "hi-IN", label: "हिन्दी" }, { value: "pa-IN", label: "ਪੰਜਾਬੀ" }];
-const FROM_UI: Record<string, VoiceLang> = { en: "en-IN", hi: "hi-IN", "hi-Latn": "hi-IN", pa: "pa-IN" };
+/** Hinglish ("hi-Latn") is heard as Indian English, so it comes back in English letters, and the answer is asked for in Hinglish. */
+export type VoiceLang = "en-IN" | "hi-IN" | "hi-Latn" | "pa-IN";
+const LANGS: { value: VoiceLang; label: string }[] = [{ value: "en-IN", label: "English" }, { value: "hi-IN", label: "हिन्दी" }, { value: "hi-Latn", label: "Hinglish" }, { value: "pa-IN", label: "ਪੰਜਾਬੀ" }];
+const FROM_UI: Record<string, VoiceLang> = { en: "en-IN", hi: "hi-IN", "hi-Latn": "hi-Latn", pa: "pa-IN" };
+/** The language the browser listens in. */
+const HEAR: Record<VoiceLang, string> = { "en-IN": "en-IN", "hi-IN": "hi-IN", "hi-Latn": "en-IN", "pa-IN": "pa-IN" };
 const SAY: Record<VoiceLang, { done: string; cancelled: string; tap: string; failed: string }> = {
   "en-IN": { done: "Done.", cancelled: "Okay, cancelled.", tap: "This one needs a tap. Please check the card on the screen and press Approve.", failed: "That didn't work." },
   "hi-IN": { done: "हो गया।", cancelled: "ठीक है, रद्द कर दिया।", tap: "इसके लिए स्क्रीन पर कार्ड देखकर Approve दबाइए।", failed: "यह नहीं हो पाया।" },
+  "hi-Latn": { done: "Ho gaya.", cancelled: "Theek hai, cancel kar diya.", tap: "Iske liye screen par card dekhkar Approve dabaiye.", failed: "Yeh nahin ho paaya." },
   "pa-IN": { done: "ਹੋ ਗਿਆ।", cancelled: "ਠੀਕ ਹੈ, ਰੱਦ ਕਰ ਦਿੱਤਾ।", tap: "ਇਸ ਲਈ ਸਕਰੀਨ ਉੱਤੇ ਕਾਰਡ ਵੇਖ ਕੇ Approve ਦਬਾਓ।", failed: "ਇਹ ਨਹੀਂ ਹੋ ਸਕਿਆ।" },
 };
 const YES = ["yes", "yeah", "yep", "yup", "ok", "okay", "sure", "confirm", "confirmed", "approve", "approved", "go ahead", "do it", "please do", "save it", "haan", "han", "haa", "ha", "ji", "ji haan", "theek hai", "thik hai", "kar do", "kar dijiye", "हाँ", "हां", "जी", "जी हाँ", "जी हां", "ठीक है", "कर दो", "कर दीजिए", "ਹਾਂ", "ਹਾਂਜੀ", "ਠੀਕ ਹੈ", "ਕਰ ਦਿਓ"];
@@ -38,7 +42,24 @@ export function yesNo(text: string): "yes" | "no" | null {
 
 type SR = { lang: string; continuous: boolean; interimResults: boolean; start: () => void; stop: () => void; abort: () => void; onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null };
 const recognizer = () => { if (typeof window === "undefined") return null; const W = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR }; return W.SpeechRecognition ?? W.webkitSpeechRecognition ?? null; };
-const scriptLang = (text: string, fallback: VoiceLang): VoiceLang => /[਀-੿]/.test(text) ? "pa-IN" : /[ऀ-ॿ]/.test(text) ? "hi-IN" : "en-IN" === fallback || /[a-z]{3}/i.test(text) ? "en-IN" : fallback;
+/** Which voice should read this text: Devanagari and Gurmukhi need a Hindi or Punjabi voice, English letters (English or Hinglish) an Indian English one. */
+const scriptLang = (text: string, fallback: VoiceLang): string => /[\u0A00-\u0A7F]/.test(text) ? "pa-IN" : /[\u0900-\u097F]/.test(text) ? "hi-IN" : /[a-z]{3}/i.test(text) ? "en-IN" : HEAR[fallback];
+// Browsers don't say which voices are female, so go by the names they ship with (Chrome, Edge, Safari, Android, iOS).
+const FEMALE = /female|woman|heera|kalpana|swara|neerja|lekha|veena|aditi|raveena|isha|sangeeta|priya|ananya|kajal|zira|samantha|karen|moira|tessa|fiona|victoria|susan|hazel|libby|sonia|aria|jenny|ava|allison|google (us english|हिन्दी|हिंदी)|vaani|gurleen/i;
+const MALE = /\bmale\b|ravi|hemant|prabhat|madhur|rishi|david|mark|daniel|alex|fred|george|guy|ryan|thomas|arthur|google uk english male/i;
+/** A female voice for the language: same language and female first, then any not-male voice of that language, then a female Indian English voice. */
+export function pickVoice(voices: SpeechSynthesisVoice[], lang: string): SpeechSynthesisVoice | undefined {
+  const same = voices.filter((v) => v.lang.replace("_", "-") === lang); const near = voices.filter((v) => v.lang.slice(0, 2) === lang.slice(0, 2));
+  const female = (l: SpeechSynthesisVoice[]) => l.find((v) => FEMALE.test(v.name) && !/\bmale\b/i.test(v.name));
+  const notMale = (l: SpeechSynthesisVoice[]) => l.find((v) => !MALE.test(v.name));
+  return female(same) ?? female(near) ?? notMale(same) ?? notMale(near) ?? female(voices.filter((v) => v.lang.startsWith("en-IN"))) ?? same[0] ?? near[0];
+}
+/** The words they said are the assistant's own words heard back through the speaker (not them talking over it). */
+const words = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+export function isEcho(heard: string, spoken: string): boolean {
+  const h = words(heard); if (!h.length) return true; const said = new Set(words(spoken));
+  return h.filter((w) => said.has(w)).length / h.length >= 0.6;
+}
 const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
 
 const OPEN_EVENT = "crm-voice-assistant"; let wanted = false;
@@ -47,31 +68,54 @@ export const openVoiceAssistant = () => { if (typeof window === "undefined") ret
 export const onOpenVoiceAssistant = (fn: () => void) => { const f = () => { wanted = false; fn(); }; window.addEventListener(OPEN_EVENT, f); if (wanted) f(); return () => window.removeEventListener(OPEN_EVENT, f); };
 
 export type VoicePhase = "idle" | "listening" | "thinking" | "speaking";
-type Chat = { busy: boolean; send: (m: string, page?: PageCtx, opts?: { voice?: boolean }) => Promise<ChatReply | false> };
+type Chat = { busy: boolean; send: (m: string, page?: PageCtx, opts?: { voice?: boolean; lang?: string }) => Promise<ChatReply | false>; reset: () => void };
 /** What is on the screen right now: the last thing they said and everything the answer brought with it. */
 export type VoiceResult = { said: string; answer: string; views: AiView[]; charts: AiChart[]; proposals: AiProposal[] };
 
-/** One spoken conversation. While `live` it keeps going hands-free: listen, answer aloud, listen again. */
+/** One spoken conversation. While `live` it keeps going hands-free: listen, answer aloud, listen again.
+    While it talks the microphone stays open, so the moment the person starts speaking it stops and listens (barge-in). */
 export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
   const ui = useLanguage().lang; const qc = useQueryClient();
   const [phase, setPhase] = React.useState<VoicePhase>("idle"); const [interim, setInterim] = React.useState(""); const [error, setError] = React.useState<string | null>(null);
-  const [muted, setMutedState] = React.useState(false); const [lang, setLangState] = React.useState<VoiceLang>(FROM_UI[ui] ?? "en-IN");
+  const [muted, setMutedState] = React.useState(false); const [micOff, setMicOffState] = React.useState(false); const [lang, setLangState] = React.useState<VoiceLang>(FROM_UI[ui] ?? "en-IN");
   const [supported, setSupported] = React.useState(true); const [waiting, setWaiting] = React.useState<"voice" | "tap" | null>(null);
   const [result, setResult] = React.useState<VoiceResult | null>(null);
   const rec = React.useRef<SR | null>(null); const active = React.useRef(false); const pending = React.useRef<AiProposal[]>([]); const again = React.useRef<number | undefined>(undefined);
-  const st = React.useRef({ lang, muted, chat, page }); st.current = { lang, muted, chat, page };
+  /** What it is saying right now (to tell their voice from its own echo), and the way to end that speech early. */
+  const talk = React.useRef<{ text: string; end: (() => void) | null }>({ text: "", end: null });
+  const st = React.useRef({ lang, muted, micOff, chat, page }); st.current = { lang, muted, micOff, chat, page };
 
-  React.useEffect(() => { setSupported(!!recognizer()); const l = store.get("crm-voice-lang") as VoiceLang | null; if (l && SAY[l]) setLangState(l); else setLangState(FROM_UI[ui] ?? "en-IN"); setMutedState(store.get("crm-voice-muted") === "1"); }, [ui]);
-  const setMuted = (m: boolean) => { setMutedState(m); store.set("crm-voice-muted", m ? "1" : "0"); if (m && typeof window !== "undefined") window.speechSynthesis?.cancel(); };
+  React.useEffect(() => { setSupported(!!recognizer()); const l = store.get("crm-voice-lang") as VoiceLang | null; setLangState(l && SAY[l] ? l : FROM_UI[ui] ?? "en-IN"); setMutedState(store.get("crm-voice-muted") === "1"); }, [ui]);
+  // Voices load late in Chrome; asking once makes them ready by the first answer.
+  React.useEffect(() => { try { window.speechSynthesis?.getVoices(); } catch { /* none */ } }, []);
 
   const openPending = () => pending.current.filter((p) => proposalControls.get(p.id)?.isOpen());
   const refreshWaiting = () => { const open = openPending(); setWaiting(open.length ? (open.some((p) => p.voice_confirm) ? "voice" : "tap") : null); };
 
-  const listen = React.useCallback(() => {
+  /** Ends the current speech now. `listenNext`: carry on listening (unless the mic is off). */
+  const hush = React.useCallback((listenNext = true) => {
+    const end = talk.current.end; talk.current = { text: "", end: null };
+    try { window.speechSynthesis?.cancel(); } catch { /* none */ }
+    if (end && listenNext) end();
+  }, []);
+
+  /** Opens the microphone. `whileTalking`: it is still speaking, so only real speech from the person (not its own echo) cuts it off. */
+  const listen = React.useCallback((whileTalking = false) => {
     const C = recognizer(); if (!C) { setSupported(false); return; }
-    window.clearTimeout(again.current); rec.current?.abort(); window.speechSynthesis?.cancel();
-    const r = new C(); r.lang = st.current.lang; r.continuous = false; r.interimResults = true; let final = ""; let fatal = false;
-    r.onresult = (e) => { let now = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) final += t + " "; else now += t; } setInterim((final + now).trim()); };
+    if (st.current.micOff) { rec.current?.abort(); rec.current = null; if (!whileTalking) setPhase("idle"); return; }
+    window.clearTimeout(again.current); const old = rec.current; rec.current = null; old?.abort();
+    if (!whileTalking) hush(false);
+    const r = new C(); r.lang = HEAR[st.current.lang]; r.continuous = false; r.interimResults = true;
+    let final = ""; let fatal = false; let barging = whileTalking;
+    r.onresult = (e) => {
+      let now = ""; let fin = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t + " "; else now += t; }
+      if (barging) {
+        if (isEcho(fin + now, talk.current.text)) return; // its own voice coming back through the speaker
+        barging = false; hush(false); setPhase("listening"); // they started talking: stop and listen
+      }
+      final += fin; setInterim((final + now).trim());
+    };
     r.onerror = (e) => {
       if (e.error === "aborted" || e.error === "no-speech") return;
       fatal = true; active.current = false;
@@ -80,26 +124,28 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
     r.onend = () => {
       if (rec.current !== r) return; rec.current = null; const said = final.trim(); setInterim("");
       if (said && active.current) { void handle(said); return; }
+      if (barging && talk.current.end) { if (active.current && !fatal) listen(true); return; } // still talking and they haven't spoken: keep the ear open
       setPhase("idle");
       // Nobody spoke: keep waiting for them for as long as the view is open, without any button.
-      if (active.current && !fatal && !document.hidden) again.current = window.setTimeout(() => { if (active.current) listen(); }, 350); else active.current = false;
+      if (active.current && !fatal && !document.hidden && !st.current.micOff) again.current = window.setTimeout(() => { if (active.current) listen(); }, 350); else if (fatal) active.current = false;
     };
     rec.current = r; setError(null); setInterim(""); refreshWaiting();
-    try { r.start(); setPhase("listening"); } catch { active.current = false; setPhase("idle"); }
+    try { r.start(); if (!whileTalking) setPhase("listening"); } catch { if (!whileTalking) { active.current = false; setPhase("idle"); } }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [hush]);
 
   const speak = React.useCallback((text: string) => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     const next = () => { if (active.current) listen(); else setPhase("idle"); };
     if (!synth || st.current.muted || !text.trim()) { next(); return; }
-    const want = scriptLang(text, st.current.lang); const voices = synth.getVoices();
-    const voice = voices.find((v) => v.lang === want) ?? voices.find((v) => v.lang.slice(0, 2) === want.slice(0, 2));
+    const want = scriptLang(text, st.current.lang); const voice = pickVoice(synth.getVoices(), want);
     // Chrome stops reading a long passage part-way, so read it a sentence or two at a time.
     const parts = (text.match(/[^.!?।]+[.!?।]*/g) ?? [text]).reduce<string[]>((a, s) => { const last = a[a.length - 1]; if (last !== undefined && (last + s).length < 180) a[a.length - 1] = last + s; else a.push(s); return a; }, []).map((s) => s.trim()).filter(Boolean);
     synth.cancel(); setPhase("speaking"); let left = parts.length; let ended = false;
-    const finish = () => { if (ended) return; ended = true; next(); };
-    for (const part of parts) { const u = new SpeechSynthesisUtterance(part); u.lang = voice?.lang ?? want; if (voice) u.voice = voice; u.rate = 1.03; u.onend = () => { if (--left <= 0) finish(); }; u.onerror = () => finish(); synth.speak(u); }
+    const finish = () => { if (ended) return; ended = true; talk.current = { text: "", end: null }; if (rec.current) setPhase("listening"); else next(); }; // if the ear is already open, just keep listening
+    talk.current = { text, end: finish };
+    for (const part of parts) { const u = new SpeechSynthesisUtterance(part); u.lang = voice?.lang ?? want; if (voice) u.voice = voice; u.rate = 1.02; u.pitch = 1.08; u.onend = () => { if (--left <= 0) finish(); }; u.onerror = () => finish(); synth.speak(u); }
+    if (active.current) listen(true);
   }, [listen]);
 
   /** Saves the entries the server said need no question, as the signed-in person, and settles their cards as done. */
@@ -127,7 +173,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
       speak(failed ? `${words.failed} ${failed}` : pending.current.length ? `${words.done} ${words.tap}` : words.done); return;
     }
     pending.current = []; setWaiting(null); setPhase("thinking");
-    const r = await st.current.chat.send(said, st.current.page(), { voice: true });
+    const r = await st.current.chat.send(said, st.current.page(), { voice: true, lang: st.current.lang });
     if (!r) { setPhase("idle"); setError("I couldn't get an answer just now. Say it again, or type instead."); if (active.current) again.current = window.setTimeout(() => { if (active.current) listen(); }, 1500); return; }
     const proposals = r.proposals ?? [];
     const failed = await saveNow(proposals.filter((p) => p.auto));
@@ -137,19 +183,31 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
     speak(failed ? `${words.failed} ${failed}` : r.speech ?? r.answer);
   };
 
-  const stop = React.useCallback(() => { active.current = false; window.clearTimeout(again.current); rec.current?.abort(); rec.current = null; if (typeof window !== "undefined") window.speechSynthesis?.cancel(); setInterim(""); setPhase("idle"); }, []);
+  const stop = React.useCallback(() => { active.current = false; window.clearTimeout(again.current); const r = rec.current; rec.current = null; r?.abort(); hush(false); setInterim(""); setPhase("idle"); }, [hush]);
   /** Starts listening. Phones only let a page talk after a tap, so the tap that opened the view claims that right here. */
   const start = React.useCallback(() => {
     try { if (!st.current.muted) window.speechSynthesis?.speak(new SpeechSynthesisUtterance("")); } catch { /* no speech on this device */ }
     active.current = true; listen();
   }, [listen]);
-  /** The sphere itself is the only button: tap to cut in while it talks, or to wake it after an error. */
-  const tap = () => { if (phase === "thinking") return; start(); };
+  /** The sphere: tap to cut in while it talks, or to wake it after an error. */
+  const tap = () => { if (phase === "thinking") return; if (st.current.micOff) setMicOff(false); else start(); };
+  /** The stop button: it stops talking at once and listens (if the mic is on). */
+  const stopTalking = () => { if (phase !== "speaking") return; const r = rec.current; rec.current = null; r?.abort(); hush(true); };
+  /** The mic button: off means it doesn't listen at all (it still answers aloud); on again starts listening. */
+  const setMicOff = (off: boolean) => {
+    setMicOffState(off); st.current.micOff = off;
+    if (off) { window.clearTimeout(again.current); const r = rec.current; rec.current = null; r?.abort(); setInterim(""); if (phase === "listening") setPhase("idle"); }
+    else if (phase !== "thinking" && phase !== "speaking") { active.current = true; listen(); }
+    else if (phase === "speaking") listen(true);
+  };
+  /** Answers aloud on or off. Off also stops what it is saying now. */
+  const setMuted = (m: boolean) => { setMutedState(m); store.set("crm-voice-muted", m ? "1" : "0"); if (m && phase === "speaking") stopTalking(); };
   const setLang = (l: VoiceLang) => { setLangState(l); store.set("crm-voice-lang", l); st.current.lang = l; if (active.current && phase === "listening") listen(); };
-  const clear = () => { pending.current = []; setWaiting(null); setResult(null); setError(null); };
+  /** A fresh session: nothing on screen, a new conversation (the old one stays in History), mic on. */
+  const clear = () => { pending.current = []; setWaiting(null); setResult(null); setError(null); setMicOffState(false); st.current.micOff = false; st.current.chat.reset(); };
   React.useEffect(() => { if (live) start(); else stop(); }, [live, start, stop]);
   React.useEffect(() => stop, [stop]);
-  return { phase, interim, error, supported, muted, setMuted, lang, setLang, tap, stop, clear, waiting, result };
+  return { phase, interim, error, supported, muted, setMuted, micOff, setMicOff, stopTalking, lang, setLang, tap, stop, clear, waiting, result };
 }
 export type Voice = ReturnType<typeof useVoice>;
 
@@ -207,51 +265,6 @@ export function DotSphere({ phase, className }: { phase: VoicePhase; className?:
 
 /* ---------- what an answer shows ---------- */
 
-const pretty = (v: unknown) => String(v).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-function cell(v: unknown, format?: AiViewColumn["format"]): string {
-  if (v === null || v === undefined || v === "") return "—";
-  if (format === "money") return formatMoneyCompact(Number(v));
-  if (format === "percent") return `${Math.round(Number(v) * 10) / 10}%`;
-  if (format === "date") return formatDate(String(v));
-  if (format === "datetime") return formatDate(String(v), "datetime");
-  if (format === "label") return pretty(v);
-  return typeof v === "number" ? v.toLocaleString("en-IN") : String(v);
-}
-const PANEL = "glass rounded-2xl border border-border shadow-sm";
-
-function TableView({ v, onGo }: { v: Extract<AiView, { type: "table" }>; onGo: () => void }) {
-  return (
-    <section className={cn(PANEL, "overflow-hidden")}>
-      <header className="flex items-baseline justify-between gap-3 px-4 py-3"><h3 className="text-sm font-semibold">{v.title}</h3><span className="text-xs text-fg-muted">{v.total > v.rows.length ? `Showing ${v.rows.length} of ${v.total}` : `${v.rows.length} in all`}</span></header>
-      <div className="overflow-x-auto"><table className="w-full min-w-max text-left text-[0.8125rem]">
-        <thead><tr className="border-y border-border text-xs text-fg-muted">{v.columns.map((c) => <th key={c.key} scope="col" className={cn("whitespace-nowrap px-4 py-2 font-medium", (c.format === "money" || c.format === "percent") && "text-right")}>{c.label}</th>)}</tr></thead>
-        <tbody>{v.rows.map((r, i) => <tr key={i} className="border-b border-border last:border-0 hover:bg-surface-hover">{v.columns.map((c, k) => (
-          <td key={c.key} className={cn("max-w-[22rem] truncate px-4 py-2.5", k === 0 && "font-medium", (c.format === "money" || c.format === "percent") && "tabular text-right")}>
-            {k === 0 && r.url ? <Link href={r.url} onClick={onGo} className="hover:text-primary hover:underline">{cell(r[c.key], c.format)}</Link> : cell(r[c.key], c.format)}</td>))}</tr>)}</tbody>
-      </table></div>
-    </section>
-  );
-}
-function DetailView({ v, onGo }: { v: Extract<AiView, { type: "detail" }>; onGo: () => void }) {
-  return (
-    <section className={cn(PANEL, "p-4 sm:p-5")}>
-      <header className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-semibold tracking-tight">{v.title}</h3>{v.entity && <Badge>{pretty(v.entity)}</Badge>}
-        {v.url && <Link href={v.url} onClick={onGo} className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">Open in CRM <ArrowUpRight className="size-3.5" /></Link>}</header>
-      <dl className="mt-3 grid gap-x-6 gap-y-2.5 text-[0.8125rem] sm:grid-cols-2 lg:grid-cols-3">{v.fields.map((f) => <div key={f.label} className={cn("min-w-0", f.label === "Notes" && "sm:col-span-2 lg:col-span-3")}><dt className="text-xs text-fg-muted">{f.label}</dt><dd className="break-words font-medium">{cell(f.value, f.format)}</dd></div>)}</dl>
-      {(v.activity.length > 0 || v.notes.length > 0) && <div className="mt-4 grid gap-4 border-t border-border pt-3 sm:grid-cols-2">
-        {v.activity.length > 0 && <div><p className="mb-1.5 text-xs font-semibold text-fg-muted">Latest activity</p><ul className="space-y-1.5 text-[0.8125rem]">{v.activity.map((a, i) => <li key={i} className="flex justify-between gap-3"><span className="min-w-0 truncate">{a.title}</span><span className="shrink-0 text-xs text-fg-subtle">{formatDate(a.when)}</span></li>)}</ul></div>}
-        {v.notes.length > 0 && <div><p className="mb-1.5 text-xs font-semibold text-fg-muted">Notes</p><ul className="space-y-1.5 text-[0.8125rem]">{v.notes.map((n, i) => <li key={i} className="line-clamp-3 whitespace-pre-wrap">{n}</li>)}</ul></div>}</div>}
-    </section>
-  );
-}
-function StatsView({ v }: { v: Extract<AiView, { type: "stats" }> }) {
-  return (
-    <section><h3 className="mb-2 text-xs font-semibold text-fg-muted">{v.title}</h3>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">{v.items.map((s) => <div key={s.label} className={cn(PANEL, "px-4 py-3")}><p className="text-xs text-fg-muted">{s.label}</p><p className="tabular mt-0.5 text-xl font-semibold tracking-tight">{cell(s.value, s.format)}</p></div>)}</div>
-    </section>
-  );
-}
-
 /** Everything the last answer brought: the entry it made, one record, numbers, charts and lists, in that order. */
 function Results({ r, onGo }: { r: VoiceResult; onGo: () => void }) {
   const cards = r.proposals; const order = { detail: 0, stats: 1, table: 2 } as const;
@@ -268,6 +281,26 @@ function Results({ r, onGo }: { r: VoiceResult; onGo: () => void }) {
 }
 
 /** The whole voice view: the sphere in the middle of a blurred screen and, once there is an answer, the answer under it. */
+/** The two buttons under the sphere: the microphone on or off, and stop talking. */
+function Controls({ voice }: { voice: Voice }) {
+  const talking = voice.phase === "speaking";
+  const btn = "flex size-12 items-center justify-center rounded-full border shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-5";
+  return (
+    <div className="mt-4 flex items-center justify-center gap-5">
+      <div className="flex flex-col items-center gap-1">
+        <button type="button" onClick={() => voice.setMicOff(!voice.micOff)} aria-pressed={voice.micOff} aria-label={voice.micOff ? "Turn the microphone on" : "Mute the microphone"} title={voice.micOff ? "The microphone is off. Tap to talk again." : "Mute the microphone"}
+          className={cn(btn, voice.micOff ? "border-danger/40 bg-danger text-white hover:bg-danger/90" : "glass border-border text-fg hover:bg-surface-hover")}>{voice.micOff ? <MicOff /> : <Mic />}</button>
+        <span className="text-[0.6875rem] text-fg-muted">{voice.micOff ? "Mic off" : "Mute mic"}</span>
+      </div>
+      <div className="flex flex-col items-center gap-1">
+        <button type="button" onClick={voice.stopTalking} disabled={!talking} aria-label="Stop talking" title="Stop talking (or just start speaking)"
+          className={cn(btn, "glass border-border text-fg hover:bg-surface-hover")}><Square className="fill-current !size-4" /></button>
+        <span className="text-[0.6875rem] text-fg-muted">Stop talking</span>
+      </div>
+    </div>
+  );
+}
+
 export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; voice: Voice; onClose: () => void; onText: () => void }) {
   const { phase, result, waiting } = voice; const has = !!result;
   React.useEffect(() => { if (!open) return; const f = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", f); const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { window.removeEventListener("keydown", f); document.body.style.overflow = o; }; }, [open, onClose]);
@@ -279,8 +312,8 @@ export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; 
           className="voice-veil fixed inset-0 z-[70] flex flex-col overflow-y-auto overscroll-contain">
           <div className="pointer-events-none sticky top-0 z-10 flex items-center justify-between gap-2 p-3 sm:p-4">
             <div className="pointer-events-auto flex items-center gap-1 opacity-60 transition-opacity focus-within:opacity-100 hover:opacity-100">
-              <NativeSelect aria-label="Language you speak" value={voice.lang} onChange={(e) => voice.setLang(e.target.value as VoiceLang)} className="h-8 w-[6.25rem] text-xs">{LANGS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}</NativeSelect>
-              <Button type="button" size="icon-sm" variant="ghost" aria-pressed={voice.muted} aria-label={voice.muted ? "Read answers aloud" : "Stop reading answers aloud"} title={voice.muted ? "Answers are silent. Tap to hear them." : "Answers are read aloud. Tap to silence."} onClick={() => voice.setMuted(!voice.muted)}>{voice.muted ? <VolumeX /> : <Volume2 />}</Button>
+              <NativeSelect aria-label="Language you speak" value={voice.lang} onChange={(e) => voice.setLang(e.target.value as VoiceLang)} className="h-8 w-[6.75rem] text-xs">{LANGS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}</NativeSelect>
+              <Button type="button" size="icon-sm" variant="ghost" aria-pressed={voice.muted} aria-label={voice.muted ? "Read answers aloud" : "Answers on screen only"} title={voice.muted ? "Answers are on screen only. Tap to hear them too." : "Answers are read aloud. Tap for screen only."} onClick={() => voice.setMuted(!voice.muted)}>{voice.muted ? <VolumeX /> : <Volume2 />}</Button>
             </div>
             <div className="pointer-events-auto flex items-center gap-1 opacity-60 transition-opacity focus-within:opacity-100 hover:opacity-100">
               <Button type="button" size="icon-sm" variant="ghost" aria-label="Type instead" title="Type instead" onClick={onText}><Keyboard /></Button>
@@ -289,7 +322,7 @@ export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; 
           </div>
           <div className={cn("mx-auto flex w-full max-w-4xl flex-1 flex-col items-center px-4 pb-10", !has && "justify-center")}>
             <motion.button layout type="button" onClick={voice.tap} disabled={phase === "thinking"} transition={{ type: "spring", stiffness: 210, damping: 26 }}
-              aria-label={phase === "speaking" ? "Interrupt and talk" : phase === "listening" ? "Listening" : phase === "thinking" ? "Thinking" : "Talk to the assistant"}
+              aria-label={voice.micOff ? "Turn the microphone on" : phase === "speaking" ? "Interrupt and talk" : phase === "listening" ? "Listening" : phase === "thinking" ? "Thinking" : "Talk to the assistant"}
               className={cn("shrink-0 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)]", has ? "w-[8.5rem] sm:w-40" : "w-[min(74vw,58vh,27rem)]")}>
               <DotSphere phase={phase} className="w-full" />
             </motion.button>
@@ -297,11 +330,13 @@ export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; 
               {voice.supported ? <>
                 {line && <p className="mx-auto max-w-2xl text-lg font-medium leading-snug text-fg sm:text-xl">{line}</p>}
                 {!voice.interim && result && <><p className="mx-auto max-w-2xl text-xs text-fg-subtle">“{result.said}”</p><p className="mx-auto mt-1.5 max-w-2xl whitespace-pre-wrap text-base leading-relaxed text-fg sm:text-lg">{result.answer}</p></>}
+                {voice.micOff && !line && <p className="mt-2 text-sm text-fg-muted">The microphone is off. Turn it on to talk.</p>}
                 {voice.error ? <p role="alert" className="mx-auto mt-2 max-w-md text-sm text-danger">{voice.error}</p>
                   : waiting === "voice" ? <p className="mt-2 text-sm text-fg-muted">Say <b className="font-semibold text-fg">yes</b> to go ahead or <b className="font-semibold text-fg">no</b> to cancel.</p>
                   : waiting === "tap" ? <p className="mt-2 text-sm text-warning">This change needs a tap: check the card and press Approve.</p> : null}
               </> : <div className="mx-auto max-w-sm space-y-3"><p className="text-sm text-fg-muted">This browser can&apos;t listen. Voice works in Chrome, Edge and Safari.</p><Button variant="secondary" onClick={onText}><Keyboard /> Type instead</Button></div>}
             </div>
+            {voice.supported && <Controls voice={voice} />}
             {result && <motion.div key={result.said + result.answer} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="mt-5 w-full"><Results r={result} onGo={onClose} /></motion.div>}
           </div>
         </motion.div>
