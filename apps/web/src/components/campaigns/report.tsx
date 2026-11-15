@@ -191,16 +191,23 @@ function TimelineCard({ ins, loading }: { ins?: Insights; loading: boolean }) {
     return tl?.unit === "day" ? d.toLocaleDateString("en-IN", { day: "numeric", month: "short" })
       : d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", hour12: true });
   }, [tl?.unit]);
+  // Under ~2 hours of activity there is nothing to chart: say so in a sentence and show the totals.
+  const pts = tl?.points ?? [];
+  const hasData = pts.some((p) => p.sent || p.delivered || p.read || p.replied);
+  const compact = hasData && pts.length < 3;
+  const totals = pts.reduce((t, p) => ({ sent: t.sent + p.sent, delivered: t.delivered + p.delivered, read: t.read + p.read, replied: t.replied + p.replied }), { sent: 0, delivered: 0, read: 0, replied: 0 });
+  const when = pts.length < 2 ? "in the first hour" : "in the first two hours";
+  const showChart = !loading && hasData && !compact;
   return (
     <Card className="min-w-0">
-      <CardHeader title="Over time" description={tl?.unit === "day" ? "Day by day, in your time zone." : "Hour by hour, in your time zone."}
-        actions={<Segmented size="sm" value={mode} onChange={setMode} options={[{ value: "total", label: "Running total" }, { value: "each", label: tl?.unit === "day" ? "Each day" : "Each hour" }]} />} />
+      <CardHeader title="Over time" description={compact ? `Everything happened ${when}, so there is no trend to draw yet.` : tl?.unit === "day" ? "Day by day, in your time zone." : "Hour by hour, in your time zone."}
+        actions={showChart ? <Segmented size="sm" value={mode} onChange={setMode} options={[{ value: "total", label: "Running total" }, { value: "each", label: tl?.unit === "day" ? "Each day" : "Each hour" }]} /> : undefined} />
       <div className="px-3 pb-4 pt-3 sm:px-5">
-        {loading ? <Skeleton className="h-60" /> : !data.length ? (
+        {loading ? <Skeleton className="h-24" /> : !hasData ? (
           <EmptyState compact title="Nothing to chart yet" description="The chart fills in as messages go out and receipts come back." />
-        ) : data.length < 2 ? (
-          <div className="grid grid-cols-2 gap-3 py-6 sm:grid-cols-4">{SERIES.map((s) => (
-            <div key={s.key} className="text-center"><p className="text-2xl font-semibold tabular" style={{ color: s.color }}>{nf(Number(data[0][s.key as keyof typeof data[0]]))}</p><p className="text-xs text-fg-muted">{s.label} in the first {tl?.unit}</p></div>))}
+        ) : compact ? (
+          <div className="grid grid-cols-2 gap-3 py-1 sm:grid-cols-4">{SERIES.map((s) => (
+            <div key={s.key} className="text-center"><p className="text-2xl font-semibold tabular" style={{ color: s.color }}>{nf(totals[s.key as keyof typeof totals])}</p><p className="text-xs text-fg-muted">{s.label} {when}</p></div>))}
           </div>
         ) : <AreaTrend data={data} xKey="at" series={SERIES} height={340} format={(v) => nf(v)} xFormat={fmtX} />}
       </div>
