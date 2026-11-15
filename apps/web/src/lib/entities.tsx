@@ -18,7 +18,7 @@ export const LEADS: EntityConfig = {
   searchPlaceholder: "Search leads by name, phone or email…", href: (r) => `/app/leads/${r.id}`,
   empty: { title: "No leads yet", description: "Add your first enquiry — who they are, what they want and their budget — and we'll show you the flats that fit." },
   columns: [
-    { key: "name", label: "Name", sort: "name", render: (r) => <span className="flex items-center gap-1.5"><NameCell name={r.name} sub={r.phone ?? r.email} href={`/app/leads/${r.id}`} /><AiMarkBadge ai={r.ai} compact /></span> },
+    { key: "name", label: "Name", sort: "name", render: (r) => <span className="flex items-center gap-1.5"><NameCell name={r.name} sub={r.email} href={`/app/leads/${r.id}`} /><AiMarkBadge ai={r.ai} compact /></span> },
     { key: "next_action", label: "Do next", render: (r) => <NextActionChip a={r.next_action} /> },
     { key: "first_call", label: "First call", render: (r) => <FirstCallChip fc={r.first_call} /> },
     { key: "wants", label: "Looking for", render: (r) => <div className="min-w-[130px] max-w-[220px]"><div className="truncate text-[0.8125rem]">{[INTENTS.find((i) => i[0] === r.intent)?.[1]?.replace("Wants to ", "").replace(/^./, (c: string) => c.toUpperCase()), r.bhk].filter(Boolean).join(" · ") || "—"}</div>{(r.project_name || r.location) && <div className="truncate text-xs text-fg-subtle">{r.project_name ?? r.location}</div>}</div> },
@@ -50,7 +50,7 @@ export const LEADS: EntityConfig = {
     { id: "followup", name: "Overdue follow-ups", params: { follow_up: "overdue" } }, { id: "stale", name: "Not contacted in 7 days", params: { stale_days: "7" } }, { id: "new", name: "New this week", params: { created_at_from: "date:7" } },
     { id: "first_call_late", name: "First call late", params: { first_call: "missed" } },
   ],
-  mobile: (r) => ({ title: r.name, subtitle: [INTENTS.find((i) => i[0] === r.intent)?.[1], r.bhk, r.budget_max ? `up to ${money(r.budget_max)}` : null].filter(Boolean).join(" · ") || r.phone || r.email, meta: <ScorePill score={r.score} /> }),
+  mobile: (r) => ({ title: r.name, subtitle: [INTENTS.find((i) => i[0] === r.intent)?.[1], r.bhk, r.budget_max ? `up to ${money(r.budget_max)}` : null].filter(Boolean).join(" · ") || r.email, meta: <ScorePill score={r.score} /> }),
 };
 
 export const CONTACTS: EntityConfig = {
