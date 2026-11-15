@@ -192,6 +192,36 @@ def test_templates_brochures_and_replies_on_timeline(client, meta):
         assert db.session.query(WhatsAppMessage).filter_by(wa_message_id=m["wa_message_id"]).one().status == "read"
 
 
+def test_chat_sends_photo_and_pdf_header_templates(client, meta):
+    """Templates with a photo / PDF header (most CRM-written offers) can be sent from a buyer's chat with a file of your choice;
+    a CRM-written one offers the file Meta approved it with. Offers never go to someone who said STOP."""
+    from app.models import WhatsAppTemplate
+
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Rohit", "last_name": "Sharma", "phone": "+91 98765 43210"}).get_json()["data"]
+    sample = _upload(client, "Ireo brochure.pdf")
+    with client.app.app_context(), bypass_scope():
+        ws = db.session.query(Integration).filter_by(provider="whatsapp").one().workspace_id
+        db.session.add(WhatsAppTemplate(workspace_id=ws, name="property_brochure", language="en", category="MARKETING", status="approved",
+                                        header_type="DOCUMENT", header_file_id=sample["id"], body="Hi {{1}}, here are the details for {{2}} you asked about."))
+        db.session.commit()
+    tpls = {t["name"]: t for t in client.get("/api/v1/whatsapp/templates").get_json()["data"]}
+    assert tpls["property_brochure"]["header_file"] == {"id": sample["id"], "filename": "Ireo brochure.pdf", "mime_type": "application/pdf"}
+    assert tpls["hello_world"]["header_file"] is None
+
+    send = {"lead_id": lead["id"], "template": {"name": "property_brochure", "language": "en", "params": ["Rohit", "Ireo"]}}
+    assert client.post("/api/v1/whatsapp/send", json=send).status_code == 422  # a PDF header needs a file
+    r = client.post("/api/v1/whatsapp/send", json={**send, "file_id": sample["id"]})
+    assert r.status_code == 201, r.get_json()
+    assert meta.messages[-1]["template"]["components"][0] == {"type": "header", "parameters": [{"type": "document", "document": {"id": "MEDIA1", "filename": "Ireo brochure.pdf"}}]}
+
+    # a buyer who asked to stop offers: Marketing templates are refused with the reason, Update ones still go
+    assert client.post("/api/v1/wa-campaigns/consent", json={"entity_type": "lead", "ids": [lead["id"]], "status": "stopped"}).status_code == 200
+    r = client.post("/api/v1/whatsapp/send", json={**send, "file_id": sample["id"]})
+    assert r.status_code == 409 and r.get_json()["error"]["code"] == "whatsapp_marketing_stopped"
+    assert client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "template": {"name": "hello_world", "language": "en_US", "params": []}}).status_code == 201
+
+
 def test_webhook_security(client, meta):
     d = _connect(client)
     tok, vt = _token(client.app), d["webhook"]["verify_token"]

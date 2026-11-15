@@ -11,7 +11,8 @@ import { useAccess } from "@/lib/queries";
 import { WaMedia, type WaMediaInfo } from "./media";
 import { RecordingBar, useVoiceRecorder, voiceSupported } from "./recorder";
 
-export type WaTemplate = { name: string; language: string; category: string | null; body: string; body_params: number; param_names: string[]; header: string | null; header_text?: string | null; footer?: string | null; supported: boolean };
+export type WaTemplate = { name: string; language: string; category: string | null; body: string; body_params: number; param_names: string[]; header: string | null; header_text?: string | null; footer?: string | null; supported: boolean; header_file?: HeaderFile | null };
+type HeaderFile = { id: string; filename: string; mime_type: string };
 export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null; campaign?: { id: string; name: string } | null; media?: WaMediaInfo | null };
 export type Consent = { status: "allowed" | "stopped" | null; at: string | null; source: string | null };
 type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; messages: WaMessage[]; wa_marketing?: Consent };
@@ -34,21 +35,68 @@ function Ticks({ m }: { m: WaMessage }) {
   return <CheckCheck className="size-4" style={m.status === "read" ? { color: "var(--wa-read)" } : undefined} aria-label={m.status === "read" ? "Read" : "Delivered"} />;
 }
 
-/** Template picker with one input per {{n}} placeholder and a live preview. */
-function TemplateComposer({ templates, defaults, onSend, busy }: { templates: WaTemplate[]; defaults: string[]; onSend: (t: WaTemplate, params: string[]) => void; busy: boolean }) {
-  const usable = templates.filter((t) => t.supported && (!t.header || t.header === "TEXT"));
+/** Why an approved template can't go to this person from the chat, or null when it can. Shown next to it, never hidden. */
+function blockedReason(t: WaTemplate, stopped: boolean): string | null {
+  if (!t.supported) return "needs link or header values the CRM can't fill yet";
+  if (stopped && t.category?.toUpperCase() === "MARKETING") return "they asked to stop offers";
+  return null;
+}
+const isMediaHeader = (t?: WaTemplate) => t?.header === "IMAGE" || t?.header === "DOCUMENT";
+const fitsHeader = (t: WaTemplate, mime: string) => (t.header === "IMAGE" ? mime === "image/jpeg" || mime === "image/png" : ["application/pdf", "image/jpeg", "image/png"].includes(mime));
+
+/** Template picker: every approved template, one input per {{n}} placeholder, a photo / PDF for templates that show one at the top, and a live preview. */
+function TemplateComposer({ templates, defaults, onSend, busy, entity, id, stopped }: { templates: WaTemplate[]; defaults: string[]; onSend: (t: WaTemplate, params: string[], fileId?: string) => void; busy: boolean; entity: "lead" | "contact"; id: string; stopped: boolean }) {
+  const toast = useToast(); const qc = useQueryClient();
   const [key, setKey] = React.useState("");
-  const t = usable.find((x) => templateKey(x) === key);
+  const t = templates.find((x) => templateKey(x) === key && !blockedReason(x, stopped));
   const [params, setParams] = React.useState<string[]>([]);
-  React.useEffect(() => { if (t) setParams(Array.from({ length: t.body_params }, (_, i) => defaults[i] ?? "")); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!usable.length) return <p className="text-sm text-fg-muted">No approved text templates yet. Create one in WhatsApp Manager and it shows up here once Meta approves it.</p>;
+  const [fileId, setFileId] = React.useState("");
+  const [uploading, setUploading] = React.useState(false);
+  const picker = React.useRef<HTMLInputElement>(null);
+  const media = isMediaHeader(t);
+  // Files already on this record, for the photo / PDF at the top of the template.
+  const files = useQuery({ queryKey: ["files", entity, id], enabled: media, queryFn: () => api.get<HeaderFile[]>("/api/v1/files", { [`${entity}_id`]: id }) });
+  const choices = React.useMemo(() => {
+    if (!t || !media) return [];
+    const list = [...(t.header_file ? [t.header_file] : []), ...(files.data ?? []).filter((f) => f.id !== t.header_file?.id)];
+    return list.filter((f) => fitsHeader(t, f.mime_type));
+  }, [t, media, files.data]);
+  React.useEffect(() => {
+    if (t) setParams(Array.from({ length: t.body_params }, (_, i) => defaults[i] ?? ""));
+    setFileId(t?.header_file && fitsHeader(t, t.header_file.mime_type) ? t.header_file.id : "");
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const upload = async (f: File | undefined) => {
+    if (!f || !t) return;
+    if (!fitsHeader(t, f.type)) { toast.error("That file can't go at the top", t.header === "IMAGE" ? "This template shows a photo. Choose a JPG or PNG." : "Choose a PDF, JPG or PNG."); return; }
+    setUploading(true);
+    try {
+      const fd = new FormData(); fd.append("file", f); fd.append(`${entity}_id`, id);
+      const r = await api.upload<HeaderFile>("/api/v1/files", fd);
+      qc.invalidateQueries({ queryKey: ["files", entity, id] }); setFileId(r.id);
+    } catch (e) { toast.error(`Couldn't upload ${f.name}`, errText(e)); } finally { setUploading(false); if (picker.current) picker.current.value = ""; }
+  };
+  if (!templates.length) return <p className="text-sm text-fg-muted">No approved templates yet. Write one under Campaigns › Templates, or in WhatsApp Manager, and it shows up here once Meta approves it.</p>;
+  const label = (x: WaTemplate) => `${x.name.replace(/_/g, " ")} (${x.language})${x.category ? ` · ${humanise(x.category.toLowerCase())}` : ""}`;
+  const picked = templates.find((x) => templateKey(x) === key);
+  const why = picked ? blockedReason(picked, stopped) : null;
   return (
     <div className="space-y-3">
-      <Field label="Template"><NativeSelect value={key} onChange={(e) => setKey(e.target.value)}><option value="">Choose an approved template…</option>{usable.map((x) => <option key={templateKey(x)} value={templateKey(x)}>{x.name.replace(/_/g, " ")} ({x.language})</option>)}</NativeSelect></Field>
+      <Field label="Template"><NativeSelect value={key} onChange={(e) => setKey(e.target.value)}><option value="">Choose an approved template…</option>{templates.map((x) => { const r = blockedReason(x, stopped); return <option key={templateKey(x)} value={templateKey(x)} disabled={!!r}>{`${label(x)}${r ? ` (${r})` : ""}`}</option>; })}</NativeSelect></Field>
+      {why && <p className="text-sm text-fg-muted">This template can&apos;t be sent here: {why}.</p>}
       {t && <>
+        {media && <Field label={t.header === "IMAGE" ? "Photo at the top" : "PDF at the top"}>
+          <div className="flex gap-2">
+            <NativeSelect className="min-w-0 flex-1" value={fileId} onChange={(e) => setFileId(e.target.value)}>
+              <option value="">{files.isLoading ? "Loading files…" : choices.length ? "Choose a file…" : "No files yet: upload one"}</option>
+              {choices.map((f) => <option key={f.id} value={f.id}>{`${f.filename}${f.id === t.header_file?.id ? " (approved with the template)" : ""}`}</option>)}
+            </NativeSelect>
+            <input ref={picker} type="file" hidden accept={t.header === "IMAGE" ? "image/jpeg,image/png" : "application/pdf,image/jpeg,image/png"} onChange={(e) => void upload(e.target.files?.[0])} />
+            <Button type="button" size="sm" variant="secondary" loading={uploading} onClick={() => picker.current?.click()}><UploadCloud /> Upload</Button>
+          </div>
+        </Field>}
         {params.map((p, i) => <Field key={i} label={/^\d+$/.test(t.param_names[i] ?? "") ? `Placeholder {{${t.param_names[i]}}}` : (t.param_names[i] ?? "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}><Input value={p} onChange={(e) => setParams(params.map((x, j) => (j === i ? e.target.value : x)))} maxLength={200} /></Field>)}
         <p translate="no" className="whitespace-pre-line rounded-lg bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted">{fill(t.body, t.param_names, params)}</p>
-        <div className="flex justify-end"><Button size="sm" loading={busy} disabled={params.some((p) => !p.trim())} onClick={() => onSend(t, params)}><Send /> Send template</Button></div>
+        <div className="flex justify-end"><Button size="sm" loading={busy} disabled={params.some((p) => !p.trim()) || (media && !fileId)} onClick={() => onSend(t, params, media ? fileId : undefined)}><Send /> Send template</Button></div>
       </>}
     </div>
   );
@@ -236,7 +284,7 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
               <div className="wa-panel space-y-3 rounded-xl p-3">
                 <div className="flex items-center gap-2"><p className="flex-1 text-sm font-medium">Send a template</p>{windowOpen && !c.practice && <button type="button" className="wa-icon" aria-label="Back to message" onClick={() => setMode("text")}><X className="size-4" /></button>}</div>
                 {templates.isLoading ? <Skeleton className="h-10 w-full" /> : templates.isError ? <p className="text-sm text-danger">{errText(templates.error)}</p> : (
-                  <TemplateComposer templates={templates.data ?? []} defaults={[firstName]} busy={busy} onSend={(t, params) => send({ template: { name: t.name, language: t.language, params } })} />
+                  <TemplateComposer templates={templates.data ?? []} defaults={[firstName]} busy={busy} entity={entity} id={id} stopped={c.wa_marketing?.status === "stopped"} onSend={(t, params, fileId) => send({ template: { name: t.name, language: t.language, params }, ...(fileId ? { file_id: fileId } : {}) })} />
                 )}
               </div>
             ) : voice.state === "recording" ? (
