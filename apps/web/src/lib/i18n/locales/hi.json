@@ -4705,5 +4705,15 @@
 "Reads like an ad": "विज्ञापन जैसा लगता है",
 "Lots of exclamation marks, party emojis or words in CAPITALS look promotional to Meta's reviewers.": "बहुत सारे विस्मयादिबोधक चिह्न (!), पार्टी इमोजी या CAPITAL अक्षरों वाले शब्द Meta के रिव्यूअर को प्रचार जैसे लगते हैं।",
 "Doesn't say what the buyer asked for": "यह नहीं बताता कि खरीदार ने क्या माँगा था",
-"An update has to be about this buyer's own visit, booking, payment or request. Vague or very short messages are Marketing.": "अपडेट इसी खरीदार की अपनी विज़िट, बुकिंग, पेमेंट या माँग के बारे में होना चाहिए। अस्पष्ट या बहुत छोटे मैसेज मार्केटिंग होते हैं।"
+"An update has to be about this buyer's own visit, booking, payment or request. Vague or very short messages are Marketing.": "अपडेट इसी खरीदार की अपनी विज़िट, बुकिंग, पेमेंट या माँग के बारे में होना चाहिए। अस्पष्ट या बहुत छोटे मैसेज मार्केटिंग होते हैं।",
+"Voice settings": "आवाज़ की सेटिंग",
+"Wait before answering": "जवाब से पहले रुकें",
+"Quick": "जल्दी",
+"Long": "लंबा",
+"How long a silence means you have finished. Pick Long if you like to stop and think.": "कितनी देर चुप रहने पर माना जाए कि आपकी बात पूरी हो गई। रुक-रुक कर सोचते हैं तो लंबा चुनें।",
+"Voice": "आवाज़",
+"Best available": "सबसे अच्छी उपलब्ध",
+"This device has no voice for this language yet.": "इस डिवाइस में अभी इस भाषा की कोई आवाज़ नहीं है।",
+"Voices come with your browser. Names with Natural, Online, Enhanced or Google sound the most like a person.": "आवाज़ें आपके ब्राउज़र के साथ आती हैं। जिनके नाम में Natural, Online, Enhanced या Google है, वे सबसे ज़्यादा इंसान जैसी लगती हैं।",
+"Take your time. I'll answer when you pause, or tap the ball to send now.": "आराम से बोलिए। आप रुकेंगे तब जवाब दूँगी, या अभी भेजने के लिए गोले पर टैप करें।"
 }

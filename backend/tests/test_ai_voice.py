@@ -175,3 +175,36 @@ def test_the_picked_language_reaches_the_prompt(client, monkeypatch):
     assert "Devanagari" in calls[-1]["system"]
     client.post("/api/v1/ai/chat", json={"message": "hello", "voice_lang": "hi-IN"})  # typed chats ignore it
     assert "Devanagari" not in calls[-1]["system"]
+
+
+def test_hinglish_shows_english_letters_and_speaks_devanagari(client, monkeypatch):
+    assert assistant.split_say("Aaj 3 visits hain.\nSAY: आज 3 विज़िट्स हैं।") == ("Aaj 3 visits hain.", "आज 3 विज़िट्स हैं।")
+    assert assistant.split_say("Aaj 3 visits hain.") == ("Aaj 3 visits hain.", None)
+    calls = []
+
+    def fake_post(url, headers=None, json=None, timeout=None, **kw):
+        calls.append(json)
+        return FakeResponse(200, {"stop_reason": "end_turn", "usage": {"input_tokens": 1, "output_tokens": 1},
+                                  "content": [{"type": "text", "text": "Aaj aapke **3 site visits** hain.\n\nSAY: आज आपके 3 साइट विज़िट्स हैं।"}]})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    assert client.put("/api/v1/ai/settings", json={"provider": "anthropic", "api_key": "sk-ant-test-0001"}).status_code == 200
+    r = client.post("/api/v1/ai/chat", json={"message": "आज कितने विज़िट्स हैं", "voice": True, "voice_lang": "hi-Latn"}).get_json()["data"]
+    assert "SAY:" in calls[-1]["system"] and "short bullets" not in calls[-1]["system"]  # voice drops the screen style
+    assert r["answer"] == "Aaj aapke **3 site visits** hain." and r["speech"] == "आज आपके 3 साइट विज़िट्स हैं।"
+    msgs = client.get(f"/api/v1/ai/conversations/{r['conversation_id']}").get_json()["data"]["messages"]
+    assert "SAY" not in msgs[1]["content"]  # the Devanagari copy is only read aloud, never kept
+    client.post("/api/v1/ai/chat", json={"message": "hello"})
+    assert "short bullets" in calls[-1]["system"]  # typing keeps it
+
+
+def test_basic_mode_understands_spoken_hinglish(client):
+    from app.services.ai.mock import english
+
+    assert english("aaj kya karna hai").startswith("what should i focus on today")
+    assert "not contacted" in english("किन लीड्स से 3 दिन से बात नहीं हुई") and "3 days" in english("किन लीड्स से 3 दिन से बात नहीं हुई")
+    assert english("Which leads have not been contacted in 3 days") == "Which leads have not been contacted in 3 days"
+    for i in range(2):
+        _lead(client, first_name=f"Lead{i}", phone=f"98765002{i:02d}")
+    r = client.post("/api/v1/ai/chat", json={"message": "kin leads se 3 din se baat nahi hui", "voice": True, "voice_lang": "hi-Latn"}).get_json()["data"]
+    assert r["views"] and r["views"][0]["type"] == "table" and len(r["views"][0]["rows"]) == 2

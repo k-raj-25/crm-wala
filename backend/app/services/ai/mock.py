@@ -24,6 +24,28 @@ def _days(q: str, default: int) -> int:
     return int(m.group(1)) if m else default
 
 
+# Basic mode only knows English questions. Spoken Hinglish (heard in English or Hindi letters) is turned into the English
+# words it already understands, so "aaj kya karna hai" or "किन लीड्स से 3 दिन से बात नहीं हुई" get the same answer.
+_HINGLISH = [
+    (r"लीड्स|लीड", "leads"), (r"डील्स|डील", "deals"), (r"टास्क", "task"), (r"पाइपलाइन", "pipeline"), (r"टीम", "team"), (r"सेल्स", "sales"),
+    (r"समरी|सारांश|saransh", "summarize"), (r"फ़ॉलो ?अप|फॉलो ?अप", "follow up"), (r"(\d+)\s*(?:din|दिन)\b", r"\1 days"),
+    (r"\baaj\b.{0,20}\b(?:kya|kaam)\b|आज.{0,20}(?:क्या|काम)", "what should i focus on today"),
+    (r"(?:baat|contact|call|sampark)\s+(?:nahi|nahin|na)\b|बात\s+नहीं|संपर्क\s+नहीं|कॉल\s+नहीं", "not contacted"),
+    (r"close\s+(?:hone|hongi|honge|ho)\b|band\s+hone|क्लोज़?\s+होन", "likely to close"),
+    (r"sabse\s+(?:badi|bade|bada)|सबसे\s+बड़", "biggest"),
+    (r"(?:baaki|baki|pending|purane)\s+(?:kaam|task)|बाकी\s+(?:काम|task)|पेंडिंग", "overdue task"), (r"\bkaam\b|काम", "task"),
+    (r"kam\s+(?:kyun|kyon|kyu)|(?:gir|ghat)\s+(?:kyun|kyon|kyu|raha|rahi)|कम\s+क्यों|गिर", "why pipeline declining"),
+    (r"bikri|बिक्री|kamai|कमाई", "sales"), (r"sabse\s+(?:accha|achha|best)|सबसे\s+अच्छ", "who best"),
+]
+
+
+def english(q: str) -> str:
+    """Basic mode's English reading of a Hinglish or Hindi question; English questions come back unchanged."""
+    for pat, rep in _HINGLISH:
+        q = re.sub(pat, rep, q, flags=re.I)
+    return q
+
+
 class MockProvider:
     name = "mock"
 
@@ -130,6 +152,7 @@ class MockProvider:
         acted = self._act(q, page, run_tool)
         if acted is not None:
             return AIResult(acted, sources=sources[:8], model="rules-v1")
+        q = english(q)
         if re.search(r"focus|today|what should i|priorit", q) and "lead" not in q:
             acts = insights.next_best_actions(6)
             from app.services import reporting
