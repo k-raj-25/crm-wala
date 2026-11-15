@@ -350,7 +350,7 @@ ARTICLES: list[dict] = [
         "3 When it goes: Send now or Schedule. 4 Check: send a test to your own phone, then Launch.",
         "The steps along the top of a draft tick green as each one is ready (Who gets it, What it says, When it goes); click one to jump to it.",
         "Watch it on the campaign page. The top line says the result in words (for example: 369 of 420 people got it, 273 read it and 52 replied), then five boxes show In this campaign, Sent, Delivered, Read and Replied, each with its % of the step before.",
-        "Over time charts how sent, delivered, read and replied grew hour by hour (day by day for longer campaigns); switch between Running total and Each hour. Cost shows what's spent so far against the likely total.",
+        "Over time charts how sent, delivered, read and replied grew hour by hour (day by day for longer campaigns); switch between Running total and Each hour. A campaign that finished within about two hours just shows its four totals instead of a chart. Cost shows what's spent so far against the likely total.",
         "Why some people didn't get it groups the people who didn't get it by WhatsApp's reason, with What to do for each; press See these people to filter the table to them.",
         "Everyone in this campaign lists each person with a badge for where their message got to (Waiting, Sent, Delivered, Read, Replied, Didn't get it, Stopped offers) and when. Filter with the pills (Replied, Read, Got it no reply, Waiting, Didn't get it, Stopped offers) or search a name; open a name to go to their chat.",
         "Pause, Resume or Cancel the rest at any time."],
