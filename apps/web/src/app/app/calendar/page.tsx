@@ -14,7 +14,7 @@ export default function CalendarPage() {
   const [kinds, setKinds] = React.useState(new Set(Object.keys(KINDS)));
   const toggle = (k: string) => setKinds((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
   return (
-    <PageContainer wide>
+    <PageContainer>
       <PageHeader title="Calendar" description="Site visits, meetings, calls and follow-ups in one calendar."
         actions={<>{can("meetings.create") && <Button onClick={() => ui.openCreate("meeting")}><CalendarPlus /> Schedule event</Button>}</>} />
       <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-3">

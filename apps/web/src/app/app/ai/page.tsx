@@ -68,7 +68,7 @@ function AIPageInner() {
   const setTab = (t: string) => { const q = new URLSearchParams(sp.toString()); if (t === "chat") q.delete("tab"); else q.set("tab", t); if (t !== "day") q.delete("team"); const s = q.toString(); router.replace(s ? `${path}?${s}` : path, { scroll: false }); };
   if (!has("ai_assistant") || !can("ai.use")) return <PageContainer><PageHeader title="AI Assistant" /><ErrorState kind="permission" title={!has("ai_assistant") ? "The AI assistant isn't in your plan" : "You don't have access to the AI assistant"} description={!has("ai_assistant") ? "Upgrade to ask questions about your pipeline, draft emails and get next-best-actions." : "Ask a workspace admin to enable it for your role."} action={!has("ai_assistant") ? <Button asChild><Link href="/app/billing">See plans</Link></Button> : undefined} /></PageContainer>;
   return (
-    <PageContainer wide>
+    <PageContainer>
       <PageHeader title={<span className="flex flex-wrap items-center gap-2.5">AI Assistant <ModeBadge /></span>} description="Ask in plain words, in English or Hindi. Answers come from your workspace data only." />
       <BasicNote />
       <Tabs value={tab} onValueChange={setTab}><TabsList className="mb-6"><TabsTrigger value="chat"><MessageSquare className="size-4" /> Ask</TabsTrigger><TabsTrigger value="day"><Sun className="size-4" /> My day</TabsTrigger><TabsTrigger value="insights"><Sparkles className="size-4" /> Insights</TabsTrigger></TabsList>

@@ -131,7 +131,7 @@ function Overview({ lib, me }: { lib: Tutorial[]; me: MyTraining }) {
           {inside && !(me.required && me.pending && me.mode === "gate") && <LeaveButton />}
           {owner && !inside && <Button variant="secondary" asChild><Link href="/app/settings/training"><Settings2 /> Team training</Link></Button>}
         </>} />
-      <div className="max-w-3xl space-y-6">
+      <div className="space-y-6">
         {finished && <Celebration d={me} />}
         {!finished && gamified && (
           <GameCard d={me}>

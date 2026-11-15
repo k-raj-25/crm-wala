@@ -62,7 +62,7 @@ export default function Home() {
 
   if (!canReports) return <PageContainer><PageHeader title={`Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${first}`} description="Here's what to do next with your leads." actions={<MyMonthButton />} /><div className="space-y-5">{can("leads.read") && <DoThisNext />}{dayOn && <div className="max-w-2xl"><MyDayCard /></div>}</div></PageContainer>;
   return (
-    <PageContainer wide>
+    <PageContainer>
       <PageHeader title={<>Good {hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, {first} 👋</>} description={new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }) + " — here's what needs your attention."}
         actions={<>
           <Segmented size="sm" value={scope} onChange={setScope} options={[{ value: "all", label: "Team" }, { value: "mine", label: "Me" }]} />
