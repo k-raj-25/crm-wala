@@ -1,6 +1,6 @@
 "use client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { LiquidGlass, ThemeProvider, ToastProvider, TooltipProvider } from "@crm/ui";
+import { CalmBackground, LiquidGlass, ThemeProvider, ToastProvider, TooltipProvider } from "@crm/ui";
 import { useState } from "react";
 import { ApiError } from "@crm/ui";
 import { LanguageProvider } from "@/lib/i18n";
@@ -19,6 +19,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={client}>
       <LanguageProvider><ThemeProvider><TooltipProvider><ToastProvider>{children}<PwaRoot /></ToastProvider></TooltipProvider></ThemeProvider></LanguageProvider>
       <LiquidGlass />
+      <CalmBackground />
     </QueryClientProvider>
   );
 }
