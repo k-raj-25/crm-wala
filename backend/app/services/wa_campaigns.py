@@ -635,7 +635,7 @@ def _send_one(r: WhatsAppCampaignRecipient, c: WhatsAppCampaign, ws: Workspace, 
         db.session.rollback()
         r = db.session.get(WhatsAppCampaignRecipient, r.id)
         c = db.session.get(WhatsAppCampaign, c.id)
-        if e.code in ("whatsapp_reconnect", "whatsapp_not_connected"):
+        if e.code in ("whatsapp_reconnect", "whatsapp_not_connected", *whatsapp.ACCOUNT_BLOCKED_CODES):
             pause(c, e.message, notify=True)
             db.session.commit()
             return "pause"

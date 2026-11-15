@@ -264,6 +264,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("15 Nov 2026", "When Meta blocks the WhatsApp account as a whole (API access blocked, a missing permission, a policy block, a locked account or a payment problem), the send error now says which, and what to do in Meta. "
+                    "The WhatsApp card in Integrations shows the same warning, running campaigns pause instead of failing every message, and the warning clears by itself once a message goes through again."),
     ("15 Nov 2026", "Fixed: WhatsApp stickers and photos received a day earlier said \"No longer available. WhatsApp keeps files for about 30 days.\" The CRM showed that for any refusal from Meta. "
                     "Now only a file over about 28 days old is called expired; otherwise the bubble gives the real reason (access token expired, Meta blocked access, a missing permission, "
                     "or WhatsApp not reachable) with a retry arrow, and photos and stickers try again by themselves when the chat opens, so they appear once the WhatsApp connection is fixed. "
