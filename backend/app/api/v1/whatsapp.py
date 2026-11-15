@@ -116,8 +116,38 @@ def templates():
                                                                  FileAsset.id.in_(set(saved.values())))} if saved else {}
     for t in out:
         f = files.get(saved.get((t["name"], t["language"]))) if t["header"] in ("IMAGE", "DOCUMENT") else None
-        t["header_file"] = {"id": str(f.id), "filename": f.filename, "mime_type": f.mime_type} if f else None
+        t["header_file"] = _header_choice(f) if f else None
     return ok(out)
+
+
+HEADER_MIME = ("application/pdf", "image/jpeg", "image/png")
+
+
+def _header_choice(f: FileAsset, store=None) -> dict:
+    """A file that can go at the top of a template, and whether its saved copy is still in storage (a server whose
+    local disk is wiped on deploy loses uploads; WhatsApp can't be sent a file that's gone)."""
+    try:
+        missing = not (store or storage.get_storage()).exists(f.storage_key)
+    except Exception:
+        log.exception("Couldn't check file %s in storage", f.id)
+        missing = False
+    return {"id": str(f.id), "filename": f.filename, "mime_type": f.mime_type, "missing": missing}
+
+
+@bp.get("/header-files")
+@protect("files.read")
+def header_files():
+    """Photos and PDFs on this lead or client that a template can carry at the top, each marked if its copy is lost."""
+    _feature()
+    try:
+        etype, e = _recipient(*(uuid.UUID(request.args[k]) if request.args.get(k) else None for k in ("lead_id", "contact_id")))
+    except ValueError:
+        raise bad_request("Invalid id")
+    rows = db.session.query(FileAsset).filter(FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None),
+                                              getattr(FileAsset, f"{etype}_id") == e.id, FileAsset.mime_type.in_(HEADER_MIME)) \
+        .order_by(FileAsset.created_at.desc()).limit(50).all()
+    store = storage.get_storage()
+    return ok([_header_choice(f, store) for f in rows])
 
 
 # ---- messages ----------------------------------------------------------------------------------------------------

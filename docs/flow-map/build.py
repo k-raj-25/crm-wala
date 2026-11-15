@@ -274,6 +274,7 @@ CHANGES = [
                     "Only one section is open at a time; opening another closes the first. The section holding the page you are on opens by itself, and each person's open section is remembered on their device. "
                     "Everyone sees the same sections; pages someone can't open are still hidden, and a section with nothing left in it is hidden too. A folded Work section shows the Daily Plan count on its heading. "
                     "The phone's More sheet uses the same sections. Nothing is stored on the server."),
+    ("15 Nov 2026", "When a template carries a PDF or photo, the file list in the chat greys out files whose saved copy is gone from the server (\"lost from storage\") so they can't be picked, and a send that hits one says so next to the Upload button."),
     ("15 Nov 2026", "Home dashboard tidied up: the eight key numbers now sit in one strip at the top (two rows on smaller screens), Do this next and a slimmer Today's Focus sit on the left with Your inventory beside them, and the charts follow in an even three-column grid. "
                     "Recent activity sits beside the sales forecast and scrolls inside its card. Nothing was removed; Team/Me, 7d/30d/90d, My month and Customize work as before."),
     ("15 Nov 2026", "The WhatsApp chat's template panel now closes by itself after a template is sent and always has a close (X) button. When only templates are allowed (more than 24 hours since the buyer wrote), the chat shows a \"Send a template\" button instead of keeping the panel open."),
