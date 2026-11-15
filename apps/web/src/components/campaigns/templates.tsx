@@ -31,12 +31,12 @@ export function TemplatesPage() {
           <Card className="mb-8"><EmptyState icon={<FileText />} title="No templates written here yet" description="Start with an offer or a new launch. Add blanks like the buyer's first name so every message feels personal."
             action={<Button onClick={() => setEditing("new")}><Plus /> New template</Button>} /></Card>
         ) : (
-          <div className="mb-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{d.crm.map((t) => <CrmCard key={t.id} t={t} onEdit={() => setEditing(t)} />)}</div>
+          <div className="mb-8 grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-4" data-testid="template-grid">{d.crm.map((t) => <CrmCard key={t.id} t={t} onEdit={() => setEditing(t)} />)}</div>
         )}
         <h2 className="mb-1 text-sm font-semibold">Approved in WhatsApp Manager</h2>
         <p className="mb-3 text-xs text-fg-muted">Templates made directly in Meta's WhatsApp Manager. Campaigns can use these too.</p>
         {!fromMeta.length ? <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-fg-muted">None besides the ones above.</p> : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{fromMeta.map((a) => <MetaCard key={`${a.name}|${a.language}`} a={a} />)}</div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-4" data-testid="template-grid">{fromMeta.map((a) => <MetaCard key={`${a.name}|${a.language}`} a={a} />)}</div>
         )}
       </>}
       <TemplateEditor open={!!editing} onOpenChange={(o) => !o && setEditing(null)} template={editing === "new" ? null : editing} languages={ov.data?.languages ?? { en: "English" }} />
@@ -64,7 +64,7 @@ function CrmCard({ t, onEdit }: { t: CrmTemplate; onEdit: () => void }) {
           <DropdownItem icon={<Trash2 />} danger onSelect={() => setDel(true)}>Delete</DropdownItem>
         </DropdownContent></DropdownMenu>
       </div>
-      <PhonePreview className="flex-1" header={t.header_type} headerText={t.header_text} headerFile={t.header_file?.filename} body={fillBody(t.body, nums, t.examples)} footer={t.footer} buttons={t.buttons} />
+      <PhonePreview fill className="flex-1" header={t.header_type} headerText={t.header_text} headerFile={t.header_file?.filename} body={fillBody(t.body, nums, t.examples)} footer={t.footer} buttons={t.buttons} />
       {t.status === "rejected" && t.rejected_reason && <p className="mt-3 rounded-lg bg-danger-soft/60 px-3 py-2 text-xs text-danger">{t.rejected_reason}</p>}
       {t.status === "pending" && <p className="mt-3 text-xs text-fg-muted">Sent {t.submitted_at ? formatDate(t.submitted_at, "datetime") : ""}. Meta usually answers within minutes, at most a day.</p>}
       {t.editable && <div className="mt-3 flex gap-2">
@@ -85,7 +85,7 @@ function MetaCard({ a }: { a: ApprovedTemplate }) {
         <div className="min-w-0 flex-1"><p translate="no" className="truncate font-medium">{tplLabel(a.name)}</p><p className="text-xs text-fg-muted">{a.language} · {a.category === "MARKETING" ? "Marketing" : a.category === "UTILITY" ? "Utility" : a.category}</p></div>
         <Badge tone={a.supported ? "success" : "neutral"}>{a.supported ? "Approved" : "Can't be filled from the CRM"}</Badge>
       </div>
-      <PhonePreview className="flex-1" header={a.header} headerText={a.header_text} body={a.body} footer={a.footer} buttons={a.buttons} />
+      <PhonePreview fill className="flex-1" header={a.header} headerText={a.header_text} body={a.body} footer={a.footer} buttons={a.buttons} />
     </Card>
   );
 }

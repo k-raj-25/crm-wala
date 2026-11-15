@@ -266,6 +266,8 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
 CHANGES = [
     ("15 Nov 2026", "Home dashboard tidied up: the eight key numbers now sit in one strip at the top (two rows on smaller screens), Do this next and a slimmer Today's Focus sit on the left with Your inventory beside them, and the charts follow in an even three-column grid. "
                     "Recent activity sits beside the sales forecast and scrolls inside its card. Nothing was removed; Team/Me, 7d/30d/90d, My month and Customize work as before."),
+    ("15 Nov 2026", "The \"Send a template\" list in a buyer's WhatsApp chat now shows every approved template, including CRM-written offers with a photo or PDF at the top; it asks for that file (the one Meta approved it with by default, or another one on the lead, or a new upload). "
+                    "Templates that can't go to this person stay in the list with the reason: Marketing templates are refused for someone who asked to stop offers."),
     ("15 Nov 2026", "WhatsApp campaigns can now go to people the owner picks by hand from the CRM (search, filters, tick a page or everyone that matches) and to an uploaded CSV or Excel list of numbers, on top of or instead of the filters. "
                     "An uploaded list is checked first: good numbers, rows that can't be used and why, and repeats. Consent rules still apply; new numbers only count when their row says yes or the owner confirms the whole list agreed, and they are saved as clients tagged \"campaign upload\" at launch."),
     ("15 Nov 2026", "When Meta blocks the WhatsApp account as a whole (API access blocked, a missing permission, a policy block, a locked account or a payment problem), the send error now says which, and what to do in Meta. "
@@ -481,7 +483,7 @@ def page():
                   "Once Exotel or Twilio is connected (the owner picks one in Integrations), the Call button never shows anyone's number to the other side, so the client stays with the company if a rep leaves. With Twilio the owner can also let reps talk right in the CRM with a headset or the computer's microphone.",
                   fig(D.calling(), "Three phones, read top to bottom. Outgoing calls ring the rep first, then the client. Callbacks ring whoever handles that lead.")))
     S.append(area("whatsapp", "WhatsApp",
-                  "Each company connects its own WhatsApp Business number. Meta's rule decides what can be sent: anything within 24 hours of the client's last message, otherwise only an approved template. "
+                  "Each company connects its own WhatsApp Business number. Meta's rule decides what can be sent: anything within 24 hours of the client's last message, otherwise only an approved template (any approved template can be picked in the chat; one with a photo or PDF at the top asks for the file, and offers never go to someone who said stop). "
                   "Photos, videos, stickers, voice notes and documents a client sends are fetched from Meta and shown in the chat.",
                   fig(D.whatsapp(), "Top: sending. Bottom: what happens to a reply. A message from an unknown number becomes a new lead.")))
     S.append(area("email", "Email",

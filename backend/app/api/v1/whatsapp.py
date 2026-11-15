@@ -16,7 +16,7 @@ from app.core.responses import created, ok
 from app.core.tenant import bypass_scope, set_tenant
 from app.extensions import db, limiter
 from app.models.base import utcnow
-from app.models import Contact, FileAsset, Integration, Lead, Unit, WhatsAppCampaign, WhatsAppMessage
+from app.models import Contact, FileAsset, Integration, Lead, Unit, WhatsAppCampaign, WhatsAppMessage, WhatsAppTemplate
 from app.schemas.common import Schema, parse
 from app.services import audit, integrations, lead_visibility, privacy, sandbox, storage, wa_media, whatsapp as svc
 
@@ -107,7 +107,17 @@ def templates():
     _feature()
     if sandbox.current():
         return ok([])
-    return ok(svc.list_templates(svc.connection(g.workspace.id)))
+    out = svc.list_templates(svc.connection(g.workspace.id))
+    # A template written in the CRM with a photo / PDF header keeps the file Meta approved it with: the chat offers it as the
+    # ready-made header, so a rep can send it to one buyer without hunting for the file again.
+    saved = {(t.name, t.language): t.header_file_id for t in db.session.query(WhatsAppTemplate.name, WhatsAppTemplate.language, WhatsAppTemplate.header_file_id)
+             .filter(WhatsAppTemplate.workspace_id == g.workspace.id, WhatsAppTemplate.header_file_id.isnot(None))}
+    files = {f.id: f for f in db.session.query(FileAsset).filter(FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None),
+                                                                 FileAsset.id.in_(set(saved.values())))} if saved else {}
+    for t in out:
+        f = files.get(saved.get((t["name"], t["language"]))) if t["header"] in ("IMAGE", "DOCUMENT") else None
+        t["header_file"] = {"id": str(f.id), "filename": f.filename, "mime_type": f.mime_type} if f else None
+    return ok(out)
 
 
 # ---- messages ----------------------------------------------------------------------------------------------------
@@ -210,6 +220,10 @@ def send():
             raise ApiError(422, "whatsapp_template_missing", "That template isn't approved for this number or language.")
         if not t["supported"]:
             raise ApiError(422, "whatsapp_template_unsupported", "This template needs header text or button values, which can't be filled from the CRM yet.")
+        if (t.get("category") or "").upper() == "MARKETING" and getattr(e, "wa_marketing", None) == "stopped":
+            # WhatsApp refuses offers to someone who said STOP anyway (error 131050); say so before trying.
+            raise ApiError(409, "whatsapp_marketing_stopped", f"{e.name} asked not to get offers on WhatsApp, so a Marketing template can't go to them. "
+                           "Send an Update template instead, or change \"WhatsApp offers\" above the chat if they said yes again.")
         if len(d.template.params) != t["body_params"] or any(not p.strip() for p in d.template.params):
             raise ApiError(422, "validation_error", f"Fill in all {t['body_params']} placeholders in the template.", {"params": "Incomplete"})
         if (t["header"] in ("DOCUMENT", "IMAGE")) != (file is not None):

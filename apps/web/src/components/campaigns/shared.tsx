@@ -78,12 +78,14 @@ export const SAMPLE: Record<string, string> = { first_name: "Priya", name: "Priy
 export const withSamples = (text: string, sample = SAMPLE) => text.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => sample[k] ?? m);
 
 /** A WhatsApp-style bubble: header (photo, PDF or a bold line), the message, a grey footer and the buttons under it. */
-export function PhonePreview({ header, headerText, headerFile, body, footer, buttons, className }: {
+export function PhonePreview({ header, headerText, headerFile, body, footer, buttons, className, fill }: {
   header: string | null; headerText?: string | null; headerFile?: string | null; body: string; footer?: string | null; buttons?: { type: string; text: string }[]; className?: string;
+  /** Let the bubble use the whole preview width (template cards), instead of a phone-like 320px. */
+  fill?: boolean;
 }) {
   return (
     <div className={cn("rounded-2xl bg-[#efeae2] p-3 dark:bg-[#0b141a]", className)} aria-label="Message preview">
-      <div className="max-w-[320px]">
+      <div className={fill ? "w-full" : "max-w-[320px]"}>
         <div className="overflow-hidden rounded-xl rounded-tl-sm bg-white text-[#111b21] shadow-xs dark:bg-[#202c33] dark:text-[#e9edef]">
           {header === "IMAGE" && <div className="flex aspect-[1.9] items-center justify-center bg-[#d1d7db] text-[#54656f] dark:bg-[#2a3942] dark:text-[#8696a0]"><ImageIcon className="size-8" /><span className="sr-only">Photo</span></div>}
           {header === "VIDEO" && <div className="flex aspect-[1.9] items-center justify-center bg-[#d1d7db] text-xs text-[#54656f] dark:bg-[#2a3942]">Video</div>}
