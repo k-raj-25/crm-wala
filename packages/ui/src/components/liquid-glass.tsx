@@ -121,7 +121,9 @@ export function LiquidGlass() {
     // decide, for every floating panel, whether refraction can show this frame; true while something is still moving
     const settle = () => {
       if (!tracked.size) return false;
-      const anims = document.getAnimations().filter((a) => a.playState === "running");
+      // endless ones (the drifting glow, tower scenery, pulsing tiles) never finish, so waiting on them kept this check
+      // running every frame forever; only open/close animations decide when a panel has settled
+      const anims = document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
       let busy = false;
       tracked.forEach((node) => {
         const e = cache.get(current.get(node) ?? "");

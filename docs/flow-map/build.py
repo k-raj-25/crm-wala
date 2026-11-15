@@ -273,6 +273,8 @@ CHANGES = [
                     "owners and admins can ask for any company settings page (first-call clock, lead visibility, celebrations and targets, rent reminders, campaign sending rules, company details, look and language), "
                     "deal pipelines and stages, automations (when this happens, do these steps), custom fields, teams and custom roles. Rows pasted from Excel are imported like Settings > Import, "
                     "and it can find duplicate leads or clients and merge them. Own settings are saved at once in Voice with Undo; imports, merges and deletes always need a tap."),
+    ("16 Nov 2026", "The CRM is now light on the computer: the moving pictures pause while you are in another tab or app, the drifting background light moves in small steps, "
+                    "and the sound for reminders and won deals only wakes when it plays. A video in another tab no longer stutters while the CRM is open."),
     ("16 Nov 2026", "The owner can now run WhatsApp campaigns through the AI assistant: make one with an approved template, its blanks (like first name or project) and who gets it "
                     "(leads or clients, status, source, project, area, tags, rep, BHK, budget), save it as a draft, send it now or schedule it, then pause, resume, cancel, copy or delete it, "
                     "and ask how campaigns did. The card shows how many people get it and roughly what it costs, and sending always needs a tap. "
@@ -601,7 +603,7 @@ def page():
                   ""))
     S.append(area("appearance", "How the CRM looks",
                   "The owner sets one look in Settings, Appearance & language, and every employee's phone and computer follows it: liquid glass or a simple solid style, "
-                  "normal, large or extra large text, sunlight mode (darker text, solid cards), bold text, compact or roomy spacing, light or dark, the colour and less motion (which also hides the light that sweeps across a tower). "
+                  "normal, large or extra large text, sunlight mode (darker text, solid cards), bold text, compact or roomy spacing, light or dark, the colour and less motion (which also hides the light that sweeps across a tower). Moving pictures pause by themselves while the person is in another tab or app. "
                   "One button sets everything up for site visits in bright sun. The owner also decides whether employees may change their own view; "
                   "when that is off, everyone sees exactly what the owner chose, and a person's earlier changes come back if it is turned on again. "
                   "Light or dark is the one exception: every person always picks it for themselves (in Settings, Appearance & language or the menu under their name), "

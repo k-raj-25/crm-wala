@@ -10,10 +10,21 @@ export function audio(): AudioContext | null {
   ctx ??= new AC();
   return ctx;
 }
-/** Browsers only allow sound after the person has clicked or typed on the page once, so wake the audio on the first one. */
+/* A running AudioContext keeps the computer's sound output busy (playing silence) for as long as the tab is open, which
+   made videos in other tabs stutter. So it only runs while a sound plays and goes back to sleep a few seconds after. */
+let sleepTimer = 0;
+export function wakeAudio(holdMs = 4000): AudioContext | null {
+  const ac = audio(); if (!ac) return null;
+  void ac.resume().catch(() => {});
+  window.clearTimeout(sleepTimer);
+  sleepTimer = window.setTimeout(() => { void ac.suspend().catch(() => {}); }, holdMs);
+  return ac;
+}
+/** Browsers only allow sound after the person has clicked or typed on the page once, so wake the audio on the first one
+    (it then sleeps again; once allowed, later sounds may wake it without a click). */
 export function useUnlockAudio() {
   React.useEffect(() => {
-    const unlock = () => { void audio()?.resume().catch(() => {}); };
+    const unlock = () => { wakeAudio(500); };
     window.addEventListener("pointerdown", unlock, { once: true }); window.addEventListener("keydown", unlock, { once: true });
     return () => { window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
   }, []);
@@ -67,8 +78,7 @@ export function cashRegister(ac: BaseAudioContext, out: AudioNode, t: number) {
 }
 
 export function playCashRegister(volume = 60) {
-  const ac = audio(); if (!ac) return;
-  void ac.resume().catch(() => {});
+  const ac = wakeAudio(); if (!ac) return;
   const out = ac.createGain(); out.gain.value = Math.max(0.05, Math.min(1, volume / 100)) * 0.32; out.connect(ac.destination);
   cashRegister(ac, out, ac.currentTime + 0.02);
 }

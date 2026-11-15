@@ -407,3 +407,29 @@ def test_unreadable_saved_key_is_not_silent_basic_mode(client, monkeypatch):
         db.session.commit()
     r = client.post("/api/v1/ai/chat", json={"message": "create a lead named Sahil"})
     assert r.status_code == 502 and r.get_json()["error"]["code"] == "ai_key_unreadable"
+
+
+def test_openai_reasoning_model_retries_with_reasoning_off(client, monkeypatch):
+    """gpt-6 models refuse function tools on Chat Completions while reasoning is on: turn it off and ask again, once."""
+    from app.services.ai import providers
+
+    providers._NO_REASONING.clear()
+    sent = []
+
+    def fake_post(url, headers=None, json=None, timeout=None, **kw):
+        sent.append(json or {})
+        if (json or {}).get("messages", [{}])[-1].get("content") == "Reply with OK.":
+            return FakeResponse(200, {"choices": [{"message": {"content": "OK"}}], "usage": {}})
+        if json.get("tools") and json.get("reasoning_effort") != "none":
+            return FakeResponse(400, {"error": {"message": "Function tools with reasoning_effort are not supported for gpt-6-luna in /v1/chat/completions. "
+                                                           "To use function tools, use /v1/responses or set reasoning_effort to 'none'."}})
+        return FakeResponse(200, {"choices": [{"message": {"content": "You have no tasks today."}}], "usage": {"prompt_tokens": 3, "completion_tokens": 3}})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    assert client.put("/api/v1/ai/settings", json={"provider": "openai", "api_key": "sk-good-key-9876", "smart_model": "gpt-6-luna"}).status_code == 200
+    r = client.post("/api/v1/ai/chat", json={"message": "what are my tasks today?"})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["data"]["answer"] == "You have no tasks today."
+    n = len(sent)
+    client.post("/api/v1/ai/chat", json={"message": "and tomorrow?"})
+    assert len(sent) == n + 1 and sent[-1]["reasoning_effort"] == "none"  # remembered: no failed first try again

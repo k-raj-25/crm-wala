@@ -237,6 +237,9 @@
 /* Bold text: every weight one step heavier */
 :root[data-bold] { --font-weight-normal: 500; --font-weight-medium: 600; --font-weight-semibold: 700; --font-weight-bold: 800; }
 :root[data-bold] body { font-weight: 500; }
+/* The tab is hidden or the window is not the one in use: every animation waits where it is (CalmBackground sets this),
+   so the CRM never takes the computer's power from the video or app the person is looking at */
+:root[data-away] *, :root[data-away] *::before, :root[data-away] *::after { animation-play-state: paused !important; }
 /* Less motion: the same as the device's own "reduce motion" setting */
 :root[data-motion="reduced"] body::after { animation: none; }
 :root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after {
@@ -298,13 +301,15 @@
   /* the glowing backdrop the glass floats over; a fixed layer, so it stays put while pages scroll (and works on iOS) */
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--glow); pointer-events: none; }
   /* two soft accent lights that drift slowly over the glow, so the backdrop feels alive. Only `transform` moves, so the
-     browser slides an already painted layer instead of repainting gradients each frame. */
+     browser slides an already painted layer instead of repainting gradients each frame. The animation stays paused:
+     CalmBackground (components/calm-background.tsx) steps it on 4 times a second, because every move makes the browser
+     blur all the frosted panels above it again, and at full frame rate that slowed videos in other tabs. */
   body::after {
     content: ""; position: fixed; inset: -25%; z-index: -1; pointer-events: none;
     background:
       radial-gradient(22% 24% at 34% 38%, var(--glow-live-a), transparent 70%),
       radial-gradient(20% 22% at 66% 64%, var(--glow-live-b), transparent 70%);
-    animation: glow-drift 48s ease-in-out infinite alternate; will-change: transform;
+    animation: glow-drift 48s ease-in-out infinite alternate paused; will-change: transform;
   }
   /* the landing page has its own backdrop and moving artwork */
   body:has(.noir)::after { display: none; }
