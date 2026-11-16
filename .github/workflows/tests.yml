@@ -38,8 +38,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5 # not on the Windows PC: its installer needs admin/registry rights; Python 3.13 is installed there once by hand
+        if: runner.os != 'Windows'
         with: { python-version: "3.13", cache: pip, cache-dependency-path: backend/requirements.txt }
+      - name: Check Python 3.13 is installed (Windows PC)
+        if: runner.os == 'Windows'
+        run: |
+          python --version
+          python -c "import sys; sys.exit(0 if sys.version_info[:2] == (3, 13) else 'Python 3.13 is needed on this PC (see docs/SELF_HOSTED_RUNNER.md)')"
       - name: Start throwaway Postgres and Redis (Docker)
         run: |
           docker rm -f "$CI_PG_NAME" "$CI_REDIS_NAME" >/dev/null 2>&1 || true

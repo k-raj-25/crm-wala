@@ -10,11 +10,12 @@ Install these if they are not there already (you probably have most of them):
 
 1. **Git for Windows** (https://git-scm.com/download/win). Keep the default options. It also gives the runner the `bash` it needs.
 2. **Docker Desktop** (https://www.docker.com/products/docker-desktop). Open it once and wait until it says "Engine running". In Settings > General tick **Start Docker Desktop when you sign in**.
-3. **Node.js 22** and **Python 3.13** are downloaded automatically by the tests, so you do not need to install them for this.
+3. **Python 3.13** (https://www.python.org/downloads/ , the 3.13.x installer). On the first screen tick **Add python.exe to PATH**, then Install. Check with `python --version` in a new PowerShell window. (GitHub's own Python installer needs admin rights, so on your PC the tests use this one.)
+4. Node.js 22 is downloaded automatically by the tests.
 
 Check Docker works: open **PowerShell** and run `docker version`. You should see both a Client and a Server section.
 
-Then allow scripts to run (the Python installer used by the tests is a PowerShell script, and Windows blocks those by default). In **PowerShell as Administrator** run:
+Then, if you ever see "running scripts is disabled", allow scripts to run (the Python installer used by the tests is a PowerShell script, and Windows blocks those by default). In **PowerShell as Administrator** run:
 ```
 Set-ExecutionPolicy -Scope LocalMachine -ExecutionPolicy RemoteSigned -Force
 ```
