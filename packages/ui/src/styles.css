@@ -377,3 +377,41 @@
 
 /* The voice assistant's backdrop: the theme's own background, light or dark, with a liquid of the theme colour rising from the bottom (voice-liquid.tsx). */
 .voice-veil { background-color: var(--bg); }
+
+/* The voice assistant's round glass buttons (mic, stop). A glossy body, a bright rim, and a thin iridescent rim light that turns
+   toward the pointer. Light and dark each have their own body and rim so the button reads on either background. */
+.voice-orb {
+  --rim: 8deg; position: relative; display: flex; width: 3rem; height: 3rem; align-items: center; justify-content: center; border-radius: 9999px; cursor: pointer;
+  color: rgb(236 236 240 / 0.88); border: 2px solid rgb(255 255 255 / 0.92);
+  background: linear-gradient(180deg, #4a4a4e 0%, #232326 38%, #0c0c0d 100%);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.38), 0 1px 0 rgb(255 255 255 / 0.12) inset;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+.voice-orb svg { width: 1.25rem; height: 1.25rem; stroke-width: 1.6; position: relative; z-index: 1; }
+/* the rim light: two short bright arcs on opposite sides of the rim, a warm and a cool fringe at each end */
+.voice-orb::before {
+  content: ""; position: absolute; inset: -2px; border-radius: inherit; padding: 2px; pointer-events: none;
+  background: conic-gradient(from var(--rim), transparent 0 36%, rgb(255 205 160 / 0.9) 41%, #fff 46%, rgb(160 180 255 / 0.95) 51%, transparent 56% 86%, rgb(255 205 160 / 0.55) 90%, rgb(255 255 255 / 0.8) 93%, rgb(160 180 255 / 0.6) 96%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  transition: opacity 0.2s ease;
+}
+/* a soft sheen across the upper half, like light on glass */
+.voice-orb::after { content: ""; position: absolute; inset: 2px 2px 52% 2px; border-radius: 9999px 9999px 40% 40%; pointer-events: none; background: linear-gradient(180deg, rgb(255 255 255 / 0.16), transparent); }
+.voice-orb:hover { box-shadow: 0 10px 24px rgb(0 0 0 / 0.46), 0 1px 0 rgb(255 255 255 / 0.18) inset; }
+.voice-orb:active { transform: scale(0.95); }
+.voice-orb:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--ring), 0 8px 20px rgb(0 0 0 / 0.38); }
+.voice-orb:disabled { cursor: default; opacity: 0.45; pointer-events: none; }
+.voice-orb-off { color: #fff; background: linear-gradient(180deg, #e5484d 0%, #b42328 45%, #6f1417 100%); }
+/* light theme: a bright glass body with a darker rim so it stands out on white */
+:root:not(.dark) .voice-orb {
+  color: rgb(30 41 59 / 0.9); border-color: rgb(15 23 42 / 0.22);
+  background: linear-gradient(180deg, #ffffff 0%, #eef1f6 45%, #d5dbe5 100%);
+  box-shadow: 0 8px 18px rgb(15 23 42 / 0.16), 0 1px 0 #fff inset, 0 -1px 0 rgb(15 23 42 / 0.06) inset;
+}
+:root:not(.dark) .voice-orb::before { background: conic-gradient(from var(--rim), transparent 0 36%, rgb(255 170 110 / 0.85) 41%, rgb(255 255 255 / 0.95) 46%, rgb(110 140 255 / 0.9) 51%, transparent 56% 86%, rgb(255 170 110 / 0.5) 90%, rgb(255 255 255 / 0.8) 93%, rgb(110 140 255 / 0.55) 96%, transparent 100%); }
+:root:not(.dark) .voice-orb::after { background: linear-gradient(180deg, rgb(255 255 255 / 0.85), transparent); }
+:root:not(.dark) .voice-orb:hover { box-shadow: 0 10px 22px rgb(15 23 42 / 0.2), 0 1px 0 #fff inset; }
+:root:not(.dark) .voice-orb-off { color: #fff; border-color: rgb(127 29 29 / 0.5); background: linear-gradient(180deg, #f26a6e 0%, #dc3a40 50%, #b02a2f 100%); }
+@media (prefers-reduced-motion: reduce) { .voice-orb { transition: none; } }
+:root[data-motion="reduced"] .voice-orb { transition: none; }
+
