@@ -169,10 +169,12 @@ test.describe("lead panel (owner)", () => {
       await expect(page.getByPlaceholder(SEARCH)).toHaveValue(lead.first);                // search kept: the list never reloaded
       await page.getByRole("link", { name: new RegExp(lead.first) }).first().click();
       await expect(page.locator(PANEL)).toBeVisible();
+      await settled(page);                                                                // let the panel finish opening before closing it, as a person would
       await page.getByRole("button", { name: "Back to the list" }).click();
       await expect(page.locator(PANEL)).toBeHidden();
       await page.getByRole("link", { name: new RegExp(lead.first) }).first().click();
       await expect(page.locator(PANEL)).toBeVisible();
+      await settled(page);
       await page.goBack();
       await expect(page.locator(PANEL)).toBeHidden();
       await expect(page.getByPlaceholder(SEARCH)).toHaveValue(lead.first);
