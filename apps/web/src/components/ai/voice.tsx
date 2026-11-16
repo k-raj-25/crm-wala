@@ -25,8 +25,9 @@ import { DetailView, StatsView, TableView } from "./result-views";
 export type VoiceLang = "en-IN" | "hi-IN" | "hi-Latn";
 /** Mona works out the language herself: the answer says which of the three it came in, and her ready-made lines follow it. */
 const FROM_REPLY: Record<string, VoiceLang> = { en: "en-IN", hi: "hi-IN", hinglish: "hi-Latn" };
-/** The browser always listens with the Hindi recogniser: it follows Hindi, Hinglish and English (English words come out in English letters), and a browser cannot switch languages mid-listen. */
-const LISTEN = "hi-IN";
+/** A browser listens in one language at a time, so Mona starts with English and switches the listener to Hindi (which also follows Hinglish) when she hears nothing,
+    or when the person's last answer was in Hindi or Hinglish, and back again. Whichever one picks up their words stays. */
+const OTHER_EAR: Record<string, string> = { "en-IN": "hi-IN", "hi-IN": "en-IN" };
 /** The language a browser voice reads each of them in (only used when the natural voice is not available). */
 const HEAR: Record<VoiceLang, string> = { "en-IN": "en-IN", "hi-IN": "hi-IN", "hi-Latn": "hi-IN" };
 type Lines = { done: string; cancelled: string; tap: string; failed: string };
@@ -128,7 +129,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
   const [pause, setPauseState] = React.useState<Pause>("normal"); const [voices, setVoices] = React.useState<SpeechSynthesisVoice[]>([]);
   /** The wait after they stop talking, and the way to answer at once (a tap on the sphere). */
   const quiet = React.useRef<number | undefined>(undefined); const flush = React.useRef<(() => void) | null>(null); const hold = React.useRef<string>("");
-  const netTries = React.useRef(0); const rec = React.useRef<SR | null>(null); const active = React.useRef(false); const pending = React.useRef<AiProposal[]>([]); const again = React.useRef<number | undefined>(undefined);
+  const ear = React.useRef("en-IN"); const quietRounds = React.useRef(0); const netTries = React.useRef(0); const rec = React.useRef<SR | null>(null); const active = React.useRef(false); const pending = React.useRef<AiProposal[]>([]); const again = React.useRef<number | undefined>(undefined);
   /** What it is saying right now (to tell their voice from its own echo), and the way to end that speech early. */
   const talk = React.useRef<{ text: string; end: (() => void) | null }>({ text: "", end: null });
   const st = React.useRef({ lang, muted, micOff, chat, page, pause, natural }); st.current = { lang, muted, micOff, chat, page, pause, natural };
@@ -164,7 +165,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
     if (st.current.micOff) { rec.current?.abort(); rec.current = null; if (!whileTalking) setPhase("idle"); return; }
     window.clearTimeout(again.current); const old = rec.current; rec.current = null; old?.abort();
     if (!whileTalking) hush(false);
-    const r = new C(); r.lang = LISTEN; r.continuous = true; r.interimResults = true;
+    const r = new C(); r.lang = ear.current; r.continuous = true; r.interimResults = true;
     let heard = carry; let from = 0; let fatal = false; let barging = whileTalking;
     /** They have finished: stop listening and answer what they said. */
     const send = () => {
@@ -179,7 +180,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
         if (isEcho(fin + " " + now, talk.current.text)) { let k = e.results.length; while (k > from && !e.results[k - 1].isFinal) k--; from = k; return; } // its own voice coming back through the speaker
         barging = false; hush(false); setPhase("listening"); // they started talking: stop and listen
       }
-      netTries.current = 0; heard = joinHeard(joinHeard(carry, fin), now); setInterim(heard); wait(); // every new word restarts the wait
+      netTries.current = 0; quietRounds.current = 0; heard = joinHeard(joinHeard(carry, fin), now); setInterim(heard); wait(); // every new word restarts the wait
     };
     r.onerror = (e) => {
       if (e.error === "aborted" || e.error === "no-speech") return;
@@ -194,10 +195,12 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
       setInterim("");
       if (barging && talk.current.end) { if (active.current && !fatal) listen(true); return; } // still talking and they haven't spoken: keep the ear open
       setPhase("idle");
+      // Nothing came through (nobody spoke, or the listener did not understand the language): try the other language next round.
+      if (!barging || !talk.current.end) { quietRounds.current++; ear.current = OTHER_EAR[ear.current] ?? "en-IN"; if (quietRounds.current === 3) setError("I can't hear you yet. Check that this site is allowed to use the microphone and that the right microphone is selected, then speak or tap the ball."); }
       // Nobody spoke: keep waiting for them for as long as the view is open, without any button.
       if (active.current && !fatal && !document.hidden && !st.current.micOff) again.current = window.setTimeout(() => { if (active.current) listen(); }, 350); else if (fatal) active.current = false;
     };
-    rec.current = r; setError(null); setInterim(carry); refreshWaiting();
+    rec.current = r; if (quietRounds.current < 3) setError(null); setInterim(carry); refreshWaiting();
     try { r.start(); if (!whileTalking) setPhase("listening"); if (carry) wait(); } catch { if (!whileTalking) { active.current = false; setPhase("idle"); } }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hush]);
@@ -271,7 +274,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
     const r = await st.current.chat.send(said, st.current.page(), { voice: true, lang: "auto" });
     window.clearTimeout(slow); usual.current = usual.current ? usual.current * 0.7 + (Date.now() - t0) * 0.3 : Date.now() - t0;
     if (!r) { setPhase("idle"); setError("I couldn't get an answer just now. Say it again, or type instead."); if (active.current) again.current = window.setTimeout(() => { if (active.current) listen(); }, 1500); return; }
-    const heard = FROM_REPLY[r.lang ?? "en"] ?? "en-IN"; setLangState(heard); st.current.lang = heard; // her ready-made lines follow the language she just answered in
+    const heard = FROM_REPLY[r.lang ?? "en"] ?? "en-IN"; setLangState(heard); st.current.lang = heard; ear.current = heard === "en-IN" ? "en-IN" : "hi-IN"; // her ready-made lines follow the language she just answered in
     const proposals = r.proposals ?? [];
     const failed = await saveNow(proposals.filter((p) => p.auto));
     pending.current = proposals.filter((p) => p.kind !== "navigate" && !p.auto);
