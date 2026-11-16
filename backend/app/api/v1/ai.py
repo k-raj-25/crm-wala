@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import uuid
 
-from flask import Blueprint, g, request
+from flask import Blueprint, Response, g, request
 from pydantic import Field
 
 from app.core.auth import protect
@@ -15,7 +15,7 @@ from app.services import lead_visibility
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.services import analytics, audit, privacy
-from app.services.ai import assistant, features, insights, settings as ai_settings, tools
+from app.services.ai import assistant, features, insights, settings as ai_settings, speech, tools
 from app.services.features import plan_limits
 from app.services.usage import current_usage
 
@@ -250,7 +250,8 @@ def ai_status():
     spec = ai_settings.PROVIDERS.get(cfg.provider, {})
     return ok({"mode": cfg.source, "provider": cfg.provider, "provider_label": spec.get("label", "Basic (no AI key)"), "model": cfg.smart_model or None,
                "features": {k: cfg.enabled(k) for k in ai_settings.FEATURE_KEYS}, "audio_files": bool(spec.get("audio")), "photos": cfg.provider != "mock",
-               "can_manage": tools._can("settings.manage"), "assistant_mode": _assistant_mode()})
+               "can_manage": tools._can("settings.manage"), "assistant_mode": _assistant_mode(),
+               "natural_voice": speech.available(), "voices": [{"id": i, "label": l} for i, l in speech.VOICES] if speech.available() else []})
 
 
 ASSISTANT_MODES = ("voice", "text")
@@ -271,7 +272,8 @@ class PreferencesIn(Schema):
 def put_preferences():
     g.user.preferences = {**(g.user.preferences or {}), "assistant_mode": parse(PreferencesIn).assistant_mode}
     db.session.commit()
-    return ok({"assistant_mode": _assistant_mode()})
+    return ok({"assistant_mode": _assistant_mode(),
+               "natural_voice": speech.available(), "voices": [{"id": i, "label": l} for i, l in speech.VOICES] if speech.available() else []})
 
 
 @bp.get("/settings")
@@ -406,6 +408,20 @@ def transcribe():
     if len(data) > 24 * 1024 * 1024:
         raise ApiError(413, "payload_too_large", "Audio files up to 24 MB are supported.")
     return ok({"text": features.transcribe(data, f.filename or "voice.webm", f.mimetype or "audio/webm")})
+
+
+class SpeakIn(Schema):
+    text: str = Field(min_length=1, max_length=2000)
+    voice: str | None = Field(default=None, max_length=20)
+
+
+@bp.post("/speak")
+@protect("ai.use", feature="ai_assistant")
+@limiter.limit("120 per minute")
+def speak():
+    """One sentence of the voice assistant's answer as MP3, in a natural voice (needs an OpenAI key)."""
+    d = parse(SpeakIn, request.get_json(silent=True) or {})
+    return Response(speech.synthesize(d.text, d.voice), mimetype="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
 class VisitLogIn(Schema):
