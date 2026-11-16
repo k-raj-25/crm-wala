@@ -115,8 +115,16 @@ for (const role of ["owner", "manager", "rep"] as const) {
 
     test("sees every main menu item", async ({ page }) => {
       await page.goto("/app");
-      for (const item of ["Home", "Projects", "Inventory", "Leads", "Pipeline", "Calendar", "Attendance"]) {
-        await expect(page.getByRole("link", { name: item, exact: true }).first()).toBeVisible();
+      // The menu folds into sections (Work, Sales, Properties...) and only one is open at a time, so open each section to see its pages.
+      const menu: [section: string | null, items: string[]][] = [[null, ["Home"]], ["Work", ["Calendar", "Attendance"]], ["Sales", ["Leads", "Pipeline"]], ["Properties", ["Projects", "Inventory"]]];
+      const nav = page.getByRole("navigation", { name: "Main" });
+      for (const [section, items] of menu) {
+        if (section) {
+          const header = nav.getByRole("group", { name: section }).getByRole("button", { name: section });
+          if ((await header.getAttribute("aria-expanded")) !== "true") await header.click();
+          await expect(header).toHaveAttribute("aria-expanded", "true");
+        }
+        for (const item of items) await expect(nav.getByRole("link", { name: item, exact: true })).toBeVisible();
       }
     });
   });

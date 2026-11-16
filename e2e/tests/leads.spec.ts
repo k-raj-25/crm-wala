@@ -112,7 +112,7 @@ test.describe("leads", () => {
     await page.waitForURL(/\/app\/leads\/[0-9a-f-]{36}/);
     await settled(page);
     await expect(page.getByText("Aarti Desai").first()).toBeVisible();
-    await expect(page.getByRole("tab", { name: /activity/i }).first()).toBeVisible();
+    await expect(page.getByRole("tab", { name: /activities/i }).first()).toBeVisible();
     expect(errors).toEqual([]);
   });
 

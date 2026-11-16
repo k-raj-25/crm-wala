@@ -178,7 +178,7 @@ test.describe("tables with odd data", () => {
       const row = page.locator("tbody tr").filter({ hasText: first });
       await expect(row).toHaveCount(1);
       expect((await row.boundingBox())!.height).toBeLessThanOrEqual(56);
-      const name = await row.locator('td[data-col="name"] > div').boundingBox();
+      const name = await row.locator('td[data-col="name"] div').first().boundingBox();
       expect(name!.width).toBeLessThanOrEqual(321);
       await nothingClipped(page);
       await noSideScroll(page);
