@@ -11,7 +11,7 @@ import { ProposalList } from "./proposal-card";
 import { ViewList } from "./result-views";
 
 export type ChatMsg = { role: "user" | "assistant"; content: string; sources?: { label: string; url: string; type: string }[]; charts?: AiChart[]; proposals?: AiProposal[]; views?: AiView[]; voice?: boolean };
-export type ChatReply = { conversation_id: string; answer: string; sources: ChatMsg["sources"]; charts?: AiChart[]; proposals?: AiProposal[]; speech?: string; views?: AiView[] };
+export type ChatReply = { conversation_id: string; answer: string; sources: ChatMsg["sources"]; charts?: AiChart[]; proposals?: AiProposal[]; speech?: string; views?: AiView[]; lang?: "en" | "hi" | "hinglish" };
 export type PageCtx = { path: string; entity?: string; id?: string; label?: string };
 
 /** The page the person is looking at, so "move this lead to Interested" knows which lead. */

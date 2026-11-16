@@ -13,12 +13,11 @@ from app.core.errors import ApiError, bad_request
 from app.services.ai import providers, settings as ai_settings
 
 MODEL, FALLBACK_MODEL = "gpt-4o-mini-tts", "tts-1"
-# (id, label shown in the voice picker). The first is the default.
-VOICES: list[tuple[str, str]] = [("marin", "Marin (woman, warm)"), ("coral", "Coral (woman, friendly)"), ("sage", "Sage (woman, calm)"), ("shimmer", "Shimmer (woman, bright)"),
-                                 ("nova", "Nova (woman, lively)"), ("cedar", "Cedar (man, warm)"), ("ash", "Ash (man, relaxed)"), ("echo", "Echo (man, clear)")]
-VOICE_IDS = {v for v, _ in VOICES}
-STYLE = ("Speak like a friendly, sharp colleague on a phone call: relaxed, warm and natural, with an easy conversational pace and small natural pauses between "
-         "thoughts. Never sound like you are reading from a script. Clear, neutral Indian English accent.")
+# Mona has one voice, always: Marin (a warm woman's voice), in English, Hindi and Hinglish alike.
+VOICE = "marin"
+STYLE = ("You are Mona, a warm, friendly woman. Speak like a sharp colleague on a phone call: relaxed and natural, with an easy conversational pace and small natural pauses between "
+         "thoughts. Never sound like you are reading from a script. You are equally fluent in English, Hindi and Hinglish (Hindi mixed with English words): speak whichever the text is "
+         "in with a natural, clear Indian accent, and pronounce Hindi words the way a native Hindi speaker does. Keep the same warm voice in every language.")
 MAX_CHARS = 500
 
 
@@ -37,7 +36,7 @@ def clean(text: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
-def synthesize(text: str, voice: str | None = None) -> bytes:
+def synthesize(text: str) -> bytes:
     """MP3 bytes of `text` read aloud."""
     if not available():
         raise bad_request("Natural voice needs an OpenAI key in Settings → AI assistant.", "natural_voice_unavailable")
@@ -45,7 +44,7 @@ def synthesize(text: str, voice: str | None = None) -> bytes:
     if not words:
         raise bad_request("Nothing to say.", "empty_text")
     key = ai_settings.resolve().key
-    voice = voice if voice in VOICE_IDS else VOICES[0][0]
+    voice = VOICE
     last: httpx.Response | None = None
     for model in (MODEL, FALLBACK_MODEL):
         payload = {"model": model, "voice": voice, "input": words, "response_format": "mp3"}

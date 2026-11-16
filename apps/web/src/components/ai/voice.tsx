@@ -3,9 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Keyboard, Mic, MicOff, Settings2, Square, Volume2, VolumeX, X } from "lucide-react";
 import * as React from "react";
-import { Button, NativeSelect, Popover, PopoverContent, PopoverTrigger, Segmented, cn } from "@crm/ui";
+import { Button, Popover, PopoverContent, PopoverTrigger, Segmented, cn } from "@crm/ui";
 import { type AiChart, type AiProposal, type AiView, type AssistantMode, proposalControls, reportOutcome, runProposal, fillText, useAiStatus } from "@/lib/ai";
-import { useLanguage } from "@/lib/i18n";
 import { ChartView, type ChatReply, type PageCtx } from "./chat";
 import { createNaturalPlayer } from "./natural-voice";
 import { VoiceLiquid } from "./voice-liquid";
@@ -23,17 +22,18 @@ import { DetailView, StatsView, TableView } from "./result-views";
 /** Hinglish ("hi-Latn") is heard as Hindi: the Hindi recogniser follows mixed Hindi-English speech far better than the English one,
     which turns "kal Priya ko call karna" into nonsense. The answer is shown in English letters and read from a Devanagari copy by
     a Hindi voice, because an English voice reads "aaj aapke" like broken English. */
-export type VoiceLang = "en-IN" | "hi-IN" | "hi-Latn" | "pa-IN";
-const LANGS: { value: VoiceLang; label: string }[] = [{ value: "en-IN", label: "English" }, { value: "hi-IN", label: "हिन्दी" }, { value: "hi-Latn", label: "Hinglish" }, { value: "pa-IN", label: "ਪੰਜਾਬੀ" }];
-const FROM_UI: Record<string, VoiceLang> = { en: "en-IN", hi: "hi-IN", "hi-Latn": "hi-Latn", pa: "pa-IN" };
-/** The language the browser listens in. */
-const HEAR: Record<VoiceLang, string> = { "en-IN": "en-IN", "hi-IN": "hi-IN", "hi-Latn": "hi-IN", "pa-IN": "pa-IN" };
+export type VoiceLang = "en-IN" | "hi-IN" | "hi-Latn";
+/** Mona works out the language herself: the answer says which of the three it came in, and her ready-made lines follow it. */
+const FROM_REPLY: Record<string, VoiceLang> = { en: "en-IN", hi: "hi-IN", hinglish: "hi-Latn" };
+/** The browser always listens with the Hindi recogniser: it follows Hindi, Hinglish and English (English words come out in English letters), and a browser cannot switch languages mid-listen. */
+const LISTEN = "hi-IN";
+/** The language a browser voice reads each of them in (only used when the natural voice is not available). */
+const HEAR: Record<VoiceLang, string> = { "en-IN": "en-IN", "hi-IN": "hi-IN", "hi-Latn": "hi-IN" };
 type Lines = { done: string; cancelled: string; tap: string; failed: string };
 const SAY: Record<VoiceLang, Lines> = {
   "en-IN": { done: "Done.", cancelled: "Okay, cancelled.", tap: "This one needs a tap. Please check the card on the screen and press Approve.", failed: "That didn't work." },
   "hi-IN": { done: "हो गया।", cancelled: "ठीक है, रद्द कर दिया।", tap: "इसके लिए स्क्रीन पर कार्ड देखकर Approve दबाइए।", failed: "यह नहीं हो पाया।" },
   "hi-Latn": { done: "Ho gaya.", cancelled: "Theek hai, cancel kar diya.", tap: "Iske liye screen par card dekhkar Approve dabaiye.", failed: "Yeh nahin ho paaya." },
-  "pa-IN": { done: "ਹੋ ਗਿਆ।", cancelled: "ਠੀਕ ਹੈ, ਰੱਦ ਕਰ ਦਿੱਤਾ।", tap: "ਇਸ ਲਈ ਸਕਰੀਨ ਉੱਤੇ ਕਾਰਡ ਵੇਖ ਕੇ Approve ਦਬਾਓ।", failed: "ਇਹ ਨਹੀਂ ਹੋ ਸਕਿਆ।" },
 };
 /** What Hinglish says aloud for the same lines (shown in English letters, spoken by the Hindi voice). */
 const SPOKEN: Partial<Record<VoiceLang, Lines>> = { "hi-Latn": { done: "हो गया।", cancelled: "ठीक है, कैंसल कर दिया।", tap: "इसके लिए स्क्रीन पर कार्ड देखकर अप्रूव दबाइए।", failed: "यह नहीं हो पाया।" } };
@@ -42,7 +42,6 @@ const HOLD: Record<VoiceLang, string[]> = {
   "en-IN": ["Hmm, let me check.", "Just a moment.", "Bear with me.", "Looking into it.", "Let me pull that up.", "One moment, checking now.", "Hold on, I'm on it.", "Let me see.", "Almost there.", "Still looking, won't be long."],
   "hi-IN": ["एक सेकंड।", "देखती हूँ।", "ठीक है, देखती हूँ।", "बस एक मिनट।", "ज़रा रुकिए, देख रही हूँ।", "अभी बताती हूँ।", "थोड़ा समय दीजिए।"],
   "hi-Latn": ["एक सेकंड।", "चेक करती हूँ।", "ठीक है, देखती हूँ।", "बस एक मिनट।", "ज़रा रुकिए, देख रही हूँ।", "अभी बताती हूँ।", "थोड़ा समय दीजिए।"],
-  "pa-IN": ["ਇੱਕ ਸਕਿੰਟ।", "ਵੇਖਦੀ ਹਾਂ।", "ਠੀਕ ਹੈ, ਵੇਖਦੀ ਹਾਂ।", "ਬੱਸ ਇੱਕ ਮਿੰਟ।", "ਹੁਣੇ ਦੱਸਦੀ ਹਾਂ।", "ਥੋੜ੍ਹਾ ਸਮਾਂ ਦਿਓ।"],
 };
 const YES = ["yes", "yeah", "yep", "yup", "ok", "okay", "sure", "confirm", "confirmed", "approve", "approved", "go ahead", "do it", "please do", "save it", "haan", "han", "haa", "ha", "ji", "ji haan", "theek hai", "thik hai", "kar do", "kar dijiye", "हाँ", "हां", "जी", "जी हाँ", "जी हां", "ठीक है", "कर दो", "कर दीजिए", "ਹਾਂ", "ਹਾਂਜੀ", "ਠੀਕ ਹੈ", "ਕਰ ਦਿਓ"];
 const NO = ["no", "nope", "nah", "cancel", "cancel it", "stop", "don't", "do not", "leave it", "never mind", "nahi", "nahin", "nahi karna", "mat karo", "rehne do", "नहीं", "नही", "मत करो", "रहने दो", "ਨਹੀਂ", "ਨਾ", "ਰਹਿਣ ਦਿਓ"];
@@ -75,8 +74,8 @@ export function pickVoice(voices: SpeechSynthesisVoice[], lang: string): SpeechS
   const pool = near.length ? near : voices.filter((v) => v.lang.startsWith("en-IN"));
   return [...pool].sort((x, y) => score(y) - score(x))[0];
 }
-/** The voice they picked in the voice settings for this language, or the best one. */
-const voiceFor = (voices: SpeechSynthesisVoice[], lang: string) => { const name = store.get("crm-voice-name:" + lang.slice(0, 2)); return (name && voices.find((v) => v.name === name && v.lang.slice(0, 2) === lang.slice(0, 2))) || pickVoice(voices, lang); };
+/** The device's best voice for the language: only used when the natural voice (Marin) is not available. */
+const voiceFor = (voices: SpeechSynthesisVoice[], lang: string) => pickVoice(voices, lang);
 
 /* ---------- waiting for them to finish ---------- */
 
@@ -103,8 +102,6 @@ export function isEcho(heard: string, spoken: string): boolean {
   const h = words(heard); if (!h.length) return true; const said = new Set(words(spoken));
   return h.filter((w) => said.has(w)).length / h.length >= 0.6;
 }
-/** Does this answer get the natural (server) voice? English only: Hindi, Hinglish and Punjabi keep the browser's own voices. */
-const useNatural = (want: string, aiVoice: string) => want.startsWith("en") && aiVoice !== "browser";
 const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
 
 const OPEN_EVENT = "crm-voice-assistant"; let wanted = false;
@@ -120,36 +117,32 @@ export type VoiceResult = { said: string; answer: string; views: AiView[]; chart
 /** One spoken conversation. While `live` it keeps going hands-free: listen, answer aloud, listen again.
     While it talks the microphone stays open, so the moment the person starts speaking it stops and listens (barge-in). */
 export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
-  const ui = useLanguage().lang; const qc = useQueryClient();
+  const qc = useQueryClient();
   const [phase, setPhase] = React.useState<VoicePhase>("idle"); const [interim, setInterim] = React.useState(""); const [error, setError] = React.useState<string | null>(null);
-  const [muted, setMutedState] = React.useState(false); const [micOff, setMicOffState] = React.useState(false); const [lang, setLangState] = React.useState<VoiceLang>(FROM_UI[ui] ?? "en-IN");
+  const [muted, setMutedState] = React.useState(false); const [micOff, setMicOffState] = React.useState(false); const [lang, setLangState] = React.useState<VoiceLang>("en-IN");
   const [supported, setSupported] = React.useState(true); const [waiting, setWaiting] = React.useState<"voice" | "tap" | null>(null);
   const [result, setResult] = React.useState<VoiceResult | null>(null);
-  const status = useAiStatus().data; const natural = !!status?.natural_voice; const aiVoices = status?.voices ?? [];
-  const [aiVoice, setAiVoiceState] = React.useState(""); const player = React.useRef<ReturnType<typeof createNaturalPlayer> | null>(null);
+  const status = useAiStatus().data; const natural = !!status?.natural_voice;
+  const player = React.useRef<ReturnType<typeof createNaturalPlayer> | null>(null);
   const naturalPlayer = () => (player.current ??= createNaturalPlayer());
-  const [pause, setPauseState] = React.useState<Pause>("normal"); const [voices, setVoices] = React.useState<SpeechSynthesisVoice[]>([]); const [voiceName, setVoiceNameState] = React.useState("");
+  const [pause, setPauseState] = React.useState<Pause>("normal"); const [voices, setVoices] = React.useState<SpeechSynthesisVoice[]>([]);
   /** The wait after they stop talking, and the way to answer at once (a tap on the sphere). */
   const quiet = React.useRef<number | undefined>(undefined); const flush = React.useRef<(() => void) | null>(null); const hold = React.useRef<string>("");
   const netTries = React.useRef(0); const rec = React.useRef<SR | null>(null); const active = React.useRef(false); const pending = React.useRef<AiProposal[]>([]); const again = React.useRef<number | undefined>(undefined);
   /** What it is saying right now (to tell their voice from its own echo), and the way to end that speech early. */
   const talk = React.useRef<{ text: string; end: (() => void) | null }>({ text: "", end: null });
-  const st = React.useRef({ lang, muted, micOff, chat, page, pause, natural, aiVoice }); st.current = { lang, muted, micOff, chat, page, pause, natural, aiVoice };
+  const st = React.useRef({ lang, muted, micOff, chat, page, pause, natural }); st.current = { lang, muted, micOff, chat, page, pause, natural };
 
   React.useEffect(() => {
-    setSupported(!!recognizer()); const l = store.get("crm-voice-lang") as VoiceLang | null; setLangState(l && SAY[l] ? l : FROM_UI[ui] ?? "en-IN"); setMutedState(store.get("crm-voice-muted") === "1");
-    setAiVoiceState(store.get("crm-voice-ai") ?? "");
+    setSupported(!!recognizer()); setMutedState(store.get("crm-voice-muted") === "1");
     const pz = store.get("crm-voice-pause") as Pause | null; if (pz && PAUSES[pz]) setPauseState(pz);
-  }, [ui]);
+  }, []);
   // Voices load late in Chrome; asking once makes them ready by the first answer, and the list in the voice settings fills in when they arrive.
   React.useEffect(() => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined; if (!synth) return;
     const load = () => { try { setVoices(synth.getVoices()); } catch { /* none */ } }; load();
     synth.addEventListener?.("voiceschanged", load); return () => synth.removeEventListener?.("voiceschanged", load);
   }, []);
-  /** The language the answers are read in: Hinglish is read by a Hindi voice. */
-  const voiceLang = HEAR[lang];
-  React.useEffect(() => { setVoiceNameState(store.get("crm-voice-name:" + voiceLang.slice(0, 2)) ?? ""); }, [voiceLang]);
 
   const openPending = () => pending.current.filter((p) => proposalControls.get(p.id)?.isOpen());
   const refreshWaiting = () => { const open = openPending(); setWaiting(open.length ? (open.some((p) => p.voice_confirm) ? "voice" : "tap") : null); };
@@ -171,7 +164,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
     if (st.current.micOff) { rec.current?.abort(); rec.current = null; if (!whileTalking) setPhase("idle"); return; }
     window.clearTimeout(again.current); const old = rec.current; rec.current = null; old?.abort();
     if (!whileTalking) hush(false);
-    const r = new C(); r.lang = HEAR[st.current.lang]; r.continuous = true; r.interimResults = true;
+    const r = new C(); r.lang = LISTEN; r.continuous = true; r.interimResults = true;
     let heard = carry; let from = 0; let fatal = false; let barging = whileTalking;
     /** They have finished: stop listening and answer what they said. */
     const send = () => {
@@ -212,7 +205,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
   const speak = React.useCallback((text: string) => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     const next = () => { if (active.current) listen(); else setPhase("idle"); };
-    const online = st.current.natural && useNatural(scriptLang(text, st.current.lang), st.current.aiVoice);
+    const online = st.current.natural; // Marin reads every language
     if ((!synth && !online) || st.current.muted || !text.trim()) { next(); return; }
     const want = scriptLang(text, st.current.lang); const voice = synth ? voiceFor(synth.getVoices(), want) : undefined;
     // One sentence at a time: Chrome stops reading a long passage part-way, and the small gap between sentences sounds like a breath.
@@ -230,7 +223,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
     if (online) {
       const mine = talk.current;
       // The natural voice goes sentence by sentence, the next one prepared while the first is read. If it fails, the browser voice takes over.
-      void naturalPlayer().play(parts, st.current.aiVoice).then((r) => { if (talk.current !== mine) return; if (r.status === "done") finish(); else if (r.status === "failed") { synth?.cancel(); browser(parts.slice(r.from)); } });
+      void naturalPlayer().play(parts).then((r) => { if (talk.current !== mine) return; if (r.status === "done") finish(); else if (r.status === "failed") { synth?.cancel(); browser(parts.slice(r.from)); } });
     } else browser(parts);
     if (active.current) listen(true);
   }, [listen]);
@@ -241,7 +234,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
   const holdOn = () => {
     if (st.current.muted) return;
     const list = HOLD[st.current.lang]; const fresh = list.filter((l) => l !== lastHold.current); const line = fresh[Math.floor(Math.random() * fresh.length)]; lastHold.current = line; const want = scriptLang(line, st.current.lang); hold.current = line;
-    if (st.current.natural && useNatural(want, st.current.aiVoice)) { const mine = hold.current; void naturalPlayer().play([line], st.current.aiVoice).then(() => { if (hold.current === mine) hold.current = ""; }); return; }
+    if (st.current.natural) { const mine = hold.current; void naturalPlayer().play([line]).then(() => { if (hold.current === mine) hold.current = ""; }); return; }
     const synth = window.speechSynthesis; if (!synth) { hold.current = ""; return; }
     const voice = voiceFor(synth.getVoices(), want);
     const u = new SpeechSynthesisUtterance(line); u.lang = voice?.lang ?? want; if (voice) u.voice = voice;
@@ -273,10 +266,12 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
       speak(failed ? `${spoken.failed} ${failed}` : pending.current.length ? `${spoken.done} ${spoken.tap}` : spoken.done); return;
     }
     pending.current = []; setWaiting(null); setPhase("thinking");
+    if (/[\u0900-\u097F]/.test(said) && st.current.lang === "en-IN") { setLangState("hi-Latn"); st.current.lang = "hi-Latn"; } // they spoke Hindi: the "one sec" line is in Hindi too
     const t0 = Date.now(); const slow = window.setTimeout(holdOn, Math.max(2500, usual.current * 1.5)); // a normal answer is said at once, with no phrase
-    const r = await st.current.chat.send(said, st.current.page(), { voice: true, lang: st.current.lang });
+    const r = await st.current.chat.send(said, st.current.page(), { voice: true, lang: "auto" });
     window.clearTimeout(slow); usual.current = usual.current ? usual.current * 0.7 + (Date.now() - t0) * 0.3 : Date.now() - t0;
     if (!r) { setPhase("idle"); setError("I couldn't get an answer just now. Say it again, or type instead."); if (active.current) again.current = window.setTimeout(() => { if (active.current) listen(); }, 1500); return; }
+    const heard = FROM_REPLY[r.lang ?? "en"] ?? "en-IN"; setLangState(heard); st.current.lang = heard; // her ready-made lines follow the language she just answered in
     const proposals = r.proposals ?? [];
     const failed = await saveNow(proposals.filter((p) => p.auto));
     pending.current = proposals.filter((p) => p.kind !== "navigate" && !p.auto);
@@ -308,17 +303,11 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
   const setMuted = (m: boolean) => { setMutedState(m); store.set("crm-voice-muted", m ? "1" : "0"); if (m && phase === "speaking") stopTalking(); };
   const setPause = (p: Pause) => { setPauseState(p); store.set("crm-voice-pause", p); st.current.pause = p; };
   /** "" goes back to the best voice for the language. */
-  const setVoiceName = (name: string) => { setVoiceNameState(name); store.set("crm-voice-name:" + voiceLang.slice(0, 2), name); };
-  /** "" is the default natural voice, "browser" the device's own voice, anything else a natural voice by id. */
-  const setAiVoice = (v: string) => { setAiVoiceState(v); store.set("crm-voice-ai", v); st.current.aiVoice = v; };
-  const setLang = (l: VoiceLang) => { setLangState(l); store.set("crm-voice-lang", l); st.current.lang = l; if (active.current && phase === "listening") listen(); };
   /** A fresh session: nothing on screen, a new conversation (the old one stays in History), mic on. */
   const clear = () => { pending.current = []; setWaiting(null); setResult(null); setError(null); setMicOffState(false); st.current.micOff = false; st.current.chat.reset(); };
   React.useEffect(() => { if (live) start(); else stop(); }, [live, start, stop]);
   React.useEffect(() => stop, [stop]);
-  const voiceChoices = voices.filter((v) => v.lang.slice(0, 2) === voiceLang.slice(0, 2));
-  const autoVoice = pickVoice(voices, voiceLang)?.name ?? "";
-  return { phase, interim, error, supported, muted, setMuted, micOff, setMicOff, stopTalking, lang, setLang, tap, stop, clear, waiting, result, pause, setPause, voiceChoices, voiceName, setVoiceName, autoVoice, natural, aiVoices, aiVoice, setAiVoice };
+  return { phase, interim, error, supported, muted, setMuted, micOff, setMicOff, stopTalking, lang, tap, stop, clear, waiting, result, pause, setPause, natural };
 }
 export type Voice = ReturnType<typeof useVoice>;
 
@@ -416,7 +405,7 @@ function Controls({ voice }: { voice: Voice }) {
 }
 
 const PAUSE_OPTIONS: { value: Pause; label: string }[] = [{ value: "quick", label: "Quick" }, { value: "normal", label: "Normal" }, { value: "long", label: "Long" }];
-/** The voice that reads answers and how long it waits after they stop talking. Kept on this device. */
+/** How long Mona waits after you stop talking. Kept on this device. */
 function VoiceSettings({ voice }: { voice: Voice }) {
   return (
     <Popover>
@@ -427,24 +416,7 @@ function VoiceSettings({ voice }: { voice: Voice }) {
           <Segmented size="sm" value={voice.pause} onChange={voice.setPause} options={PAUSE_OPTIONS} />
           <p className="mt-1.5 text-xs text-fg-muted">How long a silence means you have finished. Pick Long if you like to stop and think.</p>
         </div>
-        <div>
-          <p className="mb-1.5 text-[0.8125rem] font-medium text-fg">Voice</p>
-          {voice.natural && voice.lang === "en-IN" ? (
-            <>
-              <NativeSelect aria-label="Voice" size="sm" value={voice.aiVoice} onChange={(e) => voice.setAiVoice(e.target.value)}>
-                {voice.aiVoices.map((v, i) => <option key={v.id} value={i === 0 ? "" : v.id}>{v.label}</option>)}
-                <option value="browser">This device's own voice</option>
-              </NativeSelect>
-              <p className="mt-1.5 text-xs text-fg-muted">A natural voice from your AI key, the same on every device. In Hindi, Hinglish and Punjabi the device's voices are used.</p>
-            </>
-          ) : voice.voiceChoices.length ? (
-            <NativeSelect aria-label="Voice" size="sm" value={voice.voiceName} onChange={(e) => voice.setVoiceName(e.target.value)}>
-              <option value="">Best available</option>
-              {voice.voiceChoices.map((v) => <option key={v.name} value={v.name}>{v.name.replace(/^Microsoft\s+|\s*-\s*[^-]+\([^)]*\)\s*$/g, "")}</option>)}
-            </NativeSelect>
-          ) : <p className="text-xs text-fg-muted">This device has no voice for this language yet.</p>}
-          <p className="mt-1.5 text-xs text-fg-muted">Voices come with your browser. Names with Natural, Online, Enhanced or Google sound the most like a person.</p>
-        </div>
+        <p className="text-xs text-fg-muted">Mona listens and answers in whichever of English, Hindi or Hinglish you speak, and always uses the same warm voice, Marin.</p>
       </PopoverContent>
     </Popover>
   );
@@ -463,7 +435,6 @@ export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; 
           <VoiceLiquid phase={phase} />
           <div className="pointer-events-none sticky top-0 z-10 flex items-center justify-between gap-2 p-3 sm:p-4">
             <div className="pointer-events-auto flex items-center gap-1 opacity-60 transition-opacity focus-within:opacity-100 hover:opacity-100">
-              <NativeSelect aria-label="Language you speak" value={voice.lang} onChange={(e) => voice.setLang(e.target.value as VoiceLang)} className="h-8 w-[6.75rem] text-xs">{LANGS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}</NativeSelect>
               <VoiceSettings voice={voice} />
               <Button type="button" size="icon-sm" variant="ghost" aria-pressed={voice.muted} aria-label={voice.muted ? "Read answers aloud" : "Answers on screen only"} title={voice.muted ? "Answers are on screen only. Tap to hear them too." : "Answers are read aloud. Tap for screen only."} onClick={() => voice.setMuted(!voice.muted)}>{voice.muted ? <VolumeX /> : <Volume2 />}</Button>
             </div>
