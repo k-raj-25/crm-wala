@@ -38,10 +38,10 @@ const SAY: Record<VoiceLang, Lines> = {
 const SPOKEN: Partial<Record<VoiceLang, Lines>> = { "hi-Latn": { done: "हो गया।", cancelled: "ठीक है, कैंसल कर दिया।", tap: "इसके लिए स्क्रीन पर कार्ड देखकर अप्रूव दबाइए।", failed: "यह नहीं हो पाया।" } };
 /** A short "let me look" while the answer is on its way, so a slow answer never feels like silence. */
 const HOLD: Record<VoiceLang, string[]> = {
-  "en-IN": ["One sec.", "Let me check.", "Okay, checking.", "Give me a second."],
-  "hi-IN": ["एक सेकंड।", "देखती हूँ।", "ठीक है, देखती हूँ।"],
-  "hi-Latn": ["एक सेकंड।", "चेक करती हूँ।", "ठीक है, देखती हूँ।"],
-  "pa-IN": ["ਇੱਕ ਸਕਿੰਟ।", "ਵੇਖਦੀ ਹਾਂ।", "ਠੀਕ ਹੈ, ਵੇਖਦੀ ਹਾਂ।"],
+  "en-IN": ["Hmm, let me check.", "Just a moment.", "Bear with me.", "Looking into it.", "Let me pull that up.", "One moment, checking now.", "Hold on, I'm on it.", "Let me see.", "Almost there.", "Still looking, won't be long."],
+  "hi-IN": ["एक सेकंड।", "देखती हूँ।", "ठीक है, देखती हूँ।", "बस एक मिनट।", "ज़रा रुकिए, देख रही हूँ।", "अभी बताती हूँ।", "थोड़ा समय दीजिए।"],
+  "hi-Latn": ["एक सेकंड।", "चेक करती हूँ।", "ठीक है, देखती हूँ।", "बस एक मिनट।", "ज़रा रुकिए, देख रही हूँ।", "अभी बताती हूँ।", "थोड़ा समय दीजिए।"],
+  "pa-IN": ["ਇੱਕ ਸਕਿੰਟ।", "ਵੇਖਦੀ ਹਾਂ।", "ਠੀਕ ਹੈ, ਵੇਖਦੀ ਹਾਂ।", "ਬੱਸ ਇੱਕ ਮਿੰਟ।", "ਹੁਣੇ ਦੱਸਦੀ ਹਾਂ।", "ਥੋੜ੍ਹਾ ਸਮਾਂ ਦਿਓ।"],
 };
 const YES = ["yes", "yeah", "yep", "yup", "ok", "okay", "sure", "confirm", "confirmed", "approve", "approved", "go ahead", "do it", "please do", "save it", "haan", "han", "haa", "ha", "ji", "ji haan", "theek hai", "thik hai", "kar do", "kar dijiye", "हाँ", "हां", "जी", "जी हाँ", "जी हां", "ठीक है", "कर दो", "कर दीजिए", "ਹਾਂ", "ਹਾਂਜੀ", "ਠੀਕ ਹੈ", "ਕਰ ਦਿਓ"];
 const NO = ["no", "nope", "nah", "cancel", "cancel it", "stop", "don't", "do not", "leave it", "never mind", "nahi", "nahin", "nahi karna", "mat karo", "rehne do", "नहीं", "नही", "मत करो", "रहने दो", "ਨਹੀਂ", "ਨਾ", "ਰਹਿਣ ਦਿਓ"];
@@ -235,9 +235,11 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
   }, [listen]);
 
   /** Says a short "one sec" when an answer is slow to come. */
+  /** How long answers usually take (a running average), so a phrase is only said when this one is slower than usual. */
+  const usual = React.useRef(0); const lastHold = React.useRef("");
   const holdOn = () => {
     if (st.current.muted) return;
-    const list = HOLD[st.current.lang]; const line = list[Math.floor(Math.random() * list.length)]; const want = scriptLang(line, st.current.lang); hold.current = line;
+    const list = HOLD[st.current.lang]; const fresh = list.filter((l) => l !== lastHold.current); const line = fresh[Math.floor(Math.random() * fresh.length)]; lastHold.current = line; const want = scriptLang(line, st.current.lang); hold.current = line;
     if (st.current.natural && useNatural(want, st.current.aiVoice)) { const mine = hold.current; void naturalPlayer().play([line], st.current.aiVoice).then(() => { if (hold.current === mine) hold.current = ""; }); return; }
     const synth = window.speechSynthesis; if (!synth) { hold.current = ""; return; }
     const voice = voiceFor(synth.getVoices(), want);
@@ -270,9 +272,9 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
       speak(failed ? `${spoken.failed} ${failed}` : pending.current.length ? `${spoken.done} ${spoken.tap}` : spoken.done); return;
     }
     pending.current = []; setWaiting(null); setPhase("thinking");
-    const slow = window.setTimeout(holdOn, 1300);
+    const t0 = Date.now(); const slow = window.setTimeout(holdOn, Math.max(2500, usual.current * 1.5)); // a normal answer is said at once, with no phrase
     const r = await st.current.chat.send(said, st.current.page(), { voice: true, lang: st.current.lang });
-    window.clearTimeout(slow);
+    window.clearTimeout(slow); usual.current = usual.current ? usual.current * 0.7 + (Date.now() - t0) * 0.3 : Date.now() - t0;
     if (!r) { setPhase("idle"); setError("I couldn't get an answer just now. Say it again, or type instead."); if (active.current) again.current = window.setTimeout(() => { if (active.current) listen(); }, 1500); return; }
     const proposals = r.proposals ?? [];
     const failed = await saveNow(proposals.filter((p) => p.auto));
