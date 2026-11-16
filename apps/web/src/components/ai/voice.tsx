@@ -401,12 +401,12 @@ function Controls({ voice }: { voice: Voice }) {
       <div className="flex flex-col items-center gap-1">
         <button type="button" onClick={() => voice.setMicOff(!voice.micOff)} aria-pressed={voice.micOff} aria-label={voice.micOff ? "Turn the microphone on" : "Mute the microphone"} title={voice.micOff ? "The microphone is off. Tap to talk again." : "Mute the microphone"}
           className={cn(btn, voice.micOff ? "border-danger/40 bg-danger text-white hover:bg-danger/90" : "glass border-border text-fg hover:bg-surface-hover")}>{voice.micOff ? <MicOff /> : <Mic />}</button>
-        <span className="text-[0.6875rem] text-fg-muted">{voice.micOff ? "Mic off" : "Mute mic"}</span>
+        <span className="rounded-full bg-bg/85 px-1.5 text-[0.6875rem] text-fg-muted">{voice.micOff ? "Mic off" : "Mute mic"}</span>
       </div>
       <div className="flex flex-col items-center gap-1">
         <button type="button" onClick={voice.stopTalking} disabled={!talking} aria-label="Stop talking" title="Stop talking (or just start speaking)"
           className={cn(btn, "glass border-border text-fg hover:bg-surface-hover")}><Square className="fill-current !size-4" /></button>
-        <span className="text-[0.6875rem] text-fg-muted">Stop talking</span>
+        <span className="rounded-full bg-bg/85 px-1.5 text-[0.6875rem] text-fg-muted">Stop talking</span>
       </div>
     </div>
   );
