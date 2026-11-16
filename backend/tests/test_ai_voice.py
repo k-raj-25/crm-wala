@@ -213,7 +213,7 @@ def test_basic_mode_understands_spoken_hinglish(client):
 def test_natural_voice_reads_answers_with_the_openai_key_and_only_then(client, monkeypatch):
     # no key: the browser's own voice is used, and the endpoint says so
     st = client.get("/api/v1/ai/status").get_json()["data"]
-    assert st["natural_voice"] is False and st["voices"] == []
+    assert st["natural_voice"] is False and "voices" not in st
     assert client.post("/api/v1/ai/speak", json={"text": "Hello"}).status_code == 400
 
     sent = []
@@ -230,16 +230,16 @@ def test_natural_voice_reads_answers_with_the_openai_key_and_only_then(client, m
     monkeypatch.setattr(httpx, "post", fake_post)
     client.put("/api/v1/ai/settings", json={"provider": "openai", "api_key": "sk-good-key-9876"})
     st = client.get("/api/v1/ai/status").get_json()["data"]
-    assert st["natural_voice"] is True and st["voices"][0]["id"] == "marin"
-    r = client.post("/api/v1/ai/speak", json={"text": "**Hey!** You've got [3 visits](https://x.in/a) today. 😀", "voice": "coral"})
+    assert st["natural_voice"] is True and "voices" not in st
+    r = client.post("/api/v1/ai/speak", json={"text": "**Hey!** You've got [3 visits](https://x.in/a) today. 😀", "voice": "coral"})  # a voice sent by an old client is ignored
     assert r.status_code == 200 and r.mimetype == "audio/mpeg" and r.data == b"ID3-fake-mp3"
     url, headers, body = sent[-1]
     assert url == "https://api.openai.com/v1/audio/speech" and headers["Authorization"] == "Bearer sk-good-key-9876"
-    assert body["voice"] == "coral" and body["model"] == "gpt-4o-mini-tts" and body["instructions"]
+    assert body["voice"] == "marin" and "Hindi" in body["instructions"] and body["model"] == "gpt-4o-mini-tts" and body["instructions"]
     assert body["input"] == "Hey! You've got 3 visits today." and "*" not in body["input"] and "http" not in body["input"]
-    # an unknown voice falls back to the default instead of failing
-    client.post("/api/v1/ai/speak", json={"text": "Hi", "voice": "nope"})
-    assert sent[-1][2]["voice"] == "marin"
+    # Hindi is read by the same voice, from Devanagari
+    client.post("/api/v1/ai/speak", json={"text": "आज आपके 3 साइट विज़िट्स हैं।"})
+    assert sent[-1][2]["voice"] == "marin" and "साइट" in sent[-1][2]["input"]
 
     # Gemini / Claude keys can't make speech: the browser voice stays
     client.put("/api/v1/ai/settings", json={"provider": "gemini", "api_key": "AIza-good-key-1234"})
@@ -258,3 +258,23 @@ def test_everything_mona_creates_carries_an_ai_mark_on_every_screen(client):
     client.patch(f"/api/v1/wa-campaigns/campaigns/{by_hand['id']}?via=ai", json={"name": "By hand, edited"})
     got = client.get(f"/api/v1/wa-campaigns/campaigns/{by_hand['id']}").get_json()["data"]
     assert got["ai"]["updated"] is True and got["ai"]["created"] is False
+
+
+def test_mona_works_out_the_language_herself_and_says_which(client, monkeypatch):
+    calls = []
+    reply = {"text": "You have 3 visits today."}
+
+    def fake_post(url, headers=None, json=None, timeout=None, **kw):
+        calls.append(json)
+        return FakeResponse(200, {"stop_reason": "end_turn", "usage": {"input_tokens": 1, "output_tokens": 1}, "content": [{"type": "text", "text": reply["text"]}]})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    assert client.put("/api/v1/ai/settings", json={"provider": "anthropic", "api_key": "sk-ant-test-0001"}).status_code == 200
+    r = client.post("/api/v1/ai/chat", json={"message": "how many visits today", "voice": True, "voice_lang": "auto"}).get_json()["data"]
+    sysmsg = calls[-1]["system"]
+    assert r["lang"] == "en" and "switch whenever they switch" in sysmsg and "Hinglish" in sysmsg and "Devanagari" in sysmsg and "woman" in sysmsg
+    reply["text"] = "आज आपके 3 साइट विज़िट्स हैं।"
+    assert client.post("/api/v1/ai/chat", json={"message": "आज कितने विज़िट्स हैं", "voice": True, "voice_lang": "auto"}).get_json()["data"]["lang"] == "hi"
+    reply["text"] = "Aaj aapke 3 site visits hain.\nSAY: आज आपके 3 साइट विज़िट्स हैं।"
+    h = client.post("/api/v1/ai/chat", json={"message": "aaj kitne visits hain", "voice": True}).get_json()["data"]  # no language sent at all: still automatic
+    assert h["lang"] == "hinglish" and h["speech"] == "आज आपके 3 साइट विज़िट्स हैं।" and "switch whenever they switch" in calls[-1]["system"]

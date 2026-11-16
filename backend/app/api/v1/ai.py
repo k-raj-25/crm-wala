@@ -49,7 +49,7 @@ class ChatIn(Schema):
     conversation_id: uuid.UUID | None = None
     page: PageIn | None = None
     voice: bool = False  # spoken to the voice assistant: the answer is worded for reading aloud
-    voice_lang: str | None = Field(default=None, pattern="^(en-IN|hi-IN|hi-Latn|pa-IN)$")  # the language picked in the voice assistant
+    voice_lang: str | None = Field(default=None, pattern="^(auto|en-IN|hi-IN|hi-Latn|pa-IN)$")  # "auto": Mona works out the language from what was said
 
 
 @bp.post("/chat")
@@ -83,7 +83,7 @@ def chat():
     analytics.track("ai_chat")
     db.session.commit()
     return ok({"conversation_id": str(conv.id), "answer": res.text, "sources": res.sources, "charts": res.charts, "proposals": proposals, "usage": _usage(),
-               **({"speech": _speech(res.text, proposals, bool(res.charts), say), "views": views} if d.voice else {})})
+               **({"speech": _speech(res.text, proposals, bool(res.charts), say), "views": views, "lang": assistant.detect_lang(res.text, say)} if d.voice else {})})
 
 
 def _speech(text: str, proposals: list[dict], charts: bool = False, say: str | None = None) -> str:
@@ -252,7 +252,7 @@ def ai_status():
     return ok({"mode": cfg.source, "provider": cfg.provider, "provider_label": spec.get("label", "Basic (no AI key)"), "model": cfg.smart_model or None,
                "features": {k: cfg.enabled(k) for k in ai_settings.FEATURE_KEYS}, "audio_files": bool(spec.get("audio")), "photos": cfg.provider != "mock",
                "can_manage": tools._can("settings.manage"), "assistant_mode": _assistant_mode(),
-               "natural_voice": speech.available(), "voices": [{"id": i, "label": l} for i, l in speech.VOICES] if speech.available() else []})
+               "natural_voice": speech.available()})
 
 
 ASSISTANT_MODES = ("voice", "text")
@@ -274,7 +274,7 @@ def put_preferences():
     g.user.preferences = {**(g.user.preferences or {}), "assistant_mode": parse(PreferencesIn).assistant_mode}
     db.session.commit()
     return ok({"assistant_mode": _assistant_mode(),
-               "natural_voice": speech.available(), "voices": [{"id": i, "label": l} for i, l in speech.VOICES] if speech.available() else []})
+               "natural_voice": speech.available()})
 
 
 @bp.get("/settings")
@@ -422,7 +422,7 @@ class SpeakIn(Schema):
 def speak():
     """One sentence of the voice assistant's answer as MP3, in a natural voice (needs an OpenAI key)."""
     d = parse(SpeakIn, request.get_json(silent=True) or {})
-    return Response(speech.synthesize(d.text, d.voice), mimetype="audio/mpeg", headers={"Cache-Control": "no-store"})
+    return Response(speech.synthesize(d.text), mimetype="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
 class VisitLogIn(Schema):

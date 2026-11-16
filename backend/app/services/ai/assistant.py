@@ -64,6 +64,15 @@ def split_say(text: str) -> tuple[str, str | None]:
     return (text[: m.start()].strip() or m.group(1).strip()), (m.group(1).strip() or None)
 
 
+def detect_lang(text: str, say: str | None) -> str:
+    """Which of the three languages a voice answer is in ("en", "hi" or "hinglish"), judged from the answer itself so the screen and the voice agree."""
+    import re
+
+    if say:
+        return "hinglish"
+    return "hi" if re.search(r"[\u0900-\u097F]", text or "") else "en"
+
+
 def speakable(text: str) -> str:
     """The answer as plain words for reading aloud: no markdown marks, link targets, table bars or emoji."""
     import re
@@ -148,6 +157,15 @@ def now_line() -> str:
 
 
 VOICE_LANG = {
+    "auto": (" Reply in the language the person is speaking right now, judged from their latest message, and switch whenever they switch. "
+             "Three languages: (1) English: reply in simple Indian English. (2) Hindi: reply in Hindi written in Devanagari, in everyday spoken Hindi the way people in an Indian office talk "
+             "(common English words like lead, flat, site visit are fine). (3) Hinglish, which is Hindi mixed with everyday English words (for example 'kal Priya ko call karna hai', 'site visit book kar do'): "
+             "reply in Hinglish the same way. Speech recognition may write their words in Devanagari or in English letters whatever they said, so judge by the words, not the script: "
+             "pure English sentences get English, pure Hindi gets Hindi, a mix gets Hinglish. When the language is unclear, use the language of the previous messages. "
+             "Always speak as a woman (karti hoon, dekhti hoon, not karta hoon). Be as fluent and natural in Hindi and Hinglish as in English. "
+             "For Hindi and Hinglish replies, write the screen version first (Hindi in Devanagari; Hinglish ONLY in English letters, for example 'Aaj aapke 3 site visits hain, pehla 11 baje hai.'). "
+             "For Hinglish, add one last line starting SAY: with exactly the same reply written in Devanagari, English words also in Devanagari "
+             "(for example 'SAY: आज आपके 3 साइट विज़िट्स हैं, पहला 11 बजे है।'). That line is only read aloud and never shown, so keep it plain. English and Hindi replies have no SAY: line."),
     "en-IN": " Reply in simple Indian English.",
     "hi-IN": " Reply in Hindi, written in Devanagari script, in everyday spoken Hindi the way people in an Indian office talk (common English words like lead, flat, site visit are fine). Speak as a woman (karti hoon, not karta hoon).",
     "hi-Latn": (" Reply in Hinglish, the way people in an Indian sales office actually talk: Hindi sentences with everyday English words (lead, follow-up, site visit, booking). "
@@ -169,7 +187,7 @@ def ask(history: list[dict], page: dict | None = None, voice: bool = False, lang
     system = _system((SYSTEM.replace(SCREEN_STYLE, "") if voice else SYSTEM) + (ACTIONS_SYSTEM if can_act else " You cannot change data in this workspace; explain how the user can do it themselves."))
     g.ai_voice = bool(voice and can_act)
     if voice:
-        system += VOICE_SYSTEM + VOICE_LANG.get(lang or "", " If the user speaks Hindi or Hinglish, reply the same way.")
+        system += VOICE_SYSTEM + VOICE_LANG.get(lang or "auto", VOICE_LANG["auto"])
     system += "\n" + now_line() + f" The user is {g.user.name}."
     if page and page.get("entity") and page.get("id"):
         system += f"\nThe user is looking at this {page['entity']} right now (id {page['id']}{', ' + page['label'] if page.get('label') else ''}). 'This', 'him', 'her' or 'it' means this record."
