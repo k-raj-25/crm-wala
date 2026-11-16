@@ -242,7 +242,8 @@
 :root[data-away] *, :root[data-away] *::before, :root[data-away] *::after { animation-play-state: paused !important; }
 /* Less motion: the same as the device's own "reduce motion" setting */
 :root[data-motion="reduced"] body::after { animation: none; }
-:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after {
+/* ...except the voice assistant, whose motion is its whole feel and always runs (.voice-veil is its full-screen view) */
+:root[data-motion="reduced"] *:not(.voice-veil, .voice-veil *), :root[data-motion="reduced"] *:not(.voice-veil, .voice-veil *)::before, :root[data-motion="reduced"] *:not(.voice-veil, .voice-veil *)::after {
   animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important;
 }
 
@@ -353,7 +354,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   body::after { animation: none; }
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *:not(.voice-veil, .voice-veil *), *:not(.voice-veil, .voice-veil *)::before, *:not(.voice-veil, .voice-veil *)::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
 .skeleton {
@@ -412,6 +413,4 @@
 :root:not(.dark) .voice-orb::after { background: linear-gradient(180deg, rgb(255 255 255 / 0.85), transparent); }
 :root:not(.dark) .voice-orb:hover { box-shadow: 0 10px 22px rgb(15 23 42 / 0.2), 0 1px 0 #fff inset; }
 :root:not(.dark) .voice-orb-off { color: #fff; border-color: rgb(127 29 29 / 0.5); background: linear-gradient(180deg, #f26a6e 0%, #dc3a40 50%, #b02a2f 100%); }
-@media (prefers-reduced-motion: reduce) { .voice-orb { transition: none; } }
-:root[data-motion="reduced"] .voice-orb { transition: none; }
 

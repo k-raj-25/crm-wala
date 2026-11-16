@@ -9,8 +9,7 @@ import type { VoicePhase } from "./voice";
    How it works: the liquid's level is a row of columns (a 1-D water surface). Each column is pulled toward a slowly rolling
    target level, and neighbours pull on each other, so a swell spreads out as waves and leans as it moves. A WebGL shader paints
    it: full colour at the bottom, a long soft fade upward with a cloudy edge, and fine grain, mixed over the page background.
-   The colour comes from `text-primary`, so it follows the selected theme colour, light or dark. "Less motion" shows one still
-   frame. Without WebGL a simpler gradient version is drawn. */
+   The colour comes from `text-primary`, so it follows the selected theme colour, light or dark. It ignores "Less motion": the voice view always moves. Without WebGL a simpler gradient version is drawn. */
 
 const N = 128; // columns across the screen
 const MOOD: Record<VoicePhase, number> = { idle: 1, listening: 1.12, thinking: 1.05, speaking: 1.4 }; // a little livelier while it talks
@@ -46,7 +45,7 @@ export function VoiceLiquid({ phase }: { phase: VoicePhase }) {
   const ref = React.useRef<HTMLCanvasElement>(null); const mood = React.useRef(phase); mood.current = phase;
   React.useEffect(() => {
     const cv = ref.current; if (!cv) return;
-    const root = document.documentElement; const still = root.getAttribute("data-motion") === "reduced";
+    const root = document.documentElement;
     const h = new Float32Array(N); const v = new Float32Array(N); const target = new Float32Array(N); const bump = new Float32Array(N); const shown = new Float32Array(N);
     let t = 0; let amp = 1; let colour: [number, number, number] = [0, 70, 255]; let lastColour = 0; let raf = 0; let last = performance.now(); let acc = 0;
     // the pointer, in screen fractions with y = 0 at the bottom; `near` eases in while it is close to the liquid and out when it leaves
@@ -148,7 +147,7 @@ export function VoiceLiquid({ phase }: { phase: VoicePhase }) {
     };
     const onResize = () => paint();
     window.addEventListener("resize", onResize);
-    if (still) paint(); else raf = requestAnimationFrame(frame);
+    raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf); window.removeEventListener("resize", onResize); window.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerleave", onLeave); window.removeEventListener("blur", onLeave);
