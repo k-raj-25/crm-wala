@@ -458,7 +458,7 @@ export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; 
     <MotionConfig reducedMotion="never"> {/* the voice view's motion always runs, whatever Less motion says */}
     <AnimatePresence>
       {open && (
-        <motion.div role="dialog" aria-modal="true" aria-label="Voice assistant" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
+        <motion.div role="dialog" aria-modal="true" aria-label="Mona, the voice assistant" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
           className="voice-veil fixed inset-0 z-[70] flex flex-col overflow-y-auto overscroll-contain">
           <VoiceLiquid phase={phase} />
           <div className="pointer-events-none sticky top-0 z-10 flex items-center justify-between gap-2 p-3 sm:p-4">
@@ -474,15 +474,16 @@ export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; 
           </div>
           <div className={cn("relative mx-auto flex w-full max-w-4xl flex-1 flex-col items-center px-4 pb-10", !has && "justify-center")}>
             <motion.button layout type="button" onClick={voice.tap} disabled={phase === "thinking"} transition={{ type: "spring", stiffness: 210, damping: 26 }}
-              aria-label={voice.micOff ? "Turn the microphone on" : phase === "speaking" ? "Interrupt and talk" : phase === "listening" ? "Listening" : phase === "thinking" ? "Thinking" : "Talk to the assistant"}
+              aria-label={voice.micOff ? "Turn the microphone on" : phase === "speaking" ? "Interrupt and talk" : phase === "listening" ? "Listening" : phase === "thinking" ? "Thinking" : "Talk to Mona"}
               className={cn("shrink-0 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)]", has ? "w-[8.5rem] sm:w-40" : "w-[min(74vw,58vh,27rem)]")}>
               <DotSphere phase={phase} className="w-full" />
             </motion.button>
             <div aria-live="polite" className={cn("w-full text-center", has ? "mt-1" : "mt-2 min-h-14")}>
               {voice.supported ? <>
+                {phase === "thinking" && <p role="status" className="voice-think">Mona is thinking...</p>}
                 {line && <p className="mx-auto max-w-2xl text-lg font-medium leading-snug text-fg sm:text-xl">{line}</p>}
                 {line && phase === "listening" && <p className="mt-1.5 text-xs text-fg-subtle">Take your time. I&apos;ll answer when you pause, or tap the ball to send now.</p>}
-                {!voice.interim && result && <><p className="mx-auto max-w-2xl text-xs text-fg-subtle">“{result.said}”</p><p className="mx-auto mt-1.5 max-w-2xl whitespace-pre-wrap text-base leading-relaxed text-fg sm:text-lg">{result.answer}</p></>}
+                {!voice.interim && result && phase !== "thinking" && <><p className="mx-auto max-w-2xl text-xs text-fg-subtle">“{result.said}”</p><p className="mx-auto mt-1.5 max-w-2xl whitespace-pre-wrap text-base leading-relaxed text-fg sm:text-lg">{result.answer}</p></>}
                 {voice.micOff && !line && <p className="mt-2 text-sm text-fg-muted">The microphone is off. Turn it on to talk.</p>}
                 {voice.error ? <p role="alert" className="mx-auto mt-2 max-w-md text-sm text-danger">{voice.error}</p>
                   : waiting === "voice" ? <p className="mt-2 text-sm text-fg-muted">Say <b className="font-semibold text-fg">yes</b> to go ahead or <b className="font-semibold text-fg">no</b> to cancel.</p>
