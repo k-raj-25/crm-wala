@@ -129,7 +129,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
   const [pause, setPauseState] = React.useState<Pause>("normal"); const [voices, setVoices] = React.useState<SpeechSynthesisVoice[]>([]);
   /** The wait after they stop talking, and the way to answer at once (a tap on the sphere). */
   const quiet = React.useRef<number | undefined>(undefined); const flush = React.useRef<(() => void) | null>(null); const hold = React.useRef<string>("");
-  const ear = React.useRef("en-IN"); const quietRounds = React.useRef(0); const netTries = React.useRef(0); const rec = React.useRef<SR | null>(null); const active = React.useRef(false); const pending = React.useRef<AiProposal[]>([]); const again = React.useRef<number | undefined>(undefined);
+  const showNow = React.useRef<(() => void) | null>(null); const ear = React.useRef("en-IN"); const quietRounds = React.useRef(0); const netTries = React.useRef(0); const rec = React.useRef<SR | null>(null); const active = React.useRef(false); const pending = React.useRef<AiProposal[]>([]); const again = React.useRef<number | undefined>(undefined);
   /** What it is saying right now (to tell their voice from its own echo), and the way to end that speech early. */
   const talk = React.useRef<{ text: string; end: (() => void) | null }>({ text: "", end: null });
   const st = React.useRef({ lang, muted, micOff, chat, page, pause, natural }); st.current = { lang, muted, micOff, chat, page, pause, natural };
@@ -150,6 +150,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
 
   /** Ends the current speech now. `listenNext`: carry on listening (unless the mic is off). */
   const hush = React.useCallback((listenNext = true) => {
+    showNow.current?.(); // an answer still waiting for its voice goes on screen now
     const end = talk.current.end; talk.current = { text: "", end: null };
     try { window.speechSynthesis?.cancel(); } catch { /* none */ }
     player.current?.cancel();
@@ -205,28 +206,32 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hush]);
 
-  const speak = React.useCallback((text: string) => {
+  /** `onStart` puts the answer on screen the moment the voice is heard, so the words and the voice arrive together (until then "Mona is thinking" stays). */
+  const speak = React.useCallback((text: string, onStart?: () => void) => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     const next = () => { if (active.current) listen(); else setPhase("idle"); };
     const online = st.current.natural; // Marin reads every language
-    if ((!synth && !online) || st.current.muted || !text.trim()) { next(); return; }
+    let begun = false; const begin = () => { if (begun) return; begun = true; showNow.current = null; window.clearTimeout(late); onStart?.(); setPhase((p) => (p === "listening" ? p : "speaking")); };
+    showNow.current = begin; const late = window.setTimeout(begin, online ? 2500 : 1200); // never hold the answer back for long if the voice is slow
+    if ((!synth && !online) || st.current.muted || !text.trim()) { begin(); next(); return; }
     const want = scriptLang(text, st.current.lang); const voice = synth ? voiceFor(synth.getVoices(), want) : undefined;
     // One sentence at a time: Chrome stops reading a long passage part-way, and the small gap between sentences sounds like a breath.
-    const parts = (text.match(/[^.!?।]+[.!?।]*/g) ?? [text]).reduce<string[]>((a, s) => { const last = a[a.length - 1]; if (last !== undefined && (last.length < 24 || (last + s).length < 90)) a[a.length - 1] = last + s; else a.push(s); return a; }, []).map((s) => s.trim()).filter(Boolean);
+    // The first piece is kept short (one sentence) so its voice is ready quickly; the rest are joined into longer pieces.
+    const parts = (text.match(/[^.!?।]+[.!?।]*/g) ?? [text]).reduce<string[]>((a, s) => { const last = a[a.length - 1]; if (last !== undefined && (last.length < 24 || (a.length > 1 && (last + s).length < 90))) a[a.length - 1] = last + s; else a.push(s); return a; }, []).map((s) => s.trim()).filter(Boolean);
     if (!hold.current) synth?.cancel(); // a "one sec" still being said finishes first, so it never stops mid-word
-    setPhase("speaking"); let ended = false;
-    const finish = () => { if (ended) return; ended = true; talk.current = { text: "", end: null }; if (rec.current) setPhase("listening"); else next(); }; // if the ear is already open, just keep listening
+    let ended = false;
+    const finish = () => { if (ended) return; ended = true; begin(); talk.current = { text: "", end: null }; if (rec.current) setPhase("listening"); else next(); }; // if the ear is already open, just keep listening
     talk.current = { text: `${hold.current} ${text}`, end: finish };
     /** The browser's own voice: used when there is no natural voice, and for what the natural voice could not read. */
     const browser = (list: string[]) => {
       if (!synth || !list.length) { finish(); return; }
       let left = list.length;
-      for (const part of list) { const u = new SpeechSynthesisUtterance(part); u.lang = voice?.lang ?? want; if (voice) u.voice = voice; u.rate = 1; u.pitch = 1; u.onend = () => { if (--left <= 0) finish(); }; u.onerror = () => finish(); synth.speak(u); }
+      for (const part of list) { const u = new SpeechSynthesisUtterance(part); u.lang = voice?.lang ?? want; if (voice) u.voice = voice; u.rate = 1; u.pitch = 1; u.onstart = begin; u.onend = () => { if (--left <= 0) finish(); }; u.onerror = () => finish(); synth.speak(u); }
     };
     if (online) {
       const mine = talk.current;
       // The natural voice goes sentence by sentence, the next one prepared while the first is read. If it fails, the browser voice takes over.
-      void naturalPlayer().play(parts).then((r) => { if (talk.current !== mine) return; if (r.status === "done") finish(); else if (r.status === "failed") { synth?.cancel(); browser(parts.slice(r.from)); } });
+      void naturalPlayer().play(parts, begin).then((r) => { if (talk.current !== mine) return; if (r.status === "done") finish(); else if (r.status === "failed") { synth?.cancel(); browser(parts.slice(r.from)); } });
     } else browser(parts);
     if (active.current) listen(true);
   }, [listen]);
@@ -280,9 +285,8 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
     pending.current = proposals.filter((p) => p.kind !== "navigate" && !p.auto);
     // Hinglish is read from a Devanagari copy, so the screen shows the answer itself, in English letters
     const shown = r.speech && /[\u0900-\u097F]/.test(r.speech) && !/[\u0900-\u097F]/.test(r.answer) ? plain(r.answer) : r.speech ?? plain(r.answer);
-    setResult({ said, answer: failed ? `${words.failed} ${failed}` : shown, views: r.views ?? [], charts: r.charts ?? [], proposals });
-    setWaiting(pending.current.length ? (pending.current.some((p) => p.voice_confirm) ? "voice" : "tap") : null);
-    speak(failed ? `${spoken.failed} ${failed}` : r.speech ?? r.answer);
+    const show = () => { setResult({ said, answer: failed ? `${words.failed} ${failed}` : shown, views: r.views ?? [], charts: r.charts ?? [], proposals }); setWaiting(pending.current.length ? (pending.current.some((p) => p.voice_confirm) ? "voice" : "tap") : null); };
+    speak(failed ? `${spoken.failed} ${failed}` : r.speech ?? r.answer, show);
   };
 
   const stop = React.useCallback(() => { active.current = false; window.clearTimeout(again.current); window.clearTimeout(quiet.current); flush.current = null; const r = rec.current; rec.current = null; r?.abort(); hush(false); setInterim(""); setPhase("idle"); }, [hush]);

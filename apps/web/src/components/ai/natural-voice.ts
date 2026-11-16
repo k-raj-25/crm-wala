@@ -15,8 +15,8 @@ export function createNaturalPlayer(fetchSentence: (text: string) => Promise<Blo
   return {
     /** Call from a tap so later playback is allowed. */
     unlock() { try { const a = audio(); a.src = SILENCE; void a.play().catch(() => undefined); } catch { /* no audio */ } },
-    /** Reads the sentences in order. Resolves when they are all read, it was cancelled, or a sentence could not be made (and which). */
-    async play(parts: string[]): Promise<PlayResult> {
+    /** Reads the sentences in order; `onStart` runs the moment the first one is heard. Resolves when they are all read, it was cancelled, or a sentence could not be made (and which). */
+    async play(parts: string[], onStart?: () => void): Promise<PlayResult> {
       const mine = ++gen; const jobs: (Promise<Blob> | undefined)[] = [];
       const job = (i: number) => { if (i < parts.length && !jobs[i]) { jobs[i] = fetchSentence(parts[i]); jobs[i]!.catch(() => undefined); } return jobs[i]; };
       for (let i = 0; i < parts.length; i++) {
@@ -27,7 +27,7 @@ export function createNaturalPlayer(fetchSentence: (text: string) => Promise<Blo
         const ok = await new Promise<boolean>((resolve) => {
           release = () => resolve(true);
           a.onended = () => resolve(true); a.onerror = () => resolve(false);
-          a.src = url; a.play().catch(() => resolve(false));
+          a.src = url; a.play().then(() => { if (i === 0 && mine === gen) onStart?.(); }, () => resolve(false));
         });
         release = null; URL.revokeObjectURL(url);
         if (mine !== gen) return { status: "cancelled" };

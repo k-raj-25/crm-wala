@@ -64,6 +64,31 @@ def split_say(text: str) -> tuple[str, str | None]:
     return (text[: m.start()].strip() or m.group(1).strip()), (m.group(1).strip() or None)
 
 
+# Everyday Hindi words as they come out in English letters (words that are also English, like to, do, me, main, are left out).
+# Two or more in a sentence means they are speaking Hinglish, not English.
+HINDI_WORDS = set("""hai hain hoon hun tha thi ka ki ke ko se mein mujhe mera meri mere hum humko hamara aap aapka aapki tum tera kya kab kaise kahan kaun kitna
+kitne kitni kyun kyon kyu nahi nahin haan ji yeh ye woh wo vo voh iska uska unka isko usko inko unko kar karo karna karke karta karti karte
+kiya kiye kiyi karwa karwana raha rahi rahe gaya gayi gaye hoga hogi honge hua hui hue dena dedo diya lena lelo liya batao bata bataiye
+batana dekho dekh dikhao dikha chahiye chalo chal sab sabhi koi kuch aur bhi toh tak liye wala wali wale aaj kal parso abhi pehle baad din
+hafta mahina saal subah shaam raat baje ek teen char paanch bahut thoda zyada kam accha acha theek thik""".split())
+LANG_PROMPT = {"en": "en-IN", "hi": "hi-IN", "hinglish": "hi-Latn"}
+
+
+def spoken_lang(said: str) -> str:
+    """Which language the person spoke in ("en", "hi" or "hinglish"), worked out from their words rather than left to the model, which
+    sometimes answered a Hindi question in English. Mostly Devanagari is Hindi; English letters with everyday Hindi words is Hinglish."""
+    import re
+
+    deva = len(re.findall(r"[\u0900-\u097F]", said or "")); latin = len(re.findall(r"[A-Za-z]", said or ""))
+    if deva and deva >= latin:
+        return "hi"
+    words = re.findall(r"[a-z]+", (said or "").lower())
+    hindi = sum(w in HINDI_WORDS for w in words)
+    if deva or hindi >= 2 or (words and hindi / len(words) >= 0.25):
+        return "hinglish"
+    return "en"
+
+
 def detect_lang(text: str, say: str | None) -> str:
     """Which of the three languages a voice answer is in ("en", "hi" or "hinglish"), judged from the answer itself so the screen and the voice agree."""
     import re
@@ -166,9 +191,9 @@ VOICE_LANG = {
              "For Hindi and Hinglish replies, write the screen version first (Hindi in Devanagari; Hinglish ONLY in English letters, for example 'Aaj aapke 3 site visits hain, pehla 11 baje hai.'). "
              "For Hinglish, add one last line starting SAY: with exactly the same reply written in Devanagari, English words also in Devanagari "
              "(for example 'SAY: आज आपके 3 साइट विज़िट्स हैं, पहला 11 बजे है।'). That line is only read aloud and never shown, so keep it plain. English and Hindi replies have no SAY: line."),
-    "en-IN": " Reply in simple Indian English.",
-    "hi-IN": " Reply in Hindi, written in Devanagari script, in everyday spoken Hindi the way people in an Indian office talk (common English words like lead, flat, site visit are fine). Speak as a woman (karti hoon, not karta hoon).",
-    "hi-Latn": (" Reply in Hinglish, the way people in an Indian sales office actually talk: Hindi sentences with everyday English words (lead, follow-up, site visit, booking). "
+    "en-IN": " The person is speaking English. Reply in simple Indian English.",
+    "hi-IN": " The person is speaking Hindi. Reply ONLY in Hindi, written in Devanagari script, never in English, in everyday spoken Hindi the way people in an Indian office talk (common English words like lead, flat, site visit are fine). Speak as a woman (karti hoon, not karta hoon).",
+    "hi-Latn": (" The person is speaking Hinglish. Reply ONLY in Hinglish, never in plain English: Hindi sentences with everyday English words (lead, follow-up, site visit, booking), the way people in an Indian sales office actually talk. "
                 "Speak as a woman (karti hoon, dekhti hoon). Write the reply ONLY in English (Latin) letters, for example 'Aaj aapke 3 site visits hain, pehla 11 baje hai.' "
                 "Then, on one last line, write SAY: followed by exactly the same reply written in Devanagari letters, with the English words also in Devanagari "
                 "(for example 'SAY: आज आपके 3 साइट विज़िट्स हैं, पहला 11 बजे है।'). That line is only read aloud by the Hindi voice and never shown, so keep it plain. "

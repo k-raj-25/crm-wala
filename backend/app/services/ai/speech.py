@@ -37,7 +37,7 @@ def clean(text: str) -> str:
 
 
 def synthesize(text: str) -> bytes:
-    """MP3 bytes of `text` read aloud."""
+    """WAV bytes of `text` read aloud."""
     if not available():
         raise bad_request("Natural voice needs an OpenAI key in Settings → AI assistant.", "natural_voice_unavailable")
     words = clean(text)[:MAX_CHARS]
@@ -47,7 +47,7 @@ def synthesize(text: str) -> bytes:
     voice = VOICE
     last: httpx.Response | None = None
     for model in (MODEL, FALLBACK_MODEL):
-        payload = {"model": model, "voice": voice, "input": words, "response_format": "mp3"}
+        payload = {"model": model, "voice": voice, "input": words, "response_format": "wav"}  # wav starts fastest (no encoding wait)
         if model == MODEL:
             payload["instructions"] = STYLE
         try:
