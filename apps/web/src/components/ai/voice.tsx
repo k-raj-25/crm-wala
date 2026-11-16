@@ -8,6 +8,7 @@ import { type AiChart, type AiProposal, type AiView, type AssistantMode, proposa
 import { api } from "@/lib/api";
 import { ChartView, type ChatReply, type PageCtx } from "./chat";
 import { createNaturalPlayer } from "./natural-voice";
+import Orb from "./orb";
 import { VoiceLiquid } from "./voice-liquid";
 import { ProposalList } from "./proposal-card";
 import { DetailView, StatsView, TableView } from "./result-views";
@@ -416,6 +417,44 @@ export function DotSphere({ phase, className }: { phase: VoicePhase; className?:
   return <canvas ref={ref} aria-hidden className={cn("aspect-square text-primary", className)} />;
 }
 
+/** How the orb behaves in each state: [speed, wobble, glow, highlight, trail, hover awake]. It breathes at rest, swirls while it listens, spins its light fast while it
+    thinks and ripples while it talks. */
+const ORB_MOOD: Record<VoicePhase, { speed: number; wobble: number; glow: number; highlight: number; trail: number; awake: boolean }> = {
+  idle: { speed: 0.6, wobble: 0.8, glow: 1, highlight: 0.8, trail: 1, awake: false },
+  listening: { speed: 1.1, wobble: 1.5, glow: 1.2, highlight: 1, trail: 1.2, awake: true },
+  thinking: { speed: 2.6, wobble: 1, glow: 1, highlight: 1.5, trail: 2, awake: false },
+  speaking: { speed: 1.7, wobble: 2.4, glow: 1.4, highlight: 1.2, trail: 1.4, awake: true },
+};
+const rgbOf = (css: string) => { const m = css.match(/[\d.]+/g)?.slice(0, 3).map(Number); return m && m.length === 3 && m.every((n) => !Number.isNaN(n)) ? m : [47, 107, 255]; };
+const hex = (c: number[]) => "#" + c.map((n) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, "0")).join("");
+const mix = (a: number[], b: number[], t: number) => a.map((n, i) => n + (b[i] - n) * t);
+
+/** Mona's orb (React Bits Orb): a glowing ring in the theme colour on the screen's own background, light or dark. Without WebGL 2 the dot sphere is drawn instead. */
+export function MonaOrb({ phase, className }: { phase: VoicePhase; className?: string }) {
+  const probe = React.useRef<HTMLDivElement>(null); const [ok, setOk] = React.useState(true);
+  const [look, setLook] = React.useState<{ colors: string[]; bg: string }>({ colors: ["#4f7cff", "#9fd0ff", "#101a5c"], bg: "#000000" });
+  React.useEffect(() => {
+    try { setOk(!!document.createElement("canvas").getContext("webgl2")); } catch { setOk(false); }
+    const read = () => {
+      const el = probe.current; if (!el) return; const cs = getComputedStyle(el); const main = rgbOf(cs.color); const bg = rgbOf(cs.backgroundColor);
+      const light = (bg[0] * 0.299 + bg[1] * 0.587 + bg[2] * 0.114) > 150;
+      // the ring swirls between the theme colour and a lighter shade of it; the glow behind is a deep shade
+      const next = { colors: [hex(main), hex(mix(main, light ? [120, 90, 255] : [255, 255, 255], 0.5)), hex(mix(main, [0, 0, 20], 0.7))], bg: hex(bg) };
+      setLook((p) => (p.bg === next.bg && p.colors.join() === next.colors.join() ? p : next));
+    };
+    read(); const iv = window.setInterval(read, 1500); return () => window.clearInterval(iv); // follows a theme or light/dark change
+  }, []);
+  const m = ORB_MOOD[phase];
+  if (!ok) return <DotSphere phase={phase} className={className} />;
+  return (
+    <div className={cn("relative aspect-square", className)}>
+      <div ref={probe} aria-hidden className="pointer-events-none absolute size-0 bg-bg text-primary" />
+      <Orb colors={look.colors} backgroundColor={look.bg} speed={m.speed} wobble={m.wobble} glow={m.glow} highlight={m.highlight} trail={m.trail} forceHoverState={m.awake}
+        hoverIntensity={1} rotateOnHover={false} size={0.95} alwaysMotion />
+    </div>
+  );
+}
+
 /* ---------- what an answer shows ---------- */
 
 /** Everything the last answer brought: the entry it made, one record, numbers, charts and lists, in that order. */
@@ -500,7 +539,7 @@ export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; 
             <motion.button layout type="button" onClick={voice.tap} disabled={phase === "thinking"} transition={{ type: "spring", stiffness: 210, damping: 26 }}
               aria-label={voice.micOff ? "Turn the microphone on" : phase === "speaking" ? "Interrupt and talk" : phase === "listening" ? "Listening" : phase === "thinking" ? "Thinking" : "Talk to Mona"}
               className={cn("shrink-0 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)]", has ? "w-[8.5rem] sm:w-40" : "w-[min(74vw,58vh,27rem)]")}>
-              <DotSphere phase={phase} className="w-full" />
+              <MonaOrb phase={phase} className="w-full" />
             </motion.button>
             <div aria-live="polite" className={cn("w-full text-center", has ? "mt-1" : "mt-2 min-h-14")}>
               {voice.supported ? <>
