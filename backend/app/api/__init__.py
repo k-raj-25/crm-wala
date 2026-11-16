@@ -33,3 +33,8 @@ def register_blueprints(app: Flask) -> None:
 
         db.session.execute(text("select 1"))
         return jsonify({"status": "ok"})
+
+    @app.get("/ping")
+    def ping():
+        # No database, no auth: the cheapest possible "I'm awake" answer for uptime monitors.
+        return jsonify({"status": "ok"})

@@ -119,3 +119,9 @@ def test_table_columns_article_is_found_and_translated(app):
         assert all(s != e for s, e in zip(tr["steps"], en["steps"])), lang
     # it is the same for every role: no permission is needed to choose your own columns
     assert en["perm"] is None and en["roles"] is None
+
+
+def test_ping_is_public_and_cheap(client):
+    for path in ("/ping", "/healthz"):
+        r = client.get(path)
+        assert r.status_code == 200 and r.get_json() == {"status": "ok"}

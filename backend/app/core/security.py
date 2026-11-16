@@ -9,7 +9,7 @@ from app.core.errors import ApiError
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # The impersonation exchange authenticates with a one-time secret code rather than ambient cookies, so there is nothing to forge.
-CSRF_EXEMPT_PREFIXES = ("/api/v1/billing/webhooks/", "/api/v1/public/", "/api/v1/inbound/", "/api/v1/auth/impersonate/exchange", "/healthz")
+CSRF_EXEMPT_PREFIXES = ("/api/v1/billing/webhooks/", "/api/v1/public/", "/api/v1/inbound/", "/api/v1/auth/impersonate/exchange", "/healthz", "/ping")
 # Each realm only trusts its own cookies: on a shared host (localhost in dev) the other app's cookies are also sent.
 REALMS = {"admin": ("/admin-api/", ("adm_access", "adm_refresh"), "adm_csrf"), "user": ("/", ("crm_access", "crm_refresh"), "crm_csrf")}
 
