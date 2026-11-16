@@ -37,7 +37,7 @@ export type Reason = { status: "failed" | "skipped" | "opted_out"; code: number 
 export type Insights = { timeline: { unit: "hour" | "day"; points: { at: string; sent: number; delivered: number; read: number; replied: number }[] }; reasons: Reason[] };
 export type CampaignStatus = "draft" | "scheduled" | "sending" | "paused" | "done" | "cancelled";
 export type Campaign = {
-  id: string; name: string; status: CampaignStatus; template: (Omit<ApprovedTemplate, "supported" | "crm_template_id" | "header_file">) | null; params: string[];
+  ai?: { created: boolean; updated: boolean; at?: string; by?: string } | null; id: string; name: string; status: CampaignStatus; template: (Omit<ApprovedTemplate, "supported" | "crm_template_id" | "header_file">) | null; params: string[];
   header_file_id: string | null; header_file?: FileRef; audience: Audience; scheduled_at: string | null; started_at: string | null; finished_at: string | null; paused_reason: string | null;
   total: number; counts: Counts | null; spent?: number; estimate?: number; price_each?: number; note: string | null; receipts_note?: string | null; created_at: string; launched_by_name?: string | null;
 };

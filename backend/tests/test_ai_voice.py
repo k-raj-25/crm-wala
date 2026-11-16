@@ -244,3 +244,17 @@ def test_natural_voice_reads_answers_with_the_openai_key_and_only_then(client, m
     # Gemini / Claude keys can't make speech: the browser voice stays
     client.put("/api/v1/ai/settings", json={"provider": "gemini", "api_key": "AIza-good-key-1234"})
     assert client.get("/api/v1/ai/status").get_json()["data"]["natural_voice"] is False
+
+
+def test_everything_mona_creates_carries_an_ai_mark_on_every_screen(client):
+    # a campaign made by hand has no mark; one made by the assistant (?via=ai, like the browser does after Approve) does
+    by_hand = client.post("/api/v1/wa-campaigns/campaigns", json={"name": "By hand"}).get_json()["data"]
+    by_ai = client.post("/api/v1/wa-campaigns/campaigns?via=ai", json={"name": "By Mona"}).get_json()["data"]
+    assert "ai" not in by_hand and by_ai["ai"]["created"] is True and by_ai["ai"]["updated"] is False
+    rows = {c["name"]: c for c in client.get("/api/v1/wa-campaigns/campaigns").get_json()["data"]}
+    assert "ai" not in rows["By hand"] and rows["By Mona"]["ai"]["created"] is True and rows["By Mona"]["ai"]["by"]
+    assert client.get(f"/api/v1/wa-campaigns/campaigns/{by_ai['id']}").get_json()["data"]["ai"]["created"] is True
+    # changing a hand-made record through the assistant marks it "changed by AI"; the earlier mark stays
+    client.patch(f"/api/v1/wa-campaigns/campaigns/{by_hand['id']}?via=ai", json={"name": "By hand, edited"})
+    got = client.get(f"/api/v1/wa-campaigns/campaigns/{by_hand['id']}").get_json()["data"]
+    assert got["ai"]["updated"] is True and got["ai"]["created"] is False

@@ -15,6 +15,7 @@ from app.services import lead_visibility
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.services import analytics, audit, privacy
+from app.services import ai_marks  # noqa: F401  (registers the hook that remembers what Mona changed)
 from app.services.ai import assistant, features, insights, settings as ai_settings, speech, tools
 from app.services.features import plan_limits
 from app.services.usage import current_usage

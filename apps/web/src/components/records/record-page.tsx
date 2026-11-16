@@ -1,4 +1,6 @@
 "use client";
+import { AiMarkBadge } from "@/components/ai/ai-mark";
+import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Building2, Calendar, CheckSquare, ChevronRight, Copy, Handshake, Link2, Mail, MessageCircle, MoreHorizontal, Pencil, Phone, Sparkles, StickyNote, Trash2, Trophy, UserCheck, XCircle } from "lucide-react";
 import Link from "next/link";
@@ -191,6 +193,7 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
           <Avatar name={name} src={(rec as Contact).avatar_url} size={56} square={entity === "company" || entity === "deal"} />
           <div className="min-w-0">
             <h1 className="line-clamp-2 break-words text-2xl font-semibold tracking-tight sm:text-[28px]">{canEdit ? <InlineTitle value={name} onSave={nameSave} /> : name}</h1>
+            {(rec as { ai?: AiMark | null }).ai && <div className="mt-1.5"><AiMarkBadge ai={(rec as { ai?: AiMark | null }).ai} /></div>}
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-fg-muted">
               {entity === "contact" && <>{contact.job_title}{contact.company && <> · <Link className="hover:text-primary" href={`/app/companies/${contact.company.id}`}>{contact.company.name}</Link></>}</>}
               {entity === "company" && <>{[company.industry, company.location].filter(Boolean).join(" · ")}{company.website && <a href={company.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-primary"><Link2 className="size-3.5" />{company.website.replace(/^https?:\/\//, "")}</a>}</>}

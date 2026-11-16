@@ -1,4 +1,5 @@
 "use client";
+import { AiMarkBadge } from "@/components/ai/ai-mark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, Copy, FileText, ImageIcon, Info, MoreHorizontal, Pencil, Plus, Send, Trash2, Type, UploadCloud, X } from "lucide-react";
 import Link from "next/link";
@@ -56,7 +57,7 @@ function CrmCard({ t, onEdit }: { t: CrmTemplate; onEdit: () => void }) {
   return (
     <Card className="flex flex-col p-4">
       <div className="mb-3 flex items-start gap-2">
-        <div className="min-w-0 flex-1"><p translate="no" className="truncate font-medium">{tplLabel(t.name)}</p><p className="text-xs text-fg-muted">{t.language_label} · {t.category === "MARKETING" ? "Marketing" : "Utility"}</p></div>
+        <div className="min-w-0 flex-1"><p translate="no" className="truncate font-medium">{tplLabel(t.name)}{(t as { ai?: never }).ai && <span className="ml-2 align-middle"><AiMarkBadge ai={(t as { ai?: never }).ai} compact /></span>}</p><p className="text-xs text-fg-muted">{t.language_label} · {t.category === "MARKETING" ? "Marketing" : "Utility"}</p></div>
         <Badge tone={s.tone}>{s.label}</Badge>
         <DropdownMenu><DropdownTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="More"><MoreHorizontal /></Button></DropdownTrigger><DropdownContent>
           {t.editable && <DropdownItem icon={<Pencil />} onSelect={onEdit}>Edit</DropdownItem>}

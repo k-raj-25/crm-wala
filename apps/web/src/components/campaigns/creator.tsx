@@ -112,7 +112,7 @@ export function CampaignCreator({ c }: { c: Campaign }) {
 
   return (
     <PageContainer>
-      <PageHeader title={c.name} back={<Button variant="link" asChild className="mb-2 text-fg-muted"><Link href="/app/campaigns"><ArrowLeft /> Campaigns</Link></Button>}
+      <PageHeader title={c.name} ai={c.ai} back={<Button variant="link" asChild className="mb-2 text-fg-muted"><Link href="/app/campaigns"><ArrowLeft /> Campaigns</Link></Button>}
         description="Draft. Pick who gets it, what it says and when it goes. Nothing is sent until you launch."
         actions={<Button variant="ghost" onClick={() => setDel(true)}><Trash2 /> Delete draft</Button>} />
       <ol className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="Steps" data-testid="campaign-steps">

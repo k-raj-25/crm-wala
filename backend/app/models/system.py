@@ -83,6 +83,20 @@ class AiConversation(Base, UUIDPk, Timestamps, Tenant, Serializable):
     messages: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
 
 
+class AiMark(Base, UUIDPk, Tenant, Serializable):
+    """A record the AI assistant (Mona) created or changed on someone's behalf: one row per record, so any screen can say so."""
+
+    __tablename__ = "ai_marks"
+    __table_args__ = (UniqueConstraint("workspace_id", "entity_id", name="uq_ai_marks_entity"),)
+
+    entity_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    entity_type: Mapped[str] = mapped_column(String(60))
+    created: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    updated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    by: Mapped[str | None] = mapped_column(String(200))
+
+
 class Integration(Base, UUIDPk, Timestamps, Tenant, Serializable):
     __tablename__ = "integrations"
     # Uniqueness is (workspace, provider, connecting user) via a COALESCE index created in migration 0004.
