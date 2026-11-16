@@ -1,5 +1,5 @@
 "use client";
-/* The Orb from React Bits (reactbits.dev, JavaScript + CSS variant), as TypeScript. Changes: typed props; `alwaysMotion` (Mona's voice view
+/* The Orb from React Bits (reactbits.dev, JavaScript + CSS variant), as TypeScript. Changes: typed props; transparent background in the light style (see `cover` in the shader); `alwaysMotion` (Mona's voice view
    keeps moving whatever the device's reduced-motion setting says, like the rest of that view); the page's CSS-variable colours are not used here. */
 import * as React from "react";
 import "./orb.css";
@@ -124,7 +124,11 @@ vec4 draw(vec2 uv) {
 
   vec3 finalCol = mix(darkCol, lightCol, bgLuminance);
   float alpha = max(max(finalCol.r, finalCol.g), finalCol.b);
-  return vec4(finalCol / (alpha + 1e-5), alpha);
+  vec4 darkOut = vec4(finalCol / (alpha + 1e-5), alpha);
+  // Mona's change: on a light background the soft style used to paint the background colour all over the square. Here only the orb is
+  // drawn (its own glow decides how solid each point is) and everything else stays transparent, so the page shows through.
+  float cover = clamp(v0 + echo + v1 * 0.35, 0.0, 1.0);
+  return mix(darkOut, vec4(finalCol, cover), bgLuminance);
 }
 
 vec2 toPlane(vec2 p, out float hit) {
