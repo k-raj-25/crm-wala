@@ -21,6 +21,7 @@ import { AddFloorsDialog, AddTowerDialog, AddUnitDialog } from "./forms";
 import { EditDetailsDialog, ProjectCover, ProjectDetailsDialog } from "./details";
 import { BuildingView, NO_SPOT, REMOVABLE, Sky, fitsSpot, isSpotting } from "./building";
 import type { Spot } from "./building";
+import { AiMarkBadge } from "@/components/ai/ai-mark";
 import { TowerArt } from "./tower-art";
 import { UnitDrawer } from "./unit-drawer";
 
@@ -129,7 +130,7 @@ export function ProjectView() {
         <div className="flex min-w-0 items-center gap-3">
           {p && <ProjectCover thumb project={p} canEdit={canEditProject} onOpen={() => setDialog("info")} onEdit={() => setDialog("details")} className="lg:hidden" />}
           <div className="min-w-0">
-          {p ? <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight sm:text-[28px]">{p.name}<Badge tone={p.stage === "ready" ? "success" : p.stage === "under_construction" ? "warning" : "info"}>{PROJECT_STAGES.find((s) => s[0] === p.stage)?.[1]}</Badge></h1> : <Skeleton className="h-9 w-72" />}
+          {p ? <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight sm:text-[28px]">{p.name}<Badge tone={p.stage === "ready" ? "success" : p.stage === "under_construction" ? "warning" : "info"}>{PROJECT_STAGES.find((s) => s[0] === p.stage)?.[1]}</Badge>{(p as { ai?: never }).ai && <AiMarkBadge ai={(p as { ai?: never }).ai} />}</h1> : <Skeleton className="h-9 w-72" />}
           {p && <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.9375rem] text-fg-muted"><span className="inline-flex items-center gap-1"><MapPin className="size-4" />{where(p) || "No address yet"}</span>{p.developer && <span>by {p.developer}</span>}<span>{PROJECT_KINDS.find((k) => k[0] === p.kind)?.[1]}</span></p>}
           </div>
         </div>

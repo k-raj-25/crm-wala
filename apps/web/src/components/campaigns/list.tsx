@@ -10,6 +10,7 @@ import {
 import { TagInput } from "@/components/forms/fields";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
+import { AiMarkBadge } from "@/components/ai/ai-mark";
 import { JourneyBar, OVERVIEW_KEY, QUALITY, StatusBadge, hourLabel, nf, pct, rupees, tierLabel, tplLabel, useOverview, whenLine, type Campaign, type CampaignSettings, type Overview } from "./shared";
 
 type View = "all" | "active" | "drafts" | "finished";
@@ -124,7 +125,7 @@ function CampaignCard({ c }: { c: Campaign }) {
     <li className="min-w-0">
       <Link href={`/app/campaigns/${c.id}`} className="glass flex h-full flex-col rounded-lg border border-border bg-surface p-4 shadow-sm transition-colors hover:border-border-strong hover:bg-surface-hover sm:p-5">
         <div className="flex items-start justify-between gap-3">
-          <p translate="no" className="min-w-0 truncate font-semibold">{c.name}</p><StatusBadge status={c.status} />
+          <p translate="no" className="min-w-0 truncate font-semibold">{c.name}</p>{c.ai && <AiMarkBadge ai={c.ai} compact />}<StatusBadge status={c.status} />
         </div>
         <p className="mt-0.5 truncate text-xs text-fg-muted">{c.template ? <span translate="no">{tplLabel(c.template.name)}</span> : "No template yet"} · {whenLine(c)}</p>
         {c.status === "draft" ? (

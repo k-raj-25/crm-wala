@@ -1,4 +1,5 @@
 "use client";
+import { AiMarkBadge } from "@/components/ai/ai-mark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, CalendarClock, FileClock, MoreHorizontal, Pencil, Plus, RefreshCcw, Settings2, Trash2, Undo2, XCircle } from "lucide-react";
 import Link from "next/link";
@@ -189,7 +190,7 @@ function Row({ r, onEdit, onRenew, onNot, onDelete, onReopen, canEdit, canDelete
   return (
     <li id={`rental-${r.id}`} className={cn("flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:gap-4", highlight && "bg-primary-soft/40")}>
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium">{r.tenant_name}</span><EndsChip r={r} /></p>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium">{r.tenant_name}</span>{(r as { ai?: never }).ai && <AiMarkBadge ai={(r as { ai?: never }).ai} compact />}<EndsChip r={r} /></p>
         <p className="mt-0.5 truncate text-[0.8125rem] text-fg-muted">{r.property_label ?? "No address"}{r.monthly_rent ? ` · ${formatMoney(r.monthly_rent)}/month` : ""}</p>
         {!pending && r.renewal_note && <p className="mt-0.5 text-xs text-fg-subtle">“{r.renewal_note}”{r.decided_by_name ? `, ${r.decided_by_name}` : ""}</p>}
       </div>

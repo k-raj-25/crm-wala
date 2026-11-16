@@ -58,7 +58,7 @@ export const CONTACTS: EntityConfig = {
   searchPlaceholder: "Search clients by name, phone or email…", href: (r) => `/app/contacts/${r.id}`,
   empty: { title: "No clients yet", description: "Flat owners, buyers and tenants live here. Add one, or import them from a spreadsheet." },
   columns: [
-    { key: "name", label: "Name", sort: "name", render: (r) => <NameCell name={r.name} sub={r.job_title} avatar={r.avatar_url} href={`/app/contacts/${r.id}`} /> },
+    { key: "name", label: "Name", sort: "name", render: (r) => <span className="flex items-center gap-1.5"><NameCell name={r.name} sub={r.job_title} avatar={r.avatar_url} href={`/app/contacts/${r.id}`} /><AiMarkBadge ai={r.ai} compact /></span> },
     { key: "company", label: "Company", defaultVisible: false, render: (r) => r.company ? <Link href={`/app/companies/${r.company.id}`} className="text-[0.8125rem] hover:text-primary">{r.company.name}</Link> : <Muted /> },
     { key: "email", label: "Email", sort: "email", render: (r) => r.email ? <a href={`mailto:${r.email}`} className="inline-flex items-center gap-1.5 text-[0.8125rem] text-fg-muted hover:text-primary"><Mail className="size-3.5" />{r.email}</a> : <Muted /> },
     { key: "phone", label: "Phone", render: (r) => r.phone ? <PhoneText value={r.phone} className="inline-flex items-center text-[0.8125rem] text-fg-muted hover:text-primary" /> : <Muted /> },
@@ -75,7 +75,7 @@ export const COMPANIES: EntityConfig = {
   searchPlaceholder: "Search builders and developers…", href: (r) => `/app/companies/${r.id}`,
   empty: { title: "No builders yet", description: "Keep track of the developers and companies whose projects you sell." },
   columns: [
-    { key: "name", label: "Builder", sort: "name", render: (r) => <NameCell name={r.name} sub={r.website?.replace(/^https?:\/\//, "")} href={`/app/companies/${r.id}`} square /> },
+    { key: "name", label: "Builder", sort: "name", render: (r) => <span className="flex items-center gap-1.5"><NameCell name={r.name} sub={r.website?.replace(/^https?:\/\//, "")} href={`/app/companies/${r.id}`} square /><AiMarkBadge ai={r.ai} compact /></span> },
     { key: "industry", label: "Industry", sort: "industry", render: (r) => <Muted>{r.industry}</Muted> }, { key: "size", label: "Size", sort: "size", render: (r) => <Muted>{r.size}</Muted> },
     { key: "location", label: "Location", render: (r) => <Muted>{r.location}</Muted> },
     { key: "contacts", label: "Clients", render: (r) => <span className="tabular text-[0.8125rem]">{r.contacts_count}</span> },
@@ -93,7 +93,7 @@ export const DEALS: EntityConfig = {
   searchPlaceholder: "Search deals…", href: (r) => `/app/deals/${r.id}`,
   empty: { title: "No deals yet", description: "Start a deal when a client is serious about a flat, then move it from enquiry to closed." },
   columns: [
-    { key: "name", label: "Deal", sort: "name", render: (r) => <NameCell name={r.name} sub={r.unit?.label ?? r.company?.name} href={`/app/deals/${r.id}`} square /> },
+    { key: "name", label: "Deal", sort: "name", render: (r) => <span className="flex items-center gap-1.5"><NameCell name={r.name} sub={r.unit?.label ?? r.company?.name} href={`/app/deals/${r.id}`} square /><AiMarkBadge ai={r.ai} compact /></span> },
     { key: "value", label: "Value", sort: "value", align: "right", render: (r) => <span className="tabular text-[0.8125rem] font-semibold">{formatMoney(r.value, r.currency)}</span> },
     { key: "stage", label: "Stage", render: (r, c) => <StageSelect deal={r as never} disabled={!c.canEdit || r.status !== "open"} onChange={(s) => c.update(r.id, { stage_id: s })} /> },
     { key: "probability", label: "Prob.", sort: "probability", render: (r) => <span className="tabular text-[0.8125rem] text-fg-muted">{r.probability}%</span> },
