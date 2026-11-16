@@ -69,7 +69,10 @@ def chat():
     history = [{"role": m["role"], "content": m["content"]} for m in conv.messages] + [{"role": "user", "content": d.message}]
     page = d.page.model_dump() if d.page else None
     g.ai_page = page
-    res, proposals = assistant.ask(history, page, voice=d.voice, lang=d.voice_lang if d.voice else None)
+    lang = d.voice_lang if d.voice else None
+    if d.voice and lang in (None, "auto"):  # Mona answers in the language they spoke: decided here from their words, so it never drifts to English
+        lang = assistant.LANG_PROMPT[assistant.spoken_lang(d.message)]
+    res, proposals = assistant.ask(history, page, voice=d.voice, lang=lang)
     say = None
     if d.voice:  # Hinglish answers carry a Devanagari copy for the Hindi voice; it is read aloud, never shown or kept
         res.text, say = assistant.split_say(res.text)
@@ -398,6 +401,20 @@ def capture():
     return ok(features.capture(d.text, [i.model_dump() for i in d.images], d.source))
 
 
+@bp.post("/hear")
+@protect("ai.use", feature="ai_assistant")
+@limiter.limit("60 per minute")
+def hear():
+    """What was said to Mona, in whatever language (English, Hindi or Hinglish): her own ears, so nobody has to pick a language."""
+    f = request.files.get("file")
+    if f is None:
+        raise bad_request("Attach the recording.", "no_file")
+    data = f.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise ApiError(413, "payload_too_large", "That recording is too long.")
+    return ok({"text": speech.hear(data, f.filename or "speech.webm", f.mimetype or "audio/webm")})
+
+
 @bp.post("/transcribe")
 @protect("ai.use", feature="ai_assistant")
 @limiter.limit("20 per minute")
@@ -420,9 +437,9 @@ class SpeakIn(Schema):
 @protect("ai.use", feature="ai_assistant")
 @limiter.limit("120 per minute")
 def speak():
-    """One sentence of the voice assistant's answer as MP3, in a natural voice (needs an OpenAI key)."""
+    """One sentence of the voice assistant's answer as WAV (quickest to start), in a natural voice (needs an OpenAI key)."""
     d = parse(SpeakIn, request.get_json(silent=True) or {})
-    return Response(speech.synthesize(d.text), mimetype="audio/mpeg", headers={"Cache-Control": "no-store"})
+    return Response(speech.synthesize(d.text), mimetype="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 class VisitLogIn(Schema):

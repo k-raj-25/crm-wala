@@ -219,7 +219,7 @@ def test_natural_voice_reads_answers_with_the_openai_key_and_only_then(client, m
     sent = []
 
     class Audio:
-        status_code, content, text = 200, b"ID3-fake-mp3", ""
+        status_code, content, text = 200, b"RIFF-fake-wav", ""
 
     def fake_post(url, headers=None, json=None, timeout=None, **kw):
         sent.append((url, headers, json))
@@ -232,7 +232,7 @@ def test_natural_voice_reads_answers_with_the_openai_key_and_only_then(client, m
     st = client.get("/api/v1/ai/status").get_json()["data"]
     assert st["natural_voice"] is True and "voices" not in st
     r = client.post("/api/v1/ai/speak", json={"text": "**Hey!** You've got [3 visits](https://x.in/a) today. 😀", "voice": "coral"})  # a voice sent by an old client is ignored
-    assert r.status_code == 200 and r.mimetype == "audio/mpeg" and r.data == b"ID3-fake-mp3"
+    assert r.status_code == 200 and r.mimetype == "audio/wav" and r.data == b"RIFF-fake-wav"
     url, headers, body = sent[-1]
     assert url == "https://api.openai.com/v1/audio/speech" and headers["Authorization"] == "Bearer sk-good-key-9876"
     assert body["voice"] == "marin" and "Hindi" in body["instructions"] and body["model"] == "gpt-4o-mini-tts" and body["instructions"]
@@ -272,9 +272,52 @@ def test_mona_works_out_the_language_herself_and_says_which(client, monkeypatch)
     assert client.put("/api/v1/ai/settings", json={"provider": "anthropic", "api_key": "sk-ant-test-0001"}).status_code == 200
     r = client.post("/api/v1/ai/chat", json={"message": "how many visits today", "voice": True, "voice_lang": "auto"}).get_json()["data"]
     sysmsg = calls[-1]["system"]
-    assert r["lang"] == "en" and "switch whenever they switch" in sysmsg and "Hinglish" in sysmsg and "Devanagari" in sysmsg and "woman" in sysmsg
+    assert r["lang"] == "en" and "speaking English" in sysmsg
     reply["text"] = "आज आपके 3 साइट विज़िट्स हैं।"
     assert client.post("/api/v1/ai/chat", json={"message": "आज कितने विज़िट्स हैं", "voice": True, "voice_lang": "auto"}).get_json()["data"]["lang"] == "hi"
     reply["text"] = "Aaj aapke 3 site visits hain.\nSAY: आज आपके 3 साइट विज़िट्स हैं।"
     h = client.post("/api/v1/ai/chat", json={"message": "aaj kitne visits hain", "voice": True}).get_json()["data"]  # no language sent at all: still automatic
-    assert h["lang"] == "hinglish" and h["speech"] == "आज आपके 3 साइट विज़िट्स हैं।" and "switch whenever they switch" in calls[-1]["system"]
+    assert h["lang"] == "hinglish" and h["speech"] == "आज आपके 3 साइट विज़िट्स हैं।" and "speaking Hinglish" in calls[-1]["system"]
+
+
+def test_mona_answers_in_the_language_they_spoke_whatever_the_model_thinks(client, monkeypatch):
+    from app.services.ai.assistant import spoken_lang
+
+    assert spoken_lang("Mere ko jo main yeh template banata hoon campaign ke liye woh kab tak approve hota hai") == "hinglish"
+    assert spoken_lang("आज कितने विज़िट्स हैं") == "hi"
+    assert spoken_lang("Send it to me") == "en" and spoken_lang("Do I have visits today") == "en"
+    calls = []
+
+    def fake_post(url, headers=None, json=None, timeout=None, **kw):
+        calls.append(json)
+        return FakeResponse(200, {"stop_reason": "end_turn", "usage": {"input_tokens": 1, "output_tokens": 1}, "content": [{"type": "text", "text": "OK"}]})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    assert client.put("/api/v1/ai/settings", json={"provider": "anthropic", "api_key": "sk-ant-test-0001"}).status_code == 200
+    client.post("/api/v1/ai/chat", json={"message": "template kab tak approve hoga", "voice": True, "voice_lang": "auto"})
+    assert "speaking Hinglish" in calls[-1]["system"]
+    client.post("/api/v1/ai/chat", json={"message": "टेम्पलेट कब तक अप्रूव होगा", "voice": True})
+    assert "speaking Hindi" in calls[-1]["system"] and "never in English" in calls[-1]["system"]
+    client.post("/api/v1/ai/chat", json={"message": "When will my template be approved", "voice": True})
+    assert "speaking English" in calls[-1]["system"]
+
+
+def test_mona_hears_any_language_through_the_openai_key(client, monkeypatch):
+    import io
+
+    assert client.post("/api/v1/ai/hear", data={"file": (io.BytesIO(b"x"), "speech.webm")}, content_type="multipart/form-data").status_code == 400  # no OpenAI key yet
+    sent = []
+
+    def fake_post(url, headers=None, json=None, data=None, files=None, timeout=None, **kw):
+        sent.append((url, data, files))
+        if url.endswith("/chat/completions"):
+            return FakeResponse(200, {"choices": [{"message": {"content": "OK"}}], "usage": {}, "model": json["model"]})
+        return FakeResponse(200, {"text": "मेरे को template कब तक approve होगा"})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    assert client.put("/api/v1/ai/settings", json={"provider": "openai", "api_key": "sk-good-key-9876"}).status_code == 200
+    r = client.post("/api/v1/ai/hear", data={"file": (io.BytesIO(b"webm-bytes"), "speech.webm", "audio/webm")}, content_type="multipart/form-data")
+    assert r.status_code == 200 and r.get_json()["data"]["text"] == "मेरे को template कब तक approve होगा"
+    url, data, files = sent[-1]
+    assert url.endswith("/audio/transcriptions") and data["model"] == "gpt-4o-transcribe" and "language" not in data and "Hinglish" in data["prompt"]
+    assert client.post("/api/v1/ai/hear", data={}, content_type="multipart/form-data").status_code == 400

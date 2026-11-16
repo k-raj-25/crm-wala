@@ -37,7 +37,7 @@ def clean(text: str) -> str:
 
 
 def synthesize(text: str) -> bytes:
-    """MP3 bytes of `text` read aloud."""
+    """WAV bytes of `text` read aloud."""
     if not available():
         raise bad_request("Natural voice needs an OpenAI key in Settings → AI assistant.", "natural_voice_unavailable")
     words = clean(text)[:MAX_CHARS]
@@ -47,7 +47,7 @@ def synthesize(text: str) -> bytes:
     voice = VOICE
     last: httpx.Response | None = None
     for model in (MODEL, FALLBACK_MODEL):
-        payload = {"model": model, "voice": voice, "input": words, "response_format": "mp3"}
+        payload = {"model": model, "voice": voice, "input": words, "response_format": "wav"}  # wav starts fastest (no encoding wait)
         if model == MODEL:
             payload["instructions"] = STYLE
         try:
@@ -61,3 +61,34 @@ def synthesize(text: str) -> bytes:
             break
     providers._fail("openai", last)  # raises the provider's own message
     raise ApiError(502, "ai_provider_error", "Couldn't make the voice.")
+
+
+# What the person said to Mona, written down by OpenAI, which works out the language by itself (a browser's listener only knows one
+# language at a time). Hindi words come back in Devanagari and English words in English letters, so Hindi, Hinglish and English can be told apart.
+HEAR_MODEL, HEAR_FALLBACK = "gpt-4o-transcribe", "whisper-1"
+HEAR_PROMPT = ("A person talking to Mona, the assistant in a real estate CRM in India. They may speak English, Hindi, or Hinglish (Hindi mixed with English words), "
+               "and may switch between them. Write exactly what they said, in the language they said it: Hindi words in Devanagari, English words in English letters. "
+               "Common words: lead, site visit, follow-up, booking, flat, tower, campaign, template, WhatsApp, approve, task.")
+
+
+def hear(audio: bytes, filename: str, mime: str) -> str:
+    if not available():
+        raise bad_request("Listening in any language needs an OpenAI key in Settings → AI assistant.", "natural_voice_unavailable")
+    key = ai_settings.resolve().key
+    last: httpx.Response | None = None
+    for model in (HEAR_MODEL, HEAR_FALLBACK):
+        data = {"model": model, "prompt": HEAR_PROMPT}
+        try:
+            r = httpx.post("https://api.openai.com/v1/audio/transcriptions", headers={"Authorization": f"Bearer {key}"}, data=data,
+                           files={"file": (filename, audio, mime)}, timeout=30)
+        except httpx.HTTPError:
+            raise ApiError(502, "ai_provider_error", "Couldn't reach the AI service. Please try again.")
+        if r.status_code < 400:
+            text = (r.json().get("text") or "").strip()
+            # the prompt itself sometimes comes back when nothing was said
+            return "" if text and text in HEAR_PROMPT else text
+        last = r
+        if r.status_code in (401, 403, 429):
+            break
+    providers._fail("openai", last)
+    raise ApiError(502, "ai_provider_error", "Couldn't hear that.")
