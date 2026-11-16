@@ -439,7 +439,8 @@ export function MonaOrb({ phase, className }: { phase: VoicePhase; className?: s
       const el = probe.current; if (!el) return; const cs = getComputedStyle(el); const main = rgbOf(cs.color); const bg = rgbOf(cs.backgroundColor);
       const light = (bg[0] * 0.299 + bg[1] * 0.587 + bg[2] * 0.114) > 150;
       // the ring swirls between the theme colour and a lighter shade of it; the glow behind is a deep shade
-      const next = { colors: [hex(main), hex(mix(main, light ? [120, 90, 255] : [255, 255, 255], 0.5)), hex(mix(main, [0, 0, 20], 0.7))], bg: hex(bg) };
+      // Light theme: the React Bits Orb as given (purple and cyan on white). Dark theme: the theme colour on the view's dark background.
+      const next = light ? { colors: ["#9c43fe", "#4cc2e9", "#101499"], bg: "#ffffff" } : { colors: [hex(main), hex(mix(main, [255, 255, 255], 0.5)), hex(mix(main, [0, 0, 20], 0.7))], bg: hex(bg) };
       setLook((p) => (p.bg === next.bg && p.colors.join() === next.colors.join() ? p : next));
     };
     read(); const iv = window.setInterval(read, 1500); return () => window.clearInterval(iv); // follows a theme or light/dark change
