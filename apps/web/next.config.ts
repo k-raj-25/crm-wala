@@ -12,7 +12,10 @@ function buildVersion() {
   const t = new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
   try { return `${t}-${execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim()}`; } catch { return t; }
 }
-const VERSION = buildVersion();
+// Next loads this file in the main build process and again in each worker that prerenders pages. Worker processes
+// would otherwise stamp a different build time (a new minute) than the browser bundle, so the first one to run saves the
+// stamp in the environment, which the workers it starts inherit: one build, one version.
+const VERSION = (process.env.APP_VERSION ||= buildVersion());
 
 const config: NextConfig = {
   transpilePackages: ["@crm/ui"],
