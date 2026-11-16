@@ -393,20 +393,23 @@ function Results({ r, onGo }: { r: VoiceResult; onGo: () => void }) {
 
 /** The whole voice view: the sphere in the middle of a blurred screen and, once there is an answer, the answer under it. */
 /** The two buttons under the sphere: the microphone on or off, and stop talking. */
+/** The rim light on a glass button follows the pointer: it sits on the side of the button the pointer is on. */
+const rimLight = (e: React.PointerEvent<HTMLElement>) => { const r = e.currentTarget.getBoundingClientRect(); const a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI + 90; e.currentTarget.style.setProperty("--rim", `${Math.round(a)}deg`); };
+const rimRest = (e: React.PointerEvent<HTMLElement>) => e.currentTarget.style.removeProperty("--rim");
 function Controls({ voice }: { voice: Voice }) {
   const talking = voice.phase === "speaking";
-  const btn = "flex size-12 items-center justify-center rounded-full border shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-5";
+  const label = "rounded-full bg-bg/85 px-1.5 text-[0.6875rem] text-fg-muted";
   return (
     <div className="mt-4 flex items-center justify-center gap-5">
-      <div className="flex flex-col items-center gap-1">
+      <div className="flex flex-col items-center gap-1.5">
         <button type="button" onClick={() => voice.setMicOff(!voice.micOff)} aria-pressed={voice.micOff} aria-label={voice.micOff ? "Turn the microphone on" : "Mute the microphone"} title={voice.micOff ? "The microphone is off. Tap to talk again." : "Mute the microphone"}
-          className={cn(btn, voice.micOff ? "border-danger/40 bg-danger text-white hover:bg-danger/90" : "glass border-border text-fg hover:bg-surface-hover")}>{voice.micOff ? <MicOff /> : <Mic />}</button>
-        <span className="rounded-full bg-bg/85 px-1.5 text-[0.6875rem] text-fg-muted">{voice.micOff ? "Mic off" : "Mute mic"}</span>
+          onPointerMove={rimLight} onPointerLeave={rimRest} className={cn("voice-orb", voice.micOff && "voice-orb-off")}>{voice.micOff ? <MicOff /> : <Mic />}</button>
+        <span className={label}>{voice.micOff ? "Mic off" : "Mute mic"}</span>
       </div>
-      <div className="flex flex-col items-center gap-1">
+      <div className="flex flex-col items-center gap-1.5">
         <button type="button" onClick={voice.stopTalking} disabled={!talking} aria-label="Stop talking" title="Stop talking (or just start speaking)"
-          className={cn(btn, "glass border-border text-fg hover:bg-surface-hover")}><Square className="fill-current !size-4" /></button>
-        <span className="rounded-full bg-bg/85 px-1.5 text-[0.6875rem] text-fg-muted">Stop talking</span>
+          onPointerMove={rimLight} onPointerLeave={rimRest} className="voice-orb"><Square className="fill-current !size-4" /></button>
+        <span className={label}>Stop talking</span>
       </div>
     </div>
   );
