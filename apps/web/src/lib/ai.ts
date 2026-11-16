@@ -37,7 +37,7 @@ export type AssistantMode = "voice" | "text";
 export type ProposalControl = { approve: () => Promise<true | string>; cancel: () => void; isOpen: () => boolean };
 export const proposalControls = new Map<string, ProposalControl>();
 export type AiChart = { type?: "bar" | "line" | "donut"; title?: string; data: Record<string, unknown>[]; x: string; series: { key: string; label: string }[]; format?: string | null };
-export type AiStatus = { mode: "workspace" | "platform" | "basic"; provider: string; provider_label: string; model: string | null; features: Record<string, boolean>; audio_files: boolean; photos: boolean; can_manage: boolean; assistant_mode?: AssistantMode };
+export type AiStatus = { mode: "workspace" | "platform" | "basic"; provider: string; provider_label: string; model: string | null; features: Record<string, boolean>; audio_files: boolean; photos: boolean; can_manage: boolean; assistant_mode?: AssistantMode; natural_voice?: boolean; voices?: { id: string; label: string }[] };
 
 export function useAiStatus() {
   const { has, can } = useAccess();

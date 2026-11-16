@@ -208,3 +208,39 @@ def test_basic_mode_understands_spoken_hinglish(client):
         _lead(client, first_name=f"Lead{i}", phone=f"98765002{i:02d}")
     r = client.post("/api/v1/ai/chat", json={"message": "kin leads se 3 din se baat nahi hui", "voice": True, "voice_lang": "hi-Latn"}).get_json()["data"]
     assert r["views"] and r["views"][0]["type"] == "table" and len(r["views"][0]["rows"]) == 2
+
+
+def test_natural_voice_reads_answers_with_the_openai_key_and_only_then(client, monkeypatch):
+    # no key: the browser's own voice is used, and the endpoint says so
+    st = client.get("/api/v1/ai/status").get_json()["data"]
+    assert st["natural_voice"] is False and st["voices"] == []
+    assert client.post("/api/v1/ai/speak", json={"text": "Hello"}).status_code == 400
+
+    sent = []
+
+    class Audio:
+        status_code, content, text = 200, b"ID3-fake-mp3", ""
+
+    def fake_post(url, headers=None, json=None, timeout=None, **kw):
+        sent.append((url, headers, json))
+        if url.endswith("/chat/completions"):
+            return FakeResponse(200, {"choices": [{"message": {"content": "OK"}}], "usage": {}, "model": json["model"]})
+        return Audio()
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    client.put("/api/v1/ai/settings", json={"provider": "openai", "api_key": "sk-good-key-9876"})
+    st = client.get("/api/v1/ai/status").get_json()["data"]
+    assert st["natural_voice"] is True and st["voices"][0]["id"] == "marin"
+    r = client.post("/api/v1/ai/speak", json={"text": "**Hey!** You've got [3 visits](https://x.in/a) today. 😀", "voice": "coral"})
+    assert r.status_code == 200 and r.mimetype == "audio/mpeg" and r.data == b"ID3-fake-mp3"
+    url, headers, body = sent[-1]
+    assert url == "https://api.openai.com/v1/audio/speech" and headers["Authorization"] == "Bearer sk-good-key-9876"
+    assert body["voice"] == "coral" and body["model"] == "gpt-4o-mini-tts" and body["instructions"]
+    assert body["input"] == "Hey! You've got 3 visits today." and "*" not in body["input"] and "http" not in body["input"]
+    # an unknown voice falls back to the default instead of failing
+    client.post("/api/v1/ai/speak", json={"text": "Hi", "voice": "nope"})
+    assert sent[-1][2]["voice"] == "marin"
+
+    # Gemini / Claude keys can't make speech: the browser voice stays
+    client.put("/api/v1/ai/settings", json={"provider": "gemini", "api_key": "AIza-good-key-1234"})
+    assert client.get("/api/v1/ai/status").get_json()["data"]["natural_voice"] is False
