@@ -302,14 +302,14 @@
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--glow); pointer-events: none; }
   /* two soft accent lights that drift slowly over the glow, so the backdrop feels alive. Only `transform` moves, so the
      browser slides an already painted layer instead of repainting gradients each frame. The animation stays paused:
-     CalmBackground (components/calm-background.tsx) steps it on 4 times a second, because every move makes the browser
+     CalmBackground (components/calm-background.tsx) steps it 8 times a second (the drift is slow enough that each step moves under about 1.2px, so it looks smooth), because every move makes the browser
      blur all the frosted panels above it again, and at full frame rate that slowed videos in other tabs. */
   body::after {
     content: ""; position: fixed; inset: -25%; z-index: -1; pointer-events: none;
     background:
       radial-gradient(22% 24% at 34% 38%, var(--glow-live-a), transparent 70%),
       radial-gradient(20% 22% at 66% 64%, var(--glow-live-b), transparent 70%);
-    animation: glow-drift 48s ease-in-out infinite alternate paused; will-change: transform;
+    animation: glow-drift 64s ease-in-out infinite alternate paused; will-change: transform;
   }
   /* the landing page has its own backdrop and moving artwork */
   body:has(.noir)::after { display: none; }

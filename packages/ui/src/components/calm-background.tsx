@@ -5,13 +5,13 @@ import * as React from "react";
 
    1. The drifting glow (`body::after`, keyframes `glow-drift` in styles.css) sits under every frosted panel. While it moves,
       the browser has to blur every panel again on every screen refresh (60 to 144 times a second), which kept a full CPU
-      core / GPU busy on every page. The CSS animation is now paused, and this ticker moves it on a few times a second instead.
-      The lights are so soft and slow that a few pixels per step can't be seen, but the blur work drops by 15 to 35 times.
+      core / GPU busy on every page. The CSS animation is now paused, and this ticker moves it on 8 times a second instead; the drift runs over 64s so each step moves about 1px and reads as smooth.
+      The lights are so soft and slow that a few pixels per step can't be seen, but the blur work drops by roughly 8 to 18 times.
    2. While the tab is hidden or the window is not the one in use (another tab, another app, a video on a second screen),
       `data-away` on <html> pauses every CSS animation (tower scenery, pulsing tiles, shines) and the ticker stops. They
       carry on where they were the moment the person comes back. */
 
-const STEP_MS = 250; // 4 small steps a second
+const STEP_MS = 125; // 8 steps a second, each under about 1.2px (the drift is slow), too small to see as a jump
 const DRIFT = "glow-drift";
 
 export function CalmBackground() {
