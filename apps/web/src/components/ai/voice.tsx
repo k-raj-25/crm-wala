@@ -447,7 +447,7 @@ export function MonaOrb({ phase, className }: { phase: VoicePhase; className?: s
   const m = ORB_MOOD[phase];
   if (!ok) return <DotSphere phase={phase} className={className} />;
   return (
-    <div className={cn("relative aspect-square", className)}>
+    <div className={cn("relative aspect-square", className)} style={{ background: "transparent", WebkitMaskImage: "radial-gradient(closest-side, #000 86%, transparent 100%)", maskImage: "radial-gradient(closest-side, #000 86%, transparent 100%)" }}> {/* only the round orb shows: nothing square can be seen around it */}
       <div ref={probe} aria-hidden className="pointer-events-none absolute size-0 bg-bg text-primary" />
       <Orb colors={look.colors} backgroundColor={look.bg} speed={m.speed} wobble={m.wobble} glow={m.glow} highlight={m.highlight} trail={m.trail} forceHoverState={m.awake}
         hoverIntensity={1} rotateOnHover={false} size={0.95} alwaysMotion />
