@@ -34,6 +34,8 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never", outputFolder: "./report" }], ["json", { outputFile: "./results.json" }]],
   use: {
     baseURL: WEB,
+    // Optional: drive an already-installed browser ("msedge" or "chrome") instead of the downloaded Chromium (used by the Windows CI runner).
+    channel: process.env.E2E_BROWSER_CHANNEL || undefined,
     trace: "off",
     screenshot: "only-on-failure",
     video: "off",
