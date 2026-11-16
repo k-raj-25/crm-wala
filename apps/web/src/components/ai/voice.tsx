@@ -38,10 +38,10 @@ const SAY: Record<VoiceLang, Lines> = {
 const SPOKEN: Partial<Record<VoiceLang, Lines>> = { "hi-Latn": { done: "हो गया।", cancelled: "ठीक है, कैंसल कर दिया।", tap: "इसके लिए स्क्रीन पर कार्ड देखकर अप्रूव दबाइए।", failed: "यह नहीं हो पाया।" } };
 /** A short "let me look" while the answer is on its way, so a slow answer never feels like silence. */
 const HOLD: Record<VoiceLang, string[]> = {
-  "en-IN": ["One sec.", "Let me check.", "Okay, checking.", "Give me a second."],
-  "hi-IN": ["एक सेकंड।", "देखती हूँ।", "ठीक है, देखती हूँ।"],
-  "hi-Latn": ["एक सेकंड।", "चेक करती हूँ।", "ठीक है, देखती हूँ।"],
-  "pa-IN": ["ਇੱਕ ਸਕਿੰਟ।", "ਵੇਖਦੀ ਹਾਂ।", "ਠੀਕ ਹੈ, ਵੇਖਦੀ ਹਾਂ।"],
+  "en-IN": ["Hmm, let me check.", "Just a moment.", "Bear with me.", "Looking into it.", "Let me pull that up.", "One moment, checking now.", "Hold on, I'm on it.", "Let me see.", "Almost there.", "Still looking, won't be long."],
+  "hi-IN": ["एक सेकंड।", "देखती हूँ।", "ठीक है, देखती हूँ।", "बस एक मिनट।", "ज़रा रुकिए, देख रही हूँ।", "अभी बताती हूँ।", "थोड़ा समय दीजिए।"],
+  "hi-Latn": ["एक सेकंड।", "चेक करती हूँ।", "ठीक है, देखती हूँ।", "बस एक मिनट।", "ज़रा रुकिए, देख रही हूँ।", "अभी बताती हूँ।", "थोड़ा समय दीजिए।"],
+  "pa-IN": ["ਇੱਕ ਸਕਿੰਟ।", "ਵੇਖਦੀ ਹਾਂ।", "ਠੀਕ ਹੈ, ਵੇਖਦੀ ਹਾਂ।", "ਬੱਸ ਇੱਕ ਮਿੰਟ।", "ਹੁਣੇ ਦੱਸਦੀ ਹਾਂ।", "ਥੋੜ੍ਹਾ ਸਮਾਂ ਦਿਓ।"],
 };
 const YES = ["yes", "yeah", "yep", "yup", "ok", "okay", "sure", "confirm", "confirmed", "approve", "approved", "go ahead", "do it", "please do", "save it", "haan", "han", "haa", "ha", "ji", "ji haan", "theek hai", "thik hai", "kar do", "kar dijiye", "हाँ", "हां", "जी", "जी हाँ", "जी हां", "ठीक है", "कर दो", "कर दीजिए", "ਹਾਂ", "ਹਾਂਜੀ", "ਠੀਕ ਹੈ", "ਕਰ ਦਿਓ"];
 const NO = ["no", "nope", "nah", "cancel", "cancel it", "stop", "don't", "do not", "leave it", "never mind", "nahi", "nahin", "nahi karna", "mat karo", "rehne do", "नहीं", "नही", "मत करो", "रहने दो", "ਨਹੀਂ", "ਨਾ", "ਰਹਿਣ ਦਿਓ"];
@@ -130,7 +130,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
   const [pause, setPauseState] = React.useState<Pause>("normal"); const [voices, setVoices] = React.useState<SpeechSynthesisVoice[]>([]); const [voiceName, setVoiceNameState] = React.useState("");
   /** The wait after they stop talking, and the way to answer at once (a tap on the sphere). */
   const quiet = React.useRef<number | undefined>(undefined); const flush = React.useRef<(() => void) | null>(null); const hold = React.useRef<string>("");
-  const rec = React.useRef<SR | null>(null); const active = React.useRef(false); const pending = React.useRef<AiProposal[]>([]); const again = React.useRef<number | undefined>(undefined);
+  const netTries = React.useRef(0); const rec = React.useRef<SR | null>(null); const active = React.useRef(false); const pending = React.useRef<AiProposal[]>([]); const again = React.useRef<number | undefined>(undefined);
   /** What it is saying right now (to tell their voice from its own echo), and the way to end that speech early. */
   const talk = React.useRef<{ text: string; end: (() => void) | null }>({ text: "", end: null });
   const st = React.useRef({ lang, muted, micOff, chat, page, pause, natural, aiVoice }); st.current = { lang, muted, micOff, chat, page, pause, natural, aiVoice };
@@ -185,12 +185,14 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
         if (isEcho(fin + " " + now, talk.current.text)) { let k = e.results.length; while (k > from && !e.results[k - 1].isFinal) k--; from = k; return; } // its own voice coming back through the speaker
         barging = false; hush(false); setPhase("listening"); // they started talking: stop and listen
       }
-      heard = joinHeard(joinHeard(carry, fin), now); setInterim(heard); wait(); // every new word restarts the wait
+      netTries.current = 0; heard = joinHeard(joinHeard(carry, fin), now); setInterim(heard); wait(); // every new word restarts the wait
     };
     r.onerror = (e) => {
       if (e.error === "aborted" || e.error === "no-speech") return;
+      // The browser's listener reaches its speech service over the network and sometimes fails once on a good connection: try again quietly before showing an error.
+      if (e.error === "network" && netTries.current < 3) { netTries.current++; again.current = window.setTimeout(() => { if (active.current) listen(whileTalking); }, 700 * netTries.current); return; }
       fatal = true; active.current = false;
-      setError(e.error === "not-allowed" || e.error === "service-not-allowed" ? "Allow the microphone for this site to talk to the assistant, or type instead." : e.error === "network" ? "Voice needs an internet connection. Try again, or type instead." : "I couldn't hear that. Tap the sphere and try again.");
+      setError(e.error === "not-allowed" || e.error === "service-not-allowed" ? "Allow the microphone for this site to talk to the assistant, or type instead." : e.error === "network" ? "The browser's speech service didn't respond. Tap the sphere to try again, or type instead. (Chrome, Edge and Safari support it; Brave and some VPNs or blockers stop it.)" : "I couldn't hear that. Tap the sphere and try again.");
     };
     r.onend = () => {
       if (rec.current !== r) return; rec.current = null; window.clearTimeout(quiet.current); flush.current = null; const said = heard.trim();
@@ -233,9 +235,11 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
   }, [listen]);
 
   /** Says a short "one sec" when an answer is slow to come. */
+  /** How long answers usually take (a running average), so a phrase is only said when this one is slower than usual. */
+  const usual = React.useRef(0); const lastHold = React.useRef("");
   const holdOn = () => {
     if (st.current.muted) return;
-    const list = HOLD[st.current.lang]; const line = list[Math.floor(Math.random() * list.length)]; const want = scriptLang(line, st.current.lang); hold.current = line;
+    const list = HOLD[st.current.lang]; const fresh = list.filter((l) => l !== lastHold.current); const line = fresh[Math.floor(Math.random() * fresh.length)]; lastHold.current = line; const want = scriptLang(line, st.current.lang); hold.current = line;
     if (st.current.natural && useNatural(want, st.current.aiVoice)) { const mine = hold.current; void naturalPlayer().play([line], st.current.aiVoice).then(() => { if (hold.current === mine) hold.current = ""; }); return; }
     const synth = window.speechSynthesis; if (!synth) { hold.current = ""; return; }
     const voice = voiceFor(synth.getVoices(), want);
@@ -268,9 +272,9 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
       speak(failed ? `${spoken.failed} ${failed}` : pending.current.length ? `${spoken.done} ${spoken.tap}` : spoken.done); return;
     }
     pending.current = []; setWaiting(null); setPhase("thinking");
-    const slow = window.setTimeout(holdOn, 1300);
+    const t0 = Date.now(); const slow = window.setTimeout(holdOn, Math.max(2500, usual.current * 1.5)); // a normal answer is said at once, with no phrase
     const r = await st.current.chat.send(said, st.current.page(), { voice: true, lang: st.current.lang });
-    window.clearTimeout(slow);
+    window.clearTimeout(slow); usual.current = usual.current ? usual.current * 0.7 + (Date.now() - t0) * 0.3 : Date.now() - t0;
     if (!r) { setPhase("idle"); setError("I couldn't get an answer just now. Say it again, or type instead."); if (active.current) again.current = window.setTimeout(() => { if (active.current) listen(); }, 1500); return; }
     const proposals = r.proposals ?? [];
     const failed = await saveNow(proposals.filter((p) => p.auto));
