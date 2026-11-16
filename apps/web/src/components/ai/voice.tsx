@@ -1,6 +1,6 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Keyboard, Mic, MicOff, Settings2, Square, Volume2, VolumeX, X } from "lucide-react";
 import * as React from "react";
 import { Button, NativeSelect, Popover, PopoverContent, PopoverTrigger, Segmented, cn } from "@crm/ui";
@@ -349,7 +349,7 @@ export function DotSphere({ phase, className }: { phase: VoicePhase; className?:
     const root = document.documentElement; let raf = 0; let last = performance.now(); let flow = 0; let spin = 0; const cur = [...MOOD.idle];
     const paint = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const still = root.getAttribute("data-motion") === "reduced"; // "Less motion" keeps the ball, without the movement
+      const still = false; // the voice view ignores "Less motion": the sphere always moves
       const want = MOOD[mood.current]; for (let i = 0; i < 4; i++) cur[i] += (want[i] - cur[i]) * Math.min(1, dt * 4);
       if (!still) { flow += dt * cur[1]; spin += dt * cur[2]; }
       const dpr = Math.min(2, window.devicePixelRatio || 1); const size = cv.clientWidth; if (!size) { raf = requestAnimationFrame(paint); return; }
@@ -455,6 +455,7 @@ export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; 
   React.useEffect(() => { if (!open) return; const f = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", f); const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { window.removeEventListener("keydown", f); document.body.style.overflow = o; }; }, [open, onClose]);
   const line = voice.interim; // what it is hearing, as they say it
   return (
+    <MotionConfig reducedMotion="never"> {/* the voice view's motion always runs, whatever Less motion says */}
     <AnimatePresence>
       {open && (
         <motion.div role="dialog" aria-modal="true" aria-label="Voice assistant" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
@@ -494,6 +495,7 @@ export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; 
         </motion.div>
       )}
     </AnimatePresence>
+    </MotionConfig>
   );
 }
 /** The answer as words on the screen: the lists and links are shown properly underneath, so the markdown marks go. */
