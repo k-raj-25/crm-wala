@@ -383,7 +383,7 @@ function Results({ r, onGo }: { r: VoiceResult; onGo: () => void }) {
   if (!cards.length && !views.length && !r.charts.length) return null;
   return (
     <div className="space-y-3">
-      {cards.length > 0 && <div onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) onGo(); }}><ProposalList items={cards} /></div>}
+      {cards.length > 0 && <div onClickCapture={(e) => { const t = (e.target as HTMLElement).closest<HTMLElement>("a, [data-nav]"); if (t && t.getAttribute("target") !== "_blank") onGo(); /* Open (a link or a button that navigates) leaves the voice view so the page shows; links to other tabs stay */ }}><ProposalList items={cards} /></div>}
       {views.filter((v) => v.type !== "table").map((v, i) => v.type === "detail" ? <DetailView key={i} v={v} onGo={onGo} /> : v.type === "stats" ? <StatsView key={i} v={v} /> : null)}
       {r.charts.map((c, i) => <ChartView key={i} c={c} />)}
       {views.map((v, i) => v.type === "table" ? <TableView key={i} v={v} onGo={onGo} /> : null)}

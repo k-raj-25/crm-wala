@@ -89,7 +89,7 @@ export function ProposalCard({ p, onDone, compact }: { p: AiProposal; onDone?: (
         </> : state === "done" ? <>
           {result && (/^https:\/\//.test(result)
             ? <Button size="sm" variant="secondary" asChild><a href={result} target="_blank" rel="noopener noreferrer">{p.open_label ?? "Open"} <ArrowRight /></a></Button>
-            : <Button size="sm" variant="secondary" onClick={() => router.push(result)}>{p.open_label ?? "Open"} <ArrowRight /></Button>)}
+            : <Button size="sm" variant="secondary" data-nav onClick={() => router.push(result)}>{p.open_label ?? "Open"} <ArrowRight /></Button>)}
           {p.url && !result && <Button size="sm" variant="secondary" asChild><Link href={p.url}>Open <ArrowRight /></Link></Button>}
           {p.auto && p.auto_results && !!p.undo?.length && <Button size="sm" variant="ghost" onClick={async () => { try { await runUndo(p, p.auto_results ?? []); p.status = "undone"; setState("undone"); reportOutcome(p, "undone"); refresh(); } catch (e) { toast.error("Couldn't undo", (e as Error).message); } }}><Undo2 /> Undo</Button>}
           <span className="text-xs text-fg-subtle">{p.auto ? "Saved by the assistant and marked as made by AI." : earlier ? "Approved earlier." : p.undo?.length ? <span className="inline-flex items-center gap-1"><Undo2 className="size-3" /> You can undo from the message at the bottom for 30 seconds.</span> : "Saved."}</span>
