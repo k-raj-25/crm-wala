@@ -12,6 +12,10 @@ const VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? null;
 let state: State = { installEvent: null, installed: false, standalone: false, updateReady: false, version: VERSION };
 const subs = new Set<() => void>();
 const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
+const APPLIED_KEY = "crm-applied-version";
+let pendingVersion: string | null = null;
+const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 const SERVER: State = { installEvent: null, installed: false, standalone: false, updateReady: false, version: VERSION };
 
 export function isStandalone() {
@@ -48,9 +52,9 @@ export function registerServiceWorker() {
   if (!window.isSecureContext) return;
   registering = navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).then((r) => {
     reg = r;
-    const watch = (w: ServiceWorker | null) => w?.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) set({ updateReady: true }); });
+    const watch = (w: ServiceWorker | null) => w?.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) void markReady(); });
     // a new version that finished downloading earlier but wasn't applied yet
-    if (r.waiting && navigator.serviceWorker.controller) set({ updateReady: true });
+    if (r.waiting && navigator.serviceWorker.controller) void markReady();
     watch(r.installing);
     r.addEventListener("updatefound", () => watch(r.installing));
     // look for a new deploy when the app comes back to the front, and every 30 minutes while it's open
@@ -62,8 +66,22 @@ export function registerServiceWorker() {
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (reloading) window.location.reload(); });
 }
 
+/** Shows "update ready" only for a genuinely newer deploy: not when the server's version is the one this page already
+ *  runs, and not for a version the person already refreshed to (so the banner can't come back right after Refresh). */
+async function markReady() {
+  try {
+    const live = await serverVersion();
+    if (live) {
+      if (live === VERSION || live === lsGet(APPLIED_KEY)) return;
+      pendingVersion = live;
+    }
+  } catch { /* can't tell: trust the worker */ }
+  set({ updateReady: true });
+}
+
 /** Switches to the downloaded version and reloads once it has taken over. */
 export function applyUpdate() {
+  if (pendingVersion) lsSet(APPLIED_KEY, pendingVersion);
   const w = reg?.waiting;
   if (!w) { window.location.reload(); return; }
   reloading = true;
@@ -92,13 +110,13 @@ export async function checkForUpdate(): Promise<"ready" | "latest" | "offline" |
     try {
       await r.update();
       await new Promise((ok) => setTimeout(ok, 1500)); // give a found update a moment to download
-      if (r.waiting || state.updateReady) { set({ updateReady: true }); return "ready"; }
+      if (r.waiting || state.updateReady) { await markReady(); return state.updateReady ? "ready" : "latest"; }
       return "latest";
     } catch { /* the worker's own check failed: ask the server directly below, which tells offline from a newer version */ }
   }
   let live: string | null;
   try { live = await serverVersion(); } catch { return "offline"; }
-  if (live && VERSION && live !== VERSION) { set({ updateReady: true }); return "ready"; }
+  if (live && VERSION && live !== VERSION && live !== lsGet(APPLIED_KEY)) { pendingVersion = live; set({ updateReady: true }); return "ready"; }
   return "latest";
 }
 
