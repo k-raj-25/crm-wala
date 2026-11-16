@@ -401,6 +401,20 @@ def capture():
     return ok(features.capture(d.text, [i.model_dump() for i in d.images], d.source))
 
 
+@bp.post("/hear")
+@protect("ai.use", feature="ai_assistant")
+@limiter.limit("60 per minute")
+def hear():
+    """What was said to Mona, in whatever language (English, Hindi or Hinglish): her own ears, so nobody has to pick a language."""
+    f = request.files.get("file")
+    if f is None:
+        raise bad_request("Attach the recording.", "no_file")
+    data = f.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise ApiError(413, "payload_too_large", "That recording is too long.")
+    return ok({"text": speech.hear(data, f.filename or "speech.webm", f.mimetype or "audio/webm")})
+
+
 @bp.post("/transcribe")
 @protect("ai.use", feature="ai_assistant")
 @limiter.limit("20 per minute")

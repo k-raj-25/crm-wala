@@ -79,10 +79,10 @@ def spoken_lang(said: str) -> str:
     sometimes answered a Hindi question in English. Mostly Devanagari is Hindi; English letters with everyday Hindi words is Hinglish."""
     import re
 
-    deva = len(re.findall(r"[\u0900-\u097F]", said or "")); latin = len(re.findall(r"[A-Za-z]", said or ""))
-    if deva and deva >= latin:
+    deva = len(re.findall(r"[\u0900-\u097F]+", said or "")); latin_words = re.findall(r"[A-Za-z]+", said or "")
+    if deva and len(latin_words) <= max(1, (deva + len(latin_words)) * 0.2):  # Hindi, perhaps with a few English words like lead or site visit
         return "hi"
-    words = re.findall(r"[a-z]+", (said or "").lower())
+    words = [w.lower() for w in latin_words]
     hindi = sum(w in HINDI_WORDS for w in words)
     if deva or hindi >= 2 or (words and hindi / len(words) >= 0.25):
         return "hinglish"

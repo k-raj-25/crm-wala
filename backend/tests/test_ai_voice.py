@@ -300,3 +300,24 @@ def test_mona_answers_in_the_language_they_spoke_whatever_the_model_thinks(clien
     assert "speaking Hindi" in calls[-1]["system"] and "never in English" in calls[-1]["system"]
     client.post("/api/v1/ai/chat", json={"message": "When will my template be approved", "voice": True})
     assert "speaking English" in calls[-1]["system"]
+
+
+def test_mona_hears_any_language_through_the_openai_key(client, monkeypatch):
+    import io
+
+    assert client.post("/api/v1/ai/hear", data={"file": (io.BytesIO(b"x"), "speech.webm")}, content_type="multipart/form-data").status_code == 400  # no OpenAI key yet
+    sent = []
+
+    def fake_post(url, headers=None, json=None, data=None, files=None, timeout=None, **kw):
+        sent.append((url, data, files))
+        if url.endswith("/chat/completions"):
+            return FakeResponse(200, {"choices": [{"message": {"content": "OK"}}], "usage": {}, "model": json["model"]})
+        return FakeResponse(200, {"text": "मेरे को template कब तक approve होगा"})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    assert client.put("/api/v1/ai/settings", json={"provider": "openai", "api_key": "sk-good-key-9876"}).status_code == 200
+    r = client.post("/api/v1/ai/hear", data={"file": (io.BytesIO(b"webm-bytes"), "speech.webm", "audio/webm")}, content_type="multipart/form-data")
+    assert r.status_code == 200 and r.get_json()["data"]["text"] == "मेरे को template कब तक approve होगा"
+    url, data, files = sent[-1]
+    assert url.endswith("/audio/transcriptions") and data["model"] == "gpt-4o-transcribe" and "language" not in data and "Hinglish" in data["prompt"]
+    assert client.post("/api/v1/ai/hear", data={}, content_type="multipart/form-data").status_code == 400

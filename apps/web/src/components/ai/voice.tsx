@@ -5,6 +5,7 @@ import { Keyboard, Mic, MicOff, Settings2, Square, Volume2, VolumeX, X } from "l
 import * as React from "react";
 import { Button, Popover, PopoverContent, PopoverTrigger, Segmented, cn } from "@crm/ui";
 import { type AiChart, type AiProposal, type AiView, type AssistantMode, proposalControls, reportOutcome, runProposal, fillText, useAiStatus } from "@/lib/ai";
+import { api } from "@/lib/api";
 import { ChartView, type ChatReply, type PageCtx } from "./chat";
 import { createNaturalPlayer } from "./natural-voice";
 import { VoiceLiquid } from "./voice-liquid";
@@ -160,26 +161,69 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
   /** Opens the microphone. `whileTalking`: it is still speaking, so only real speech from the person (not its own echo) cuts it off.
       It keeps listening through short pauses and only answers once they have been quiet for a while (`waitAfter`), so people can
       stop to think mid-sentence. `carry`: what they had already said when the browser stopped listening on its own. */
+  /* Mona's own ears. A browser's listener only understands the one language it is set to, so with the workspace's OpenAI key the
+     microphone is also recorded while they talk and written down by OpenAI, which works out English, Hindi or Hinglish by itself.
+     The browser's listener still shows the words live and knows when they stop; a loudness check covers a language it missed. */
+  const take = React.useRef<{ rec: MediaRecorder; chunks: Blob[]; loud: number; stopVad: () => void } | null>(null);
+  const micStream = React.useRef<MediaStream | null>(null); const onVoice = React.useRef<(() => void) | null>(null);
+  const startTake = React.useCallback(async () => {
+    if (take.current || !st.current.natural || typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
+    try {
+      const s = micStream.current?.active ? micStream.current : (micStream.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }));
+      if (take.current || !active.current) return;
+      const r = new MediaRecorder(s); const t = { rec: r, chunks: [] as Blob[], loud: 0, stopVad: () => {} };
+      r.ondataavailable = (e) => { if (e.data.size) t.chunks.push(e.data); };
+      r.start(250);
+      const ctx = new AudioContext(); const an = ctx.createAnalyser(); an.fftSize = 1024; ctx.createMediaStreamSource(s).connect(an);
+      const buf = new Float32Array(an.fftSize); let run = 0;
+      const iv = window.setInterval(() => {
+        an.getFloatTimeDomainData(buf); let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+        if (Math.sqrt(sum / buf.length) > 0.02) { t.loud++; if (++run >= 2) onVoice.current?.(); } else run = 0; // two loud moments in a row: someone is talking
+      }, 100);
+      t.stopVad = () => { window.clearInterval(iv); void ctx.close().catch(() => undefined); };
+      take.current = t;
+    } catch { /* no recording here: the browser's listener alone is used */ }
+  }, []);
+  /** Ends the recording. `keep`: hand back what was said (only when there was real talking in it). */
+  const endTake = React.useCallback((keep = false) => new Promise<Blob | null>((resolve) => {
+    const t = take.current; take.current = null; if (!t) { resolve(null); return; }
+    t.stopVad();
+    if (!keep || t.loud < 6) { try { t.rec.stop(); } catch { /* already stopped */ } resolve(null); return; }
+    t.rec.onstop = () => resolve(new Blob(t.chunks, { type: t.rec.mimeType || "audio/webm" }));
+    try { t.rec.stop(); } catch { resolve(null); }
+  }), []);
+  const releaseMic = () => { void endTake(false); micStream.current?.getTracks().forEach((k) => k.stop()); micStream.current = null; };
+
   const listen = React.useCallback((whileTalking = false, carry = "") => {
     const C = recognizer(); if (!C) { setSupported(false); return; }
     window.clearTimeout(quiet.current); flush.current = null;
-    if (st.current.micOff) { rec.current?.abort(); rec.current = null; if (!whileTalking) setPhase("idle"); return; }
+    if (st.current.micOff) { rec.current?.abort(); rec.current = null; void endTake(false); if (!whileTalking) setPhase("idle"); return; }
     window.clearTimeout(again.current); const old = rec.current; rec.current = null; old?.abort();
     if (!whileTalking) hush(false);
     const r = new C(); r.lang = ear.current; r.continuous = true; r.interimResults = true;
     let heard = carry; let from = 0; let fatal = false; let barging = whileTalking;
     /** They have finished: stop listening and answer what they said. */
     const send = () => {
-      if (rec.current !== r) return; window.clearTimeout(quiet.current); flush.current = null; rec.current = null; r.abort(); setInterim("");
-      const said = heard.trim(); if (said && active.current) void handle(said); else setPhase("idle");
+      if (rec.current !== r) return; window.clearTimeout(quiet.current); flush.current = null; rec.current = null; r.abort(); onVoice.current = null;
+      const said = heard.trim(); const recorded = (take.current?.loud ?? 0) >= 6;
+      if (!active.current || (!said && !recorded)) { void endTake(false); setInterim(""); setPhase("idle"); return; }
+      if (!recorded) { void endTake(false); setInterim(""); void handle(said); return; }
+      // Their own words, in whatever language they spoke, written down by OpenAI; the browser's guess is the fallback.
+      setPhase("thinking");
+      void endTake(true).then(async (blob) => {
+        let text = said;
+        if (blob) { try { const fd = new FormData(); fd.append("file", blob, "speech.webm"); const h = await api.upload<{ text: string }>("/api/v1/ai/hear", fd); if (h.text?.trim()) text = h.text.trim(); } catch { /* keep the browser's words */ } }
+        setInterim("");
+        if (text && active.current) void handle(text); else { setPhase("idle"); if (active.current) listen(); }
+      });
     };
-    const wait = () => { window.clearTimeout(quiet.current); if (!heard.trim()) return; flush.current = send; quiet.current = window.setTimeout(send, waitAfter(heard, st.current.pause, openPending().some((p) => p.voice_confirm))); };
+    const wait = () => { window.clearTimeout(quiet.current); if (!heard.trim() && (take.current?.loud ?? 0) < 6) return; flush.current = send; quiet.current = window.setTimeout(send, waitAfter(heard, st.current.pause, openPending().some((p) => p.voice_confirm))); };
     r.onresult = (e) => {
       let fin = ""; let now = "";
       for (let i = from; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin = joinHeard(fin, t); else now = joinHeard(now, t); }
       if (barging) {
         if (isEcho(fin + " " + now, talk.current.text)) { let k = e.results.length; while (k > from && !e.results[k - 1].isFinal) k--; from = k; return; } // its own voice coming back through the speaker
-        barging = false; hush(false); setPhase("listening"); // they started talking: stop and listen
+        barging = false; hush(false); setPhase("listening"); void endTake(false).then(() => startTake()); onVoice.current = () => { if (rec.current === r) wait(); }; // they started talking: stop and listen (and record from here)
       }
       netTries.current = 0; quietRounds.current = 0; heard = joinHeard(joinHeard(carry, fin), now); setInterim(heard); wait(); // every new word restarts the wait
     };
@@ -192,19 +236,21 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
     };
     r.onend = () => {
       if (rec.current !== r) return; rec.current = null; window.clearTimeout(quiet.current); flush.current = null; const said = heard.trim();
-      if (said && active.current) { listen(false, said); return; } // the browser stopped listening on its own mid-thought: keep listening, keeping what they said
+      if ((said || (take.current?.loud ?? 0) >= 6) && active.current) { listen(false, said); return; } // the browser stopped listening on its own mid-thought: keep listening, keeping what they said
       setInterim("");
       if (barging && talk.current.end) { if (active.current && !fatal) listen(true); return; } // still talking and they haven't spoken: keep the ear open
       setPhase("idle");
+      void endTake(false);
       // Nothing came through (nobody spoke, or the listener did not understand the language): try the other language next round.
       if (!barging || !talk.current.end) { quietRounds.current++; ear.current = OTHER_EAR[ear.current] ?? "en-IN"; if (quietRounds.current === 3) setError("I can't hear you yet. Check that this site is allowed to use the microphone and that the right microphone is selected, then speak or tap the ball."); }
       // Nobody spoke: keep waiting for them for as long as the view is open, without any button.
       if (active.current && !fatal && !document.hidden && !st.current.micOff) again.current = window.setTimeout(() => { if (active.current) listen(); }, 350); else if (fatal) active.current = false;
     };
     rec.current = r; if (quietRounds.current < 3) setError(null); setInterim(carry); refreshWaiting();
-    try { r.start(); if (!whileTalking) setPhase("listening"); if (carry) wait(); } catch { if (!whileTalking) { active.current = false; setPhase("idle"); } }
+    if (!whileTalking) { void startTake(); onVoice.current = () => { if (rec.current === r && !barging) { quietRounds.current = 0; wait(); } }; } // talking the listener can't follow still counts
+    try { r.start(); if (!whileTalking) setPhase("listening"); if (carry || (take.current?.loud ?? 0) >= 6) wait(); } catch { if (!whileTalking) { active.current = false; setPhase("idle"); } }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hush]);
+  }, [hush, startTake, endTake]);
 
   /** `onStart` puts the answer on screen the moment the voice is heard, so the words and the voice arrive together (until then "Mona is thinking" stays). */
   const speak = React.useCallback((text: string, onStart?: () => void) => {
@@ -289,7 +335,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
     speak(failed ? `${spoken.failed} ${failed}` : r.speech ?? r.answer, show);
   };
 
-  const stop = React.useCallback(() => { active.current = false; window.clearTimeout(again.current); window.clearTimeout(quiet.current); flush.current = null; const r = rec.current; rec.current = null; r?.abort(); hush(false); setInterim(""); setPhase("idle"); }, [hush]);
+  const stop = React.useCallback(() => { active.current = false; releaseMic(); window.clearTimeout(again.current); window.clearTimeout(quiet.current); flush.current = null; const r = rec.current; rec.current = null; r?.abort(); hush(false); setInterim(""); setPhase("idle"); }, [hush]);
   /** Starts listening. Phones only let a page talk after a tap, so the tap that opened the view claims that right here. */
   const start = React.useCallback(() => {
     try { if (!st.current.muted) { window.speechSynthesis?.speak(new SpeechSynthesisUtterance("")); if (st.current.natural) naturalPlayer().unlock(); } } catch { /* no speech on this device */ }
@@ -302,7 +348,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
   /** The mic button: off means it doesn't listen at all (it still answers aloud); on again starts listening. */
   const setMicOff = (off: boolean) => {
     setMicOffState(off); st.current.micOff = off;
-    if (off) { window.clearTimeout(again.current); window.clearTimeout(quiet.current); flush.current = null; const r = rec.current; rec.current = null; r?.abort(); setInterim(""); if (phase === "listening") setPhase("idle"); }
+    if (off) { releaseMic(); window.clearTimeout(again.current); window.clearTimeout(quiet.current); flush.current = null; const r = rec.current; rec.current = null; r?.abort(); setInterim(""); if (phase === "listening") setPhase("idle"); }
     else if (phase !== "thinking" && phase !== "speaking") { active.current = true; listen(); }
     else if (phase === "speaking") listen(true);
   };
