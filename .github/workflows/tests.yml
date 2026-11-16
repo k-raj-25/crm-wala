@@ -28,6 +28,7 @@ jobs:
       TEST_DATABASE_URL: postgresql+psycopg://crm_app:crm_app_dev@localhost:55432/crm_test
       E2E_DATABASE_URL: postgresql+psycopg://crm_app:crm_app_dev@localhost:55432/crm_e2e
       REDIS_URL: redis://localhost:56379/0
+      E2E_ADMIN_URL: postgresql://postgres:postgres@localhost:55432/postgres
     steps:
       - name: Use Git's bash and Docker on Windows (plain "bash" there can be the WSL one, which breaks)
         if: runner.os == 'Windows'
@@ -82,6 +83,7 @@ jobs:
         run: npm --prefix e2e test
       - name: Keep the report and screenshots
         if: always()
+        continue-on-error: true # a full GitHub artifact-storage quota must not turn a passing run red
         uses: actions/upload-artifact@v4
         with:
           name: e2e-report-and-screenshots
