@@ -8,6 +8,7 @@ import { type AiChart, type AiProposal, type AiView, type AssistantMode, proposa
 import { useLanguage } from "@/lib/i18n";
 import { ChartView, type ChatReply, type PageCtx } from "./chat";
 import { createNaturalPlayer } from "./natural-voice";
+import { VoiceLiquid } from "./voice-liquid";
 import { ProposalList } from "./proposal-card";
 import { DetailView, StatsView, TableView } from "./result-views";
 
@@ -455,6 +456,7 @@ export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; 
       {open && (
         <motion.div role="dialog" aria-modal="true" aria-label="Voice assistant" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
           className="voice-veil fixed inset-0 z-[70] flex flex-col overflow-y-auto overscroll-contain">
+          <VoiceLiquid phase={phase} />
           <div className="pointer-events-none sticky top-0 z-10 flex items-center justify-between gap-2 p-3 sm:p-4">
             <div className="pointer-events-auto flex items-center gap-1 opacity-60 transition-opacity focus-within:opacity-100 hover:opacity-100">
               <NativeSelect aria-label="Language you speak" value={voice.lang} onChange={(e) => voice.setLang(e.target.value as VoiceLang)} className="h-8 w-[6.75rem] text-xs">{LANGS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}</NativeSelect>
@@ -466,7 +468,7 @@ export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; 
               <Button type="button" size="icon-sm" variant="ghost" aria-label="Close voice assistant" title="Close (Esc)" onClick={onClose}><X /></Button>
             </div>
           </div>
-          <div className={cn("mx-auto flex w-full max-w-4xl flex-1 flex-col items-center px-4 pb-10", !has && "justify-center")}>
+          <div className={cn("relative mx-auto flex w-full max-w-4xl flex-1 flex-col items-center px-4 pb-10", !has && "justify-center")}>
             <motion.button layout type="button" onClick={voice.tap} disabled={phase === "thinking"} transition={{ type: "spring", stiffness: 210, damping: 26 }}
               aria-label={voice.micOff ? "Turn the microphone on" : phase === "speaking" ? "Interrupt and talk" : phase === "listening" ? "Listening" : phase === "thinking" ? "Thinking" : "Talk to the assistant"}
               className={cn("shrink-0 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)]", has ? "w-[8.5rem] sm:w-40" : "w-[min(74vw,58vh,27rem)]")}>
