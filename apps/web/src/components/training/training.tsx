@@ -126,7 +126,7 @@ function Overview({ lib, me }: { lib: Tutorial[]; me: MyTraining }) {
   return (
     <PageContainer>
       <PageHeader title="Training" description={inside ? "You're in your training workspace. Everything here is practice data." : me.required ? "Short tutorials on the basics, and practice tasks to try for real." : "Short tutorials on the basics. Take any you like, in any order."}
-        actions={<>
+        more={<>
           <Button variant="secondary" onClick={() => startTour("/app/training")}><PlayCircle /> Take the tour</Button>
           {inside && !(me.required && me.pending && me.mode === "gate") && <LeaveButton />}
           {owner && !inside && <Button variant="secondary" asChild><Link href="/app/settings/training"><Settings2 /> Team training</Link></Button>}

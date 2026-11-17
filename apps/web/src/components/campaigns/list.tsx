@@ -63,11 +63,11 @@ export function CampaignsPage() {
   return (
     <PageContainer>
       <PageHeader title="Campaigns" description="Send one WhatsApp message to many buyers at once: new launches, offers, price changes. Replies land in each buyer's chat."
-        actions={o?.connected && <>
+        more={o?.connected ? <>
           <Button variant="ghost" onClick={() => setSettings(true)}><Settings2 /> Settings</Button>
           <Button variant="secondary" asChild><Link href="/app/campaigns/templates"><FileText /> Templates</Link></Button>
-          <Button onClick={create} loading={creating}><Plus /> New campaign</Button>
-        </>} />
+        </> : undefined}
+        actions={o?.connected ? <Button onClick={create} loading={creating}><Plus /> New campaign</Button> : undefined} />
       {ov.isError ? <ErrorState onRetry={() => ov.refetch()} description={(ov.error as Error).message} /> : !o ? <Skeleton className="h-72 rounded-2xl" /> : !o.connected ? (
         <Card><EmptyState icon={<Megaphone />} title="Connect WhatsApp first" description="Campaigns go out from your WhatsApp Business number. Connect it in Integrations, then come back here."
           action={<Button asChild><Link href="/app/integrations?connect=whatsapp">Open Integrations</Link></Button>} /></Card>

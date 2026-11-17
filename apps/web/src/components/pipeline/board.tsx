@@ -125,10 +125,10 @@ export function PipelineBoard() {
   return (
     <PageContainer className="!pb-4">
       <PageHeader title="Pipeline" description={totals ? `${totals.n} open deals · ${formatMoneyCompact(totals.v, cur)} total · ${formatMoneyCompact(totals.w, cur)} weighted` : " "}
+        more={can("pipelines.update") ? <Button variant="secondary" asChild><Link href="/app/settings/pipelines"><Settings2 /> Stages</Link></Button> : undefined}
         actions={<>
           <Segmented value={mode} onChange={setMode} options={[{ value: "board", label: "Board", icon: <LayoutGrid /> }, { value: "list", label: "List", icon: <List /> }]} />
           {(pipelines.data?.length ?? 0) > 1 && <div className="w-48"><Select value={current?.id} onValueChange={setPid} options={pipelines.data!.map((p) => ({ value: p.id, label: p.name }))} /></div>}
-          {can("pipelines.update") && <Button variant="secondary" asChild><Link href="/app/settings/pipelines"><Settings2 /> Stages</Link></Button>}
           {can("deals.create") && <Button onClick={() => ui.openCreate("deal", { stage_id: current?.stages.find((s) => s.kind === "open")?.id })}><Plus /> New deal</Button>}
         </>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
