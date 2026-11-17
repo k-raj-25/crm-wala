@@ -45,7 +45,7 @@ export function AiDock() {
       <AnimatePresence>
         {panel && (
           <motion.section initial={{ y: 16, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={{ duration: 0.16 }} role="dialog" aria-label="Assistant"
-            className="fixed inset-x-3 bottom-[96px] top-20 z-50 flex flex-col overflow-hidden glass-pop rounded-2xl border border-border shadow-lg md:inset-x-auto md:bottom-24 md:right-6 md:top-auto md:h-[min(640px,calc(100dvh-8rem))] md:w-[400px]">
+            className="fixed inset-x-3 bottom-[calc(9.25rem+env(safe-area-inset-bottom))] top-20 z-50 flex flex-col overflow-hidden glass-pop rounded-2xl border border-border shadow-lg md:inset-x-auto md:bottom-24 md:right-6 md:top-auto md:h-[min(640px,calc(100dvh-8rem))] md:w-[400px]">
             <header className="flex items-center gap-2 border-b border-border px-4 py-3">
               <Sparkles className="size-4 text-primary" /><h2 className="text-sm font-semibold">Assistant</h2>
               <div className="ml-auto flex items-center gap-0.5">
@@ -69,7 +69,7 @@ export function AiDock() {
         )}
       </AnimatePresence>
       {!(open && isVoice) && !onAiPage && <button onClick={() => setOpen((o) => !o)} aria-label={open ? "Close assistant" : "Open assistant (Ctrl+J)"} aria-expanded={open} title={`Assistant (${mod} J)`}
-        className={cn("group fixed bottom-[148px] right-4 z-40 flex size-12 items-center justify-center rounded-full shadow-lg transition-all hover:scale-105 md:bottom-6 md:right-6", open ? "bg-surface text-fg ring-1 ring-border" : "bg-primary text-primary-fg")}>
+        className={cn("group fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex size-12 items-center justify-center rounded-full shadow-lg transition-all hover:scale-105 md:bottom-6 md:right-6", open ? "bg-surface text-fg ring-1 ring-border" : "bg-primary text-primary-fg")}>
         {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
         <span className="pointer-events-none absolute right-full mr-2 hidden items-center gap-1 whitespace-nowrap rounded-md bg-surface px-2 py-1 text-xs text-fg-muted opacity-0 shadow-sm ring-1 ring-border transition-opacity group-hover:opacity-100 md:flex">Assistant <Kbd>{mod}</Kbd><Kbd>J</Kbd></span>
       </button>}
