@@ -1,6 +1,7 @@
 """The assistant can do what the person can do on the screens: attendance and leave, deals, clients, messages, calls and
 deleting, each as a card that runs the person's own API calls (so their role still decides), with voice saving only the
 small, undoable entries straight away."""
+from urllib.parse import quote
 import datetime as dt
 
 import httpx
@@ -286,9 +287,9 @@ def test_share_without_the_company_number_gives_a_whatsapp_button(client, monkey
     lead = _lead(client)
     r, _ = _ask(client, monkeypatch, [("propose_share_society", {"project": a, "record": {"type": "lead", "id": lead["id"]}, "message": "Have a look"})])
     p = r["proposals"][0]
-    assert p["open_label"] == "Open WhatsApp" and len(p["ops"]) == 1
+    assert p["open_label"] == "Open WhatsApp chat" and len(p["ops"]) == 1
     res = approve(client, p)
-    assert res[0]["whatsapp_url"].startswith("https://wa.me/?text=Have")  # no number in the link: it may be hidden from a rep
+    assert res[0]["chat_url"] == f"/app/leads/{lead['id']}?tab=whatsapp&text=Have%20a%20look%0A%0A" + quote(res[0]["url"])  # the CRM chat, no number in the link
 
 
 def test_whatsapp_templates_list_and_send(client, meta, monkeypatch):

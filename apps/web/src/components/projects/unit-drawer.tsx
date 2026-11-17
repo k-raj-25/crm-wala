@@ -11,7 +11,8 @@ import { AsyncSelect, toLocalInput } from "@/components/forms/fields";
 import { isMasked } from "@/components/records/phone-field";
 import { UnitRental } from "@/components/rentals/rentals";
 import { UnitDocuments } from "@/components/whatsapp/whatsapp";
-import { useAiFeature, waLink } from "@/lib/ai";
+import { useAiFeature } from "@/lib/ai";
+import { useOpenWaChat } from "@/lib/wa-chat";
 import { api } from "@/lib/api";
 import { MAX_COMPARE, compare, useCompare } from "@/lib/compare";
 import { celebrate, useMotivationPrefs } from "@/components/motivation/celebration";
@@ -52,6 +53,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
   const matches = useQuery({ queryKey: ["unit-matches", unitId, u?.status, u?.sale_price, u?.bhk], enabled: !!unitId && sellable, queryFn: () => api.get<MatchLead[]>(`/api/v1/units/${unitId}/matches`) });
 
   const matching = useAiFeature("matching"); const writer = useAiFeature("writer"); const [writing, setWriting] = React.useState(false);
+  const openChat = useOpenWaChat();
   const aiLeads = useQuery({ queryKey: ["unit-ai-leads", unitId], enabled: !!unitId && sellable && matching, staleTime: 5 * 60_000, retry: false, queryFn: () => api.get<{ unit: string; message: string; leads: { id: string; name: string; phone?: string | null; intent?: string | null; bhk?: string | null; budget_max?: number | null; url: string; why: string }[] }>(`/api/v1/ai/units/${unitId}/lead-matches`) });
   const [pitch, setPitch] = React.useState("");
   React.useEffect(() => { setPitch(aiLeads.data?.message ?? ""); }, [aiLeads.data?.message]);
@@ -220,7 +222,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
                     {aiLeads.data!.leads.map((l) => (
                       <li key={l.id} className="flex items-center gap-3 px-3 py-2.5">
                         <div className="min-w-0 flex-1"><Link href={l.url} className="block truncate text-sm font-medium hover:text-primary">{l.name}</Link><p className="truncate text-xs text-fg-muted">{l.why}</p></div>
-                        {l.phone && !isMasked(l.phone) && <Button asChild variant="secondary" size="sm"><a href={waLink(l.phone, pitch.replace(/\{first_name\}/g, l.name.split(" ")[0]))} target="_blank" rel="noreferrer noopener"><MessageCircle /> WhatsApp</a></Button>}
+                        {l.phone && <Button variant="secondary" size="sm" onClick={() => openChat({ entity: "lead", id: l.id, text: pitch.replace(/\{first_name\}/g, l.name.split(" ")[0]) })}><MessageCircle /> WhatsApp</Button>}
                       </li>
                     ))}
                   </ul>

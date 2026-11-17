@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, ExternalLink, Link2, Mail, MessageCircle, Send, Share2 } from "lucide-react";
 import * as React from "react";
@@ -12,7 +13,7 @@ import type { Project } from "@/lib/realestate";
 type Channel = "whatsapp" | "email" | "link";
 type Who = "lead" | "contact";
 type Person = { id: string; name?: string; first_name?: string; email?: string | null; phone?: string | null };
-type ShareOut = { url: string; whatsapp_url?: string; status?: string };
+type ShareOut = { url: string; chat_url?: string | null; text?: string; status?: string };
 
 /** "Share" on the project page: one public page with the society's photos, layouts, floor plans and brochure, sent as a link. */
 export function ShareSocietyButton({ p }: { p: Project }) {
@@ -26,7 +27,7 @@ export function ShareSocietyButton({ p }: { p: Project }) {
 }
 
 function ShareSocietyDialog({ open, onOpenChange, p }: { open: boolean; onOpenChange: (o: boolean) => void; p: Project }) {
-  const toast = useToast(); const qc = useQueryClient(); const { can } = useAccess();
+  const router = useRouter(); const toast = useToast(); const qc = useQueryClient(); const { can } = useAccess();
   const canEmail = can("emails.create");
   const [channel, setChannel] = React.useState<Channel>("whatsapp");
   const [who, setWho] = React.useState<Who>("lead");
@@ -74,16 +75,18 @@ function ShareSocietyDialog({ open, onOpenChange, p }: { open: boolean; onOpenCh
 
   const send = async () => {
     setErr(null);
-    // open the WhatsApp tab inside the click, or the browser blocks it as a popup
-    const win = channel === "whatsapp" ? window.open("about:blank", "_blank") : null;
     setBusy(true);
     try {
       const r = await post(channel === "whatsapp" ? { channel, phone: phone.trim() || undefined, message: merged(message) } : { channel, to: email.split(/[,;\s]+/).filter(Boolean), subject, message });
-      if (channel === "whatsapp" && r.whatsapp_url) { if (win) win.location.href = r.whatsapp_url; else window.location.href = r.whatsapp_url; }
-      toast.success(channel === "whatsapp" ? "WhatsApp is open with your message and the link" : r.status === "scheduled" ? "Email scheduled" : "Email sent with the link");
+      if (channel === "whatsapp") {
+        // the message goes out from the CRM's own WhatsApp chat on the lead or client page, not the WhatsApp app
+        if (r.chat_url) router.push(r.chat_url);
+        else { try { await navigator.clipboard.writeText(r.text ?? ""); } catch { /* shown below anyway */ } toast.success("Message copied", "Pick a lead or client to send it from the CRM's WhatsApp chat."); onOpenChange(false); return; }
+      }
+      toast.success(channel === "whatsapp" ? "WhatsApp chat is open with your message and the link" : r.status === "scheduled" ? "Email scheduled" : "Email sent with the link");
       qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["emails"] });
       onOpenChange(false);
-    } catch (e) { win?.close(); fail(e); } finally { setBusy(false); }
+    } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
   const nativeShare = async () => {

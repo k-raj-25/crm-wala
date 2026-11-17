@@ -10,7 +10,7 @@ from urllib.parse import quote
 from flask import Blueprint, g, redirect, request, send_file
 from pydantic import Field
 
-from app.api.v1.comparisons import _disposition, _phone_digits
+from app.api.v1.comparisons import _disposition, _phone_digits, chat_url
 from app.core.auth import protect, require
 from app.core.crud import ensure_ref
 from app.core.errors import ApiError, not_found
@@ -94,7 +94,7 @@ def share(pid):
         text = (d.message or f"Hi {first}, here are the details of {p.name}: photos, layouts, floor plans and the brochure.").replace("{{first_name}}", first).strip()
         text = text if url in text else f"{text}\n\n{url}"
         phone = _phone_digits(d.phone)
-        out.update(text=text, whatsapp_url=f"https://wa.me/{phone}?text={quote(text)}" if phone else f"https://wa.me/?text={quote(text)}")
+        out.update(text=text, whatsapp_url=f"https://wa.me/{phone}?text={quote(text)}" if phone else f"https://wa.me/?text={quote(text)}", chat_url=chat_url(rel, text))
 
     if rel and d.channel != "email":  # a sent email files itself on the timeline
         title = f"{p.name} society page sent on WhatsApp" if d.channel == "whatsapp" else f"Link to the {p.name} society page made for them"

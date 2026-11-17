@@ -1,5 +1,5 @@
 "use client";
-import { Copy, Send, Sparkles } from "lucide-react";
+import { Copy, Sparkles } from "lucide-react";
 import * as React from "react";
 import { Button, Dialog, DialogContent, DialogFooter, Field, Input, NativeSelect, Segmented, Textarea, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
@@ -34,7 +34,6 @@ export function ListingWriter({ open, onOpenChange, projectId, unitId, label }: 
         </div>
         <DialogFooter>
           {text && <Button variant="secondary" onClick={copy}><Copy /> Copy</Button>}
-          {text && kind === "whatsapp" && <Button variant="secondary" asChild><a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer noopener"><Send /> Share on WhatsApp</a></Button>}
           <Button loading={busy} onClick={generate}><Sparkles /> {text ? "Write again" : "Generate"}</Button>
         </DialogFooter>
       </DialogContent>

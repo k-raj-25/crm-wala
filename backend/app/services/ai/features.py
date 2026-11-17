@@ -415,11 +415,9 @@ def tools_lead(lead: Lead) -> dict:
 
 # ---- 5. My day ----------------------------------------------------------------------------------------------------------------
 
-def _wa(phone: str | None) -> str | None:
-    d = re.sub(r"\D", "", phone or "")
-    if len(d) == 10:
-        d = "91" + d
-    return f"https://wa.me/{d}" if len(d) >= 11 else None
+def _wa(lead_id, phone: str | None) -> str | None:
+    """The lead page opened on its WhatsApp chat (the integrated one). No number in the link, so a rep may use it too."""
+    return f"/app/leads/{lead_id}?tab=whatsapp" if lead_id and len(re.sub(r"\D", "", phone or "")) >= 10 else None
 
 
 def _maps(project: Project | None, location: str | None) -> str | None:
@@ -465,14 +463,14 @@ def my_day(team: bool = False) -> dict:
     hold_leads = {l.id: l for l in db.session.query(Lead).filter(Lead.id.in_({u.hold_lead_id for u in holds if u.hold_lead_id}))} if holds else {}
 
     def lead_item(l: Lead, reason: str) -> dict:
-        return {"id": str(l.id), "title": l.name, "reason": reason, "url": f"/app/leads/{l.id}", "phone": l.phone, "whatsapp": _wa(l.phone),
+        return {"id": str(l.id), "title": l.name, "reason": reason, "url": f"/app/leads/{l.id}", "phone": l.phone, "whatsapp": _wa(l.id, l.phone),
                 "hint": " · ".join(x for x in (l.bhk, money(l.budget_max), l.location) if x)}
 
     sections = [
         {"key": "visits", "title": "Site visits today", "items": [{
             "id": str(m.id), "title": m.title, "time": m.starts_at.isoformat(), "reason": projects[m.project_id].name if m.project_id in projects else (m.location or ""),
             "url": f"/app/leads/{m.lead_id}" if m.lead_id else "/app/calendar", "phone": leads_by_id[m.lead_id].phone if m.lead_id in leads_by_id else None,
-            "whatsapp": _wa(leads_by_id[m.lead_id].phone) if m.lead_id in leads_by_id else None, "lead_id": str(m.lead_id) if m.lead_id else None,
+            "whatsapp": _wa(m.lead_id, leads_by_id[m.lead_id].phone) if m.lead_id in leads_by_id else None, "lead_id": str(m.lead_id) if m.lead_id else None,
             "maps": _maps(projects.get(m.project_id), m.location)} for m in visits]},
         {"key": "follow_ups", "title": "Follow-ups due", "items": [lead_item(l, ("Overdue since " if l.next_follow_up_at < start else "Due ") + actions.when_label(l.next_follow_up_at))
                                                                    for l in follow]},

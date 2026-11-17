@@ -75,7 +75,7 @@ function SmartMatches({ leadId, firstName, phone }: { leadId: string; firstName?
             {p.hold && <div className="mt-2"><ProposalCard p={p.hold} compact /></div>}
           </li>))}</ol>
       )}
-      {d.picks.length > 0 && !!d.message && msg !== null && <WaMessage value={msg} onChange={setMsg} phone={d.phone ?? phone} label={`Message for ${firstName || "them"}`} rows={5} />}
+      {d.picks.length > 0 && !!d.message && msg !== null && <WaMessage value={msg} onChange={setMsg} leadId={leadId} label={`Message for ${firstName || "them"}`} rows={5} />}
       <Button size="xs" variant="ghost" onClick={load} loading={busy}>Refresh picks</Button>
     </div>
   );

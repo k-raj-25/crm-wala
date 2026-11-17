@@ -183,7 +183,7 @@ function Bubble({ m, first, label, template, from }: { m: WaMessage; first: bool
 }
 
 /** WhatsApp conversation with a lead or contact, drawn like WhatsApp itself: header, doodle wallpaper, bubbles, composer. */
-export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | "contact"; id: string; firstName: string; name?: string }) {
+export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "lead" | "contact"; id: string; firstName: string; name?: string; /** a message to put in the box (n changes each time, so the same text can be sent again) */ draft?: { text: string; n: number } }) {
   const qc = useQueryClient(); const toast = useToast(); const { can, me } = useAccess();
   const conv = useQuery({ queryKey: ["wa-conversation", entity, id], refetchInterval: (q) => (q.state.status === "error" ? false : 3_000), retry: 1, queryFn: () => api.get<Conversation>("/api/v1/whatsapp/conversation", { [`${entity}_id`]: id }) });
   const c = conv.data;
@@ -194,6 +194,7 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
   const dictation = useDictation((t) => setText((x) => (x ? `${x} ${t}` : t)));
   const [canRecord, setCanRecord] = React.useState(false);
   React.useEffect(() => setCanRecord(voiceSupported()), []);
+  React.useEffect(() => { if (!draft?.text) return; setText(draft.text); setMode("text"); setTimeout(() => { box.current?.focus(); const l = box.current?.value.length ?? 0; box.current?.setSelectionRange(l, l); }, 150); }, [draft?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const sendVoiceRef = React.useRef<() => void>(() => undefined);
   const voice = useVoiceRecorder(() => sendVoiceRef.current());
   const count = c?.messages.length;
@@ -304,7 +305,7 @@ export function WhatsAppTab({ entity, id, firstName, name }: { entity: "lead" | 
               </div>
             ) : tab === "closed" ? (
               <div className="flex items-center gap-2 px-1">
-                <p className="min-w-0 flex-1 text-xs" style={{ color: "var(--wa-meta)" }}>Only an approved template can go until {firstName} writes back.</p>
+                <p className="min-w-0 flex-1 text-xs" style={{ color: "var(--wa-meta)" }}>Only an approved template can go until {firstName} writes back.{text.trim() && " Your message is kept in the box and can go once they reply."}</p>
                 {!c.practice && <Button size="sm" onClick={() => setMode("template")}><FileText /> Send a template</Button>}
               </div>
             ) : voice.state === "recording" ? (

@@ -576,7 +576,7 @@ def _receive(i: Integration, m: dict, profile_name: str | None) -> bool:
         events.emit("lead.created", {"lead_id": str(entity.id), "name": entity.name, "email": None}, workspace_id=ws_id)
         lead_routing.assign_new(db.session.get(Workspace, ws_id), entity, via="WhatsApp", notify=False)
     owners = [entity.owner_id] if entity.owner_id else notifications.workspace_admins(ws_id)
-    path = f"/app/{'contacts' if etype == 'contact' else 'leads'}/{entity.id}"
+    path = f"/app/{'contacts' if etype == 'contact' else 'leads'}/{entity.id}?tab=whatsapp"
     notifications.notify(ws_id, owners, "whatsapp_reply", f"{'New WhatsApp lead: ' if created_lead else ''}{entity.name}", text[:140], path)
     return True
 
