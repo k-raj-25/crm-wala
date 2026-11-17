@@ -89,8 +89,8 @@ self.addEventListener("push", (event) => {
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     wins.forEach((c) => c.postMessage({ type: "crm-alert", alert: n }));
     if (wins.some((c) => c.visibilityState === "visible")) return;
-    await self.registration.showNotification(n.title || "CRM Wala", {
-      body: n.body || "", tag: n.id ? "crm-" + n.id : undefined, icon: "/icons/icon-192.png", badge: "/icons/maskable-192.png",
+    await self.registration.showNotification((n.type === "whatsapp_reply" ? String(n.title || "").replace(/^WhatsApp reply: /, "") : n.title) || "CRM Wala", {
+      body: n.body || "", tag: n.id ? "crm-" + n.id : undefined, icon: n.type === "whatsapp_reply" ? "/icons/whatsapp-192.png" : "/icons/icon-192.png", badge: "/icons/maskable-192.png",
       data: { link: n.link || "/app/notifications", id: n.id || null },
     });
   })());

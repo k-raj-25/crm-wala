@@ -5,7 +5,7 @@ import { AlertCircle, AtSign, Bell, CalendarClock, CheckSquare, Handshake, Setti
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { Button, EmptyState, Popover, PopoverContent, PopoverTrigger, Skeleton, Tooltip, cn, timeAgo } from "@crm/ui";
+import { Button, EmptyState, WhatsAppIcon, Popover, PopoverContent, PopoverTrigger, Skeleton, Tooltip, cn, timeAgo } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useNotifications } from "@/lib/queries";
 import type { NotificationItem } from "@/lib/types";
@@ -14,12 +14,16 @@ import { navigate } from "./pending-nav";
 const ICONS: Record<string, React.ElementType> = { new_lead: UserPlus, task_assigned: CheckSquare, deal_update: Handshake, mention: AtSign, meeting_reminder: CalendarClock, automation: Workflow, payment_issue: AlertCircle, trial_ending: Sparkles, system: Settings2 };
 const TONES: Record<string, string> = { payment_issue: "bg-danger-soft text-danger", trial_ending: "bg-warning-soft text-warning", new_lead: "bg-success-soft text-success", deal_update: "bg-primary-soft text-primary" };
 
+/** WhatsApp alerts show the WhatsApp logo and just the contact's name (older ones were saved as "WhatsApp reply: Name"). */
+export const alertTitle = (n: { type: string; title: string }) => n.type === "whatsapp_reply" ? n.title.replace(/^WhatsApp reply: /, "") : n.title;
+
 export function NotificationRow({ n, onOpen }: { n: NotificationItem; onOpen: (n: NotificationItem) => void }) {
   const I = ICONS[n.type] ?? Bell;
+  const wa = n.type === "whatsapp_reply";
   return (
     <motion.button layout initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} onClick={() => onOpen(n)} className={cn("flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-hover", !n.read_at && "bg-primary-soft/30")}>
-      <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full", TONES[n.type] ?? "bg-bg-subtle text-fg-muted")}><I className="size-4" /></span>
-      <span className="min-w-0 flex-1"><span className={cn("block text-[0.8125rem] leading-snug", !n.read_at && "font-semibold")}>{n.title}</span>{n.body && <span className="mt-0.5 block truncate text-xs text-fg-muted">{n.body}</span>}<span className="mt-1 block text-[0.6875rem] text-fg-subtle">{timeAgo(n.created_at)}</span></span>
+      <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full", wa ? "bg-[#25D366]/15" : TONES[n.type] ?? "bg-bg-subtle text-fg-muted")}>{wa ? <WhatsAppIcon className="size-5" /> : <I className="size-4" />}</span>
+      <span className="min-w-0 flex-1"><span className={cn("block text-[0.8125rem] leading-snug", !n.read_at && "font-semibold")}>{alertTitle(n)}</span>{n.body && <span className="mt-0.5 block truncate text-xs text-fg-muted">{n.body}</span>}<span className="mt-1 block text-[0.6875rem] text-fg-subtle">{timeAgo(n.created_at)}</span></span>
       {!n.read_at && <span className="mt-2 size-2 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
     </motion.button>
   );

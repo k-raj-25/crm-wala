@@ -2,11 +2,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { useToast } from "@crm/ui";
+import { useToast, WhatsAppIcon } from "@crm/ui";
 import { pushActive, syncPush } from "@/lib/push";
 import { useNotifications } from "@/lib/queries";
 import type { NotificationItem } from "@/lib/types";
-import { useOpenNotification } from "./notifications";
+import { alertTitle, useOpenNotification } from "./notifications";
 
 /* Meeting reminders already have their own pop-up (with the chime), so they are not shown twice. */
 const SKIP = new Set(["meeting_reminder"]);
@@ -53,7 +53,7 @@ export function AlertToasts() {
     if (hidden && canNotify) {
       for (const n of fresh.slice(0, 3)) {
         try {
-          const p = new Notification(n.title, { body: n.body ?? undefined, tag: `crm-${n.id}`, icon: "/icons/icon-192.png" });
+          const p = new Notification(alertTitle(n), { body: n.body ?? undefined, tag: `crm-${n.id}`, icon: n.type === "whatsapp_reply" ? "/icons/whatsapp-192.png" : "/icons/icon-192.png" });
           p.onclick = () => { window.focus(); p.close(); void openRef.current(n); };
         } catch { /* some phones only allow notifications from a service worker; the toast below still shows */ }
       }
@@ -61,7 +61,7 @@ export function AlertToasts() {
     if (fresh.length > 3) {
       toast.toast({ tone: "info", title: `${fresh.length} new alerts`, action: { label: "View all", onClick: () => router.push("/app/notifications") }, duration: 8000 });
     } else {
-      for (const n of fresh) toast.toast({ tone: n.type === "payment_issue" ? "warning" : "info", title: n.title, description: n.body ?? undefined, action: n.link ? { label: "Open", onClick: () => void openRef.current(n) } : undefined, duration: 8000 });
+      for (const n of fresh) toast.toast({ tone: n.type === "payment_issue" ? "warning" : "info", icon: n.type === "whatsapp_reply" ? <WhatsAppIcon className="size-5" /> : undefined, title: alertTitle(n), description: n.body ?? undefined, action: n.link ? { label: "Open", onClick: () => void openRef.current(n) } : undefined, duration: 8000 });
     }
   }, [q.data, toast, router]);
   return null;
