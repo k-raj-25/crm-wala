@@ -53,7 +53,7 @@ export function HelpPage() {
 
   return (
     <PageContainer>
-      <PageHeader title="Help" description="Search for what you want to do, or ask a question." />
+      <PageHeader title="Help" />
       <Segmented className="mb-5 lg:hidden" value={tab} onChange={setTab} options={[{ value: "guide", label: "Guide", icon: <BookOpen /> }, { value: "ask", label: "Ask a question", icon: <MessageSquareText /> }]} />
       {error ? <ErrorState onRetry={() => refetch()} /> : (
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">

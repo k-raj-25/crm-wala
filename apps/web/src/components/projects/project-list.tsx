@@ -176,7 +176,7 @@ export function ProjectList() {
 
   return (
     <PageContainer>
-      <PageHeader title="Projects" description="Pick a project and see every tower, every floor and every flat — what's free, held, sold or rented — at a glance."
+      <PageHeader title="Projects"
         more={can("projects.create") && can("data.import") ? <Button variant="secondary" asChild><Link href="/app/settings/data?import=projects"><FileUp /> Import</Link></Button> : undefined} actions={can("projects.create") ? <Button onClick={() => setOpen(true)}><Plus /> New project</Button> : undefined} />
       {(hasAny || narrowed) && (
         <div className="mb-5 space-y-3">

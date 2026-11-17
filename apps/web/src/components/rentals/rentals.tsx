@@ -241,7 +241,7 @@ export function RentalsPage() {
   const c = d?.counts;
   return (
     <PageContainer>
-      <PageHeader title="Rentals" description="Rent agreements and when they end. The person looking after each one is reminded before it runs out."
+      <PageHeader title="Rentals"
         more={d?.can_edit_settings ? <Button variant="ghost" asChild><Link href="/app/settings/rentals"><Settings2 /> Reminders</Link></Button> : undefined}
         actions={can("units.create") ? <Button onClick={() => setAdding(true)}><Plus /> Add agreement</Button> : undefined} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
