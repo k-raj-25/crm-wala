@@ -92,11 +92,18 @@ export const TabsContent = ({ className, ...p }: T.TabsContentProps) => <T.Conte
 
 /* ---------- Segmented control ---------- */
 export function Segmented<V extends string>({ value, onChange, options, size = "md", className }: { value: V; onChange: (v: V) => void; options: { value: V; label: React.ReactNode; icon?: React.ReactNode }[]; size?: "sm" | "md"; className?: string }) {
+  const list = React.useRef<HTMLDivElement>(null);
+  /* On a phone the options can be wider than the screen: scroll inside the control (never the page) so the chosen one is visible. */
+  React.useEffect(() => {
+    const el = list.current; const on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!el || !on || el.scrollWidth <= el.clientWidth) return;
+    el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  }, [value]);
   return (
-    <div role="tablist" className={cn("inline-flex rounded-full bg-bg-subtle p-0.5", className)}>
+    <div ref={list} role="tablist" className={cn("hide-scrollbar inline-flex max-w-full overflow-x-auto rounded-full bg-bg-subtle p-0.5", className)}>
       {options.map((o) => (
         <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)}
-          className={cn("flex items-center gap-1.5 rounded-full px-3 font-medium transition-all [&_svg]:size-3.5", size === "sm" ? "h-7 text-xs" : "h-8 text-[0.8125rem]", value === o.value ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg")}>
+          className={cn("flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 font-medium transition-all [&_svg]:size-3.5", size === "sm" ? "h-7 text-xs" : "h-8 text-[0.8125rem]", value === o.value ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg")}>
           {o.icon}{o.label}
         </button>
       ))}
