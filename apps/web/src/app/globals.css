@@ -234,4 +234,5 @@ html[data-sheet-open] body,
 body[data-scroll-locked] {
   overscroll-behavior-y: contain;
 }
-html[data-sheet-open] body { overflow: hidden; }
+/* No `overflow: hidden` on the body here: switching it changes the page's layout while the frosted sheet is sliding in, and on phones
+   that made the blur flash for a frame. The backdrop and the sheet already stop touches from scrolling the page behind. */
