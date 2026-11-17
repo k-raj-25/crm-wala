@@ -609,6 +609,7 @@ ARTICLES: list[dict] = [
        "Home switches between the whole team and just you.",
        ["Use Team or Me at the top of Home, and 7d, 30d or 90d to pick how far back the numbers go.",
         "The key numbers sit in one strip at the top: sales value, deals in progress, closed, lost, closing rate, new enquiries, open deals and to-dos today. On a narrow screen they wrap into rows.",
+        "All eight numbers follow the Team or Me switch. Me counts only your own deals, leads and to-dos. Team counts everyone you are allowed to see: the owner and admins see the whole company, while a sales rep or manager sees their own and their team's.",
         "Below them, Do this next and Today's Focus sit on the left with Your inventory on the right. Tap a Today's Focus tile to see its list.",
         "Charts and first-call speed follow underneath. Recent activity sits beside the sales forecast and scrolls inside its own card.",
         "Customize turns any of these on or off. The My month button opens your month against your target."],

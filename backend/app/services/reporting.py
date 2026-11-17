@@ -81,33 +81,47 @@ def _delta(cur: float, prev: float) -> float | None:
     return round((cur - prev) / prev * 100, 1)
 
 
-def headline_metrics(ws, start, end) -> dict:
+def _people(col, owner=None) -> list:
+    """Who a headline tile counts: just `owner` on "Me"; on "Team" everyone the signed-in person may see
+    (the whole workspace for owners and admins, otherwise their lead-visibility scope plus unassigned)."""
+    if owner:
+        return [col == owner]
+    ids = lead_visibility.scope()
+    return [] if ids is None else [or_(col.is_(None), col.in_(list(ids)))]
+
+
+def headline_metrics(ws, start, end, owner=None) -> dict:
+    """The dashboard's eight tiles. `owner` = a user id for "Me"; None = "Team" (still narrowed by the viewer's role)."""
     span = end - start
     pstart, pend = start - span, start
     s = db.session
+    deal_who = _people(Deal.owner_id, owner)
+    task_who = _people(Task.assignee_id, owner)
+    lead_who = [Lead.owner_id == owner] if owner else []
 
     def won(a, b):
         r = s.query(func.coalesce(func.sum(Deal.value), 0), func.count()).filter(Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "won",
-                                                                              Deal.closed_at >= a, Deal.closed_at <= b).one()
+                                                                              Deal.closed_at >= a, Deal.closed_at <= b, *deal_who).one()
         return float(r[0]), r[1]
 
     def lost(a, b):
-        return s.query(func.count()).filter(Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "lost", Deal.closed_at >= a, Deal.closed_at <= b).scalar()
+        return s.query(func.count()).filter(Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "lost", Deal.closed_at >= a, Deal.closed_at <= b,
+                                            *deal_who).scalar()
 
     def new_leads(a, b):
-        return s.query(func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), Lead.created_at >= a, Lead.created_at <= b).scalar()
+        return s.query(func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), *lead_who, Lead.created_at >= a, Lead.created_at <= b).scalar()
 
     rev, won_n = won(start, end)
     prev_rev, prev_won = won(pstart, pend)
     lost_n, prev_lost = lost(start, end), lost(pstart, pend)
     nl, pnl = new_leads(start, end), new_leads(pstart, pend)
     open_q = s.query(func.coalesce(func.sum(Deal.value), 0), func.count(), func.coalesce(func.sum(Deal.value * Deal.probability / 100.0), 0)).filter(
-        Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "open").one()
+        Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "open", *deal_who).one()
     conv = round(won_n / (won_n + lost_n) * 100, 1) if (won_n + lost_n) else 0.0
     pconv = round(prev_won / (prev_won + prev_lost) * 100, 1) if (prev_won + prev_lost) else 0.0
     now = utcnow()
     due_today = s.query(func.count()).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.status != "completed", Task.due_at >= day_start(now),
-                                             Task.due_at < day_start(now) + dt.timedelta(days=1)).scalar()
+                                             Task.due_at < day_start(now) + dt.timedelta(days=1), *task_who).scalar()
     return {
         "revenue": {"value": rev, "delta": _delta(rev, prev_rev)},
         "pipeline_value": {"value": float(open_q[0]), "weighted": float(open_q[2])},

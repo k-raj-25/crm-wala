@@ -88,7 +88,7 @@ export default function Home() {
             <Metric icon={Gauge} label="Closing rate" loading={loading} value={failed ? "—" : formatPercent(m?.conversion_rate.value)} delta={m?.conversion_rate.delta} deltaSuffix=" pts" sub="closed ÷ decided" />
             <Metric icon={UserPlus} label="New enquiries" loading={loading} value={failed ? "—" : formatNumber(m?.new_leads.value)} delta={m?.new_leads.delta} sub={`last ${days} days`} href="/app/leads" />
             <Metric icon={Target} label="Open deals" loading={loading} value={failed ? "—" : formatNumber(m?.active_deals.value)} href="/app/deals" sub="open right now" />
-            <Metric icon={ListChecks} label="To-dos today" loading={loading} value={failed ? "—" : formatNumber(m?.tasks_due_today.value)} href="/app/tasks" sub="across the team" />
+            <Metric icon={ListChecks} label="To-dos today" loading={loading} value={failed ? "—" : formatNumber(m?.tasks_due_today.value)} href="/app/tasks" sub={scope === "mine" ? "assigned to you" : "across the team"} />
           </div></StaggerItem>)}
         {(acts || stock) && (
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-12" data-dash="today">
