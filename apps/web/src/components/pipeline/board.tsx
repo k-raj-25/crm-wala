@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import { CalendarDays, Flame, GripVertical, LayoutGrid, List, Plus, Search, Settings2, Trophy } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Input, NativeSelect, Segmented, Select, Skeleton, Tooltip, cn, formatMoney, formatMoneyCompact, useDebounce, useLocalStorage, useToast } from "@crm/ui";
+import { Avatar, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Input, NativeSelect, Segmented, Select, Skeleton, Tooltip, cn, formatMoney, formatMoneyCompact, useDebounce, useLocalStorage, useMediaQuery, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { celebrateDeal, useMotivationPrefs } from "@/components/motivation/celebration";
 import { useAccess, useInvalidate, keys, usePipelines } from "@/lib/queries";
@@ -73,7 +73,9 @@ export function PipelineBoard() {
   const qc = useQueryClient(); const toast = useToast(); const ui = useUI(); const { can } = useAccess(); const inv = useInvalidate(); const cheer = useMotivationPrefs();
   const pipelines = usePipelines();
   const sp = useSearchParams();
-  const [mode, setMode] = useLocalStorage<"board" | "list">("pipeline-mode", "board"); // remembered between visits
+  const [saved, setMode] = useLocalStorage<"board" | "list">("pipeline-mode", "board"); // remembered between visits
+  const phone = useMediaQuery("(max-width: 767px)");
+  const mode = phone ? "list" : saved; // phones never get the Board; the saved choice stays for bigger screens
   React.useEffect(() => { if (sp.get("mode") === "list") setMode("list"); }, [sp, setMode]); // old /app/deals links land on the table
   const [pid, setPid] = useLocalStorage<string | null>("pipeline-id", null);
   const [search, setSearch] = React.useState(""); const dsearch = useDebounce(search, 250); const [owner, setOwner] = React.useState<string | null>(null); const [priority, setPriority] = React.useState("");
@@ -125,7 +127,7 @@ export function PipelineBoard() {
       <PageHeader title="Pipeline"
         more={can("pipelines.update") ? <Button variant="secondary" asChild><Link href="/app/settings/pipelines"><Settings2 /> Stages</Link></Button> : undefined}
         actions={<>
-          <Segmented value={mode} onChange={setMode} options={[{ value: "board", label: "Board", icon: <LayoutGrid /> }, { value: "list", label: "List", icon: <List /> }]} />
+          {!phone && <Segmented value={mode} onChange={setMode} options={[{ value: "board", label: "Board", icon: <LayoutGrid /> }, { value: "list", label: "List", icon: <List /> }]} />}
           {(pipelines.data?.length ?? 0) > 1 && <div className="w-48"><Select value={current?.id} onValueChange={setPid} options={pipelines.data!.map((p) => ({ value: p.id, label: p.name }))} /></div>}
           {can("deals.create") && <Button onClick={() => ui.openCreate("deal", { stage_id: current?.stages.find((s) => s.kind === "open")?.id })}><Plus /> New deal</Button>}
         </>} />
