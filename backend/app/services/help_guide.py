@@ -560,6 +560,7 @@ ARTICLES: list[dict] = [
        "The bell shows what needs you: new leads, client page opens, approvals.",
        ["Open the bell at the bottom of the left menu (top right on a phone).",
         "Every new alert also pops up for a few seconds at the bottom right of the screen. Click Open on it to go straight to the lead or task.",
+        "WhatsApp replies show the green WhatsApp icon with just the client's name, and the message below it.",
         "For instant alerts, open Settings, Notifications and press Turn on under Instant alerts on this device, then allow notifications. Alerts then arrive the moment they happen, even with the CRM closed, as a phone or computer notification. Tap it to open the lead or task. Send a test checks it works.",
         "Do this once on each phone and computer you use. On iPhone, add the CRM to your Home Screen first and turn it on from there. Signing out stops alerts on that device.",
         "If it says notifications are blocked, allow them for the CRM in the browser's site settings.",
