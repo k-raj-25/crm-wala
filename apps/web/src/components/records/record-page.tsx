@@ -2,11 +2,11 @@
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Building2, Calendar, CheckSquare, ChevronRight, Copy, Handshake, Link2, Mail, MessageCircle, MoreHorizontal, Pencil, Phone, Sparkles, StickyNote, Trash2, Trophy, UserCheck, XCircle } from "lucide-react";
+import { ArrowLeft, Building2, Calendar, CheckSquare, ChevronRight, Copy, Handshake, Link2, Mail, MoreHorizontal, Pencil, Phone, Sparkles, StickyNote, Trash2, Trophy, UserCheck, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Avatar, Badge, Button, Card, CardBody, CardHeader, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, Drawer, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, ErrorState, Field, Input, Skeleton, Switch, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney, timeAgo, useToast } from "@crm/ui";
+import { Avatar, Badge, Button, Card, CardBody, CardHeader, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, Drawer, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, ErrorState, Field, Input, Skeleton, Switch, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
 import { WA_CHAT_EVENT } from "@/lib/wa-chat";
 import { celebrateDeal, useMotivationPrefs } from "@/components/motivation/celebration";
@@ -215,7 +215,7 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
           {entity === "deal" && deal.status === "open" && can("deals.close") && <><Button variant="soft" onClick={() => { const w = pipelines.data?.find((p) => p.id === deal.pipeline_id)?.stages.find((s) => s.kind === "won"); w && move(w.id); }}><Trophy /> Won</Button><Button variant="secondary" onClick={() => setLostOpen(true)}><XCircle /> Lost</Button></>}
           {entity === "deal" && deal.status !== "open" && canEdit && <Button variant="secondary" onClick={() => { const s = pipelines.data?.find((p) => p.id === deal.pipeline_id)?.stages.find((x) => x.kind === "open"); s && move(s.id); }}>Reopen</Button>}
           {e && can("emails.create") && <Button variant="secondary" onClick={() => ui.openCompose(composeDefaults)}><Mail /> Email</Button>}
-          {wa && (rec.phone as string | null) && can("emails.create") && <Button variant="secondary" onClick={() => setTab("whatsapp")}><MessageCircle style={{ color: WA_GREEN }} /> <span className="hidden sm:inline">WhatsApp</span></Button>}
+          {wa && (rec.phone as string | null) && can("emails.create") && <Button variant="secondary" onClick={() => setTab("whatsapp")}><WhatsAppIcon /> <span className="hidden sm:inline">WhatsApp</span></Button>}
           {companyCall ? <CallButton entity={entity as "lead" | "contact"} id={id} name={name} /> : can("meetings.create") && <Button variant="secondary" onClick={() => ui.openCreate("call", { [`${entity}_id`]: id })}><Phone /> <span className="hidden sm:inline">Call</span></Button>}
           <DropdownMenu><DropdownTrigger asChild><Button variant="secondary" size="icon" aria-label="More actions"><MoreHorizontal /></Button></DropdownTrigger>
             <DropdownContent>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import {
-  Badge, Button, Card, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Field, Input, NativeSelect, Progress, Segmented, Skeleton, cn, formatDate, useToast,
+  Badge, Button, Card, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Field, Input, NativeSelect, Progress, Segmented, Skeleton, WhatsAppIcon, cn, formatDate, useToast,
 } from "@crm/ui";
 import { TagInput } from "@/components/forms/fields";
 import { PageContainer, PageHeader } from "@/components/shell/page";
@@ -69,7 +69,7 @@ export function CampaignsPage() {
         </> : undefined}
         actions={o?.connected ? <Button onClick={create} loading={creating}><Plus /> New campaign</Button> : undefined} />
       {ov.isError ? <ErrorState onRetry={() => ov.refetch()} description={(ov.error as Error).message} /> : !o ? <Skeleton className="h-72 rounded-2xl" /> : !o.connected ? (
-        <Card><EmptyState icon={<Megaphone />} title="Connect WhatsApp first" description="Campaigns go out from your WhatsApp Business number. Connect it in Integrations, then come back here."
+        <Card><EmptyState icon={<WhatsAppIcon />} title="Connect WhatsApp first" description="Campaigns go out from your WhatsApp Business number. Connect it in Integrations, then come back here."
           action={<Button asChild><Link href="/app/integrations?connect=whatsapp">Open Integrations</Link></Button>} /></Card>
       ) : <>
         <ConnectionStrip o={o} />

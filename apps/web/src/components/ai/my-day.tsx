@@ -1,10 +1,10 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, ChevronRight, ExternalLink, Flame, Hourglass, ListChecks, MapPin, MessageCircle, Phone, PhoneCall, RefreshCw, Sparkles, Sun, UserPlus } from "lucide-react";
+import { CalendarClock, ChevronRight, ExternalLink, Flame, Hourglass, ListChecks, MapPin, Phone, PhoneCall, RefreshCw, Sparkles, Sun, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Segmented, Skeleton, cn, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs } from "@crm/ui";
+import { Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Segmented, Skeleton, cn, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs, WhatsAppIcon } from "@crm/ui";
 import { useAiFeature, useAiStatus } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
@@ -26,7 +26,7 @@ function ItemActions({ i, size = "xs" }: { i: DayItem; size?: "xs" | "sm" }) {
     <div className="flex flex-wrap gap-1.5">
       {companyCall && <CallButton entity="lead" id={i.lead_id!} name={i.title} size={size} />}
       {!companyCall && i.phone && !i.phone.includes("•") && <Button asChild size={size} variant="secondary"><a href={`tel:${i.phone}`} aria-label={`Call ${i.title}`}><Phone /> Call</a></Button>}
-      {i.whatsapp && <Button asChild size={size} variant="secondary"><Link href={i.whatsapp}><MessageCircle /> WhatsApp</Link></Button>}
+      {i.whatsapp && <Button asChild size={size} variant="secondary"><Link href={i.whatsapp}><WhatsAppIcon /> WhatsApp</Link></Button>}
       {i.maps && <Button asChild size={size} variant="secondary"><a href={i.maps} target="_blank" rel="noreferrer noopener"><MapPin /> Directions</a></Button>}
       <Button asChild size={size} variant="ghost"><Link href={i.url}><ExternalLink /> Open</Link></Button>
     </div>
@@ -119,7 +119,7 @@ export function MyDayCard() {
               <div className="min-w-0 flex-1"><Link href={i.url} className="block truncate text-sm font-medium hover:text-primary">{i.time && <span className="tabular mr-1.5 text-info">{time(i.time)}</span>}{i.title}</Link><p className="truncate text-xs text-fg-muted">{i.reason}</p></div>
               {canCall && i.lead_id ? <CallButton entity="lead" id={i.lead_id} name={i.title} size="sm" variant="ghost" iconOnly />
                 : i.phone && !i.phone.includes("•") && <a href={`tel:${i.phone}`} aria-label={`Call ${i.title}`} className="grid size-8 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"><Phone className="size-4" /></a>}
-              {i.whatsapp && <Link href={i.whatsapp} aria-label={`Message ${i.title} on WhatsApp`} className="grid size-8 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-success"><MessageCircle className="size-4" /></Link>}
+              {i.whatsapp && <Link href={i.whatsapp} aria-label={`Message ${i.title} on WhatsApp`} className="grid size-8 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-success"><WhatsAppIcon className="size-4" /></Link>}
             </li>); })}</ul>}
         </>)}
       </CardBody>

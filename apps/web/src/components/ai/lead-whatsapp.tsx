@@ -1,7 +1,7 @@
 "use client";
-import { Flame, MessageCircle, RotateCcw, Sparkles } from "lucide-react";
+import { Flame, RotateCcw, Sparkles } from "lucide-react";
 import * as React from "react";
-import { Badge, Button, Dialog, DialogContent, DialogFooter, Input, Textarea } from "@crm/ui";
+import { Badge, Button, Dialog, DialogContent, DialogFooter, Input, Textarea, WhatsAppIcon } from "@crm/ui";
 import { type AiProposal, useAiFeature } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { ProposalList } from "./proposal-card";
@@ -26,7 +26,7 @@ export function LeadWhatsApp({ leadId, phone, iconOnly }: { leadId: string; phon
   return (
     <>
       {iconOnly ? <Button variant="secondary" size="icon" onClick={() => setOpen(true)} aria-label="WhatsApp helper" title="WhatsApp helper: sum up a chat and draft your reply"><Sparkles /></Button>
-        : <Button variant="secondary" onClick={() => setOpen(true)}><MessageCircle /> <span className="hidden sm:inline">WhatsApp helper</span></Button>}
+        : <Button variant="secondary" onClick={() => setOpen(true)}><WhatsAppIcon /> <span className="hidden sm:inline">WhatsApp helper</span></Button>}
       <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
         <DialogContent size="lg" title={<span className="flex items-center gap-2"><Sparkles className="size-4 text-primary" /> WhatsApp helper</span>} description="Paste the chat (or just the last few messages). I'll sum it up and draft your reply.">
           {out ? (

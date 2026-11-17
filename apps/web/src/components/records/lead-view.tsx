@@ -2,10 +2,10 @@
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, CalendarPlus, CheckSquare, ChevronDown, ClipboardList, Copy, ExternalLink, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, MessageCircle, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Tag, Trash2, User, UserCheck, UserX, Wallet, X } from "lucide-react";
+import { Calendar, CalendarPlus, CheckSquare, ChevronDown, ClipboardList, Copy, ExternalLink, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Tag, Trash2, User, UserCheck, UserX, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Button, ColorChip, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast } from "@crm/ui";
+import { Avatar, Button, ColorChip, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useDictation } from "@/lib/ai";
 import { INTENTS, SOURCES, label } from "@/lib/constants";
@@ -246,7 +246,7 @@ export function LeadView(p: LeadViewProps) {
               <Meta k="wants" icon={<Home className="text-primary" />}><span className="font-semibold text-fg">{wants || "Requirement not noted yet"}</span></Meta>
               {areas.length > 0 && <Meta k="areas" icon={<MapPin className="text-danger" />}><span className="font-medium text-primary" title={areas.join(", ")}>{areas[0]}{areas.length > 1 ? ` +${areas.length - 1}` : ""}</span></Meta>}
               <Meta k="source" icon={<Link2 />}>Source: <span className="font-semibold text-fg">{lead.source ? label(lead.source) : "—"}</span></Meta>
-              {waInfo.last && <Meta k="last-message" icon={<MessageCircle className="text-success" />} tone={waInfo.waiting ? "text-danger" : undefined}>Last msg: <span className="font-semibold">{timeAgo(waInfo.last.created_at)}{waInfo.waiting > 0 && <span> (awaiting reply)</span>}</span></Meta>}
+              {waInfo.last && <Meta k="last-message" icon={<WhatsAppIcon />} tone={waInfo.waiting ? "text-danger" : undefined}>Last msg: <span className="font-semibold">{timeAgo(waInfo.last.created_at)}{waInfo.waiting > 0 && <span> (awaiting reply)</span>}</span></Meta>}
               <Meta k="follow-up" icon={<Calendar />} tone={late ? "text-danger" : undefined}>Follow-up: <span className={cn("font-semibold", late ? "text-danger" : "text-fg")}>{lead.next_follow_up_at ? <>{formatDate(lead.next_follow_up_at, "datetime")}{late && <span> (overdue)</span>}</> : "Not set"}</span></Meta>
               <span className="inline-flex min-w-0 items-center gap-1.5" data-meta="owner"><User className="size-4 shrink-0" />Owner:{canEdit ? <MemberSelect size="sm" value={lead.owner_id} onChange={(v) => save({ owner_id: v })} /> : <span className="font-semibold text-fg">{lead.owner?.name ?? "Unassigned"}</span>}</span>
             </div>
@@ -255,7 +255,7 @@ export function LeadView(p: LeadViewProps) {
         <div className="flex flex-col gap-2 @4xl:max-w-[34rem] @4xl:items-end" data-band-actions>
           <div className="grid grid-cols-1 gap-2 @lg:flex @lg:flex-wrap @4xl:justify-end">
           {callBig}
-          {waOn && <Button size="lg" variant="go" onClick={() => goTab("whatsapp")} data-action="reply-whatsapp"><MessageCircle /> Reply on WhatsApp{waInfo.waiting > 0 && <span className="ml-0.5 grid min-w-5 place-items-center rounded-full bg-white px-1.5 text-xs font-bold text-go tabular" aria-label={`${waInfo.waiting} waiting`}>{waInfo.waiting}</span>}</Button>}
+          {waOn && <Button size="lg" variant="go" onClick={() => goTab("whatsapp")} data-action="reply-whatsapp"><WhatsAppIcon mono /> Reply on WhatsApp{waInfo.waiting > 0 && <span className="ml-0.5 grid min-w-5 place-items-center rounded-full bg-white px-1.5 text-xs font-bold text-go tabular" aria-label={`${waInfo.waiting} waiting`}>{waInfo.waiting}</span>}</Button>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {p.voice}
@@ -273,7 +273,7 @@ export function LeadView(p: LeadViewProps) {
   const tabs: { k: string; l: React.ReactNode; icon: React.ReactNode; show: boolean }[] = [
     { k: "overview", l: "Activities", icon: <LayoutGrid />, show: true },
     { k: "matches", l: <>Matches{matchCount ? <span className="rounded-full bg-primary-soft px-2 py-px text-xs font-semibold text-primary">{matchCount} flats</span> : null}</>, icon: <Sparkles />, show: !!p.matches },
-    { k: "whatsapp", l: <>WhatsApp{waInfo.last && <span className={cn("rounded-full px-2 py-px text-xs font-semibold", waInfo.waiting ? "bg-success-soft text-success" : "bg-bg-subtle text-fg-muted")}>{timeAgo(waInfo.last.created_at)}</span>}</>, icon: <MessageCircle />, show: !!p.panes.whatsapp },
+    { k: "whatsapp", l: <>WhatsApp{waInfo.last && <span className={cn("rounded-full px-2 py-px text-xs font-semibold", waInfo.waiting ? "bg-success-soft text-success" : "bg-bg-subtle text-fg-muted")}>{timeAgo(waInfo.last.created_at)}</span>}</>, icon: <WhatsAppIcon />, show: !!p.panes.whatsapp },
     { k: "ai", l: "Summary", icon: <StickyNote />, show: !!p.ai },
     { k: "notes", l: "Notes", icon: null, show: true }, { k: "tasks", l: "Tasks", icon: null, show: true }, { k: "emails", l: "Emails", icon: null, show: true },
     { k: "calls", l: "Calls", icon: null, show: true }, { k: "meetings", l: "Site visits", icon: null, show: true }, { k: "files", l: "Files", icon: null, show: true },

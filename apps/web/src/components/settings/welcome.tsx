@@ -1,9 +1,9 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Mail, MessageCircle, Send } from "lucide-react";
+import { Mail, Send } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Badge, Checkbox, EmptyState, Input, NativeSelect, Skeleton, Switch, Textarea, formatDate, useToast } from "@crm/ui";
+import { Badge, Checkbox, EmptyState, Input, NativeSelect, Skeleton, Switch, Textarea, formatDate, useToast, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useWaTemplates, type WaTemplate } from "../whatsapp/whatsapp";
 import { Divided, FieldRow, SettingsSection } from "./ui";
@@ -85,7 +85,7 @@ function WhatsAppCard({ s, save }: { s: Cfg; save: (c: Change) => void }) {
       <Divided>
         <FieldRow label="Approved template" info="Templates are made in Meta: business.facebook.com → WhatsApp Manager → Message templates → Create template. Pick Marketing or Utility, write the text with {{1}} style blanks and submit. Once Meta approves it (minutes to a day) it shows up here." hint="Templates with a document or image header can't be used here.">
           {templates.isLoading ? <Skeleton className="h-10" /> : templates.isError
-            ? <p className="text-[0.8125rem] text-fg-muted"><MessageCircle className="mr-1 inline size-4" />{(templates.error as Error).message} <Link href="/app/integrations" className="text-primary hover:underline">Open Integrations</Link></p>
+            ? <p className="text-[0.8125rem] text-fg-muted"><WhatsAppIcon className="mr-1 inline size-4" />{(templates.error as Error).message} <Link href="/app/integrations" className="text-primary hover:underline">Open Integrations</Link></p>
             : <NativeSelect value={wa.template ? tplKey(wa.template) : ""} onChange={(e) => pick(e.target.value)} aria-label="Approved template">
               <option value="">Choose a template…</option>
               {wa.template && !usable.some((t) => tplKey(t) === tplKey(wa.template!)) && <option value={tplKey(wa.template)}>{wa.template.name} ({wa.template.language}) · no longer approved</option>}
@@ -159,7 +159,7 @@ function WelcomeLog() {
       {q.isLoading ? <Skeleton className="h-40" /> : !q.data?.length ? <EmptyState compact icon={<Send />} title="Nothing sent yet" description="Welcome messages show up here as new leads come in." />
         : <ul className="divide-y divide-border">{q.data.map((w) => (
           <li key={w.id} className="flex items-start gap-3 py-3">
-            {w.channel === "whatsapp" ? <MessageCircle className="mt-0.5 size-4 shrink-0 text-fg-muted" /> : <Mail className="mt-0.5 size-4 shrink-0 text-fg-muted" />}
+            {w.channel === "whatsapp" ? <WhatsAppIcon className="mt-0.5 size-4 shrink-0" /> : <Mail className="mt-0.5 size-4 shrink-0 text-fg-muted" />}
             <div className="min-w-0 flex-1">
               <p className="text-sm"><Link href={`/app/leads/${w.lead_id}`} className="font-medium hover:text-primary hover:underline">{w.lead_name}</Link> <Badge tone={STATUS[w.status].tone}>{STATUS[w.status].label}</Badge></p>
               {w.detail && <p className="text-[0.8125rem] text-fg-muted">{w.detail}</p>}
