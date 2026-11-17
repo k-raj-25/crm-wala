@@ -50,10 +50,10 @@ export default function IntegrationsPage() {
   if (q.isError) return <PageContainer><ErrorState kind="unavailable" onRetry={() => q.refetch()} /></PageContainer>;
   const all = q.data?.integrations ?? []; const cats = ["All", ...(q.data?.categories ?? [])];
   const shown = all.filter((i) => (cat === "All" || i.category === cat) && (!search || (i.name + i.description).toLowerCase().includes(search.toLowerCase())));
-  const connected = all.filter((i) => i.status !== "not_connected").length; const manage = can("integrations.manage");
+  const manage = can("integrations.manage");
   return (
     <PageContainer>
-      <PageHeader title="Integrations" description={`${connected} connected`} />
+      <PageHeader title="Integrations" />
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="hide-scrollbar flex gap-1 overflow-x-auto">{cats.map((c) => <button key={c} onClick={() => setCat(c)} className={cn("shrink-0 rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium", cat === c ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover")}>{c}</button>)}</div>
         <div className="ml-auto w-full sm:w-64"><Input icon={<Search />} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search integrations…" aria-label="Search integrations" /></div>
