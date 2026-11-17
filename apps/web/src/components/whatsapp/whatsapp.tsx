@@ -1,9 +1,9 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, CheckCheck, Download, EllipsisVertical, FileText, Megaphone, MessageCircle, Mic, Paperclip, Search, Send, SendHorizontal, Smile, Speech, Trash2, UploadCloud, X, XCircle } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, Download, EllipsisVertical, FileText, Megaphone, Mic, Paperclip, Search, Send, SendHorizontal, Smile, Speech, Trash2, UploadCloud, X, XCircle } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { ApiError, Avatar, Badge, Button, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Field, Input, NativeSelect, Popover, PopoverContent, PopoverTrigger, Skeleton, Spinner, cn, dayLabel, formatDate, useToast } from "@crm/ui";
+import { ApiError, Avatar, Badge, Button, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Field, Input, NativeSelect, Popover, PopoverContent, PopoverTrigger, Skeleton, Spinner, cn, dayLabel, formatDate, useToast, WhatsAppIcon } from "@crm/ui";
 import { AsyncSelect } from "@/components/forms/fields";
 import { useDictation } from "@/lib/ai";
 import { api } from "@/lib/api";
@@ -231,8 +231,8 @@ export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "l
   if (conv.isLoading) return <Skeleton className="h-60 w-full" />;
   // A failed request is not the same as "not connected": say what went wrong (a 404 here means the API is older than this screen).
   if (conv.isError) return <ErrorState compact title="Couldn't load WhatsApp" description={(conv.error as ApiError)?.status === 404 ? "The server doesn't have WhatsApp messaging yet. Restart the API and run database migrations, then try again." : errText(conv.error)} onRetry={() => conv.refetch()} />;
-  if (!c?.connected) return <EmptyState compact icon={<MessageCircle />} title="WhatsApp isn't connected" description="Connect your WhatsApp Business number to message clients from here." action={can("integrations.manage") ? <Button variant="secondary" size="sm" asChild><Link href="/app/integrations?connect=whatsapp">Connect WhatsApp</Link></Button> : undefined} />;
-  if (!c.phone) return <EmptyState compact icon={<MessageCircle />} title="No mobile number" description="Add a mobile number to this record to message them on WhatsApp." />;
+  if (!c?.connected) return <EmptyState compact icon={<WhatsAppIcon />} title="WhatsApp isn't connected" description="Connect your WhatsApp Business number to message clients from here." action={can("integrations.manage") ? <Button variant="secondary" size="sm" asChild><Link href="/app/integrations?connect=whatsapp">Connect WhatsApp</Link></Button> : undefined} />;
+  if (!c.phone) return <EmptyState compact icon={<WhatsAppIcon />} title="No mobile number" description="Add a mobile number to this record to message them on WhatsApp." />;
   const windowOpen = c.window_open; // Outside the 24-hour window only a template can go, so the composer is a "Send a template" bar that opens the panel.
   const tab = mode === "template" ? "template" : windowOpen ? "text" : "closed"; const canSend = can("emails.create");
   const q = search?.trim().toLowerCase() ?? "";
@@ -367,7 +367,7 @@ export function UnitDocuments({ unit, canEdit, defaultLead }: { unit: { id: stri
               <FileText className="size-5 shrink-0 text-fg-subtle" />
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{d.filename}</p><p className="text-xs text-fg-subtle">{DOC_KINDS.find((k) => k[0] === d.doc_kind)?.[1] ?? (d.doc_kind === "photo" ? "Society photo" : "Document")} · {d.scope === "unit" ? "this flat" : "whole project"}</p></div>
               <Button variant="ghost" size="icon-sm" aria-label={`Download ${d.filename}`} onClick={() => open(d)}><Download /></Button>
-              {wa && <Button variant="secondary" size="sm" onClick={() => setSending(sending?.id === d.id ? null : d)} style={{ color: WA_GREEN }}><MessageCircle /> Send</Button>}
+              {wa && <Button variant="secondary" size="sm" onClick={() => setSending(sending?.id === d.id ? null : d)} style={{ color: WA_GREEN }}><WhatsAppIcon /> Send</Button>}
               {canEdit && can("files.delete") && <Button variant="ghost" size="icon-sm" aria-label={`Delete ${d.filename}`} onClick={() => setDel(d)}><Trash2 /></Button>}
             </li>
           ))}

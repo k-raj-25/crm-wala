@@ -1,9 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Mail, MessageCircle, Send, Share2 } from "lucide-react";
+import { Mail, Send, Share2 } from "lucide-react";
 import * as React from "react";
-import { ApiError, Button, Dialog, DialogContent, DialogFooter, Field, Input, Segmented, Textarea, useToast } from "@crm/ui";
+import { ApiError, Button, Dialog, DialogContent, DialogFooter, Field, Input, Segmented, Textarea, useToast, WhatsAppIcon } from "@crm/ui";
 import { AsyncSelect } from "@/components/forms/fields";
 import { isMasked } from "@/components/records/phone-field";
 import { api } from "@/lib/api";
@@ -99,7 +99,7 @@ export function ShareComparison({ open, onOpenChange, kind = "flats", body, labe
       <DialogContent size="md" title="Share with a client" description="We'll turn this comparison into a PDF and send it.">
         <div className="space-y-4">
           <Segmented value={channel} onChange={(v) => setChannel(v)} className="w-full [&>*]:flex-1"
-            options={[{ value: "whatsapp", label: "WhatsApp", icon: <MessageCircle /> }, ...(canEmail ? [{ value: "email" as Channel, label: "Email", icon: <Mail /> }] : [])]} />
+            options={[{ value: "whatsapp", label: "WhatsApp", icon: <WhatsAppIcon /> }, ...(canEmail ? [{ value: "email" as Channel, label: "Email", icon: <Mail /> }] : [])]} />
           <Field label="Client">
             <div className="flex gap-2">
               <Segmented size="sm" value={who} onChange={(v) => { setWho(v); pick(null); }} options={[{ value: "lead", label: "Lead" }, { value: "contact", label: "Client" }]} />
@@ -121,7 +121,7 @@ export function ShareComparison({ open, onOpenChange, kind = "flats", body, labe
         <DialogFooter className="sm:items-center">
           {channel === "whatsapp" && canShareFile && <Button variant="secondary" onClick={shareFile} loading={busy === "file"} disabled={!!busy} className="sm:mr-auto"><Share2 /> Send the PDF file</Button>}
           <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={send} loading={busy === "send"} disabled={!ready || !!busy}>{channel === "whatsapp" ? <><MessageCircle /> Open WhatsApp</> : <><Send /> Send email</>}</Button>
+          <Button onClick={send} loading={busy === "send"} disabled={!ready || !!busy}>{channel === "whatsapp" ? <><WhatsAppIcon mono /> Open WhatsApp</> : <><Send /> Send email</>}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -1,9 +1,9 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Building2, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Clock, ListChecks, Mail, MessageCircle, Pencil, Phone, Zap } from "lucide-react";
+import { ArrowRight, Building2, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Clock, ListChecks, Mail, Pencil, Phone, Zap } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Button, Card, CardBody, CardHeader, Skeleton, cn, formatMoneyCompact } from "@crm/ui";
+import { Button, Card, CardBody, CardHeader, Skeleton, cn, formatMoneyCompact, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 import { FoldCard } from "../records/record-bits";
@@ -24,8 +24,9 @@ const TONE: Record<NextAction["urgency"], { label: string; chip: string }> = {
   later: { label: "Planned", chip: "border-border bg-surface-2 text-fg-muted" },
   none: { label: "On track", chip: "border-border bg-surface-2 text-fg-muted" },
 };
+const WaMono = ({ className }: { className?: string }) => <WhatsAppIcon mono className={className} />;
 const ICON: Record<NextAction["cta"], React.ComponentType<{ className?: string }>> = {
-  call: Phone, whatsapp: MessageCircle, visit: CalendarPlus, visit_log: ClipboardCheck, task: ListChecks, edit: Pencil, follow_up: Clock, open: ArrowRight, none: CheckCircle2,
+  call: Phone, whatsapp: WaMono, visit: CalendarPlus, visit_log: ClipboardCheck, task: ListChecks, edit: Pencil, follow_up: Clock, open: ArrowRight, none: CheckCircle2,
 };
 
 /** The icon for a step: what the step is about, not just which button it carries. A to-do the rep wrote ("Call Darkstar within the hour")
@@ -76,7 +77,7 @@ export function NextActionCard({ leadId, version, h }: { leadId: string; version
   const plan = a.cta === "follow_up" || a.kind === "follow_up" || a.kind === "re_engage" || a.kind === "retry";
   // the main button is green ("go"), the rest are outlined, as on the reference lead page
   const main = a.cta === "call" ? h.call
-    : a.cta === "whatsapp" && h.whatsapp ? <Button variant="go" onClick={h.whatsapp}><MessageCircle /> Open WhatsApp</Button>
+    : a.cta === "whatsapp" && h.whatsapp ? <Button variant="go" onClick={h.whatsapp}><WhatsAppIcon mono /> Open WhatsApp</Button>
     : a.cta === "visit" ? <Button variant="go" onClick={h.visit}><CalendarPlus /> Book a site visit</Button>
     : a.cta === "visit_log" ? <Button variant="go" onClick={() => h.tab("meetings")}><ClipboardCheck /> Log the visit</Button>
     : a.cta === "task" ? <Button variant="go" onClick={() => h.tab("tasks")}><ListChecks /> Open to-dos</Button>

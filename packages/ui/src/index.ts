@@ -18,6 +18,7 @@ export * from "./components/drawer";
 export * from "./components/menus";
 export * from "./components/toggles";
 export * from "./components/toast";
+export * from "./components/whatsapp-icon";
 export * from "./components/states";
 export * from "./components/columns";
 export * from "./components/table";

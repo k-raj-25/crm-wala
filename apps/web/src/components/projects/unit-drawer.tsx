@@ -1,11 +1,11 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { CalendarPlus, Check, Handshake, History, MessageCircle, Pencil, Phone, Scale, Sparkles, UserRound, Wand2 } from "lucide-react";
+import { CalendarPlus, Check, Handshake, History, Pencil, Phone, Scale, Sparkles, UserRound, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { ApiError, Button, Drawer, Field, Input, NativeSelect, Skeleton, Textarea, cn, formatDate, timeAgo, useTheme, useToast } from "@crm/ui";
+import { ApiError, Button, Drawer, Field, Input, NativeSelect, Skeleton, Textarea, cn, formatDate, timeAgo, useTheme, useToast, WhatsAppIcon } from "@crm/ui";
 import { ListingWriter } from "@/components/ai/listing-writer";
 import { AsyncSelect, toLocalInput } from "@/components/forms/fields";
 import { isMasked } from "@/components/records/phone-field";
@@ -222,7 +222,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
                     {aiLeads.data!.leads.map((l) => (
                       <li key={l.id} className="flex items-center gap-3 px-3 py-2.5">
                         <div className="min-w-0 flex-1"><Link href={l.url} className="block truncate text-sm font-medium hover:text-primary">{l.name}</Link><p className="truncate text-xs text-fg-muted">{l.why}</p></div>
-                        {l.phone && <Button variant="secondary" size="sm" onClick={() => openChat({ entity: "lead", id: l.id, text: pitch.replace(/\{first_name\}/g, l.name.split(" ")[0]) })}><MessageCircle /> WhatsApp</Button>}
+                        {l.phone && <Button variant="secondary" size="sm" onClick={() => openChat({ entity: "lead", id: l.id, text: pitch.replace(/\{first_name\}/g, l.name.split(" ")[0]) })}><WhatsAppIcon /> WhatsApp</Button>}
                       </li>
                     ))}
                   </ul>

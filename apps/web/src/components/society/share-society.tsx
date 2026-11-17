@@ -1,9 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, ExternalLink, Link2, Mail, MessageCircle, Send, Share2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Link2, Mail, Send, Share2 } from "lucide-react";
 import * as React from "react";
-import { ApiError, Button, Dialog, DialogContent, DialogFooter, Field, Input, Segmented, Switch, Textarea, useToast } from "@crm/ui";
+import { ApiError, Button, Dialog, DialogContent, DialogFooter, Field, Input, Segmented, Switch, Textarea, useToast, WhatsAppIcon } from "@crm/ui";
 import { AsyncSelect } from "@/components/forms/fields";
 import { isMasked } from "@/components/records/phone-field";
 import { api } from "@/lib/api";
@@ -100,7 +100,7 @@ function ShareSocietyDialog({ open, onOpenChange, p }: { open: boolean; onOpenCh
       <DialogContent size="md" title="Share this society" description="Your client gets a page with photos, layouts, floor plans and the brochure. No login needed.">
         <div className="space-y-4">
           <Segmented value={channel} onChange={(v) => { setChannel(v); setErr(null); }} className="w-full [&>*]:flex-1"
-            options={[{ value: "whatsapp", label: "WhatsApp", icon: <MessageCircle /> }, ...(canEmail ? [{ value: "email" as Channel, label: "Email", icon: <Mail /> }] : []), { value: "link", label: "Copy link", icon: <Link2 /> }]} />
+            options={[{ value: "whatsapp", label: "WhatsApp", icon: <WhatsAppIcon /> }, ...(canEmail ? [{ value: "email" as Channel, label: "Email", icon: <Mail /> }] : []), { value: "link", label: "Copy link", icon: <Link2 /> }]} />
           <Field label="Client" hint={channel === "link" ? "Optional. Pick one and you'll be told when they open the page." : "We'll note it on their timeline and tell you when they open the page."}>
             <div className="flex gap-2">
               <Segmented size="sm" value={who} onChange={(v) => { setWho(v); pick(null); }} options={[{ value: "lead", label: "Lead" }, { value: "contact", label: "Client" }]} />
@@ -138,7 +138,7 @@ function ShareSocietyDialog({ open, onOpenChange, p }: { open: boolean; onOpenCh
           <Button variant="secondary" onClick={() => onOpenChange(false)}>{channel === "link" && link ? "Done" : "Cancel"}</Button>
           {channel === "link"
             ? <Button onClick={copy} loading={busy}>{copied ? <><Check /> Copied</> : <><Copy /> Copy link</>}</Button>
-            : <Button onClick={send} loading={busy} disabled={channel === "email" && !email.trim()}>{channel === "whatsapp" ? <><MessageCircle /> Open WhatsApp</> : <><Send /> Send email</>}</Button>}
+            : <Button onClick={send} loading={busy} disabled={channel === "email" && !email.trim()}>{channel === "whatsapp" ? <><WhatsAppIcon mono /> Open WhatsApp</> : <><Send /> Send email</>}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
