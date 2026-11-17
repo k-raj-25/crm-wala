@@ -35,20 +35,20 @@ function Chat() {
   React.useEffect(() => { if (ready && mode === "voice" && canListen && !opened.current) { opened.current = true; openVoiceAssistant(); } }, [ready, mode, canListen]);
   const u = usage.data; const pct = u?.limit ? (u.used / u.limit) * 100 : 0;
   return (
-    <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
-      <aside className="space-y-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <aside className="min-w-0 space-y-4">
         {canListen && <Button className="w-full" onClick={openVoiceAssistant}><Mic /> Talk to the assistant</Button>}
         <Button className="w-full" variant="secondary" onClick={chat.reset}><Plus /> New chat</Button>
         <Card className="p-4"><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-subtle">AI usage this month</p>{u ? (u.limit ? <><p className="tabular text-xl font-semibold">{u.used}<span className="text-sm font-normal text-fg-muted"> / {u.limit}</span></p><Progress value={u.used} max={u.limit} tone={pct > 90 ? "danger" : pct > 70 ? "warning" : "primary"} className="mt-2" label="AI usage" />{pct > 80 && <Link href="/app/billing" className="mt-2 block text-xs font-medium text-primary hover:underline">Running low? Upgrade →</Link>}</> : <p className="text-sm text-fg-muted"><span className="tabular text-xl font-semibold text-fg">{u.used}</span> actions · fair use</p>) : <Skeleton className="h-10" />}</Card>
         <div><p className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-fg-subtle"><History className="size-3.5" /> History</p>
           <ul className="max-h-56 space-y-0.5 overflow-y-auto lg:max-h-none">{convs.data?.map((c) => <li key={c.id} className="group flex items-center"><button onClick={() => chat.open(c.id)} title={c.voice ? "Voice session" : undefined} className={cn("flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-3 py-2 text-left text-[0.8125rem]", chat.id === c.id ? "bg-primary-soft font-medium text-primary" : "text-fg-muted hover:bg-surface-hover")}>{c.voice ? <Mic className="size-3.5 shrink-0" aria-label="Voice session" /> : null}<span className="truncate">{c.title}</span></button><button aria-label="Delete conversation" onClick={async () => { await api.delete(`/api/v1/ai/conversations/${c.id}`); qc.invalidateQueries({ queryKey: ["ai-convs"] }); if (chat.id === c.id) chat.reset(); }} className="rounded-[2px] p-1 text-fg-subtle opacity-0 hover:text-danger group-hover:opacity-100"><Trash2 className="size-3.5" /></button></li>)}{convs.data?.length === 0 && <li className="px-3 text-xs text-fg-subtle">No conversations yet</li>}</ul></div>
       </aside>
-      <Card className="flex min-h-[560px] flex-col overflow-hidden" style={{ height: "calc(100dvh - 300px)" }}>
+      <Card className="flex min-h-[560px] min-w-0 flex-col overflow-hidden" style={{ height: "calc(100dvh - 300px)" }}>
         <div className="flex-1 overflow-y-auto p-5 sm:p-8" aria-live="polite">
           {chat.msgs.length === 0 ? (
             <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center text-center">
               <span className="mb-5 flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary"><Sparkles className="size-7" /></span>
-              <h2 className="text-2xl font-semibold tracking-tight">Hi {me?.user.name.split(" ")[0]}, what can I help with?</h2><p className="mt-2 text-fg-muted">Ask about your leads, flats and team, or tell me what to do. I show you every change before it happens.</p>
+              <h2 className="text-balance break-words text-2xl font-semibold tracking-tight">Hi {me?.user.name.split(" ")[0]}, what can I help with?</h2><p className="mt-2 text-fg-muted">Ask about your leads, flats and team, or tell me what to do. I show you every change before it happens.</p>
               <div className="mt-8 grid w-full gap-2 sm:grid-cols-2">{SUGGESTIONS.map((s) => <button key={s} onClick={() => send(s)} className="rounded-xl border border-border bg-surface p-3.5 text-left text-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary-soft/40 hover:shadow-sm">{s}</button>)}</div>
             </div>
           ) : <Messages msgs={chat.msgs} busy={chat.busy} />}
