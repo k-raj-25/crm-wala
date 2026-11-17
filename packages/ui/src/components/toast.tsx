@@ -37,7 +37,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastCtx.Provider value={ctx}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(13.5rem+env(safe-area-inset-bottom))] z-[200] flex flex-col items-center gap-2 px-4 md:bottom-[5.5rem] md:items-end md:px-6" role="region" aria-label="Notifications" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(9.25rem+env(safe-area-inset-bottom))] z-[200] flex flex-col items-center gap-2 px-4 md:bottom-[5.5rem] md:items-end md:px-6" role="region" aria-label="Notifications" aria-live="polite">
         <AnimatePresence initial={false}>
           {items.map((t) => (
             <motion.div key={t.id} layout initial={{ y: 16, scale: 0.96 }} animate={{ y: 0, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={{ type: "spring", stiffness: 500, damping: 36 }}
