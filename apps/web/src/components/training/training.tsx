@@ -222,7 +222,7 @@ function TutorialView({ t, lib, me }: { t: Tutorial; lib: Tutorial[]; me: MyTrai
   return (
     <PageContainer>
       <Link href="/app/training" className="mb-4 inline-flex items-center gap-1 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ChevronLeft className="size-4" />All training</Link>
-      <PageHeader title={t.title} description={<>{pos >= 0 ? `Tutorial ${pos + 1} of ${me.assigned.length} · ` : ""}about {t.minutes} minute{t.minutes === 1 ? "" : "s"}{done && !result ? " · done" : ""}</>} />
+      <PageHeader title={t.title} description={<>about {t.minutes} minute{t.minutes === 1 ? "" : "s"}{done && !result ? " · done" : ""}</>} />
       <div className="max-w-3xl">
         <ol className="mb-6 flex items-center gap-2" aria-label="Parts">
           {parts.map((p, i) => {

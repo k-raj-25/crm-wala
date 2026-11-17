@@ -140,7 +140,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
   return (
     <Wrap embedded={!!embedded}>
       {embedded ? <div className="mb-4">{tabsEl}</div> : (
-      <PageHeader title={heading ?? cfg.title} description={meta ? `${meta.total.toLocaleString("en-IN")} ${meta.total === 1 ? cfg.singular : cfg.title.toLowerCase()}` : " "}
+      <PageHeader title={heading ?? cfg.title}
         more={(actions || can("data.import") || can("data.export")) ? <>
           {actions}
           {can("data.import") && <Button variant="secondary" asChild><Link href={`/app/settings/data?import=${cfg.importAs}`}><FileUp /> Import</Link></Button>}

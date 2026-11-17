@@ -64,7 +64,7 @@ export function ComparePage() {
 
   return (
     <PageContainer>
-      <PageHeader title="Compare flats" tabs={<CompareTabs value="flats" />} description={list.length ? `${list.length} of ${MAX_COMPARE} flats` : undefined}
+      <PageHeader title="Compare flats" tabs={<CompareTabs value="flats" />}
         more={mounted && list.length > 0 ? <>
           <Button variant="secondary" onClick={() => setPicker(true)} disabled={list.length >= MAX_COMPARE}><Plus /> Add flats</Button>
           <Button variant="secondary" onClick={download} loading={downloading}><Download /> PDF</Button>
