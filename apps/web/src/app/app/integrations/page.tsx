@@ -15,6 +15,7 @@ import { CALLING_PROVIDERS, CallingConnectFields, CallingHooks, CallingManage, c
 type Integ = { provider: string; name: string; category: string; description: string; feature: string | null; status: "not_connected" | "connected" | "error" | "reconnect"; mode: "live" | "sandbox" | null; account_label: string | null; last_synced_at: string | null; last_error: string | null; config: { endpoints?: { url: string; events: string[] }[]; last_result?: AcresResult }; live_capable: boolean };
 type Resp = { categories: string[]; integrations: Integ[]; webhook_events: string[]; lead_form: { token: string; endpoint: string }; portal_intake?: Record<string, string> };
 const COLORS: Record<string, string> = { gmail: "#ea4335", outlook: "#0a64c8", slack: "#611f69", microsoft_teams: "#5b5fc7", whatsapp: "#25d366", "99acres": "#0a68d8", exotel: "#1f6feb", twilio: "#f22f46", zoom: "#2d8cff", google_calendar: "#4285f4", google_contacts: "#4285f4", google_sheets: "#0f9d58", stripe: "#635bff", razorpay: "#0c2451", mailchimp: "#f7b500", meta_lead_ads: "#1877f2", google_analytics: "#f9ab00", zapier: "#ff4a00", webhooks: "#475569" };
+const RANK = { connected: 0, error: 1, reconnect: 1, not_connected: 2 } as const;
 const STATUS = { connected: ["success", "Connected"], not_connected: ["neutral", "Not connected"], error: ["danger", "Error"], reconnect: ["warning", "Reconnect"] } as const;
 
 function Copy({ text, label }: { text: string; label: string }) {
@@ -49,7 +50,7 @@ export default function IntegrationsPage() {
   };
   if (q.isError) return <PageContainer><ErrorState kind="unavailable" onRetry={() => q.refetch()} /></PageContainer>;
   const all = q.data?.integrations ?? []; const cats = ["All", ...(q.data?.categories ?? [])];
-  const shown = all.filter((i) => (cat === "All" || i.category === cat) && (!search || (i.name + i.description).toLowerCase().includes(search.toLowerCase())));
+  const shown = all.filter((i) => (cat === "All" || i.category === cat) && (!search || (i.name + i.description).toLowerCase().includes(search.toLowerCase()))).sort((a, b) => RANK[a.status] - RANK[b.status]); // connected first, then needs-attention, then not connected; stable within each group
   const manage = can("integrations.manage");
   return (
     <PageContainer>
