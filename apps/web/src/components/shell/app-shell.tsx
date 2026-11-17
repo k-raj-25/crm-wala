@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { AlertTriangle, Ban, CreditCard, Download, HelpCircle, LifeBuoy, MailWarning, Menu, MoreHorizontal, Search, ShieldAlert, Smartphone, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -106,6 +106,13 @@ function MobileNav() {
   const primary = items.filter((i) => MOBILE_PRIMARY.includes(i.href)); const rest = items.filter((i) => !MOBILE_PRIMARY.includes(i.href));
   const act = (h: string) => (h === "/app" ? pathname === "/app" : pathname.startsWith(h));
   React.useEffect(() => setMore(false), [pathname]);
+  const drag = useDragControls();
+  // While the sheet is open, lock the page behind it and stop the phone's pull-to-refresh from firing.
+  React.useEffect(() => {
+    if (!more) return;
+    document.documentElement.setAttribute("data-sheet-open", "");
+    return () => document.documentElement.removeAttribute("data-sheet-open");
+  }, [more]);
   const tile = (i: (typeof items)[number]) => <Link key={i.href} href={i.href} data-tour={navKey(i.href)} aria-current={act(i.href) ? "page" : undefined} className={cn("flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-center text-xs font-medium hover:bg-surface-hover", act(i.href) && "border-primary/40 bg-primary-soft text-primary")}><i.icon className="size-5 text-primary" />{i.label}</Link>;
   return (
     <>
@@ -119,8 +126,8 @@ function MobileNav() {
         {more && (
           <>
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-[var(--overlay)] md:hidden" onClick={() => setMore(false)} />
-            <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 420, damping: 38 }} className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto glass-pop rounded-t-2xl border-t border-border p-4 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-lg md:hidden" role="dialog" aria-label="More">
-              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border-strong" />
+            <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 420, damping: 38 }} drag="y" dragControls={drag} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }} onDragEnd={(_, info) => { if (info.offset.y > 80 || info.velocity.y > 500) setMore(false); }} className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto overscroll-contain glass-pop rounded-t-2xl border-t border-border p-4 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-lg md:hidden" role="dialog" aria-label="More">
+              <div className="-mt-4 mb-0 flex h-9 cursor-grab touch-none items-center justify-center" onPointerDown={(e) => drag.start(e)} aria-hidden><div className="h-1 w-10 rounded-full bg-border-strong" /></div>
               {/* Same sections as the computer's sidebar, all shown (a phone sheet has room and nothing to fold). */}
               {NAV_GROUPS.map((g) => ({ ...g, items: rest.filter((i) => i.group === g.key) })).filter((g) => g.items.length).map((g) => (
                 <section key={g.key} aria-label={g.label} className="mb-4">

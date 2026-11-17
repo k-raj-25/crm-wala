@@ -227,3 +227,11 @@ html:not(.dark) body:has(.noir) {
 .wa-audio { width: min(17rem, 70vw); height: 2.5rem; }
 /* Recording a voice note: a pulsing red dot beside the timer. */
 .wa-rec-dot { width: 0.625rem; height: 0.625rem; flex-shrink: 0; border-radius: 9999px; background: #ea0038; animation: wa-listen 1.2s ease-in-out infinite; }
+
+/* Bottom sheets and dialogs: dragging down must never trigger the browser's pull-to-refresh. */
+html[data-sheet-open],
+html[data-sheet-open] body,
+body[data-scroll-locked] {
+  overscroll-behavior-y: contain;
+}
+html[data-sheet-open] body { overflow: hidden; }
