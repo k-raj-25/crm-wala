@@ -521,7 +521,7 @@ ARTICLES: list[dict] = [
         "Everyone else in the team gets a small pop-up that you won the deal."],
        "/app/pipeline", keywords="celebration celebrate money rain cash register cha ching sound won deal party coins notes animation", perm="deals.close",
        tips=["Turn the sound, the falling money or teammates' pop-ups off for yourself in Settings, Motivation & targets.",
-             "With Less motion on, the card and sound still come but the money doesn't fall."]),
+             "The money falls even with Less motion on; only your device's own reduce-motion setting stops it."]),
     _a("your-month", "deals", "Your month, streak and badges",
        "The gold My month button next to Customize on Home opens what you sold this month against your target.",
        ["The button shows how close you are to your target. Press it to see your deals, streak and badges.",
@@ -723,7 +723,7 @@ ARTICLES: list[dict] = [
        ["Open Settings, Appearance & language.",
         "Choose liquid glass or simple, normal, large or extra large text, sunlight mode, bold text, spacing, light or dark, the colour and less motion.",
         "One button sets everything up for site visits in bright sun.",
-        "Less motion stops the moving pictures, including the light that sweeps across a tower.",
+        "Less motion only calms the project tower: its sky, clouds, cars, flag, crane and the light sweeping across it stop. Everything else in the CRM moves as usual.",
         "The moving pictures also pause by themselves while you are in another tab or app, so the CRM never slows down a video or anything else you are using. They carry on when you come back.",
         "The owner decides whether employees may change their own view.",
         "Light or dark is always your own choice, even when the owner has switched that off: pick it in Settings, Appearance & language, or press Dark mode or Light mode in the menu under your name. "

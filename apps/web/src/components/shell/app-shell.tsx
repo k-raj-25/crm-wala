@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, Ban, CreditCard, Download, HelpCircle, LifeBuoy, MailWarning, Menu, MoreHorizontal, Search, ShieldAlert, Smartphone, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -222,7 +222,7 @@ function AppearanceSync({ children }: { children: React.ReactNode }) {
   const key = eff ? JSON.stringify(eff) : "";
   React.useEffect(() => { if (!eff) return; setPref(eff.mode); setAccent(eff.accent); applyAppearance(eff); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => () => applyAppearance(null), []);
-  return <MotionConfig reducedMotion={eff?.motion === "reduced" ? "always" : "user"}>{children}</MotionConfig>;
+  return <>{children}</>;
 }
 
 /** Shows the app in the language saved on the person's account (their own pick, or else the company's starting language).

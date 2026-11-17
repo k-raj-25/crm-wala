@@ -27,7 +27,7 @@ export function CalmBackground() {
     };
     const step = () => {
       const now = performance.now(); at += now - last; last = now;
-      const a = find(); // none under Less motion, Simple look or the device's reduce-motion setting (CSS removes it)
+      const a = find(); // none under the Simple look or the device's reduce-motion setting (CSS removes it)
       if (a) a.currentTime = at;
     };
     const away = () => document.visibilityState !== "visible" || !document.hasFocus();

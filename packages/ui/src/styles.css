@@ -240,12 +240,7 @@
 /* The tab is hidden or the window is not the one in use: every animation waits where it is (CalmBackground sets this),
    so the CRM never takes the computer's power from the video or app the person is looking at */
 :root[data-away] *, :root[data-away] *::before, :root[data-away] *::after { animation-play-state: paused !important; }
-/* Less motion: the same as the device's own "reduce motion" setting */
-:root[data-motion="reduced"] body::after { animation: none; }
-/* ...except the voice assistant, whose motion is its whole feel and always runs (.voice-veil is its full-screen view) */
-:root[data-motion="reduced"] *:not(.voice-veil, .voice-veil *), :root[data-motion="reduced"] *:not(.voice-veil, .voice-veil *)::before, :root[data-motion="reduced"] *:not(.voice-veil, .voice-veil *)::after {
-  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important;
-}
+/* Less motion only holds back the project tower (its scenery and flat animations, see globals.css and building.tsx); nothing else is slowed */
 
 /* in px, not rem, so a bigger text size doesn't stretch every gap; not `inline`, so Appearance → Spacing can change it */
 @theme { --spacing: 4px; }
