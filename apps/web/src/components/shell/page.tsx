@@ -11,14 +11,19 @@ import type { AiMark } from "@/lib/ai";
  *  mounted (only hidden) so a dialog a button opens is not torn down when the panel closes. */
 function MoreMenu({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
-  const [pos, setPos] = React.useState({ top: 0, right: 12, maxH: 400 });
+  const [pos, setPos] = React.useState<{ left: number; top?: number; bottom?: number; maxH: number }>({ left: 12, top: 0, maxH: 400 });
   const ref = React.useRef<HTMLDivElement>(null);
   const panel = React.useRef<HTMLDivElement>(null);
   // The panel is drawn on <body> at a fixed spot under the button, so no card, blur or transform on the page can cover or clip it.
   const place = React.useCallback(() => {
     const r = ref.current?.getBoundingClientRect(); if (!r) return;
-    const top = r.bottom + 8;
-    setPos({ top, right: Math.max(12, window.innerWidth - r.right), maxH: Math.max(160, window.innerHeight - top - 96) });
+    const vw = window.innerWidth, vh = window.innerHeight, M = 12, BAR = 96;
+    const w = Math.min(240, vw - 2 * M);
+    // Right edges line up with the button; if that would push the panel off the left, line up the left edges instead. Always clamped inside the screen.
+    const left = Math.min(Math.max(M, r.right - w >= M ? r.right - w : r.left), vw - w - M);
+    const below = vh - (r.bottom + 8) - BAR, above = r.top - 8 - M;
+    if (below >= 200 || below >= above) setPos({ left, top: r.bottom + 8, maxH: Math.max(160, below) });
+    else setPos({ left, bottom: vh - r.top + 8, maxH: Math.max(120, above) });
   }, []);
   React.useEffect(() => {
     if (!open) return;
@@ -30,7 +35,7 @@ function MoreMenu({ children }: { children: React.ReactNode }) {
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
   }, [open, place]);
   const menu = (
-    <div ref={panel} role="menu" style={{ top: pos.top, right: pos.right, maxHeight: pos.maxH }} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a")) setOpen(false); }}
+    <div ref={panel} role="menu" style={{ left: pos.left, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxH }} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a")) setOpen(false); }}
       className={cn(open ? "flex" : "hidden", "glass-pop fixed z-[60] w-[min(15rem,calc(100vw-24px))] flex-col gap-1 overflow-y-auto overscroll-contain rounded-lg border border-border p-1.5 shadow-lg [&_a]:h-11 [&_a]:w-full [&_a]:justify-start [&_button]:h-11 [&_button]:w-full [&_button]:justify-start")}>
       {children}
     </div>
