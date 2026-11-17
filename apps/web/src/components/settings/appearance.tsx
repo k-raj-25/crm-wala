@@ -120,7 +120,7 @@ function LookForm({ value, onChange, note, modeHint }: { value: Appearance; onCh
             </button>
           ))}
         </div>)}
-      {row("motion", "Stops the moving background and page animations. Also saves battery.", <Switch checked={value.motion === "reduced"} onCheckedChange={(c) => onChange({ motion: c ? "reduced" : "full" })} aria-label="Less motion" />)}
+      {row("motion", "Holds the project tower still: its sky, clouds, cars and sweeping light stop. Nothing else is affected.", <Switch checked={value.motion === "reduced"} onCheckedChange={(c) => onChange({ motion: c ? "reduced" : "full" })} aria-label="Less motion" />)}
     </Divided>
   );
 }

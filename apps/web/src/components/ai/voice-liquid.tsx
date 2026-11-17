@@ -9,7 +9,7 @@ import type { VoicePhase } from "./voice";
    How it works: the liquid's level is a row of columns (a 1-D water surface). Each column is pulled toward a slowly rolling
    target level, and neighbours pull on each other, so a swell spreads out as waves and leans as it moves. A WebGL shader paints
    it: full colour at the bottom, a long soft fade upward with a cloudy edge, and fine grain, mixed over the page background.
-   The colour comes from `text-primary`, so it follows the selected theme colour, light or dark. It ignores "Less motion": the voice view always moves. Without WebGL a simpler gradient version is drawn. */
+   The colour comes from `text-primary`, so it follows the selected theme colour, light or dark. Without WebGL a simpler gradient version is drawn. */
 
 const N = 128; // columns across the screen
 const MOOD: Record<VoicePhase, number> = { idle: 1, listening: 1.12, thinking: 1.05, speaking: 1.4 }; // a little livelier while it talks
