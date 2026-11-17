@@ -27,6 +27,7 @@ import { PortalTime } from "@/components/attendance/portal-time";
 import { Sidebar, UserMenu, WorkspaceSwitcher, useNavItems } from "./sidebar";
 import { UIProvider, useUI } from "./ui-context";
 import { NotificationsPopover } from "./notifications";
+import { AlertToasts } from "./alert-toasts";
 import { PendingNavigation, startNavigation, usePendingPath } from "./pending-nav";
 import { RouteSkeleton } from "./route-skeleton";
 import { TourProvider } from "@/components/training/tour";
@@ -204,6 +205,7 @@ function Shell({ children, panel }: { children: React.ReactNode; panel?: React.R
       <CompareTray />
       <LiveCalls />
       <ReminderPopups />
+      <AlertToasts />
       <Celebrations />
       <CallNowPopup />
       {!me.workspace.sandbox_of && <><LocationTracker /><PortalTime /></>}
