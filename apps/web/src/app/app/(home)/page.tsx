@@ -62,10 +62,10 @@ export default function Home() {
     { done: counts.data.team > 1, title: "Invite your team", description: "Share one live view of inventory.", href: "/app/settings/team", cta: "Invite people" },
   ] : [];
 
-  if (!canReports) return <PageContainer><PageHeader title={`Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${first}`} description="Here's what to do next with your leads." actions={<MyMonthButton />} /><div className="space-y-5">{can("leads.read") && <DoThisNext />}{dayOn && <div className="max-w-2xl"><MyDayCard /></div>}</div></PageContainer>;
+  if (!canReports) return <PageContainer><PageHeader title={`Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${first}`} actions={<MyMonthButton />} /><div className="space-y-5">{can("leads.read") && <DoThisNext />}{dayOn && <div className="max-w-2xl"><MyDayCard /></div>}</div></PageContainer>;
   return (
     <PageContainer>
-      <PageHeader title={<>Good {hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, {first} 👋</>} description={new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }) + " — here's what needs your attention."}
+      <PageHeader title={<>Good {hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, {first} 👋</>}
         actions={<>
           <Segmented size="sm" value={scope} onChange={setScope} options={[{ value: "all", label: "Team" }, { value: "mine", label: "Me" }]} />
           <Segmented size="sm" value={days} onChange={setDays} options={[{ value: "7", label: "7d" }, { value: "30", label: "30d" }, { value: "90", label: "90d" }]} />

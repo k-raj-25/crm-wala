@@ -107,7 +107,7 @@ export default function ReportsPage() {
 
   return (
     <PageContainer>
-      <PageHeader title="Reports" description="Your business in plain numbers. Pick a question, see the answer."
+      <PageHeader title="Reports"
         more={can("data.export") ? <><Button variant="secondary" onClick={() => download("csv")} disabled={!r}><Download /> CSV</Button><Button variant="secondary" onClick={() => download("pdf")} disabled={!r}><FileText /> PDF</Button></> : undefined}
         actions={can("reports.manage") ? <Button onClick={() => setSaveOpen(true)} disabled={!r}><Bookmark /> Save / schedule</Button> : undefined} />
 

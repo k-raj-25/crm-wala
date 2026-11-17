@@ -21,7 +21,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   const full = TABLE_SECTIONS.has(path.split("/")[3] ?? "");
   return (
     <PageContainer>
-      <PageHeader title="Settings" description="Manage your profile, workspace and billing." />
+      <PageHeader title="Settings" />
       <div className="grid gap-8 lg:grid-cols-[230px_1fr]">
         <nav aria-label="Settings" className="hide-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
           {GROUPS.map((g) => <div key={g.title} className="flex gap-1 lg:block lg:space-y-0.5"><p className="mb-1 mt-2 hidden px-3 text-xs font-semibold uppercase tracking-wider text-fg-subtle first:mt-0 lg:block">{g.title}</p>

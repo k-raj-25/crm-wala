@@ -52,7 +52,7 @@ export default function BillingPage() {
   const kind = (p: Plan) => (p.is_custom ? "sales" : p.key === cur && o?.subscription.status === "active" && o.subscription.interval === interval ? "current" : o?.subscription.status !== "active" ? "choose" : (RANK[p.key] ?? 9) < (RANK[cur ?? ""] ?? 0) ? "downgrade" : "upgrade");
   return (
     <PageContainer>
-      <PageHeader title="Billing & plan" description="Manage your subscription, usage and invoices." />
+      <PageHeader title="Billing & plan" />
       {o && <StatusBanner o={o} />}
       <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
         <Card><CardHeader title="Current plan" />

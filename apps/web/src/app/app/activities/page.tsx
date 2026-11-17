@@ -10,7 +10,7 @@ export default function ActivitiesPage() {
   const [types, setTypes] = React.useState<string | null>(null); const [user, setUser] = React.useState<string | null>(null);
   return (
     <PageContainer>
-      <PageHeader title="Activities" description="Everything that's happened across your workspace, newest first." />
+      <PageHeader title="Activities" />
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <button onClick={() => setTypes(null)} className={cn("rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium", !types ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover")}>All</button>
         {TYPES.map(([k, l]) => <button key={k} onClick={() => setTypes(types === k ? null : k)} className={cn("rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium", types === k ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover")}>{l}</button>)}

@@ -23,7 +23,6 @@ export function TemplatesPage() {
   return (
     <PageContainer>
       <PageHeader title="WhatsApp templates" back={<Button variant="link" asChild className="mb-2 text-fg-muted"><Link href="/app/campaigns"><ArrowLeft /> Campaigns</Link></Button>}
-        description="WhatsApp only lets you message buyers first with a template Meta has approved. Write one here and send it for approval; it usually takes a few minutes."
         actions={<Button onClick={() => setEditing("new")}><Plus /> New template</Button>} />
       {q.isError ? <ErrorState onRetry={() => q.refetch()} description={(q.error as Error).message} /> : !d ? <Skeleton className="h-72 rounded-2xl" /> : <>
         {d.error && <p className="mb-4 rounded-xl bg-warning-soft/60 px-4 py-2.5 text-[0.8125rem] text-warning">Couldn't read approved templates from WhatsApp: {d.error}</p>}

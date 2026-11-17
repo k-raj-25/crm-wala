@@ -182,7 +182,7 @@ export function InventoryList() {
 
   return (
     <PageContainer>
-      <PageHeader title="Inventory" description="Every flat in every project. Narrow it down by place, project, status, size, budget or anything under Filters, then open a flat to act on it." />
+      <PageHeader title="Inventory" />
       <div className="mb-5 space-y-3">
         <div className="min-w-0 sm:max-w-80"><Input icon={<Search />} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by flat number or size" aria-label="Search flats" /></div>
         <div className="hide-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">

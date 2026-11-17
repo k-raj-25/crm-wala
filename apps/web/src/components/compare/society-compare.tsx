@@ -77,7 +77,7 @@ export function SocietyComparePage({ openPicker }: { openPicker?: boolean }) {
   return (
     <PageContainer>
       <PageHeader title="Compare societies" tabs={<CompareTabs value="societies" />}
-        description={list.length ? `${list.length} of ${MAX_SOCIETIES} societies, side by side. Pick the layouts and photos to send at the bottom.` : "Line societies up side by side and send your client one PDF with layouts and photos."}
+        description={list.length ? `${list.length} of ${MAX_SOCIETIES} societies` : undefined}
         more={mounted && list.length > 0 ? <>
           <Button variant="secondary" onClick={() => setPicker(true)} disabled={list.length >= MAX_SOCIETIES}><Plus /> Add societies</Button>
           <Button variant="secondary" onClick={download} loading={downloading}><Download /> PDF</Button>

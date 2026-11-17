@@ -12,7 +12,7 @@ import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
 import { CampaignCreator } from "./creator";
 import {
-  JourneyBar, PhonePreview, STATUS_HINT, STEP_COLOR, StatusBadge, fillBody, nf, pct, rupees, tplLabel, useOverview, whenLine, withSamples, type Campaign, type Counts, type Insights, type Reason,
+  JourneyBar, PhonePreview, STEP_COLOR, StatusBadge, fillBody, nf, pct, rupees, tplLabel, useOverview, whenLine, withSamples, type Campaign, type Counts, type Insights, type Reason,
 } from "./shared";
 
 type Recipient = {
@@ -73,7 +73,7 @@ function CampaignReport({ c }: { c: Campaign }) {
   return (
     <PageContainer>
       <PageHeader title={c.name} ai={c.ai} back={<Button variant="link" asChild className="mb-2 text-fg-muted"><Link href="/app/campaigns"><ArrowLeft /> Campaigns</Link></Button>}
-        description={<span className="flex flex-wrap items-center gap-2"><StatusBadge status={c.status} /><span>{STATUS_HINT[c.status]}</span><span className="text-fg-subtle">·</span><span>{whenLine(c)}{c.launched_by_name ? ` by ${c.launched_by_name}` : ""}</span></span>}
+        description={<span className="flex flex-wrap items-center gap-2"><StatusBadge status={c.status} /><span>{whenLine(c)}{c.launched_by_name ? ` by ${c.launched_by_name}` : ""}</span></span>}
         actions={<>
           {(c.status === "sending" || c.status === "scheduled") && <Button variant="secondary" loading={busy} onClick={() => act("pause", "Paused")}><Pause /> Pause</Button>}
           {c.status === "paused" && <Button loading={busy} onClick={() => act("resume", "Resumed")}><Play /> Resume</Button>}

@@ -21,7 +21,7 @@ export default function AutomationsPage() {
   const locked = (q.error as { code?: string } | null)?.code === "feature_unavailable";
   return (
     <PageContainer>
-      <PageHeader title="Automations" description="Do the repetitive work automatically — assign, email, create tasks and remind." actions={can("automations.create") && !locked ? <Button asChild><Link href="/app/automations/new"><Plus /> New automation</Link></Button> : undefined} />
+      <PageHeader title="Automations" actions={can("automations.create") && !locked ? <Button asChild><Link href="/app/automations/new"><Plus /> New automation</Link></Button> : undefined} />
       {locked ? <ErrorState kind="permission" title="Automations aren't included in your plan" description="Upgrade to unlock the visual automation builder." action={<Button asChild><Link href="/app/billing">See plans</Link></Button>} />
         : q.isError ? <ErrorState kind="unavailable" onRetry={() => q.refetch()} />
         : q.isLoading ? <div className="space-y-3">{[0, 1].map((i) => <Skeleton key={i} className="h-24" />)}</div>

@@ -62,7 +62,7 @@ export function CampaignsPage() {
   const shown = (list.data ?? []).filter((c) => !term || c.name.toLowerCase().includes(term) || (c.template?.name ?? "").replace(/_/g, " ").toLowerCase().includes(term));
   return (
     <PageContainer>
-      <PageHeader title="Campaigns" description="Send one WhatsApp message to many buyers at once: new launches, offers, price changes. Replies land in each buyer's chat."
+      <PageHeader title="Campaigns"
         more={o?.connected ? <>
           <Button variant="ghost" onClick={() => setSettings(true)}><Settings2 /> Settings</Button>
           <Button variant="secondary" asChild><Link href="/app/campaigns/templates"><FileText /> Templates</Link></Button>
