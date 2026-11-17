@@ -1,10 +1,37 @@
 "use client";
 import { motion } from "framer-motion";
-import { cn } from "@crm/ui";
+import { MoreHorizontal } from "lucide-react";
+import * as React from "react";
+import { Button, cn, useMediaQuery } from "@crm/ui";
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import type { AiMark } from "@/lib/ai";
 
-export function PageHeader({ title, description, actions, tabs, className, back, ai }: { ai?: AiMark | null; title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; tabs?: React.ReactNode; className?: string; back?: React.ReactNode }) {
+/** On phones the secondary header buttons fold into one three-dots button so the header stays short. The panel stays
+ *  mounted (only hidden) so a dialog a button opens is not torn down when the panel closes. */
+function MoreMenu({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  return (
+    <div ref={ref} data-testid="header-more" className="relative">
+      <Button variant="secondary" size="icon" aria-label="More actions" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><MoreHorizontal /></Button>
+      <div role="menu" onClick={(e) => { if ((e.target as HTMLElement).closest("button,a")) setOpen(false); }}
+        className={cn(open ? "flex" : "hidden", "glass-pop absolute right-0 top-full z-[60] mt-2 w-[min(15rem,calc(100vw-32px))] flex-col gap-1 rounded-lg border border-border p-1.5 shadow-lg [&_a]:h-11 [&_a]:w-full [&_a]:justify-start [&_button]:h-11 [&_button]:w-full [&_button]:justify-start")}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** `actions`: the main button(s), always visible. `more`: the secondary buttons, shown inline on desktop and inside a three-dots menu on phones. */
+export function PageHeader({ title, description, actions, more, tabs, className, back, ai }: { ai?: AiMark | null; more?: React.ReactNode; title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; tabs?: React.ReactNode; className?: string; back?: React.ReactNode }) {
+  const phone = useMediaQuery("(max-width: 767px)");
   return (
     <div className={cn("relative isolate mb-6", className)}>
       {/* the page's name again, huge and faint behind the header, like the reference's watermark headings */}
@@ -12,7 +39,7 @@ export function PageHeader({ title, description, actions, tabs, className, back,
       {back}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0"><div className="flex min-w-0 items-center gap-3"><h1 className="truncate text-2xl font-semibold tracking-tight sm:text-[28px]">{title}</h1>{ai && <AiMarkBadge ai={ai} />}</div>{description && <p className="mt-1 text-[0.9375rem] text-fg-muted">{description}</p>}</div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {(actions || more) && <div className="flex flex-wrap items-center gap-2">{more && (phone ? <MoreMenu>{more}</MoreMenu> : more)}{actions}</div>}
       </div>
       {tabs && <div className="mt-5">{tabs}</div>}
     </div>

@@ -242,8 +242,8 @@ export function RentalsPage() {
   return (
     <PageContainer>
       <PageHeader title="Rentals" description="Rent agreements and when they end. The person looking after each one is reminded before it runs out."
-        actions={<>{d?.can_edit_settings && <Button variant="ghost" asChild><Link href="/app/settings/rentals"><Settings2 /> Reminders</Link></Button>}
-          {can("units.create") && <Button onClick={() => setAdding(true)}><Plus /> Add agreement</Button>}</>} />
+        more={d?.can_edit_settings ? <Button variant="ghost" asChild><Link href="/app/settings/rentals"><Settings2 /> Reminders</Link></Button> : undefined}
+        actions={can("units.create") ? <Button onClick={() => setAdding(true)}><Plus /> Add agreement</Button> : undefined} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Segmented value={view} onChange={(v) => { setView(v); if (openId) router.replace("/app/rentals", { scroll: false }); }} options={[
           { value: "expiring", label: <>Ending soon{c?.expiring ? <span className="tabular text-fg-subtle">{c.expiring}</span> : null}</> },

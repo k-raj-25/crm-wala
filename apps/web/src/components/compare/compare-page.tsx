@@ -65,11 +65,10 @@ export function ComparePage() {
   return (
     <PageContainer>
       <PageHeader title="Compare flats" tabs={<CompareTabs value="flats" />} description={list.length ? `${list.length} of ${MAX_COMPARE} flats, side by side. Green marks the best value.` : "Line flats up side by side and send the comparison to your client."}
-        actions={mounted && list.length > 0 && <>
+        more={mounted && list.length > 0 ? <>
           <Button variant="secondary" onClick={() => setPicker(true)} disabled={list.length >= MAX_COMPARE}><Plus /> Add flats</Button>
           <Button variant="secondary" onClick={download} loading={downloading}><Download /> PDF</Button>
-          <Button onClick={() => setShare(true)}><Share2 /> Share</Button>
-        </>} />
+        </> : undefined} actions={mounted && list.length > 0 ? <Button onClick={() => setShare(true)}><Share2 /> Share</Button> : undefined} />
 
       {!mounted ? <Skeleton className="h-96" />
         : !list.length ? (
