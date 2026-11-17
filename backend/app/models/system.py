@@ -241,3 +241,18 @@ class UserActivityDay(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     day: Mapped[dt.date] = mapped_column(Date, primary_key=True)
     workspace_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
+
+
+class PushSubscription(Base, UUIDPk, Timestamps, Serializable):
+    """One browser or installed app that asked for alerts while the CRM is closed (web push). Belongs to a person, not a
+    workspace, so it is not row-level secured; only the push service reads `endpoint`, and only our server holds the keys."""
+
+    __tablename__ = "push_subscriptions"
+    __hidden__ = ("p256dh", "auth")
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(1000), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    user_agent: Mapped[str | None] = mapped_column(String(300))
+    last_sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
