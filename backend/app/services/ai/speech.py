@@ -64,11 +64,27 @@ def synthesize(text: str) -> bytes:
 
 
 # What the person said to Mona, written down by OpenAI, which works out the language by itself (a browser's listener only knows one
-# language at a time). Hindi words come back in Devanagari and English words in English letters, so Hindi, Hinglish and English can be told apart.
+# language at a time). Mona knows exactly three languages: English, Hindi (Devanagari) and Hinglish (Hindi words in English letters).
+# Spoken Hindi and Urdu sound the same, so the model sometimes writes Hindi in Urdu (Arabic) script; that is never allowed here.
 HEAR_MODEL, HEAR_FALLBACK = "gpt-4o-transcribe", "whisper-1"
-HEAR_PROMPT = ("A person talking to Mona, the assistant in a real estate CRM in India. They may speak English, Hindi, or Hinglish (Hindi mixed with English words), "
-               "and may switch between them. Write exactly what they said, in the language they said it: Hindi words in Devanagari, English words in English letters. "
+HEAR_PROMPT = ("A person talking to Mona, the assistant in a real estate CRM in India. They speak English, Hindi, or Hinglish (Hindi mixed with English words), "
+               "and may switch between them. Write exactly what they said: Hindi words in Devanagari (never in Urdu or Arabic script), English words in English letters. "
                "Common words: lead, site visit, follow-up, booking, flat, tower, campaign, template, WhatsApp, approve, task.")
+ARABIC_SCRIPT = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
+def has_urdu_script(text: str) -> bool:
+    """Urdu (Arabic script) letters in the text. Mona has no Urdu: this is Hindi that was written in the wrong script."""
+    return bool(ARABIC_SCRIPT.search(text or ""))
+
+
+def _transcribe(key: str, model: str, audio: bytes, filename: str, mime: str, language: str | None = None) -> httpx.Response:
+    data = {"model": model, "prompt": HEAR_PROMPT, **({"language": language} if language else {})}
+    try:
+        return httpx.post("https://api.openai.com/v1/audio/transcriptions", headers={"Authorization": f"Bearer {key}"}, data=data,
+                          files={"file": (filename, audio, mime)}, timeout=30)
+    except httpx.HTTPError:
+        raise ApiError(502, "ai_provider_error", "Couldn't reach the AI service. Please try again.")
 
 
 def hear(audio: bytes, filename: str, mime: str) -> str:
@@ -77,14 +93,14 @@ def hear(audio: bytes, filename: str, mime: str) -> str:
     key = ai_settings.resolve().key
     last: httpx.Response | None = None
     for model in (HEAR_MODEL, HEAR_FALLBACK):
-        data = {"model": model, "prompt": HEAR_PROMPT}
-        try:
-            r = httpx.post("https://api.openai.com/v1/audio/transcriptions", headers={"Authorization": f"Bearer {key}"}, data=data,
-                           files={"file": (filename, audio, mime)}, timeout=30)
-        except httpx.HTTPError:
-            raise ApiError(502, "ai_provider_error", "Couldn't reach the AI service. Please try again.")
+        r = _transcribe(key, model, audio, filename, mime)
         if r.status_code < 400:
             text = (r.json().get("text") or "").strip()
+            if has_urdu_script(text):
+                # It was Hindi (or Hinglish) written as Urdu: ask again with Hindi fixed as the language, which writes Devanagari.
+                again = _transcribe(key, model, audio, filename, mime, "hi")
+                if again.status_code < 400:
+                    text = (again.json().get("text") or "").strip() or text
             # the prompt itself sometimes comes back when nothing was said
             return "" if text and text in HEAR_PROMPT else text
         last = r

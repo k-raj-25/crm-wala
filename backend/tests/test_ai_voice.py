@@ -321,3 +321,29 @@ def test_mona_hears_any_language_through_the_openai_key(client, monkeypatch):
     url, data, files = sent[-1]
     assert url.endswith("/audio/transcriptions") and data["model"] == "gpt-4o-transcribe" and "language" not in data and "Hinglish" in data["prompt"]
     assert client.post("/api/v1/ai/hear", data={}, content_type="multipart/form-data").status_code == 400
+
+
+def test_mona_never_works_in_urdu_script(client, monkeypatch):
+    import io
+
+    from app.services.ai import speech as sp
+
+    assert sp.has_urdu_script("میں ٹھیک ہوں") and not sp.has_urdu_script("मैं ठीक हूँ और I am fine")
+    from app.services.ai.assistant import spoken_lang
+    assert spoken_lang("کیا چل گئے بھائی") == "hi"  # Urdu letters are only ever Hindi heard in the wrong script
+    calls = []
+
+    def fake_post(url, headers=None, json=None, data=None, files=None, timeout=None, **kw):
+        calls.append((url, data, json))
+        if url.endswith("/chat/completions"):
+            return FakeResponse(200, {"choices": [{"message": {"content": "OK"}}], "usage": {}, "model": (json or {}).get("model", "x")})
+        # the first listen writes Hindi in Urdu script; fixing the language to Hindi gives Devanagari
+        return FakeResponse(200, {"text": "کیا چل گئے بھائی" if not (data or {}).get("language") else "क्या चल गए भाई"})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    assert client.put("/api/v1/ai/settings", json={"provider": "openai", "api_key": "sk-good-key-9876"}).status_code == 200
+    r = client.post("/api/v1/ai/hear", data={"file": (io.BytesIO(b"webm"), "speech.webm", "audio/webm")}, content_type="multipart/form-data")
+    assert r.get_json()["data"]["text"] == "क्या चल गए भाई"
+    speech_calls = [c for c in calls if c[0].endswith("/audio/transcriptions")]
+    assert "language" not in speech_calls[0][1] and speech_calls[1][1]["language"] == "hi"  # asked again only because of the Urdu script
+    assert "Urdu" in speech_calls[0][1]["prompt"]

@@ -73,6 +73,9 @@ def chat():
     if d.voice and lang in (None, "auto"):  # Mona answers in the language they spoke: decided here from their words, so it never drifts to English
         lang = assistant.LANG_PROMPT[assistant.spoken_lang(d.message)]
     res, proposals = assistant.ask(history, page, voice=d.voice, lang=lang)
+    if d.voice and speech.has_urdu_script(res.text):  # Mona never writes Urdu: one more try, told in so many words, in Hindi (Devanagari)
+        retry = [*history, {"role": "assistant", "content": res.text}, {"role": "user", "content": "That was in Urdu script. Please answer again, in Hindi written in Devanagari (or in English letters if I spoke Hinglish), never in Urdu."}]
+        res, proposals = assistant.ask(retry, page, voice=d.voice, lang="hi-IN")
     say = None
     if d.voice:  # Hinglish answers carry a Devanagari copy for the Hindi voice; it is read aloud, never shown or kept
         res.text, say = assistant.split_say(res.text)

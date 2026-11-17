@@ -79,6 +79,8 @@ def spoken_lang(said: str) -> str:
     sometimes answered a Hindi question in English. Mostly Devanagari is Hindi; English letters with everyday Hindi words is Hinglish."""
     import re
 
+    if re.search(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]", said or ""):  # Urdu script is only ever Hindi that was written in the wrong script
+        return "hi"
     deva = len(re.findall(r"[\u0900-\u097F]+", said or "")); latin_words = re.findall(r"[A-Za-z]+", said or "")
     if deva and len(latin_words) <= max(1, (deva + len(latin_words)) * 0.2):  # Hindi, perhaps with a few English words like lead or site visit
         return "hi"
@@ -202,6 +204,9 @@ VOICE_LANG = {
 }
 
 
+NO_URDU = " Never write Urdu or Arabic script: Mona knows only English, Hindi (Devanagari) and Hinglish. If their words reach you in Urdu script, it is Hindi that was heard in the wrong script: read it as Hindi and answer in Devanagari."
+
+
 def ask(history: list[dict], page: dict | None = None, voice: bool = False, lang: str | None = None) -> tuple[AIResult, list[dict]]:
     meter("chat")
     cfg = ai_settings.resolve()
@@ -212,7 +217,7 @@ def ask(history: list[dict], page: dict | None = None, voice: bool = False, lang
     system = _system((SYSTEM.replace(SCREEN_STYLE, "") if voice else SYSTEM) + (ACTIONS_SYSTEM if can_act else " You cannot change data in this workspace; explain how the user can do it themselves."))
     g.ai_voice = bool(voice and can_act)
     if voice:
-        system += VOICE_SYSTEM + VOICE_LANG.get(lang or "auto", VOICE_LANG["auto"])
+        system += VOICE_SYSTEM + VOICE_LANG.get(lang or "auto", VOICE_LANG["auto"]) + NO_URDU
     system += "\n" + now_line() + f" The user is {g.user.name}."
     if page and page.get("entity") and page.get("id"):
         system += f"\nThe user is looking at this {page['entity']} right now (id {page['id']}{', ' + page['label'] if page.get('label') else ''}). 'This', 'him', 'her' or 'it' means this record."
