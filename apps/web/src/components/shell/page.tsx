@@ -2,6 +2,7 @@
 import { motion } from "framer-motion";
 import { MoreHorizontal } from "lucide-react";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { Button, cn, useMediaQuery } from "@crm/ui";
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import type { AiMark } from "@/lib/ai";
@@ -10,21 +11,34 @@ import type { AiMark } from "@/lib/ai";
  *  mounted (only hidden) so a dialog a button opens is not torn down when the panel closes. */
 function MoreMenu({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
+  const [pos, setPos] = React.useState({ top: 0, right: 12, maxH: 400 });
   const ref = React.useRef<HTMLDivElement>(null);
+  const panel = React.useRef<HTMLDivElement>(null);
+  // The panel is drawn on <body> at a fixed spot under the button, so no card, blur or transform on the page can cover or clip it.
+  const place = React.useCallback(() => {
+    const r = ref.current?.getBoundingClientRect(); if (!r) return;
+    const top = r.bottom + 8;
+    setPos({ top, right: Math.max(12, window.innerWidth - r.right), maxH: Math.max(160, window.innerHeight - top - 96) });
+  }, []);
   React.useEffect(() => {
     if (!open) return;
-    const away = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    place();
+    const away = (e: PointerEvent) => { const t = e.target as Node; if (!ref.current?.contains(t) && !panel.current?.contains(t)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("pointerdown", away); document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
-  }, [open]);
+    window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+  }, [open, place]);
+  const menu = (
+    <div ref={panel} role="menu" style={{ top: pos.top, right: pos.right, maxHeight: pos.maxH }} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a")) setOpen(false); }}
+      className={cn(open ? "flex" : "hidden", "glass-pop fixed z-[60] w-[min(15rem,calc(100vw-24px))] flex-col gap-1 overflow-y-auto overscroll-contain rounded-lg border border-border p-1.5 shadow-lg [&_a]:h-11 [&_a]:w-full [&_a]:justify-start [&_button]:h-11 [&_button]:w-full [&_button]:justify-start")}>
+      {children}
+    </div>
+  );
   return (
     <div ref={ref} data-testid="header-more" className="relative">
       <Button variant="secondary" size="icon" aria-label="More actions" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><MoreHorizontal /></Button>
-      <div role="menu" onClick={(e) => { if ((e.target as HTMLElement).closest("button,a")) setOpen(false); }}
-        className={cn(open ? "flex" : "hidden", "glass-pop absolute right-0 top-full z-[60] mt-2 w-[min(15rem,calc(100vw-32px))] flex-col gap-1 rounded-lg border border-border p-1.5 shadow-lg [&_a]:h-11 [&_a]:w-full [&_a]:justify-start [&_button]:h-11 [&_button]:w-full [&_button]:justify-start")}>
-        {children}
-      </div>
+      {typeof document !== "undefined" ? createPortal(menu, document.body) : menu}
     </div>
   );
 }
