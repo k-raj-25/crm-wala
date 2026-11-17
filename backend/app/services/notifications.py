@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import uuid
 from typing import Iterable
 
 from flask import current_app
 
 from app.extensions import db
 from app.models import Notification, User, WorkspaceMember
-from app.services import email as email_service
+from app.services import email as email_service, push
 
 NOTIFICATION_TYPES = {
     "new_lead": "New lead", "task_assigned": "Assigned task", "deal_update": "Deal update", "mention": "Mention",
@@ -36,8 +37,12 @@ def notify(workspace_id, user_ids: Iterable, ntype: str, title: str, body: str |
             continue
         p = prefs_for(member, ntype)
         if p.get("in_app", True):
-            db.session.add(Notification(workspace_id=workspace_id, user_id=uid, type=ntype, title=title[:200],
-                                        body=(body or "")[:500] or None, link=link, data=data or {}))
+            n = Notification(id=uuid.uuid4(), workspace_id=workspace_id, user_id=uid, type=ntype, title=title[:200],
+                             body=(body or "")[:500] or None, link=link, data=data or {})
+            db.session.add(n)
+            # pops up on their phone or computer straight away, even with the CRM closed (sent once this is committed)
+            push.queue(uid, {"id": str(n.id), "type": ntype, "title": n.title, "body": n.body, "link": link,
+                             "workspace_id": str(workspace_id)})
             count += 1
         if p.get("email"):
             user = db.session.get(User, uid)

@@ -4,6 +4,7 @@ import { Check, Laptop, Palette, ShieldCheck, ShieldOff } from "lucide-react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import * as React from "react";
+import { enablePush, pushState, type PushState } from "@/lib/push";
 import { Badge, Button, Dialog, DialogContent, DialogFooter, Field, Input, NativeSelect, Select, Skeleton, Switch, formatDate, timeAgo, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useMe, usePipelines, keys } from "@/lib/queries";
@@ -38,15 +39,32 @@ export function ProfileSettings() {
   );
 }
 
-/** New alerts always pop up at the bottom right; this also lets the browser show them when the CRM tab is in the background. */
+/** New alerts always pop up at the bottom right inside the CRM; this turns on instant alerts on this phone or computer,
+    which also arrive with the CRM closed (web push, lib/push.ts). */
 function DesktopAlerts() {
-  const [perm, setPerm] = React.useState<NotificationPermission | "unsupported">("default");
-  React.useEffect(() => { setPerm(typeof Notification === "undefined" ? "unsupported" : Notification.permission); }, []);
-  if (perm === "unsupported") return null;
+  const toast = useToast();
+  const [state, setState] = React.useState<PushState | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => { void pushState().then(setState); }, []);
+  if (state === null) return null;
+  const turnOn = async () => {
+    setBusy(true);
+    try { const s = await enablePush(); setState(s); if (s === "on") toast.success("Alerts are on for this device"); else if (s === "blocked") toast.error("Notifications are blocked", "Allow them for this site in the browser's settings."); }
+    catch (e) { toast.error("Couldn't turn on alerts", (e as Error).message); } finally { setBusy(false); }
+  };
+  const test = async () => { try { await api.post("/api/v1/push/test"); toast.success("Test alert sent"); } catch (e) { toast.error("Couldn't send", (e as Error).message); } };
+  const text: Record<PushState, string> = {
+    on: "On for this device. New alerts arrive straight away, as a pop-up at the bottom right while the CRM is open and as a phone or computer notification when it's in the background or closed.",
+    off: "New alerts pop up at the bottom right while the CRM is open. Turn this on to get them instantly on this device, even with the CRM closed.",
+    blocked: "Notifications are blocked for this site. Allow them in the browser's site settings, then come back here.",
+    "needs-install": "On iPhone and iPad, add the CRM to your Home Screen first (Settings, Install the app), then open it from there and turn this on.",
+    unsupported: "This browser can't get alerts while the CRM is closed. New alerts still pop up at the bottom right while it's open.",
+  };
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3.5">
-      <div className="min-w-0"><p className="text-sm font-medium">Alerts on your screen</p><p className="text-[0.8125rem] text-fg-muted">{perm === "granted" ? "On. New alerts also show as a browser notification when this tab is in the background." : perm === "denied" ? "Blocked in this browser. Allow notifications for this site in the browser's site settings." : "New alerts pop up at the bottom right. Allow browser notifications to also see them when this tab is in the background."}</p></div>
-      {perm === "default" && <Button variant="secondary" onClick={() => void Notification.requestPermission().then(setPerm)}>Allow notifications</Button>}
+      <div className="min-w-0 flex-1"><p className="text-sm font-medium">Instant alerts on this device {state === "on" && <Badge tone="success" dot>On</Badge>}</p><p className="mt-0.5 text-[0.8125rem] text-fg-muted">{text[state]}</p></div>
+      {state === "off" && <Button onClick={turnOn} loading={busy}>Turn on</Button>}
+      {state === "on" && <Button variant="secondary" onClick={test}>Send a test</Button>}
     </div>
   );
 }

@@ -49,6 +49,10 @@ class Config:
     RATELIMIT_DEFAULT = os.environ.get("RATELIMIT_DEFAULT", "600 per minute")
 
     WEB_ORIGIN = os.environ.get("WEB_ORIGIN", "http://localhost:3000")
+    # Web push keys. Optional: without them the server makes its own pair on first use (services/push.py).
+    VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY")
+    VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY")
+    VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT")
     ADMIN_ORIGIN = os.environ.get("ADMIN_ORIGIN", "http://localhost:3001")
     API_ORIGIN = os.environ.get("API_ORIGIN", "http://localhost:5000")
 
