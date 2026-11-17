@@ -36,7 +36,7 @@ export function LeadWhatsApp({ leadId, phone, iconOnly }: { leadId: string; phon
                 <p className="whitespace-pre-wrap text-[0.8125rem]">{out.summary}</p>
                 {out.hot && out.signals?.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{out.signals.map((s) => <Badge key={s} tone="warning">{s}</Badge>)}</div>}
               </div>
-              <WaMessage value={reply} onChange={setReply} phone={out.phone ?? phone} label="Suggested reply" rows={5} />
+              <WaMessage value={reply} onChange={setReply} leadId={leadId} label="Suggested reply" rows={5} onOpen={close} />
               {out.proposals?.length > 0 && <div className="space-y-2"><p className="text-xs font-medium text-fg-muted">Update the lead</p><ProposalList items={out.proposals} compact /></div>}
               <DialogFooter><Button variant="secondary" onClick={reset}><RotateCcw /> Start over</Button><Button variant="ghost" onClick={close}>Close</Button></DialogFooter>
             </div>

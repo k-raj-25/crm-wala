@@ -111,6 +111,15 @@ def _phone_digits(raw: str | None) -> str:
     return "91" + digits if len(digits) == 10 else digits
 
 
+def chat_url(rel: dict, text: str) -> str | None:
+    """The lead's or client's page opened on its integrated WhatsApp chat, with the message ready in the box. No number in the link."""
+    if rel.get("lead_id"):
+        return f"/app/leads/{rel['lead_id']}?tab=whatsapp&text={quote(text)}"
+    if rel.get("contact_id"):
+        return f"/app/contacts/{rel['contact_id']}?tab=whatsapp&text={quote(text)}"
+    return None
+
+
 @bp.post("/share")
 @protect("units.read")
 @limiter.limit("60 per hour")
@@ -185,7 +194,8 @@ def _send(d: SendIn, rel: dict, pdf: bytes, name: str, *, what: str, things: str
     audit.record("comparison.shared", entity_type="file", entity_id=fa.id, summary=f"Shared a comparison of {things} on WhatsApp")
     db.session.commit()
     return ok({"channel": "whatsapp", "file_id": str(fa.id), "pdf_url": link, "text": text,
-               "whatsapp_url": f"https://wa.me/{phone}?text={quote(text)}" if phone else f"https://wa.me/?text={quote(text)}"})
+               "whatsapp_url": f"https://wa.me/{phone}?text={quote(text)}" if phone else f"https://wa.me/?text={quote(text)}",
+               "chat_url": chat_url(rel, text)})
 
 
 # ---- societies -------------------------------------------------------------------------------------------------------

@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Mail, MessageCircle, Send, Share2 } from "lucide-react";
 import * as React from "react";
@@ -31,7 +32,7 @@ export async function comparisonPdf(kind: CompareKind, body: Record<string, unkn
 }
 
 export function ShareComparison({ open, onOpenChange, kind = "flats", body, label }: { open: boolean; onOpenChange: (o: boolean) => void; kind?: CompareKind; body: Record<string, unknown>; label: string }) {
-  const toast = useToast(); const qc = useQueryClient(); const { can } = useAccess();
+  const router = useRouter(); const toast = useToast(); const qc = useQueryClient(); const { can } = useAccess();
   const canEmail = can("emails.create");
   const [channel, setChannel] = React.useState<Channel>("whatsapp");
   const [who, setWho] = React.useState<Who>("lead");
@@ -63,20 +64,21 @@ export function ShareComparison({ open, onOpenChange, kind = "flats", body, labe
 
   const send = async () => {
     setErr(null);
-    // open the WhatsApp tab inside the click, or the browser blocks it as a popup
-    const win = channel === "whatsapp" ? window.open("about:blank", "_blank") : null;
     setBusy("send");
     try {
-      const r = await api.post<{ whatsapp_url?: string; status?: string }>(`${BASE[kind]}/share`, {
+      const r = await api.post<{ chat_url?: string | null; text?: string; status?: string }>(`${BASE[kind]}/share`, {
         ...body, channel, client_name: name.trim() || undefined, ...rel,
         ...(channel === "whatsapp" ? { phone: phone.trim() || undefined, message: merged(message) } : { to: email.split(/[,;\s]+/).filter(Boolean), subject, message }),
       });
-      if (channel === "whatsapp" && r.whatsapp_url) { if (win) win.location.href = r.whatsapp_url; else window.location.href = r.whatsapp_url; }
-      toast.success(channel === "whatsapp" ? "WhatsApp is open with your message and the PDF link" : r.status === "scheduled" ? "Email scheduled" : "Comparison emailed with the PDF attached");
+      if (channel === "whatsapp") {
+        // the message goes out from the CRM's own WhatsApp chat on the lead or client page, not the WhatsApp app
+        if (r.chat_url) router.push(r.chat_url);
+        else { try { await navigator.clipboard.writeText(r.text ?? ""); } catch { /* shown below anyway */ } toast.success("Message copied", "Pick a lead or client to send it from the CRM's WhatsApp chat."); onOpenChange(false); return; }
+      }
+      toast.success(channel === "whatsapp" ? "WhatsApp chat is open with your message and the PDF link" : r.status === "scheduled" ? "Email scheduled" : "Comparison emailed with the PDF attached");
       qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["emails"] });
       onOpenChange(false);
     } catch (e) {
-      win?.close();
       setErr(e instanceof ApiError ? (e.details ? String(Object.values(e.details)[0]) : e.message) : "Couldn't share. Please try again.");
     } finally { setBusy(null); }
   };

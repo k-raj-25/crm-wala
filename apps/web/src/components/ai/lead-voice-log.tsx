@@ -33,7 +33,7 @@ export function LeadVoiceLog({ leadId, phone, iconOnly }: { leadId: string; phon
           {out ? (
             <div className="space-y-3">
               <ProposalCard p={out.proposal} />
-              {!!out.whatsapp_message && <WaMessage value={msg} onChange={setMsg} phone={out.phone ?? phone} label="Thank-you message" />}
+              {!!out.whatsapp_message && <WaMessage value={msg} onChange={setMsg} leadId={leadId} label="Thank-you message" onOpen={close} />}
               <DialogFooter><Button variant="secondary" onClick={reset}><RotateCcw /> Start over</Button><Button variant="ghost" onClick={close}>Close</Button></DialogFooter>
             </div>
           ) : (

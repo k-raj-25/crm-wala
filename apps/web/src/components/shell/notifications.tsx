@@ -33,7 +33,8 @@ export function useOpenNotification() {
   const qc = useQueryClient(); const router = useRouter();
   return async (n: NotificationItem) => {
     if (!n.read_at) { api.post(`/api/v1/notifications/${n.id}/read`).then(() => qc.invalidateQueries({ queryKey: ["notifications"] })).catch(() => {}); }
-    if (n.link) navigate(router, n.link);
+    // a WhatsApp alert opens the lead on its WhatsApp chat, so you can type the reply straight away (older alerts were saved without that)
+    if (n.link) navigate(router, n.type === "whatsapp_reply" && !n.link.includes("tab=") ? `${n.link}${n.link.includes("?") ? "&" : "?"}tab=whatsapp` : n.link);
   };
 }
 

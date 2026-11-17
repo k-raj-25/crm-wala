@@ -20,7 +20,7 @@ export type AiProposal = {
   needs_location?: "ask" | "require" | null;
   /** A call through the company number: in browser-calling mode this page then connects the call. */
   dial?: boolean;
-  /** The button shown after approving, e.g. "Open WhatsApp" when open_result is a wa.me link. */
+  /** The button shown after approving, e.g. "Open WhatsApp chat" when open_result is a lead page on its chat tab. */
   open_label?: string;
 };
 /** What a voice answer puts on the screen besides its words. */
@@ -112,11 +112,6 @@ export async function runUndo(p: AiProposal, results: Results) {
 export const reportOutcome = (p: AiProposal, outcome: "approved" | "cancelled" | "undone" | "failed", error?: string, resultUrl?: string | null) => {
   if (outcome !== "failed") { p.status = outcome; if (resultUrl) p.result_url = resultUrl; } // keeps the card settled if it re-mounts
   return api.post("/api/v1/ai/proposals/outcome", { kind: p.kind, title: p.title.slice(0, 300), outcome, calls: p.ops.length, error: error?.slice(0, 300), proposal_id: p.id, result_url: resultUrl?.startsWith("/app/") ? resultUrl.slice(0, 300) : undefined }).catch(() => undefined);
-};
-
-export const waLink = (phone?: string | null, text?: string) => {
-  const d = (phone ?? "").replace(/\D/g, ""); const n = d.length === 10 ? "91" + d : d;
-  return `https://wa.me/${n}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 };
 
 export async function fileToImage(file: File): Promise<{ media_type: string; data: string }> {

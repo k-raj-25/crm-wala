@@ -51,8 +51,8 @@ def _email_of(row) -> str:
     return row.email
 
 
-OWN_PHONE_NOTE = ("WhatsApp only lets the company number send this to clients who wrote in the last 24 hours, so approving gives you a WhatsApp "
-                  "button with the message ready; send it from your phone. Or ask me to send an approved template.")
+OWN_PHONE_NOTE = ("WhatsApp only lets the company number send this to clients who wrote in the last 24 hours, so approving opens their WhatsApp "
+                  "chat in the CRM with the message ready to send. Or ask me to send an approved template.")
 
 
 # ---- society page ---------------------------------------------------------------------------------------------------------
@@ -86,7 +86,7 @@ def propose_share_society(project: str, record: dict | str, channel: str = "what
         rows.append(change("message", "Message (the link is added at the end)", None, text, input="textarea"))
         ops = [{"method": "POST", "path": f"/api/v1/projects/{p.id}/share", "body": {**base, "channel": "whatsapp", "message": "{{message}}"}}]
         desc = OWN_PHONE_NOTE
-        extra = {"open_result": "{{result.0.whatsapp_url}}", "open_label": "Open WhatsApp"}
+        extra = {"open_result": "{{result.0.chat_url}}", "open_label": "Open WhatsApp chat"}
     return _add(proposal("share_society", f"Send {p.name} to {row.name}" + (" by email" if ch == "email" else " on WhatsApp"), record=_rec(fk, row), changes=rows,
                          description=desc, ops=ops, extra=extra))
 
@@ -143,7 +143,7 @@ def propose_send_comparison(record: dict | str, projects: list[str] | None = Non
         rows.append(change("message", "Message (the PDF link is added)", None, text, input="textarea"))
         ops = [{"method": "POST", "path": path, "body": {**body, "channel": "whatsapp", "message": "{{message}}"}}]
         desc = OWN_PHONE_NOTE
-        extra = {"open_result": "{{result.0.whatsapp_url}}", "open_label": "Open WhatsApp"}
+        extra = {"open_result": "{{result.0.chat_url}}", "open_label": "Open WhatsApp chat"}
     return _add(proposal("send_comparison", f"Send a {what.lower()} to {row.name}" + (" by email" if ch == "email" else " on WhatsApp"), record=_rec(fk, row),
                          changes=rows, description=desc, ops=ops, extra=extra))
 

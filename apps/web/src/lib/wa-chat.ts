@@ -1,0 +1,22 @@
+"use client";
+import { useRouter } from "next/navigation";
+import * as React from "react";
+import { navigate } from "@/components/shell/pending-nav";
+
+export type WaChatTarget = { entity: "lead" | "contact"; id: string; text?: string };
+
+/** Event the record page listens for, so "Send on WhatsApp" next to a lead that is already open just switches tab. */
+export const WA_CHAT_EVENT = "crm:wa-chat";
+
+/** The lead's (or client's) page opened on its WhatsApp chat, with an optional message ready in the box. No phone number in the link. */
+export const waChatHref = ({ entity, id, text }: WaChatTarget) =>
+  `/app/${entity === "contact" ? "contacts" : "leads"}/${id}?tab=whatsapp${text ? `&text=${encodeURIComponent(text)}` : ""}`;
+
+/** Opens the integrated WhatsApp chat of a lead or client instead of the WhatsApp app. */
+export function useOpenWaChat() {
+  const router = useRouter();
+  return React.useCallback((t: WaChatTarget) => {
+    if (typeof window !== "undefined" && window.location.pathname.replace(/\/$/, "").endsWith(`/${t.id}`)) window.dispatchEvent(new CustomEvent(WA_CHAT_EVENT, { detail: t }));
+    else navigate(router, waChatHref(t));
+  }, [router]);
+}

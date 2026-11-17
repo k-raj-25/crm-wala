@@ -4,10 +4,11 @@ import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Building2, Calendar, CheckSquare, ChevronRight, Copy, Handshake, Link2, Mail, MessageCircle, MoreHorizontal, Pencil, Phone, Sparkles, StickyNote, Trash2, Trophy, UserCheck, XCircle } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Avatar, Badge, Button, Card, CardBody, CardHeader, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, Drawer, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, ErrorState, Field, Input, Skeleton, Switch, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney, timeAgo, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
+import { WA_CHAT_EVENT } from "@/lib/wa-chat";
 import { celebrateDeal, useMotivationPrefs } from "@/components/motivation/celebration";
 import { INTENTS, PRIORITIES, SOURCES, label } from "@/lib/constants";
 import { BHK_OPTIONS } from "@/lib/realestate";
@@ -86,7 +87,15 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
   const { can, has } = useAccess(); const canCall = useCanCall(); const { data: me } = useMe(); const pipelines = usePipelines(); const customDefs = useCustomFields(entity);
   const plural = PLURAL[entity]; const base = `/api/v1/${plural}`; const listHref = entity === "deal" ? "/app/pipeline" : `/app/${plural}`; // deals live in Pipeline, which remembers board/list itself
   const q = useQuery({ queryKey: ["record", entity, id], queryFn: () => api.get<Rec>(`${base}/${id}`), retry: (n, e) => (e as { status?: number }).status !== 404 && n < 1 });
-  const [tab, setTab] = React.useState("overview"); const [convert, setConvert] = React.useState(false); const [del, setDel] = React.useState(false); const [edit, setEdit] = React.useState(false); const [lostOpen, setLostOpen] = React.useState(false);
+  const sp = useSearchParams();
+  // ?tab=whatsapp&text=… (alerts, My day, share buttons) lands on the WhatsApp chat with the message ready in the box
+  const [tab, setTab] = React.useState(() => sp.get("tab") === "whatsapp" ? "whatsapp" : "overview");
+  const [draft, setDraft] = React.useState<{ text: string; n: number } | undefined>(() => sp.get("tab") === "whatsapp" && sp.get("text") ? { text: sp.get("text")!, n: 1 } : undefined);
+  React.useEffect(() => {
+    const on = (e: Event) => { const t = (e as CustomEvent<{ id: string; text?: string }>).detail; if (t?.id !== id) return; setTab("whatsapp"); if (t.text) setDraft((d) => ({ text: t.text!, n: (d?.n ?? 0) + 1 })); };
+    window.addEventListener(WA_CHAT_EVENT, on); return () => window.removeEventListener(WA_CHAT_EVENT, on);
+  }, [id]);
+  const [convert, setConvert] = React.useState(false); const [del, setDel] = React.useState(false); const [edit, setEdit] = React.useState(false); const [lostOpen, setLostOpen] = React.useState(false);
   const [ai, setAi] = React.useState<{ summary: string; ai: boolean } | null>(null); const [aiBusy, setAiBusy] = React.useState(false); const [aiSug, setAiSug] = React.useState<{ suggested: number; reasons: string[] } | null>(null);
   const rec = q.data;
   const canEdit = can(`${plural}.update`);
@@ -131,7 +140,7 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
               <TabsContent value="emails"><EmailsTab scope={scope} defaults={composeDefaults} /></TabsContent>
               <TabsContent value="calls"><CallsTab scope={scope} /></TabsContent>
               <TabsContent value="meetings"><MeetingsTab scope={scope} /></TabsContent>
-              {wa && <TabsContent value="whatsapp"><WhatsAppTab entity={entity as "lead" | "contact"} id={id} firstName={rec.first_name as string} name={name} /></TabsContent>}
+              {wa && <TabsContent value="whatsapp"><WhatsAppTab entity={entity as "lead" | "contact"} id={id} firstName={rec.first_name as string} name={name} draft={draft} /></TabsContent>}
               {(entity === "contact" || entity === "company") && <TabsContent value="deals"><DealsTab scope={scope} /></TabsContent>}
               {entity === "company" && <TabsContent value="contacts"><ContactsTab companyId={id} companyName={name} /></TabsContent>}
               <TabsContent value="files"><FilesTab scope={scope} /></TabsContent>
@@ -170,7 +179,7 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
       panes={{
         notes: <NotesTab scope={scope} />, tasks: <TasksTab scope={scope} />, emails: <EmailsTab scope={scope} defaults={composeDefaults} />, calls: <CallsTab scope={scope} />,
         meetings: <MeetingsTab scope={scope} />, files: <FilesTab scope={scope} />,
-        whatsapp: wa ? <WhatsAppTab entity="lead" id={id} firstName={rec.first_name as string} name={name} /> : null,
+        whatsapp: wa ? <WhatsAppTab entity="lead" id={id} firstName={rec.first_name as string} name={name} draft={draft} /> : null,
       }}
       ai={has("ai_assistant") && can("ai.use") ? <div className="rounded-xl border border-border bg-surface p-4 shadow-xs" data-card="summary">
         <div className="flex items-center justify-between gap-2"><p className="flex items-center gap-2 text-sm font-semibold">{ai?.ai ? <Sparkles className="size-4 text-primary" /> : <StickyNote className="size-4 text-primary" />}{aiTitle}</p>{!ai && <Button size="xs" variant="soft" onClick={runAi} loading={aiBusy}>Summarize</Button>}</div>
