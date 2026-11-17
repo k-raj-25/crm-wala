@@ -70,7 +70,7 @@ test.describe("lead at a glance (owner)", () => {
       await expect(req.locator("[data-areas] > span")).toHaveCount(4);                       // 3 areas + the count
       await expect(req.locator("[data-areas]")).toContainText("+5 more");
       await expect(req.getByText("Sohna Road")).toHaveCount(0);
-      await expect(req.getByRole("button", { name: /^Edit / })).toHaveCount(0);               // nothing to edit until it is opened
+      await expect(req.getByRole("button", { name: /^Edit (?!all$)/ })).toHaveCount(0);       // no field to click-edit until it is opened (the header's Edit all opens the drawer)
       // email, tags cut to three, the note cut to two lines; source is not repeated (it is in the header)
       await expect(det).toContainText("glance@example.test");
       await expect(det).toContainText("+3 more");

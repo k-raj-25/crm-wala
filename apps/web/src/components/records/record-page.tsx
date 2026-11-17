@@ -181,10 +181,10 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
         meetings: <MeetingsTab scope={scope} />, files: <FilesTab scope={scope} />,
         whatsapp: wa ? <WhatsAppTab entity="lead" id={id} firstName={rec.first_name as string} name={name} draft={draft} /> : null,
       }}
-      ai={has("ai_assistant") && can("ai.use") ? <div className="rounded-xl border border-border bg-surface p-4 shadow-xs" data-card="summary">
+      ai={has("ai_assistant") && can("ai.use") ? <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary-soft/60 to-surface p-4" data-card="summary">
         <div className="flex items-center justify-between gap-2"><p className="flex items-center gap-2 text-sm font-semibold">{ai?.ai ? <Sparkles className="size-4 text-primary" /> : <StickyNote className="size-4 text-primary" />}{aiTitle}</p>{!ai && <Button size="xs" variant="soft" onClick={runAi} loading={aiBusy}>Summarize</Button>}</div>
         {aiBody}
-      </div> : null}
+      </Card> : null}
       matches={live ? <>
         <MatchingFlats bare leadId={id} hasRequirement={!!(lead.bhk || lead.budget_max || lead.intent)} firstName={lead.first_name ?? name.split(" ")[0]} phone={lead.phone} />
         <MatchingSocieties bare leadId={id} version={`${lead.bhk}|${lead.budget_min}|${lead.budget_max}|${(lead.locations ?? []).join(";")}|${lead.intent}|${lead.project_id}`} currency={me?.workspace?.currency} />

@@ -2,10 +2,10 @@
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, CalendarPlus, CheckSquare, ChevronDown, ClipboardList, Copy, ExternalLink, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Tag, Trash2, User, UserCheck, UserX, Wallet, X } from "lucide-react";
+import { Calendar, CalendarPlus, CheckSquare, ChevronDown, Copy, ExternalLink, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Button, ColorChip, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
+import { Avatar, Badge, Button, Card, CardBody, CardHeader, ColorChip, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useDictation } from "@/lib/ai";
 import { INTENTS, SOURCES, label } from "@/lib/constants";
@@ -56,12 +56,12 @@ function Meta({ icon, children, tone, k }: { icon: React.ReactNode; children: Re
   return <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1.5 [&>svg]:size-4 [&>svg]:shrink-0", tone)} data-meta={k}>{icon}<span className="min-w-0 truncate">{children}</span></span>;
 }
 
-/** One row of the profile card: icon and label on the left, the value on the right. */
-function ProfileRow({ icon, label: l, children, k }: { icon: React.ReactNode; label: string; children: React.ReactNode; k: string }) {
+/** One row of the profile card, laid out like the client page: the label in a narrow column, the value beside it. */
+function ProfileRow({ label: l, children, k }: { label: string; children: React.ReactNode; k: string }) {
   return (
-    <div className="flex items-start justify-between gap-3 py-2.5" data-row={k}>
-      <dt className="flex shrink-0 items-center gap-2 text-sm text-fg-muted [&>svg]:size-4 [&>svg]:text-fg-subtle">{icon}{l}</dt>
-      <dd className="min-w-0 text-right text-sm font-semibold">{children}</dd>
+    <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2.5 text-sm" data-row={k}>
+      <dt className="pt-px text-[0.8125rem] text-fg-muted">{l}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
     </div>
   );
 }
@@ -83,16 +83,14 @@ function NotesFollowUps({ id, lead, name, setTab }: { id: string; lead: Rec; nam
   });
   const canNote = can("notes.create");
   return (
-    <section className="rounded-xl border border-border bg-surface shadow-xs" data-card="follow-ups">
-      <div className="flex items-start gap-2 px-4 pb-2 pt-3.5">
-        <div className="min-w-0 flex-1">
-          <h3 className="text-[0.9375rem] font-semibold">Notes &amp; Follow-ups <span className="font-normal text-fg-subtle">({open.length + (next ? 1 : 0)})</span></h3>
-          {canNote && dictation.supported && <p className="mt-0.5 text-xs text-fg-subtle">Tap Speak to say a note in Hindi or English</p>}
-        </div>
-        {canNote && dictation.supported && <Button size="sm" variant="soft" aria-pressed={dictation.on} onClick={() => (dictation.on ? dictation.stop() : dictation.start())} data-action="speak">{dictation.on ? <><MicOff /> Stop</> : <><Mic /> Speak</>}</Button>}
-        {can("tasks.create") && <Button size="icon-sm" variant="secondary" aria-label="New follow-up" title="New follow-up" onClick={() => ui.openCreate("task", { lead_id: id, kind: "follow_up", title: `Follow up: ${name}` })}><Plus /></Button>}
-      </div>
-      <div className="space-y-2 px-4 pb-3">
+    <Card data-card="follow-ups">
+      <CardHeader className="!pt-4" title={<>Notes &amp; Follow-ups <span className="font-normal text-fg-subtle">({open.length + (next ? 1 : 0)})</span></>}
+        description={canNote && dictation.supported ? "Tap Speak to say a note in Hindi or English" : undefined}
+        actions={<>
+          {canNote && dictation.supported && <Button size="xs" variant="ghost" aria-pressed={dictation.on} onClick={() => (dictation.on ? dictation.stop() : dictation.start())} data-action="speak">{dictation.on ? <><MicOff /> Stop</> : <><Mic /> Speak</>}</Button>}
+          {can("tasks.create") && <Button size="xs" variant="ghost" aria-label="New follow-up" title="New follow-up" onClick={() => ui.openCreate("task", { lead_id: id, kind: "follow_up", title: `Follow up: ${name}` })}><Plus /> Add</Button>}
+        </>} />
+      <CardBody className="space-y-2 pb-4 pt-3">
         {canNote && (dictation.on || text) && <div className="rounded-lg border border-border bg-bg-subtle/60 p-2">
           <Textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} aria-label="Quick note" placeholder={dictation.on ? "Listening… speak now" : "Write a note… (visible to your team)"} className="border-0 bg-transparent shadow-none focus:ring-0" />
           <div className="flex justify-end gap-2 pt-1"><Button size="xs" variant="ghost" onClick={() => { dictation.stop(); setText(""); }}>Clear</Button><Button size="xs" onClick={() => { dictation.stop(); add.mutate(); }} disabled={!text.trim()} loading={add.isPending}>Save note</Button></div>
@@ -113,8 +111,8 @@ function NotesFollowUps({ id, lead, name, setTab }: { id: string; lead: Rec; nam
             <li key={n.id} className="text-[0.8125rem]"><p translate="no" className="line-clamp-2 whitespace-pre-line">{n.body}</p><p className="mt-0.5 text-xs text-fg-subtle">{n.author?.name ?? "Unknown"} · {timeAgo(n.created_at)}</p></li>))}</ul>
           <button type="button" onClick={() => setTab("notes")} className="mt-2 text-xs font-medium text-primary hover:underline">All notes</button>
         </div>}
-      </div>
-    </section>
+      </CardBody>
+    </Card>
   );
 }
 
@@ -131,9 +129,9 @@ function Visits({ id, name, lead, onAll }: { id: string; name: string; lead: Rec
       actions={can("meetings.create") && <Button size="xs" variant="secondary" onClick={() => ui.openCreate("meeting", { lead_id: id, kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) })}><Plus /> New visit</Button>}>
       {q.isLoading ? <SkeletonRows rows={2} /> : !shown.length ? <EmptyState compact icon={<Home />} title="No visits scheduled" /> : (
         <ul className="space-y-2">{shown.map((m) => (
-          <li key={m.id} className="flex items-start gap-3"><span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><Calendar className="size-4" /></span>
+          <li key={m.id} className="flex items-start gap-3"><Calendar className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
             <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium" title={m.title}>{m.title}</p><p className="text-xs text-fg-muted">{formatDate(m.starts_at, "datetime")}</p></div>
-            <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", m.status === "completed" ? "bg-success-soft text-success" : m.status === "canceled" ? "bg-bg-subtle text-fg-muted" : "bg-primary-soft text-primary")}>{label(m.status)}</span></li>))}</ul>)}
+            <Badge className="shrink-0" dot tone={m.status === "completed" ? "success" : m.status === "canceled" ? "neutral" : "primary"}>{label(m.status)}</Badge></li>))}</ul>)}
       {all.length > shown.length && <button type="button" onClick={onAll} data-more className="mt-2 text-xs font-medium text-primary hover:underline">{`See all ${all.length}`}</button>}
     </FoldCard>
   );
@@ -142,10 +140,10 @@ function Visits({ id, name, lead, onAll }: { id: string; name: string; lead: Rec
 /** The first-call chip in the header, once the first call is made (or excused). While the clock still ticks the banner in the Activity tab shows it. */
 function FirstCallDone({ fc }: { fc?: FirstCall | null }) {
   if (!fc || fc.status === "closed") return null;
-  if (fc.status === "excused" && !fc.called_at) return <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-xs font-medium text-fg-muted" data-chip="first-call"><UserX className="size-3.5" /> First call excused (on leave)</span>;
+  if (fc.status === "excused" && !fc.called_at) return <Badge tone="outline" data-chip="first-call"><UserX className="size-3.5" /> First call excused (on leave)</Badge>;
   if (!fc.called_at) return null;
   const quick = fc.status === "met";
-  return <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium tabular", quick ? "border-success/30 bg-success-soft text-success" : "border-warning/30 bg-warning-soft text-warning")} data-chip="first-call" title={`Limit ${dur(fc.limit)}`}><PhoneCall className="size-3.5" /> First call {dur(fc.seconds ?? 0)} after enquiry</span>;
+  return <Badge tone={quick ? "success" : "warning"} className="tabular" data-chip="first-call" title={`Limit ${dur(fc.limit)}`}><PhoneCall className="size-3.5" /> First call {dur(fc.seconds ?? 0)} after enquiry</Badge>;
 }
 
 /**
@@ -171,8 +169,8 @@ export function LeadView(p: LeadViewProps) {
 
   const phoneNote = lead.phone ? <span className="hidden font-normal opacity-75 tabular @3xl:inline" translate="no">({lead.phone})</span> : null;
   // the big Call button: the company number when calling is set up, otherwise log a call made from your own phone
-  const callBig = p.companyCall ? <CallButton entity="lead" id={id} name={name} size="lg" label={<>Call lead {phoneNote}</>} />
-    : can("meetings.create") ? <Button size="lg" variant="secondary" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone className="text-danger" /> Log a call {phoneNote}</Button> : null;
+  const callBig = p.companyCall ? <CallButton entity="lead" id={id} name={name} label={<>Call lead {phoneNote}</>} />
+    : can("meetings.create") ? <Button variant="secondary" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call {phoneNote}</Button> : null;
   // the same, green, for Do this next
   const callGo = p.companyCall ? <CallButton entity="lead" id={id} name={name} variant="go" label="Call now" /> : <Button variant="go" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call</Button>;
   const visit = () => ui.openCreate("meeting", { lead_id: id, kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) });
@@ -189,7 +187,7 @@ export function LeadView(p: LeadViewProps) {
   const [view, setView] = useFold("lead-activity-log"); // false = cards (the default), true = the full log
   const tl = useTimeline("lead", id); const loaded = tl.data?.pages.flatMap((x) => x.data).length ?? 0;
   const matchCount = useQuery({ queryKey: ["lead-matches", id, !!(lead.bhk || lead.budget_max || lead.intent)], enabled: !!p.matches && can("units.read"), queryFn: () => api.get<unknown[]>(`/api/v1/leads/${id}/matches`) }).data?.length;
-  const pill = "max-w-full truncate rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium";
+  const pill = "max-w-full truncate rounded-full border border-border px-2 py-0.5 text-xs font-medium leading-5 text-fg-muted"; // the client page's outline tag
 
   const stageBtn = st ? `Stage: ${st.label}` : `Stage: ${label(lead.status)}`;
   const bar = (
@@ -229,33 +227,35 @@ export function LeadView(p: LeadViewProps) {
   );
 
   const band = (
-    <section className="rounded-xl border border-primary/15 bg-gradient-to-br from-primary-soft to-surface px-4 py-4 shadow-xs sm:px-5" data-band>
+    <section className="pb-1 pt-2" data-band>
       <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start @4xl:justify-between">
-        <div className="flex min-w-0 flex-1 items-start gap-3.5">
-          <span className="hidden shrink-0 @[20rem]:block"><Avatar name={name} src={lead.avatar_url} size={52} /></span>
+        <div className="flex min-w-0 flex-1 items-start gap-4">
+          <span className="hidden shrink-0 @[20rem]:block"><Avatar name={name} src={lead.avatar_url} size={56} /></span>
           <div className="min-w-0 flex-1">
-            <h1 className="break-words text-xl font-bold tracking-tight @[22rem]:text-2xl @2xl:text-[1.75rem]">{canEdit ? <InlineTitle value={name} onSave={nameSave} /> : name}</h1>
+            <h1 className="break-words text-xl font-semibold tracking-tight @[22rem]:text-2xl @2xl:text-[28px]">{canEdit ? <InlineTitle value={name} onSave={nameSave} /> : name}</h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-              <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium tabular", lead.score >= 70 ? "border-danger/25 bg-danger-soft text-danger" : lead.score >= 40 ? "border-warning/30 bg-warning-soft text-warning" : "border-border bg-surface-2 text-fg-muted")} data-chip="score" title="Lead score: how likely they are to buy, from what we know">
-                <Flame className="size-3.5" /> <span>{HEAT(lead.score)}</span><span translate="no">{`(${lead.score}/100)`}</span>{tags.length > 0 && <span className="hidden font-normal sm:inline"><span aria-hidden>·</span> <span>Tag:</span> <span translate="no">{tags[0]}</span>{tags.length > 1 && <span translate="no">{` +${tags.length - 1}`}</span>}</span>}
-              </span>
+              <Badge tone={lead.score >= 70 ? "danger" : lead.score >= 40 ? "warning" : "neutral"} className="tabular" data-chip="score" title="Lead score: how likely they are to buy, from what we know">
+                <Flame className="size-3.5" /> <span>{HEAT(lead.score)}</span><span translate="no">{`(${lead.score}/100)`}</span>
+              </Badge>
+              {tags.slice(0, 3).map((t) => <Badge key={t} tone="outline" className="hidden max-w-[12rem] sm:inline-flex" translate="no"><span className="truncate">{t}</span></Badge>)}
+              {tags.length > 3 && <Badge tone="outline" className="hidden sm:inline-flex">{`+${tags.length - 3}`}</Badge>}
               <FirstCallDone fc={fc} />
               <AiMarkBadge ai={(lead as { ai?: AiMark }).ai} />
             </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-fg-muted" data-strip="meta">
-              <Meta k="wants" icon={<Home className="text-primary" />}><span className="font-semibold text-fg">{wants || "Requirement not noted yet"}</span></Meta>
-              {areas.length > 0 && <Meta k="areas" icon={<MapPin className="text-danger" />}><span className="font-medium text-primary" title={areas.join(", ")}>{areas[0]}{areas.length > 1 ? ` +${areas.length - 1}` : ""}</span></Meta>}
-              <Meta k="source" icon={<Link2 />}>Source: <span className="font-semibold text-fg">{lead.source ? label(lead.source) : "—"}</span></Meta>
-              {waInfo.last && <Meta k="last-message" icon={<WhatsAppIcon />} tone={waInfo.waiting ? "text-danger" : undefined}>Last msg: <span className="font-semibold">{timeAgo(waInfo.last.created_at)}{waInfo.waiting > 0 && <span> (awaiting reply)</span>}</span></Meta>}
-              <Meta k="follow-up" icon={<Calendar />} tone={late ? "text-danger" : undefined}>Follow-up: <span className={cn("font-semibold", late ? "text-danger" : "text-fg")}>{lead.next_follow_up_at ? <>{formatDate(lead.next_follow_up_at, "datetime")}{late && <span> (overdue)</span>}</> : "Not set"}</span></Meta>
-              <span className="inline-flex min-w-0 items-center gap-1.5" data-meta="owner"><User className="size-4 shrink-0" />Owner:{canEdit ? <MemberSelect size="sm" value={lead.owner_id} onChange={(v) => save({ owner_id: v })} /> : <span className="font-semibold text-fg">{lead.owner?.name ?? "Unassigned"}</span>}</span>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-fg-muted [&_svg]:text-fg-subtle" data-strip="meta">
+              <Meta k="wants" icon={<Home />}><span className="font-medium text-fg">{wants || "Requirement not noted yet"}</span></Meta>
+              {areas.length > 0 && <Meta k="areas" icon={<MapPin />}><span className="font-medium text-fg" title={areas.join(", ")}>{areas[0]}{areas.length > 1 ? ` +${areas.length - 1}` : ""}</span></Meta>}
+              <Meta k="source" icon={<Link2 />}>Source: <span className="font-medium text-fg">{lead.source ? label(lead.source) : "—"}</span></Meta>
+              {waInfo.last && <Meta k="last-message" icon={<WhatsAppIcon />} tone={waInfo.waiting ? "text-danger" : undefined}>Last msg: <span className="font-medium">{timeAgo(waInfo.last.created_at)}{waInfo.waiting > 0 && <span> (awaiting reply)</span>}</span></Meta>}
+              <Meta k="follow-up" icon={<Calendar />} tone={late ? "text-danger" : undefined}>Follow-up: <span className={cn("font-medium", late ? "text-danger" : "text-fg")}>{lead.next_follow_up_at ? <>{formatDate(lead.next_follow_up_at, "datetime")}{late && <span> (overdue)</span>}</> : "Not set"}</span></Meta>
+              <span className="inline-flex min-w-0 items-center gap-1.5" data-meta="owner"><User className="size-4 shrink-0" />Owner:{canEdit ? <MemberSelect size="sm" value={lead.owner_id} onChange={(v) => save({ owner_id: v })} /> : <span className="font-medium text-fg">{lead.owner?.name ?? "Unassigned"}</span>}</span>
             </div>
           </div>
         </div>
         <div className="flex flex-col gap-2 @4xl:max-w-[34rem] @4xl:items-end" data-band-actions>
           <div className="grid grid-cols-1 gap-2 @lg:flex @lg:flex-wrap @4xl:justify-end">
           {callBig}
-          {waOn && <Button size="lg" variant="go" onClick={() => goTab("whatsapp")} data-action="reply-whatsapp"><WhatsAppIcon mono /> Reply on WhatsApp{waInfo.waiting > 0 && <span className="ml-0.5 grid min-w-5 place-items-center rounded-full bg-white px-1.5 text-xs font-bold text-go tabular" aria-label={`${waInfo.waiting} waiting`}>{waInfo.waiting}</span>}</Button>}
+          {waOn && <Button variant="go" onClick={() => goTab("whatsapp")} data-action="reply-whatsapp"><WhatsAppIcon mono /> Reply on WhatsApp{waInfo.waiting > 0 && <span className="ml-0.5 grid min-w-5 place-items-center rounded-full bg-white px-1.5 text-xs font-bold text-go tabular" aria-label={`${waInfo.waiting} waiting`}>{waInfo.waiting}</span>}</Button>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {p.voice}
@@ -272,8 +272,8 @@ export function LeadView(p: LeadViewProps) {
 
   const tabs: { k: string; l: React.ReactNode; icon: React.ReactNode; show: boolean }[] = [
     { k: "overview", l: "Activities", icon: <LayoutGrid />, show: true },
-    { k: "matches", l: <>Matches{matchCount ? <span className="rounded-full bg-primary-soft px-2 py-px text-xs font-semibold text-primary">{matchCount} flats</span> : null}</>, icon: <Sparkles />, show: !!p.matches },
-    { k: "whatsapp", l: <>WhatsApp{waInfo.last && <span className={cn("rounded-full px-2 py-px text-xs font-semibold", waInfo.waiting ? "bg-success-soft text-success" : "bg-bg-subtle text-fg-muted")}>{timeAgo(waInfo.last.created_at)}</span>}</>, icon: <WhatsAppIcon />, show: !!p.panes.whatsapp },
+    { k: "matches", l: <>Matches{matchCount ? <Badge tone="primary">{matchCount} flats</Badge> : null}</>, icon: <Sparkles />, show: !!p.matches },
+    { k: "whatsapp", l: <>WhatsApp{waInfo.last && <Badge tone={waInfo.waiting ? "success" : "neutral"}>{timeAgo(waInfo.last.created_at)}</Badge>}</>, icon: <WhatsAppIcon />, show: !!p.panes.whatsapp },
     { k: "ai", l: "Summary", icon: <StickyNote />, show: !!p.ai },
     { k: "notes", l: "Notes", icon: null, show: true }, { k: "tasks", l: "Tasks", icon: null, show: true }, { k: "emails", l: "Emails", icon: null, show: true },
     { k: "calls", l: "Calls", icon: null, show: true }, { k: "meetings", l: "Site visits", icon: null, show: true }, { k: "files", l: "Files", icon: null, show: true },
@@ -298,10 +298,10 @@ export function LeadView(p: LeadViewProps) {
   );
 
   const main = (
-    <div ref={tabsRef} data-tour="record-timeline" data-col="activity" className="min-w-0 scroll-mt-16 rounded-xl border border-border bg-surface shadow-xs">
+    <div ref={tabsRef} data-tour="record-timeline" data-col="activity" className="min-w-0 scroll-mt-16">
       <Tabs value={p.tab} onValueChange={p.setTab}>
-        <TabsList className="px-3 sm:px-4">{tabs.filter((t) => t.show).map((t) => <TabsTrigger key={t.k} value={t.k} className="gap-1.5 py-3.5 [&>svg]:size-4 data-[state=active]:text-primary">{t.icon}{t.l}</TabsTrigger>)}</TabsList>
-        <div className="p-3 sm:p-5">
+        <TabsList>{tabs.filter((t) => t.show).map((t) => <TabsTrigger key={t.k} value={t.k} className="gap-1.5 [&>svg]:size-4 [&>svg]:opacity-70">{t.icon}{t.l}</TabsTrigger>)}</TabsList>
+        <div className="pt-6">
           <TabsContent value="overview">{activity}</TabsContent>
           {p.matches && <TabsContent value="matches"><div className="space-y-3">{p.matches}</div></TabsContent>}
           {p.panes.whatsapp && <TabsContent value="whatsapp">{p.panes.whatsapp}</TabsContent>}
@@ -318,32 +318,29 @@ export function LeadView(p: LeadViewProps) {
   );
 
   const profile = (
-    <section className="rounded-xl border border-border bg-surface shadow-xs" data-card="lead-profile" data-open={more ? "" : undefined}>
-      <div className="flex items-center gap-2 border-b border-border/60 px-4 py-3">
-        <h3 className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold">Lead Profile &amp; Requirements</h3>
-        {canEdit && <button type="button" onClick={() => p.setEdit(true)} className="text-sm font-medium text-primary hover:underline">Edit</button>}
-      </div>
+    <Card data-card="lead-profile" data-open={more ? "" : undefined}>
+      <CardHeader className="!pt-4" title="Lead Profile &amp; Requirements" actions={canEdit && <Button variant="ghost" size="xs" onClick={() => p.setEdit(true)}><Pencil /> Edit all</Button>} />
       {!more ? (
-        <dl className="divide-y divide-border/50 px-4">
+        <dl className="divide-y divide-border/60 px-5 pt-2">
           {noReq && <p className="py-2.5 text-[0.8125rem] text-fg-muted" data-row="empty">Nothing noted yet. Add the size, budget and areas to see flats that fit.</p>}
-          <ProfileRow k="looking" icon={<ClipboardList />} label="Looking to">{[intent, lead.bhk].filter(Boolean).join(" · ") || <span className="font-normal text-fg-subtle">—</span>}</ProfileRow>
-          <ProfileRow k="budget" icon={<Wallet />} label="Budget"><span className="tabular text-success" title={budget ?? undefined}>{budgetFull ?? <span className="font-normal text-fg-subtle">—</span>}</span></ProfileRow>
-          <ProfileRow k="areas" icon={<MapPin />} label={areas.length > 1 ? "Preferred areas" : "Preferred area"}>{areas.length ? <span className="flex flex-wrap justify-end gap-1.5" data-areas>{areas.slice(0, 3).map((a) => <span key={a} className={cn(pill, "font-semibold")} title={a}>{a}</span>)}{areas.length > 3 && <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-fg-muted" title={areas.slice(3).join(", ")}>{`+${areas.length - 3} more`}</span>}</span> : <span className="font-normal text-fg-subtle">—</span>}</ProfileRow>
-          <ProfileRow k="mobile" icon={<Phone />} label="Mobile">{lead.phone ? <PhoneText value={lead.phone} className="tabular text-primary hover:underline [&>svg]:hidden" /> : <span className="font-normal text-fg-subtle">—</span>}</ProfileRow>
-          {(lead.project_name || lead.unit_label) && <ProfileRow k="interested" icon={<Home />} label="Interested in"><span className="line-clamp-2 break-words">{[lead.project_name, lead.unit_label].filter(Boolean).join(" · ")}</span></ProfileRow>}
-          {lead.email && <ProfileRow k="email" icon={<Mail />} label="Email"><span className="block max-w-[14rem] truncate font-medium" title={lead.email} translate="no">{lead.email}</span></ProfileRow>}
-          {tags.length > 0 && <ProfileRow k="tags" icon={<Tag />} label="Tags"><span className="flex flex-wrap justify-end gap-1.5" translate="no">{tags.slice(0, 3).map((t) => <span key={t} className={pill} title={t}>{t}</span>)}{tags.length > 3 && <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-fg-muted">{`+${tags.length - 3} more`}</span>}</span></ProfileRow>}
-          {lead.description && <div className="py-2.5" data-row="notes"><dt className="text-xs text-fg-subtle">Notes</dt><dd className="mt-0.5 line-clamp-2 whitespace-pre-line text-sm text-fg-muted" translate="no">{lead.description}</dd></div>}
+          <ProfileRow k="looking" label="Looking to">{[intent, lead.bhk].filter(Boolean).join(" · ") || <span className="font-normal text-fg-subtle">—</span>}</ProfileRow>
+          <ProfileRow k="budget" label="Budget"><span className="tabular" title={budget ?? undefined}>{budgetFull ?? <span className="font-normal text-fg-subtle">—</span>}</span></ProfileRow>
+          <ProfileRow k="areas" label={areas.length > 1 ? "Preferred areas" : "Preferred area"}>{areas.length ? <span className="flex flex-wrap gap-1.5" data-areas>{areas.slice(0, 3).map((a) => <span key={a} className={pill} title={a}>{a}</span>)}{areas.length > 3 && <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-fg-muted" title={areas.slice(3).join(", ")}>{`+${areas.length - 3} more`}</span>}</span> : <span className="font-normal text-fg-subtle">—</span>}</ProfileRow>
+          <ProfileRow k="mobile" label="Mobile">{lead.phone ? <PhoneText value={lead.phone} className="tabular text-primary hover:underline [&>svg]:hidden" /> : <span className="font-normal text-fg-subtle">—</span>}</ProfileRow>
+          {(lead.project_name || lead.unit_label) && <ProfileRow k="interested" label="Interested in"><span className="line-clamp-2 break-words">{[lead.project_name, lead.unit_label].filter(Boolean).join(" · ")}</span></ProfileRow>}
+          {lead.email && <ProfileRow k="email" label="Email"><span className="block truncate" title={lead.email} translate="no">{lead.email}</span></ProfileRow>}
+          {tags.length > 0 && <ProfileRow k="tags" label="Tags"><span className="flex flex-wrap gap-1.5" translate="no">{tags.slice(0, 3).map((t) => <span key={t} className={pill} title={t}>{t}</span>)}{tags.length > 3 && <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-fg-muted">{`+${tags.length - 3} more`}</span>}</span></ProfileRow>}
+          {lead.description && <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2.5 text-sm" data-row="notes"><dt className="pt-px text-[0.8125rem] text-fg-muted">Notes</dt><dd className="line-clamp-2 min-w-0 whitespace-pre-line break-words" translate="no">{lead.description}</dd></div>}
         </dl>
       ) : (
-        <dl className="divide-y divide-border/60 px-4 pb-1 pt-1">
+        <dl className="divide-y divide-border/60 px-5 pb-1 pt-2">
           <InlineField label="Looking to" value={lead.intent} display={lead.intent && INTENTS.find((i) => i[0] === lead.intent)?.[1].replace("Wants to ", "")} options={INTENTS.map(([k, l]) => [k, l.replace("Wants to ", "").replace(/^\w/, (c) => c.toUpperCase())])} onSave={(v) => save({ intent: v })} editable={canEdit} placeholder="Buy, rent, invest…" />
           <InlineField label="Size" value={lead.bhk} options={BHK_OPTIONS.map((b) => [b, b])} onSave={(v) => save({ bhk: v })} editable={canEdit} placeholder="3 BHK…" />
           <InlineField label="Budget from" type="number" value={lead.budget_min} display={lead.budget_min ? formatMoney(lead.budget_min, cur) : undefined} onSave={(v) => save({ budget_min: v === null ? null : Number(v) })} editable={canEdit} mono placeholder="Add minimum" />
           <InlineField label="Budget up to" type="number" value={lead.budget_max} display={lead.budget_max ? formatMoney(lead.budget_max, cur) : undefined} onSave={(v) => save({ budget_max: v === null ? null : Number(v) })} editable={canEdit} mono placeholder="Add maximum" />
           <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2 text-sm"><dt className="pt-1.5 text-[0.8125rem] text-fg-muted">Preferred areas</dt><dd className="min-w-0">{canEdit
             ? <AreaInput value={lead.locations ?? []} onChange={(a) => save({ locations: a })} placeholder="Add areas…" />
-            : areas.length ? <div className="flex flex-wrap gap-1.5 pt-1">{areas.map((a) => <span key={a} className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium">{a}</span>)}</div> : <span className="text-fg-subtle">—</span>}</dd></div>
+            : areas.length ? <div className="flex flex-wrap gap-1.5 pt-1">{areas.map((a) => <span key={a} className={pill}>{a}</span>)}</div> : <span className="text-fg-subtle">—</span>}</dd></div>
           <PhoneField plural="leads" id={id} value={lead.phone} onSave={(v) => save({ phone: v })} editable={canEdit} />
           <InlineField label="Email" type="email" value={lead.email} onSave={(v) => save({ email: v })} editable={canEdit} />
           <Row label="Project"><AsyncSelect endpoint="/api/v1/projects" value={lead.project_id} initialLabel={lead.project_name} onChange={(c) => save(c ? { project_id: c } : { project_id: null, unit_id: null })} placeholder="Interested in…" /></Row>
@@ -356,12 +353,12 @@ export function LeadView(p: LeadViewProps) {
           <InlineField label="Notes" multiline value={lead.description} onSave={(v) => save({ description: v })} editable={canEdit} placeholder="Add a description…" />
         </dl>
       )}
-      <div className="px-4 pb-4 pt-1">
-        <button type="button" aria-expanded={more} onClick={() => setMore(!more)} data-more className="flex w-full items-center justify-center gap-1 rounded-lg border border-border px-4 py-2 text-[0.8125rem] font-medium text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg">
+      <div className="px-5 pb-4 pt-1">
+        <button type="button" aria-expanded={more} onClick={() => setMore(!more)} data-more className="flex w-full items-center justify-center gap-1 rounded-lg px-4 py-2 text-[0.8125rem] font-medium text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg">
           {more ? "Show less" : noReq && canEdit ? "Add details" : "Show more"}<ChevronDown className={cn("size-3.5 transition-transform", more && "rotate-180")} />
         </button>
       </div>
-    </section>
+    </Card>
   );
 
   const side = (
@@ -372,16 +369,16 @@ export function LeadView(p: LeadViewProps) {
       {(customDefs.data?.length ?? 0) > 0 && has("custom_fields") && (
         <FoldCard fold="lead-custom" icon={<ListPlus />} title="Custom fields" count={customDefs.data!.length}><dl className="-my-2 divide-y divide-border/60">{customDefs.data!.map((d) => <CustomRow key={d.id} def={d} value={custom?.[d.key]} canEdit={canEdit} onSave={(v) => save({ custom: { [d.key]: v } })} />)}</dl></FoldCard>
       )}
-      <p className="flex flex-wrap gap-x-1.5 px-1 text-xs text-fg-subtle"><span>{`Created ${formatDate(lead.created_at)}`}</span>{lead.last_contacted_at && <><span aria-hidden>·</span><span>{`Last contacted ${timeAgo(lead.last_contacted_at)}`}</span></>}{lead.last_activity_at && <><span aria-hidden>·</span><span>{`Last activity ${timeAgo(lead.last_activity_at)}`}</span></>}</p>
+      <Card className="flex flex-wrap gap-x-1.5 px-5 py-3 text-xs text-fg-subtle"><span>{`Created ${formatDate(lead.created_at)}`}</span>{lead.last_contacted_at && <><span aria-hidden>·</span><span>{`Last contacted ${timeAgo(lead.last_contacted_at)}`}</span></>}{lead.last_activity_at && <><span aria-hidden>·</span><span>{`Last activity ${timeAgo(lead.last_activity_at)}`}</span></>}</Card>
     </div>
   );
 
   return (
     <div className={cn("@container min-w-0", panel ? "h-full overflow-y-auto overscroll-contain px-2 pb-24 sm:px-3 md:pb-4" : "")} data-lead-view={panel ? "panel" : "page"}>
       {bar}
-      <div className={cn("space-y-4", panel && "pt-3")}>
+      <div className={cn("space-y-6", panel && "pt-3")}>
         {band}
-        <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
+        <div className="grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
           {main}
           {side}
         </div>
