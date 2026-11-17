@@ -35,7 +35,7 @@ function MoreMenu({ children }: { children: React.ReactNode }) {
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
   }, [open, place]);
   const menu = (
-    <div ref={panel} role="menu" style={{ left: pos.left, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxH }} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a")) setOpen(false); }}
+    <div ref={panel} role="menu" data-more-menu style={{ left: pos.left, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxH }} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a")) setOpen(false); }}
       className={cn(open ? "flex" : "hidden", "glass-pop fixed z-[60] w-[min(15rem,calc(100vw-24px))] flex-col gap-1 overflow-y-auto overscroll-contain rounded-lg border border-border p-1.5 shadow-lg [&_a]:h-11 [&_a]:w-full [&_a]:justify-start [&_button]:h-11 [&_button]:w-full [&_button]:justify-start")}>
       {children}
     </div>

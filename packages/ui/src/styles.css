@@ -418,3 +418,8 @@
 :root:not(.dark) .voice-orb:hover { box-shadow: 0 10px 22px rgb(15 23 42 / 0.2), 0 1px 0 #fff inset; }
 :root:not(.dark) .voice-orb-off { color: #fff; border-color: rgb(127 29 29 / 0.5); background: linear-gradient(180deg, #f26a6e 0%, #dc3a40 50%, #b02a2f 100%); }
 
+/* The three-dots header menu on phones: every item is the same plain row, whatever button style the page gave it. */
+[data-more-menu] :is(a, button) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; color: var(--fg-muted) !important; border-radius: var(--radius-md, 0.5rem) !important; padding-inline: 0.75rem !important; font-weight: 500; }
+[data-more-menu] :is(a, button)::before { display: none !important; }
+[data-more-menu] :is(a, button):hover, [data-more-menu] :is(a, button):active { background: var(--surface-hover) !important; color: var(--fg) !important; }
+[data-more-menu] :is(a, button):focus:not(:focus-visible) { outline: none; }
