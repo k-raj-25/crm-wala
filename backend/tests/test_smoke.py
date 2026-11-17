@@ -70,3 +70,22 @@ def test_accent_colour_preference(app):
     assert r.status_code == 200, r.get_json()
     assert r.get_json()["data"]["user"]["preferences"]["accent"] == "violet"
     assert cl.patch("/api/v1/me/preferences", json={"accent": "neon"}).status_code == 422
+
+
+def test_dashboard_tiles_follow_me_scope(app):
+    cl, me = signup(app)
+    lead = cl.post("/api/v1/leads", json={"first_name": "Jo", "last_name": "Lee", "email": "jo@example.com"}).get_json()["data"]
+    cl.post(f"/api/v1/leads/{lead['id']}/convert", json={"create_deal": True, "deal_name": "Mine deal", "deal_value": 1000})
+    team = cl.get("/api/v1/dashboard?days=30").get_json()["data"]["metrics"]
+    mine = cl.get("/api/v1/dashboard?days=30&scope=mine").get_json()["data"]["metrics"]
+    assert team["active_deals"]["value"] == 1 and set(mine) == set(team)
+    # a deal owned by someone else drops out of "Me" but stays in "Team"
+    from app.extensions import db
+    from app.models import Deal
+    from app.core.tenant import bypass_scope
+    with app.app_context(), bypass_scope():
+        d = db.session.query(Deal).one()
+        d.owner_id = None
+        db.session.commit()
+    assert cl.get("/api/v1/dashboard?days=30&scope=mine").get_json()["data"]["metrics"]["active_deals"]["value"] == 0
+    assert cl.get("/api/v1/dashboard?days=30").get_json()["data"]["metrics"]["active_deals"]["value"] == 1

@@ -48,7 +48,7 @@ def dashboard():
         pid = request.args.get("pipeline_id")
         return ok({
             "range": {"from": start.isoformat(), "to": end.isoformat(), "bucket": bucket},
-            "metrics": reporting.headline_metrics(ws, start, end),
+            "metrics": reporting.headline_metrics(ws, start, end, owner),
             "revenue_series": reporting.revenue_series(ws, start, end, bucket, owner),
             "pipeline_by_stage": reporting.pipeline_by_stage(ws, pid),
             "lead_funnel": reporting.lead_funnel(ws, start, end),
