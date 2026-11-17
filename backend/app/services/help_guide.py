@@ -559,8 +559,10 @@ ARTICLES: list[dict] = [
     _a("notifications", "plan", "Notifications",
        "The bell shows what needs you: new leads, client page opens, approvals.",
        ["Open the bell at the bottom of the left menu (top right on a phone).",
+        "Every new alert also pops up for a few seconds at the bottom right of the screen. Click Open on it to go straight to the lead or task.",
+        "In Settings, Notifications, press Allow notifications to also get it as a browser notification when the CRM tab is in the background.",
         "Choose what you get by email or in the app in Settings, Notifications."],
-       "/app/settings/notifications", keywords="notification bell alert email settings"),
+       "/app/settings/notifications", keywords="notification bell alert popup toast bottom right push browser email settings"),
 
     # ---- Attendance -------------------------------------------------------------------------------------------------------
     _a("check-in", "attendance", "Check in and check out",

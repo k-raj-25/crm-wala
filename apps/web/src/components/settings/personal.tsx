@@ -38,6 +38,19 @@ export function ProfileSettings() {
   );
 }
 
+/** New alerts always pop up at the bottom right; this also lets the browser show them when the CRM tab is in the background. */
+function DesktopAlerts() {
+  const [perm, setPerm] = React.useState<NotificationPermission | "unsupported">("default");
+  React.useEffect(() => { setPerm(typeof Notification === "undefined" ? "unsupported" : Notification.permission); }, []);
+  if (perm === "unsupported") return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3.5">
+      <div className="min-w-0"><p className="text-sm font-medium">Alerts on your screen</p><p className="text-[0.8125rem] text-fg-muted">{perm === "granted" ? "On. New alerts also show as a browser notification when this tab is in the background." : perm === "denied" ? "Blocked in this browser. Allow notifications for this site in the browser's site settings." : "New alerts pop up at the bottom right. Allow browser notifications to also see them when this tab is in the background."}</p></div>
+      {perm === "default" && <Button variant="secondary" onClick={() => void Notification.requestPermission().then(setPerm)}>Allow notifications</Button>}
+    </div>
+  );
+}
+
 export function NotificationSettings() {
   const toast = useToast();
   const q = useQuery({ queryKey: ["notif-prefs"], queryFn: () => api.get<{ type: string; label: string; in_app: boolean; email: boolean }[]>("/api/v1/me/notification-preferences") });
@@ -47,6 +60,7 @@ export function NotificationSettings() {
   };
   return (
     <SettingsSection title="Notifications" description="Choose how you want to hear about activity. Payment and security alerts to owners can't be fully disabled.">
+      <DesktopAlerts />
       {q.isLoading ? <Skeleton className="h-64" /> : (
         <div><div className="grid grid-cols-[1fr_72px_72px] gap-2 border-b border-border pb-2 text-xs font-medium uppercase tracking-wide text-fg-subtle"><span /><span className="text-center">In-app</span><span className="text-center">Email</span></div>
           {q.data!.map((r) => <div key={r.type} className="grid grid-cols-[1fr_72px_72px] items-center gap-2 border-b border-border py-3.5 last:border-0"><span className="text-sm font-medium">{r.label}</span><span className="flex justify-center"><Switch checked={r.in_app} onCheckedChange={(v) => set(r.type, "in_app", v)} aria-label={`${r.label} in-app`} /></span><span className="flex justify-center"><Switch checked={r.email} onCheckedChange={(v) => set(r.type, "email", v)} aria-label={`${r.label} email`} /></span></div>)}</div>)}
