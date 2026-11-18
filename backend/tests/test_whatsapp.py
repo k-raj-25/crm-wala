@@ -655,3 +655,19 @@ def test_chat_attach_lists_property_documents_and_sends_one(client, meta):
     assert meta.messages[-1]["document"] == {"id": f"MEDIA{len(meta.uploads)}", "filename": "Victory Valley brochure.pdf", "caption": "Here's the Victory Valley brochure"}
     r = client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "file_id": fp["id"], "unit_id": uid})
     assert r.status_code == 201 and r.get_json()["data"]["kind"] == "document"
+
+
+def test_attach_type_filter_finds_brochures_behind_many_other_files(client, meta):
+    """The Brochures filter asks the server, so a brochure isn't lost behind a long run of photos and floor plans."""
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Rohit", "last_name": "Sharma", "phone": "+91 98765 43210"}).get_json()["data"]
+    zed = client.post("/api/v1/projects", json={"name": "Zed Towers", "city": "Gurgaon"}).get_json()["data"]["id"]
+    alpha = client.post("/api/v1/projects", json={"name": "Alpha Greens", "city": "Gurgaon"}).get_json()["data"]["id"]
+    for n in range(65):  # more than the list shows, all sorted ahead of the brochure
+        _upload(client, f"alpha plan {n:02}.pdf", project_id=alpha, doc_kind="floor_plan")
+    _upload(client, "Zed brochure.pdf", project_id=zed, doc_kind="brochure")
+    everything = client.get(f"/api/v1/whatsapp/documents?lead_id={lead['id']}").get_json()["data"]
+    assert len(everything) == 60 and not any(d["doc_kind"] == "brochure" for d in everything)
+    only = client.get(f"/api/v1/whatsapp/documents?lead_id={lead['id']}&kind=brochure").get_json()["data"]
+    assert [d["filename"] for d in only] == ["Zed brochure.pdf"]
+    assert client.get(f"/api/v1/whatsapp/documents?lead_id={lead['id']}&kind=nonsense").status_code == 400

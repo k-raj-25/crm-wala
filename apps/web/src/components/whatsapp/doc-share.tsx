@@ -43,13 +43,11 @@ const where = (d: PropertyDoc) => (d.unit ? `${d.project.name} · ${d.unit.name}
 export function DocPicker({ entity, id, firstName, onPick, onClose }: { entity: "lead" | "contact"; id: string; firstName: string; onPick: (d: PropertyDoc) => void; onClose: () => void }) {
   const [q, setQ] = React.useState(""); const dq = useDebounce(q.trim());
   const [kind, setKind] = React.useState("");
-  const docs = useQuery({ queryKey: ["wa-property-docs", entity, id, dq], placeholderData: (p) => p, staleTime: 30_000,
-    queryFn: () => api.get<PropertyDoc[]>("/api/v1/whatsapp/documents", { [`${entity}_id`]: id, ...(dq ? { q: dq } : {}) }) });
-  const all = docs.data ?? [];
-  const present = new Set(all.map((d) => d.doc_kind));
-  const shown = kind ? all.filter((d) => d.doc_kind === kind) : all;
+  // The type filter is asked of the server (the list is capped), so a brochure never drops off behind many photos or floor plans.
+  const docs = useQuery({ queryKey: ["wa-property-docs", entity, id, dq, kind], placeholderData: (p) => p, staleTime: 30_000,
+    queryFn: () => api.get<PropertyDoc[]>("/api/v1/whatsapp/documents", { [`${entity}_id`]: id, ...(dq ? { q: dq } : {}), ...(kind ? { kind } : {}) }) });
+  const shown = docs.data ?? [];
   const theirs = shown.filter((d) => d.for_them); const rest = shown.filter((d) => !d.for_them);
-  React.useEffect(() => { if (kind && !present.has(kind)) setKind(""); }, [docs.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const row = (d: PropertyDoc) => {
     const r = why(d);
     return (
@@ -72,9 +70,9 @@ export function DocPicker({ entity, id, firstName, onPick, onClose }: { entity: 
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search project, flat or file name" aria-label="Search property documents" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--wa-meta)]" />
         {q && <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="wa-icon -mr-2 size-8"><X className="size-4" /></button>}
       </label>
-      {present.size > 1 && (
+      {(
         <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-0.5" role="group" aria-label="Type of document">
-          {KINDS.filter(([k]) => !k || present.has(k)).map(([k, l]) => (
+          {KINDS.filter(([k]) => k !== "other").map(([k, l]) => (
             <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={cn("h-7 shrink-0 rounded-full border px-3 text-xs font-medium", kind === k ? "border-transparent bg-[var(--wa-green)] text-white" : "border-[color-mix(in_srgb,var(--wa-meta)_40%,transparent)]")} style={kind === k ? undefined : { color: "var(--wa-meta)" }}>{l}</button>
           ))}
         </div>
@@ -83,7 +81,7 @@ export function DocPicker({ entity, id, firstName, onPick, onClose }: { entity: 
         {docs.isLoading ? <div className="space-y-2 p-1"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
           : docs.isError ? <p className="p-2 text-sm text-danger">{errText(docs.error)}</p>
           : !shown.length ? (
-            <p className="p-2 text-sm" style={{ color: "var(--wa-meta)" }}>{dq ? `Nothing matches “${dq}”. Try a project or flat name.` : "No property documents yet. Add brochures, price lists and floor plans on a project or flat, and they show up here."}</p>
+            <p className="p-2 text-sm" style={{ color: "var(--wa-meta)" }}>{dq || kind ? `Nothing ${kind ? `in ${KINDS.find(([k]) => k === kind)?.[1].toLowerCase()} ` : ""}${dq ? `matches “${dq}”` : "yet"}. ${kind ? "Choose All to see every document, or add one on the project." : "Try a project or flat name."}` : "No property documents yet. Add brochures, price lists and floor plans on a project or flat, and they show up here."}</p>
           ) : <>
             {theirs.length > 0 && <Group label={`For ${firstName}`}>{theirs.map(row)}</Group>}
             {rest.length > 0 && <Group label={theirs.length ? "Other projects" : "All projects"}>{rest.map(row)}</Group>}
