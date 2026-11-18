@@ -191,10 +191,10 @@
    ------------------------------------------------------------------------------------------------ */
 /* Simple: solid surfaces, no see-through glass, no blur, no glowing backdrop. `:root` lifts these above the accent blocks. */
 :root[data-look="simple"] {
-  --bg: #f1f3f7; --bg-subtle: #eceef3; --board-col: #dfe3eb; --board-card: #ffffff;
-  --surface: #ffffff; --surface-2: #f7f8fa; --surface-solid: #ffffff; --surface-pop: #ffffff; --surface-hover: #eef0f5;
-  --border: #dde1ea; --border-strong: #c5cbd8;
-  --glass-edge: 0 0 0 transparent; --glass-btn: #ffffff; --glass-btn-hover: #f3f5f9;
+  --bg: #fafaf9; --bg-subtle: #f4f4f2; --board-col: #efeeec; --board-card: #ffffff;
+  --surface: #ffffff; --surface-2: #fafaf9; --surface-solid: #ffffff; --surface-pop: #ffffff; --surface-hover: #f4f4f2;
+  --border: #e7e6e3; --border-strong: #d2d1cd;
+  --glass-edge: 0 0 0 transparent; --glass-btn: #ffffff; --glass-btn-hover: #f4f4f2;
   --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05); --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.08);
   --shadow-md: 0 6px 16px -4px rgba(16, 24, 40, 0.12); --shadow-lg: 0 16px 36px -8px rgba(16, 24, 40, 0.2);
   --glow: var(--bg); --display: transparent;
