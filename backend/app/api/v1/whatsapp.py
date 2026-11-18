@@ -256,7 +256,7 @@ def _linked_places(etype: str, e) -> tuple[set, set]:
 def property_documents():
     """Brochures, price lists, floor plans and society photos saved on projects and flats, for the chat's Attach → Property
     document picker. Ones for this person's own projects and flats (from the record and its deals) come first (`for_them`);
-    `q` searches file, project, tower and flat."""
+    `q` searches file, project, tower and flat; `kind` keeps one document type."""
     from sqlalchemy import case, func, or_
 
     from app.models import Project, Tower
@@ -272,6 +272,11 @@ def property_documents():
         .outerjoin(Unit, Unit.id == FileAsset.unit_id).outerjoin(Tower, Tower.id == Unit.tower_id) \
         .filter(FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None), Project.deleted_at.is_(None),
                 FileAsset.doc_kind.in_(PROPERTY_KINDS))
+    kind = request.args.get("kind")
+    if kind:  # the type filter runs here, not in the browser: the list is capped, and a brochure must not fall off it behind a pile of photos
+        if kind not in PROPERTY_KINDS:
+            raise bad_request("Unknown document type")
+        qy = qy.filter(FileAsset.doc_kind == kind)
     q = (request.args.get("q") or "").strip()[:80]
     if q:
         like = f"%{q.replace('%', '').replace('_', ' ')}%"
