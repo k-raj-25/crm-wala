@@ -54,6 +54,16 @@ The API must be reachable from the internet at `WEB_ORIGIN` (Meta calls the call
   A message from a number not in the CRM creates a new lead with source *whatsapp*.
 - **Ticks**: one tick = sent, two = delivered, blue = read. Failed messages show Meta's reason.
 
+## Calling on WhatsApp (optional)
+
+Reps can ring a lead or client on WhatsApp from the CRM while the client's 24-hour window is open.
+
+1. In Meta, subscribe your app to the **calls** webhook field (next to `messages`) and make sure the number has a messaging limit of at least 2,000.
+2. In the CRM: Integrations → WhatsApp → Manage → **Calls on WhatsApp**. This asks Meta to enable calling on the number (`POST /<phone_number_id>/settings`). Your token needs `whatsapp_business_management`.
+3. A rep presses the green phone button on the lead or client. If the client hasn't allowed calls, the CRM sends WhatsApp's "allow calls" request first. Meta permits one request a day and two a week, and an allow lasts 7 days.
+
+The call is WebRTC between the rep's browser and WhatsApp (the CRM passes Meta the SDP offer and receives the answer on the webhook). Calls are logged on the timeline. A client ringing the business number is logged as a missed call; answering it in the CRM isn't built yet. Business-initiated calling isn't offered in some countries (for example the USA and Canada).
+
 ## Rules WhatsApp enforces
 
 - **24-hour window**: free text and plain files only go to someone who messaged you in the last 24 hours. Otherwise

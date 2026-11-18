@@ -18,6 +18,7 @@ import { CommandPalette } from "./command-palette";
 import { QuickCreateDrawer, QuickCreateMenu } from "./quick-create";
 import { CompareTray } from "@/components/compare/compare-tray";
 import { LiveCalls } from "@/components/calls/calling";
+import { WaCallCard } from "@/components/whatsapp/wa-call";
 import { ReminderPopups } from "@/components/reminders/reminders";
 import { Celebrations } from "@/components/motivation/celebration";
 import { CallNowPopup } from "@/components/leads/first-call";
@@ -211,6 +212,7 @@ function Shell({ children, panel }: { children: React.ReactNode; panel?: React.R
       <MobileNav />
       <CompareTray />
       <LiveCalls />
+      <WaCallCard />
       <ReminderPopups />
       <AlertToasts />
       <Celebrations />

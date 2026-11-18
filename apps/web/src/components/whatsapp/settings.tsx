@@ -2,13 +2,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Clipboard } from "lucide-react";
 import * as React from "react";
-import { Button, Field, Input, NativeSelect, Skeleton, useToast } from "@crm/ui";
+import { Button, Field, Input, NativeSelect, Skeleton, Switch, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useWaTemplates } from "./whatsapp";
 
 export type WaCreds = { phone_number_id: string; waba_id: string; access_token: string; app_secret: string };
 export type WaWebhook = { url: string; verify_token: string };
-type Settings = { account_label: string; webhook: WaWebhook; media_template: { name: string; language: string } | null };
+type Settings = { account_label: string; webhook: WaWebhook; media_template: { name: string; language: string } | null; calling?: boolean };
 
 function CopyRow({ label, text }: { label: string; text: string }) {
   const [ok, setOk] = React.useState(false);
@@ -60,9 +60,19 @@ export function WhatsAppManage() {
     try { await api.patch("/api/v1/whatsapp/settings", { media_template: v || null }); qc.invalidateQueries({ queryKey: ["wa-settings"] }); toast.success("Saved"); }
     catch (e) { toast.error("Couldn't save", (e as Error).message); } finally { setBusy(false); }
   };
+  const setCalling = async (on: boolean) => {
+    setBusy(true);
+    try { await api.patch("/api/v1/whatsapp/settings", { calling: on }); qc.invalidateQueries({ queryKey: ["wa-settings"] }); toast.success(on ? "WhatsApp calling is on" : "WhatsApp calling is off"); }
+    catch (e) { toast.error("Couldn't change calling", (e as Error).message); } finally { setBusy(false); }
+  };
   return (
     <div className="space-y-4 border-t border-border pt-4">
       <WhatsAppWebhook hook={s.data.webhook} />
+      <div className="flex items-start justify-between gap-4 rounded-xl border border-border p-3">
+        <div className="min-w-0"><p className="text-sm font-medium">Calls on WhatsApp</p>
+          <p className="mt-0.5 text-[0.8125rem] text-fg-muted">Adds a call button to a lead or client while they have written to you in the last 24 hours. The client must allow calls first (the CRM sends WhatsApp's request). In Meta, also subscribe your app to the “calls” webhook field.</p></div>
+        <Switch checked={!!s.data.calling} disabled={busy} onCheckedChange={setCalling} aria-label="Calls on WhatsApp" />
+      </div>
       <Field label="Brochure template" hint="WhatsApp only allows templates when a client hasn't written to you in 24 hours. Pick an approved template with a document header and brochures go out with it automatically. Its placeholders are filled with the client's first name, then the flat or project.">
         <NativeSelect value={current} disabled={busy || templates.isLoading} onChange={(e) => save(e.target.value)}>
           <option value="">None: only send files after the client replies</option>
