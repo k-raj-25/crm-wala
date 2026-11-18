@@ -53,6 +53,7 @@ DEFAULT_ROUTING = {
     "mode": "phone",  # phone: ring the employee's mobile | browser: talk in the CRM page (Twilio only)
 }
 BROWSER_START = dt.timedelta(minutes=2)  # a browser call the page never connected (microphone blocked, tab closed)
+SETTLE_AFTER = dt.timedelta(seconds=30)  # ring_end_hook providers: how long to wait for the other half of "it ended" news
 
 
 # ---- connection & settings ---------------------------------------------------------------------------------------
@@ -66,7 +67,7 @@ def find_connection(workspace_id) -> Integration | None:
 def connection(workspace_id) -> tuple[Integration, Provider]:
     i = find_connection(workspace_id)
     if i is None:
-        raise ApiError(409, "calling_not_connected", "Calling isn't set up yet. An admin can connect Exotel or Twilio in Integrations.")
+        raise ApiError(409, "calling_not_connected", "Calling isn't set up yet. An admin can connect Exotel, Twilio or Edesy in Integrations.")
     return i, adapter(i.provider)
 
 
@@ -269,6 +270,10 @@ def _expire(call: Call) -> bool:
             and (call.occurred_at or call.created_at) < now - BROWSER_START:
         finish(call, "failed")
         return True
+    ended = [dt.datetime.fromisoformat(call.data[k]) for k in ("ring_ended_at", "call_ended_at") if (call.data or {}).get(k)]
+    if ended and max(ended) < now - SETTLE_AFTER:
+        _settle(call)  # the provider said a ring or the call ended, and nothing came after
+        return True
     if (call.occurred_at or call.created_at) < now - STALE_AFTER:
         finish(call, "completed" if call.status == "in_progress" else "missed")
         return True
@@ -455,9 +460,15 @@ def _dial_for(i: Integration, call: Call) -> Dial | None:
     _, entity = _record_of(call)
     creds = integrations.get_creds(i)
     status = webhook_url(i, "status")
+    if p.ring_end_hook:
+        # the end of this ring is reported on its own: tag it so news about an older ring can be told apart
+        status_q = f"?leg=agent&t={len(data.get('transfers') or [])}&r={int(data.get('rung') or 0)}"
+        call.data = {**{k: v for k, v in data.items() if k != "ring_ended_at"}, "rang_at": utcnow().isoformat()}
+    else:
+        status_q = "?leg=agent" if p.one_at_a_time else ""
     return Dial(numbers=[x["number"] for _, x in pairs if x.get("number")], caller_id=creds.get("exophone") or f"+{normalize_phone(creds.get('number')) or ''}",
                 record=r["record"], ring_seconds=int(r["ring_seconds"]), greeting=greeting,
-                status_url=status + ("?leg=agent" if p.one_at_a_time else ""), people=[x for _, x in pairs],
+                status_url=status + status_q, people=[x for _, x in pairs],
                 action_url=f"{webhook_url(i, 'handover')}?t={len(data.get('transfers') or [])}" if p.one_at_a_time else None,
                 call_id=str(call.id), label=entity.name if entity else None)
 
@@ -535,7 +546,12 @@ def handle_handover(i: Integration, leg: Leg) -> bool:
     if pending and dt.datetime.fromisoformat(pending["at"]) >= utcnow() - HANDOVER_TIMEOUT:
         _move_to(i, call, uuid.UUID(pending["to"]))
         return True
-    answered = bool(data.get("answered_at")) or (leg.status == "completed" and (leg.duration or 0) > 0)
+    answered = bool(data.get("answered_at")) or (leg.status == "completed" and ((leg.duration or 0) > 0 or bool(leg.raw.get("answered"))))
+    if not answered and leg.status is None and adapter(i.provider).ring_end_hook and data.get("rang_at"):
+        # The provider didn't say how the ring went and its own news hasn't come yet. A ring gives up after ring_seconds,
+        # so one that lasted clearly longer was picked up and talked on.
+        rang = (utcnow() - dt.datetime.fromisoformat(data["rang_at"])).total_seconds()
+        answered = rang > int(routing(i)["ring_seconds"]) + 5
     if adapter(i.provider).one_at_a_time and not answered:
         data["rung"] = int(data.get("rung") or 0) + 1
         call.data = data
@@ -546,9 +562,61 @@ def handle_handover(i: Integration, leg: Leg) -> bool:
     return False
 
 
+def _settle(call: Call) -> None:
+    """Close a call from what we know: answered by the person rung (or the client, on an outgoing call), or not."""
+    data = call.data or {}
+    if not call.duration_seconds and data.get("call_seconds") and data.get("answered_at"):
+        call.duration_seconds = int(data["call_seconds"])
+    finish(call, "completed" if data.get("answered_at") else "missed")
+
+
+def _ring_news(i: Integration, call: Call, leg: Leg) -> None:
+    """ring_end_hook providers (Edesy): one ring ended (leg_end) or the whole call ended (call_end), in either order.
+    A call is settled once both are in, or SETTLE_AFTER after one of them (see _expire)."""
+    data = dict(call.data or {})
+    now = utcnow().isoformat()
+    if leg.raw.get("call_end"):
+        data["call_ended_at"] = now
+        if leg.duration:
+            data["call_seconds"] = leg.duration
+        call.data = data
+        if call.direction == "outbound" and call.status == "ringing":
+            finish(call, "failed" if leg.status == "failed" else "missed")  # the employee never picked up
+        elif data.get("ring_ended_at") or (call.direction == "outbound" and data.get("client_done")):
+            _settle(call)
+        return
+    if leg.raw.get("leg") == "client":
+        # the client's side of an outgoing call: this is the whole conversation
+        data["client_done"] = True
+        if leg.status == "completed":
+            data.setdefault("answered_at", now)
+            call.duration_seconds = leg.duration or 0
+        else:
+            data.pop("answered_at", None)
+        call.data = data
+        finish(call, "completed" if leg.status == "completed" else ("failed" if leg.status == "failed" else "missed"))
+        return
+    if leg.raw.get("t") is not None and (leg.raw["t"] != str(len(data.get("transfers") or [])) or leg.raw.get("r") != str(int(data.get("rung") or 0))):
+        return  # the end of an earlier ring; the call has moved on to someone else
+    if leg.status == "completed":
+        data.setdefault("answered_at", now)
+        _add_leg(call, leg)
+        call.status = "in_progress"
+    data["ring_ended_at"] = now
+    call.data = data
+    if data.get("call_ended_at"):
+        _settle(call)
+
+
 def handle_status(i: Integration, leg: Leg) -> None:
     call = _by_sid(i, leg.call_sid)
     if call is None:
+        return
+    if adapter(i.provider).ring_end_hook and (leg.raw.get("leg_end") or leg.raw.get("call_end")):
+        if leg.recording_url:
+            _add_leg(call, Leg(call_sid=leg.call_sid, recording_url=leg.recording_url))
+        if call.status in LIVE:
+            _ring_news(i, call, leg)
         return
     if leg.status is None and leg.recording_url:  # the recording is ready (often after the call has ended)
         _add_leg(call, Leg(call_sid=leg.call_sid, recording_url=leg.recording_url))

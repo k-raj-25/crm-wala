@@ -62,6 +62,11 @@ class Provider:
     live_transfer: bool = False
     # Has the "ring the client first" call-flow option (Exotel); others can hand over any call anyway.
     has_client_first: bool = False
+    # Reports the end of each ring on its own (hook "status", leg=agent|client) instead of in the "what next?" request,
+    # so the CRM can't always tell from that request whether the person picked up (Edesy).
+    ring_end_hook: bool = False
+    # Recording is switched per call from the CRM (Exotel, Twilio), not only in the provider's own portal (Edesy).
+    can_record: bool = True
 
     def verify(self, creds: dict) -> str:
         """Check the credentials with the provider and return a label for the connection ("Exotel · 080 4719 0000")."""

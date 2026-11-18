@@ -50,7 +50,7 @@ const B = ({ children }: { children: React.ReactNode }) => <strong className="fo
 
 const PROVIDERS: [string, string, string][] = [
   ["WhatsApp Business (Meta)", "Sending and receiving WhatsApp messages and templates", "Only if your company connects WhatsApp"],
-  ["Exotel or Twilio", "Placing calls from the company number, call details and any recordings", "Only if your company turns on calling"],
+  ["Exotel, Twilio or Edesy", "Placing calls from the company number, call details and any recordings", "Only if your company turns on calling"],
   ["Your company email provider", "Sending emails from your own company address, and reading portal enquiry emails you allow", "Only if your company connects email"],
   ["AI providers (such as OpenAI, Anthropic or Google)", "Answering AI assistant requests with your company's own key", "Only if your company adds an AI key"],
   ["Property portals (such as 99acres, NoBroker)", "Bringing in enquiries from your own portal accounts", "Only if your company connects them"],

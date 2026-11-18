@@ -67,6 +67,7 @@ def _settings(i: Integration) -> dict:
     creds = integrations.get_creds(i)
     return {"provider": i.provider, "account_label": i.account_label, "hooks": _hooks(i), "routing": {**svc.routing(i), "mode": svc.mode(i)},
             "has_flow": bool(creds.get("flow_app_id")), "modes": list(p.modes), "live_transfer": p.live_transfer, "has_client_first": p.has_client_first,
+            "can_record": p.can_record, "auto_setup": creds.get("inbound_bound"),
             "fields": [{**f, "value": None if f.get("secret") else creds.get(f["key"])} for f in p.fields]}
 
 
