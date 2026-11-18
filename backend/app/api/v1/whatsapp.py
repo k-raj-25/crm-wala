@@ -228,6 +228,69 @@ def header_files():
     return ok([_header_choice(f, store) for f in rows])
 
 
+PROPERTY_KINDS = ("brochure", "price_list", "floor_plan", "photo", "other")
+LIST_MAX = 60
+KIND_LABEL = {"brochure": "Brochure", "price_list": "Price list", "floor_plan": "Floor plan", "photo": "Society photo", "other": "Document"}
+
+
+def _linked_places(etype: str, e) -> tuple[set, set]:
+    """Projects and flats this lead / client is tied to (their own fields, plus their deals), so their documents come first."""
+    from app.models import Deal
+
+    projects = {e.project_id} if getattr(e, "project_id", None) else set()
+    units = {e.unit_id} if getattr(e, "unit_id", None) else set()
+    deals = db.session.query(Deal.project_id, Deal.unit_id).filter(Deal.workspace_id == g.workspace.id, Deal.deleted_at.is_(None),
+                                                                   getattr(Deal, f"{etype}_id") == e.id).limit(20).all()
+    for p, u in deals:
+        if p:
+            projects.add(p)
+        if u:
+            units.add(u)
+    if units:
+        projects |= {p for (p,) in db.session.query(Unit.project_id).filter(Unit.id.in_(units)).all()}
+    return projects, units
+
+
+@bp.get("/documents")
+@protect("units.read")
+def property_documents():
+    """Brochures, price lists, floor plans and society photos saved on projects and flats, for the chat's Attach → Property
+    document picker. Ones for this person's own projects and flats (from the record and its deals) come first (`for_them`);
+    `q` searches file, project, tower and flat."""
+    from sqlalchemy import case, func, or_
+
+    from app.models import Project, Tower
+
+    _feature()
+    try:
+        etype, e = _recipient(*(uuid.UUID(request.args[k]) if request.args.get(k) else None for k in ("lead_id", "contact_id")))
+    except ValueError:
+        raise bad_request("Invalid id")
+    linked_p, linked_u = _linked_places(etype, e)
+    qy = db.session.query(FileAsset, Project.name, Unit.number, Tower.name) \
+        .join(Project, Project.id == FileAsset.project_id) \
+        .outerjoin(Unit, Unit.id == FileAsset.unit_id).outerjoin(Tower, Tower.id == Unit.tower_id) \
+        .filter(FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None), Project.deleted_at.is_(None),
+                FileAsset.doc_kind.in_(PROPERTY_KINDS))
+    q = (request.args.get("q") or "").strip()[:80]
+    if q:
+        like = f"%{q.replace('%', '').replace('_', ' ')}%"
+        qy = qy.filter(or_(FileAsset.filename.ilike(like), Project.name.ilike(like), Unit.number.ilike(like), Tower.name.ilike(like)))
+    mine = or_(FileAsset.unit_id.in_(list(linked_u)), FileAsset.project_id.in_(list(linked_p)))
+    kind_order = case({k: i for i, k in enumerate(PROPERTY_KINDS)}, value=FileAsset.doc_kind, else_=9)
+    rows = qy.order_by(case((mine, 0), else_=1), func.lower(Project.name), FileAsset.unit_id.isnot(None), FileAsset.unit_id.notin_(list(linked_u)),
+                       kind_order, FileAsset.created_at.desc()) \
+        .limit(LIST_MAX).all()
+    store = storage.get_storage()
+    out = []
+    for f, pname, unum, tname in rows:  # checking storage per file is a request each on S3, so the list stays short; search finds the rest
+        out.append({**_header_choice(f, store), "size_bytes": f.size_bytes, "doc_kind": f.doc_kind, "kind_label": KIND_LABEL.get(f.doc_kind, "Document"),
+                    "project": {"id": str(f.project_id), "name": pname},
+                    "unit": {"id": str(f.unit_id), "name": " · ".join(x for x in (tname, f"Unit {unum}") if x)} if f.unit_id else None,
+                    "sendable": f.mime_type in HEADER_MIME, "for_them": f.unit_id in linked_u or f.project_id in linked_p})
+    return ok(out)
+
+
 # ---- messages ----------------------------------------------------------------------------------------------------
 
 def _recipient(lead_id, contact_id) -> tuple[str, Lead | Contact]:
@@ -258,6 +321,8 @@ def conversation():
     i = integrations.get(g.workspace.id, "whatsapp")
     return ok({"phone": privacy.mask_value(phone and f"+{phone}"), "connected": bool(i and i.status in ("connected", "error")),
                "window_open": bool(phone) and svc.window_open(g.workspace.id, phone), "messages": _messages(list(reversed(rows))),
+               # a brochure template is set, so a document can still go after 24 hours (it goes out inside that template)
+               "doc_template": bool(i and (i.config or {}).get("media_template")),
                "wa_marketing": {"status": e.wa_marketing, "at": e.wa_marketing_at.isoformat() if e.wa_marketing_at else None, "source": e.wa_marketing_source}})
 
 

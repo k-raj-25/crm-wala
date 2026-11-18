@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, CheckCheck, Download, EllipsisVertical, FileText, Megaphone, Mic, Paperclip, Search, Send, SendHorizontal, Smile, Speech, Trash2, UploadCloud, X, XCircle } from "lucide-react";
+import { ArrowLeft, Building2, Check, CheckCheck, Download, EllipsisVertical, FileText, Megaphone, Mic, Monitor, Paperclip, Search, Send, SendHorizontal, Smile, Speech, Trash2, UploadCloud, X, XCircle } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { ApiError, Avatar, Badge, Button, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Field, Input, NativeSelect, Popover, PopoverContent, PopoverTrigger, Skeleton, Spinner, cn, dayLabel, formatDate, useToast, WhatsAppIcon, MetaIcon } from "@crm/ui";
@@ -9,13 +9,14 @@ import { useDictation } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 import { WaMedia, type WaMediaInfo } from "./media";
+import { DocConfirm, DocPicker, localFileProblem, useUploadToRecord, type DocChoice } from "./doc-share";
 import { RecordingBar, useVoiceRecorder, voiceSupported } from "./recorder";
 
 export type WaTemplate = { name: string; language: string; category: string | null; body: string; body_params: number; param_names: string[]; header: string | null; header_text?: string | null; footer?: string | null; supported: boolean; header_file?: HeaderFile | null };
 type HeaderFile = { id: string; filename: string; mime_type: string; missing?: boolean };
 export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; error_from_meta?: boolean; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null; campaign?: { id: string; name: string } | null; media?: WaMediaInfo | null };
 export type Consent = { status: "allowed" | "stopped" | null; at: string | null; source: string | null };
-type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; messages: WaMessage[]; wa_marketing?: Consent };
+type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; doc_template?: boolean; messages: WaMessage[]; wa_marketing?: Consent };
 export type UnitDoc = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; scope: "unit" | "project"; created_at: string };
 
 export const DOC_KINDS: [string, string][] = [["brochure", "Brochure"], ["floor_plan", "Floor plan"], ["price_list", "Price list"], ["other", "Other"]];
@@ -188,7 +189,11 @@ export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "l
   const conv = useQuery({ queryKey: ["wa-conversation", entity, id], refetchInterval: (q) => (q.state.status === "error" ? false : 3_000), retry: 1, queryFn: () => api.get<Conversation>("/api/v1/whatsapp/conversation", { [`${entity}_id`]: id }) });
   const c = conv.data;
   const templates = useWaTemplates(!!c?.connected);
-  const [text, setText] = React.useState(""); const [busy, setBusy] = React.useState(false); const [mode, setMode] = React.useState<"text" | "template">("text");
+  const [text, setText] = React.useState(""); const [busy, setBusy] = React.useState(false); const [mode, setMode] = React.useState<"text" | "template" | "doc">("text");
+  // Attach → Property document / From this device: the file waiting to be confirmed (null while picking from the list).
+  const [doc, setDoc] = React.useState<DocChoice | null>(null);
+  const devicePick = React.useRef<HTMLInputElement>(null);
+  const uploadToRecord = useUploadToRecord(entity, id);
   const [search, setSearch] = React.useState<string | null>(null);
   const scroller = React.useRef<HTMLDivElement>(null); const box = React.useRef<HTMLTextAreaElement>(null);
   const dictation = useDictation((t) => setText((x) => (x ? `${x} ${t}` : t)));
@@ -209,6 +214,29 @@ export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "l
     // A sent template closes its panel, so the chat (and the message that just went) is visible again.
     try { await api.post("/api/v1/whatsapp/send", { [`${entity}_id`]: id, ...body }); setText(""); if (body.template) setMode("text"); qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Sent on WhatsApp"); return null; }
     catch (e) { toast.error("Couldn't send", errText(e)); return e; } finally { setBusy(false); }
+  };
+  const openDocs = () => { setDoc(null); setMode("doc"); };
+  const closeDocs = () => { setDoc(null); setMode("text"); };
+  const pickFromDevice = (f: File | undefined) => {
+    if (devicePick.current) devicePick.current.value = "";
+    if (!f) return;
+    const problem = localFileProblem(f);
+    if (problem) { toast.error(`Can't send ${f.name}`, problem); return; }
+    setDoc({ local: f }); setMode("doc");
+  };
+  const sendDoc = async (caption: string) => {
+    if (!doc || busy) return;
+    setBusy(true);
+    try {
+      const fileId = doc.doc ? doc.doc.id : await uploadToRecord(doc.local);
+      const m = await api.post<WaMessage>("/api/v1/whatsapp/send", { [`${entity}_id`]: id, file_id: fileId, ...(doc.doc?.unit ? { unit_id: doc.doc.unit.id } : {}), caption: caption.trim() || undefined });
+      qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] });
+      toast.success("Sent on WhatsApp", m.kind === "template" ? `${firstName} hasn't written in 24 hours, so it went inside your brochure template.` : undefined);
+      closeDocs();
+    } catch (e) {
+      toast.error("Couldn't send", errText(e));
+      if (e instanceof ApiError && e.code === "file_missing") qc.invalidateQueries({ queryKey: ["wa-property-docs", entity, id] });
+    } finally { setBusy(false); }
   };
   const startVoice = async () => {
     if (dictation.on) dictation.stop();
@@ -234,7 +262,8 @@ export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "l
   if (!c?.connected) return <EmptyState compact icon={<WhatsAppIcon />} title="WhatsApp isn't connected" description="Connect your WhatsApp Business number to message clients from here." action={can("integrations.manage") ? <Button variant="secondary" size="sm" asChild><Link href="/app/integrations?connect=whatsapp">Connect WhatsApp</Link></Button> : undefined} />;
   if (!c.phone) return <EmptyState compact icon={<WhatsAppIcon />} title="No mobile number" description="Add a mobile number to this record to message them on WhatsApp." />;
   const windowOpen = c.window_open; // Outside the 24-hour window only a template can go, so the composer is a "Send a template" bar that opens the panel.
-  const tab = mode === "template" ? "template" : windowOpen ? "text" : "closed"; const canSend = can("emails.create");
+  const docsOk = windowOpen || !!c.doc_template; // after 24 hours a document can only go inside the brochure template
+  const tab = mode === "template" ? "template" : mode === "doc" && docsOk ? "doc" : windowOpen ? "text" : "closed"; const canSend = can("emails.create");
   const q = search?.trim().toLowerCase() ?? "";
   const shown = q ? c.messages.filter((m) => [m.body, m.data?.filename, m.template_name, m.media?.filename, m.media && (m.media.type === "audio" && m.media.voice ? "voice note" : m.media.type === "image" ? "photo" : m.media.type)].some((v) => v?.toLowerCase().includes(q))) : c.messages;
   const tplByName = new Map((templates.data ?? []).map((t) => [t.name, t]));
@@ -266,6 +295,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "l
             <DropdownMenu><DropdownTrigger asChild><button type="button" className="wa-icon" aria-label="Chat menu"><EllipsisVertical className="size-5" /></button></DropdownTrigger><DropdownContent align="end">
               <DropdownItem onSelect={() => setSearch("")}>Search</DropdownItem>
               {canSend && (windowOpen || !c.practice) && <DropdownItem onSelect={() => setMode(tab === "template" ? "text" : "template")}>{tab === "template" ? (windowOpen ? "Type a message" : "Close template") : "Send a template"}</DropdownItem>}
+              {canSend && docsOk && <DropdownItem onSelect={openDocs}>Share a property document</DropdownItem>}
               <DropdownItem onSelect={toBottom}>Go to latest</DropdownItem>
             </DropdownContent></DropdownMenu>
           </> : <>
@@ -296,6 +326,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "l
         {/* Composer: attach, emoji, message box and mic or send, like WhatsApp's bottom bar. */}
         {canSend && (
           <div className="wa-bar shrink-0 px-2 py-2">
+            <input ref={devicePick} type="file" hidden accept="application/pdf,image/jpeg,image/png" onChange={(e) => pickFromDevice(e.target.files?.[0])} />
             {tab === "template" ? (
               <div className="wa-panel space-y-3 rounded-xl p-3">
                 <div className="flex items-center gap-2"><p className="flex-1 text-sm font-medium">Send a template</p><button type="button" className="wa-icon" aria-label="Close" title="Close" onClick={() => setMode("text")}><X className="size-4" /></button></div>
@@ -303,18 +334,27 @@ export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "l
                   <TemplateComposer templates={templates.data ?? []} defaults={[firstName]} busy={busy} entity={entity} id={id} stopped={c.wa_marketing?.status === "stopped"} onSend={(t, params, fileId) => send({ template: { name: t.name, language: t.language, params }, ...(fileId ? { file_id: fileId } : {}) })} />
                 )}
               </div>
+            ) : tab === "doc" ? (
+              <div className="wa-panel rounded-xl p-3">
+                {doc ? <DocConfirm key={doc.doc ? doc.doc.id : doc.local.name} choice={doc} firstName={firstName} windowOpen={windowOpen} busy={busy} onBack={doc.doc ? () => setDoc(null) : undefined} onClose={closeDocs} onSend={(cap) => void sendDoc(cap)} />
+                  : <DocPicker entity={entity} id={id} firstName={firstName} onPick={(d) => setDoc({ doc: d })} onClose={closeDocs} />}
+              </div>
             ) : tab === "closed" ? (
               <div className="flex items-center gap-2 px-1">
                 <p className="min-w-0 flex-1 text-xs" style={{ color: "var(--wa-meta)" }}>Only an approved template can go until {firstName} writes back.{text.trim() && " Your message is kept in the box and can go once they reply."}</p>
-                {!c.practice && <Button size="sm" onClick={() => setMode("template")}><FileText /> Send a template</Button>}
+                <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                  {c.doc_template && <Button size="sm" variant="secondary" onClick={openDocs}><Building2 /> Share a document</Button>}
+                  {!c.practice && <Button size="sm" onClick={() => setMode("template")}><FileText /> Send a template</Button>}
+                </div>
               </div>
             ) : voice.state === "recording" ? (
               <RecordingBar seconds={voice.seconds} busy={busy} onCancel={voice.cancel} onSend={() => void sendVoice()} />
             ) : (
               <div className="flex items-end gap-1">
                 <DropdownMenu><DropdownTrigger asChild><button type="button" className="wa-icon mb-0.5" aria-label="Attach"><Paperclip className="size-5" /></button></DropdownTrigger><DropdownContent align="start">
-                  {!c.practice && <DropdownItem onSelect={() => setMode("template")}><FileText /> Template</DropdownItem>}
-                  <DropdownItem disabled><FileText /> Brochures: send from the flat</DropdownItem>
+                  <DropdownItem icon={<Building2 />} onSelect={openDocs}><span className="block">Property document</span><span className="block text-xs text-fg-subtle">Brochure, price list, floor plan</span></DropdownItem>
+                  <DropdownItem icon={<Monitor />} onSelect={() => devicePick.current?.click()}><span className="block">From this device</span><span className="block text-xs text-fg-subtle">A PDF or photo on this phone or computer</span></DropdownItem>
+                  {!c.practice && <DropdownItem icon={<FileText />} onSelect={() => setMode("template")}><span className="block">Template</span><span className="block text-xs text-fg-subtle">An approved WhatsApp message</span></DropdownItem>}
                 </DropdownContent></DropdownMenu>
                 <div className="wa-field flex min-h-10 min-w-0 flex-1 items-end gap-1 rounded-3xl py-1 pl-1 pr-3">
                   <Popover><PopoverTrigger asChild><button type="button" className="wa-icon" aria-label="Emoji"><Smile className="size-5" /></button></PopoverTrigger>
