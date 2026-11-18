@@ -572,13 +572,13 @@ ARTICLES: list[dict] = [
     _a("notifications", "plan", "Notifications",
        "The bell shows what needs you: new leads, client page opens, approvals.",
        ["Open the bell at the bottom of the left menu (top right on a phone).",
-        "Every new alert also pops up for a few seconds at the bottom right of the screen (at the top of the screen on a phone). Click Open on it to go straight to the lead or task.",
+        "Every new alert also pops up for a few seconds at the top right of the screen, just under the top bar (across the top on a phone). Click Open on it to go straight to the lead or task.",
         "WhatsApp replies show the green WhatsApp icon with just the client's name, and the message below it.",
         "For instant alerts, open Settings, Notifications and press Turn on under Instant alerts on this device, then allow notifications. Alerts then arrive the moment they happen, even with the CRM closed, as a phone or computer notification. Tap it to open the lead or task. Send a test checks it works.",
         "Do this once on each phone and computer you use. On iPhone, add the CRM to your Home Screen first and turn it on from there. Signing out stops alerts on that device.",
         "If it says notifications are blocked, allow them for the CRM in the browser's site settings.",
         "Choose what you get by email or in the app in Settings, Notifications."],
-       "/app/settings/notifications", keywords="notification bell alert popup toast bottom right push instant phone browser closed test email settings"),
+       "/app/settings/notifications", keywords="notification bell alert popup toast top right push instant phone browser closed test email settings"),
 
     # ---- Attendance -------------------------------------------------------------------------------------------------------
     _a("check-in", "attendance", "Check in and check out",

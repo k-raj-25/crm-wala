@@ -37,10 +37,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastCtx.Provider value={ctx}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top))] z-[200] flex flex-col items-center gap-2 px-4 md:bottom-[5.5rem] md:top-auto md:items-end md:px-6" role="region" aria-label="Notifications" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top))] z-[200] flex flex-col items-center gap-2 px-4 md:top-[calc(5.25rem+env(safe-area-inset-top))] md:items-end md:px-8" role="region" aria-label="Notifications" aria-live="polite">
         <AnimatePresence initial={false}>
           {items.map((t) => (
-            <motion.div key={t.id} layout initial={{ y: typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches ? 16 : -16, scale: 0.96 }} animate={{ y: 0, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={{ type: "spring", stiffness: 500, damping: 36 }}
+            <motion.div key={t.id} layout initial={{ y: typeof window !== "undefined" && -16, scale: 0.96 }} animate={{ y: 0, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={{ type: "spring", stiffness: 500, damping: 36 }}
               className="pointer-events-auto flex w-full max-w-sm items-start gap-3 glass-pop rounded-lg border border-border p-3.5 shadow-lg">
               <span className={cn("mt-0.5 shrink-0", t.tone === "error" && "text-danger", t.tone === "info" && !t.icon && "text-info", t.tone === "warning" && "text-warning")}>
                 {t.icon ? t.icon : t.tone === "success" ? <SuccessCheck /> : t.tone === "info" ? <Info className="size-5" /> : <AlertTriangle className="size-5" />}

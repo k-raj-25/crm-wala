@@ -11,7 +11,7 @@ import { alertTitle, useOpenNotification } from "./notifications";
 /* Meeting reminders already have their own pop-up (with the chime), so they are not shown twice. */
 const SKIP = new Set(["meeting_reminder"]);
 
-/** Shows every new alert (the bell's notifications) as a toast at the bottom right. Alerts already there when the page
+/** Shows every new alert (the bell's notifications) as a toast at the top right. Alerts already there when the page
     opens are not replayed.
     How fast: where this device allowed alerts (Settings, Notifications), the server pushes each one the moment it is saved
     (lib/push.ts, /sw.js), the worker tells this page, and the bell refreshes at once. The worker also shows it as a
