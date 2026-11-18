@@ -2,7 +2,7 @@
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, CalendarPlus, CheckSquare, ChevronDown, Copy, ExternalLink, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, MoreHorizontal, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX, X } from "lucide-react";
+import { ArrowLeft, Calendar, CalendarPlus, CheckSquare, ChevronDown, Copy, ExternalLink, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, MoreHorizontal, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, Button, Card, CardBody, CardHeader, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
@@ -52,8 +52,8 @@ function useWaInfo(id: string, on: boolean) {
 }
 
 /** One fact in the line under the name: an icon, and the value (with what it is, when that isn't obvious). */
-function Meta({ icon, children, tone, k }: { icon: React.ReactNode; children: React.ReactNode; tone?: string; k: string }) {
-  return <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1.5 [&>svg]:size-4 [&>svg]:shrink-0", tone)} data-meta={k}>{icon}<span className="min-w-0 truncate">{children}</span></span>;
+function Meta({ icon, children, tone, k, cls }: { icon: React.ReactNode; children: React.ReactNode; tone?: string; k: string; cls?: string }) {
+  return <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1.5 [&>svg]:size-4 [&>svg]:shrink-0", tone, cls)} data-meta={k}>{icon}<span className="min-w-0 truncate">{children}</span></span>;
 }
 
 /** One row of the profile card, laid out like the client page: the label in a narrow column, the value beside it. */
@@ -168,8 +168,8 @@ export function LeadView(p: LeadViewProps) {
   const goTab = (t: string) => { p.setTab(t); requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); };
 
   // the header's Call, as on the client page: the company number when calling is set up, otherwise log a call made from your own phone
-  const callBig = p.companyCall ? <CallButton entity="lead" id={id} name={name} />
-    : can("meetings.create") ? <Button variant="secondary" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> <span className="hidden sm:inline">Call</span></Button> : null;
+  const callBig = p.companyCall ? <CallButton entity="lead" id={id} name={name} className="max-sm:!size-10 max-sm:!px-0" />
+    : can("meetings.create") ? <Button variant="secondary" className="max-sm:!size-10 max-sm:!px-0" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> <span className="hidden sm:inline">Call</span></Button> : null;
   // the same, green, for Do this next
   const callGo = p.companyCall ? <CallButton entity="lead" id={id} name={name} variant="go" label="Call now" /> : <Button variant="go" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call</Button>;
   const visit = () => ui.openCreate("meeting", { lead_id: id, kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) });
@@ -190,15 +190,10 @@ export function LeadView(p: LeadViewProps) {
 
   const stageBtn = st ? `Stage: ${st.label}` : `Stage: ${label(lead.status)}`;
   const bar = (
-    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 pb-3", panel && "sticky top-0 z-[5] -mx-2 border-b border-border bg-bg/85 px-2 pt-2 backdrop-blur-md sm:-mx-3 sm:px-3")} data-lead-bar>
-      {panel && p.onClose && <Button variant="ghost" size="icon-sm" className="-ml-1" data-tour="lead-close" onClick={p.onClose} aria-label="Back to the list" title="Close (Esc)"><X /></Button>}
-      <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 basis-[calc(100%-3rem)] items-center gap-2 text-sm @2xl:basis-auto">
-        <Link href="/app" className="shrink-0 text-fg-muted hover:text-fg" aria-label="Home"><Home className="size-4" /></Link>
-        <span className="text-fg-subtle" aria-hidden>/</span>
-        {panel && p.onClose ? <button type="button" onClick={p.onClose} className="shrink-0 text-fg-muted hover:text-fg">Leads</button> : <Link href="/app/leads" className="shrink-0 text-fg-muted hover:text-fg">Leads</Link>}
-        <span className="text-fg-subtle" aria-hidden>/</span>
-        <span className="min-w-0 truncate font-medium" aria-current="page">{name}</span>
-      </nav>
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 pb-3", panel && "sticky top-0 z-[5] -mx-2 border-b border-border bg-bg/85 px-2 pt-2 backdrop-blur-md sm:-mx-3 sm:px-3", !panel && "mb-1")} data-lead-bar>
+      {panel && p.onClose
+        ? <button type="button" onClick={p.onClose} data-tour="lead-close" aria-label="Back to the list" title="Close (Esc)" className="inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> Leads</button>
+        : <Link href="/app/leads" className="inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> Leads</Link>}
     </div>
   );
 
@@ -223,23 +218,23 @@ export function LeadView(p: LeadViewProps) {
               {tags.length > 3 && <Badge tone="outline" className="hidden sm:inline-flex">{`+${tags.length - 3}`}</Badge>}
               <AiMarkBadge ai={(lead as { ai?: AiMark }).ai} />
             </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-fg-muted [&_svg]:text-fg-subtle" data-strip="meta">
-              <Meta k="wants" icon={<Home />}><span className="font-medium text-fg">{wants || "Requirement not noted yet"}</span></Meta>
+            <div className="mt-2.5 grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm text-fg-muted @2xl:flex @2xl:flex-wrap @2xl:items-center @2xl:gap-x-5 @2xl:gap-y-2 [&_svg]:text-fg-subtle" data-strip="meta">
+              <Meta k="wants" icon={<Home />} cls="col-span-2"><span className="font-medium text-fg">{wants || "Requirement not noted yet"}</span></Meta>
               {areas.length > 0 && <Meta k="areas" icon={<MapPin />}><span className="font-medium text-fg" title={areas.join(", ")}>{areas[0]}{areas.length > 1 ? ` +${areas.length - 1}` : ""}</span></Meta>}
               <Meta k="source" icon={<Link2 />}>Source: <span className="font-medium text-fg">{lead.source ? label(lead.source) : "—"}</span></Meta>
-              {waInfo.last && <Meta k="last-message" icon={<WhatsAppIcon />} tone={waInfo.waiting ? "text-danger" : undefined}>Last msg: <span className="font-medium">{timeAgo(waInfo.last.created_at)}{waInfo.waiting > 0 && <span> (awaiting reply)</span>}</span></Meta>}
-              <Meta k="follow-up" icon={<Calendar />} tone={late ? "text-danger" : undefined}>Follow-up: <span className={cn("font-medium", late ? "text-danger" : "text-fg")}>{lead.next_follow_up_at ? <>{formatDate(lead.next_follow_up_at, "datetime")}{late && <span> (overdue)</span>}</> : "Not set"}</span></Meta>
-              <span className="inline-flex min-w-0 items-center gap-1.5" data-meta="owner"><User className="size-4 shrink-0" />Owner:{canEdit ? <MemberSelect size="sm" value={lead.owner_id} onChange={(v) => save({ owner_id: v })} /> : <span className="font-medium text-fg">{lead.owner?.name ?? "Unassigned"}</span>}</span>
+              {waInfo.last && <Meta k="last-message" icon={<WhatsAppIcon />} tone={waInfo.waiting ? "text-danger" : undefined} cls="col-span-2">Last msg: <span className="font-medium">{timeAgo(waInfo.last.created_at)}{waInfo.waiting > 0 && <span> (awaiting reply)</span>}</span></Meta>}
+              <Meta k="follow-up" icon={<Calendar />} tone={late ? "text-danger" : undefined} cls="col-span-2">Follow-up: <span className={cn("font-medium", late ? "text-danger" : "text-fg")}>{lead.next_follow_up_at ? <>{formatDate(lead.next_follow_up_at, "datetime")}{late && <span> (overdue)</span>}</> : "Not set"}</span></Meta>
+              <span className="col-span-2 inline-flex min-w-0 items-center gap-1.5" data-meta="owner"><User className="size-4 shrink-0" />Owner:{canEdit ? <MemberSelect size="sm" value={lead.owner_id} onChange={(v) => save({ owner_id: v })} /> : <span className="font-medium text-fg">{lead.owner?.name ?? "Unassigned"}</span>}</span>
             </div>
           </div>
         </div>
         <div className="flex flex-col gap-2 @4xl:max-w-[34rem] @4xl:items-end" data-band-actions>
-          <div data-tour="record-actions" className="flex flex-wrap items-center gap-2 @4xl:justify-end">
-            {waOn && <Button variant="secondary" onClick={() => goTab("whatsapp")} data-action="reply-whatsapp"><WhatsAppIcon /> <span className="hidden sm:inline">WhatsApp</span></Button>}
+          <div data-tour="record-actions" className="flex flex-wrap items-center justify-between gap-2 @4xl:justify-end">
+            {waOn && <Button variant="secondary" className="max-sm:!size-10 max-sm:!px-0" onClick={() => goTab("whatsapp")} data-action="reply-whatsapp"><WhatsAppIcon /> <span className="hidden sm:inline">WhatsApp</span></Button>}
             {callBig}
             {p.voice}
             {p.waHelper}
-            <DropdownMenu><DropdownTrigger asChild><Button variant="secondary" size="icon" data-action="lead-actions" aria-label="Lead actions" title="Lead actions"><MoreHorizontal /></Button></DropdownTrigger>
+            <DropdownMenu><DropdownTrigger asChild><Button variant="secondary" size="icon" className="max-sm:!size-10" data-action="lead-actions" aria-label="Lead actions" title="Lead actions"><MoreHorizontal /></Button></DropdownTrigger>
           <DropdownContent align="end">
             {p.companyCall && can("meetings.create") && <DropdownItem icon={<Phone />} onSelect={() => ui.openCreate("call", { lead_id: id })}>Log a call</DropdownItem>}
             {can("tasks.create") && <DropdownItem icon={<CheckSquare />} onSelect={followUp}>Follow up</DropdownItem>}

@@ -26,7 +26,7 @@ export function LeadVoiceLog({ leadId, phone, iconOnly }: { leadId: string; phon
   };
   return (
     <>
-      {iconOnly ? <Button variant="secondary" size="icon" onClick={() => setOpen(true)} aria-label="Log by voice" title="Log by voice: say how the call or visit went"><Mic /></Button>
+      {iconOnly ? <Button variant="secondary" size="icon" className="max-sm:!size-10" onClick={() => setOpen(true)} aria-label="Log by voice" title="Log by voice: say how the call or visit went"><Mic /></Button>
         : <Button variant="secondary" onClick={() => setOpen(true)}><Mic /> <span className="hidden sm:inline">Log by voice</span></Button>}
       <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
         <DialogContent size="lg" title={<span className="flex items-center gap-2"><Sparkles className="size-4 text-primary" /> Log by voice</span>} description="Tell me how it went, in English or Hindi. I'll prepare the log and the next step for you to check.">
