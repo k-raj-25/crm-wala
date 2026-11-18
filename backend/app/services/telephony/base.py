@@ -67,6 +67,8 @@ class Provider:
     ring_end_hook: bool = False
     # Recording is switched per call from the CRM (Exotel, Twilio), not only in the provider's own portal (Edesy).
     can_record: bool = True
+    # The CRM can fetch and play this provider's recordings itself (see fetch_recording), signed-in members only.
+    plays_recordings: bool = False
 
     def verify(self, creds: dict) -> str:
         """Check the credentials with the provider and return a label for the connection ("Exotel · 080 4719 0000")."""
@@ -82,6 +84,13 @@ class Provider:
 
     def start_call(self, creds: dict, *, agent: str, client: str, status_url: str, record: bool, ring_seconds: int, ref: str) -> str:
         """Ring the employee first, then the client, both seeing the company number. Returns the provider's call id."""
+        raise NotImplementedError
+
+    def set_recording(self, creds: dict, on: bool) -> None:
+        """Switch call recording on or off at the provider, for providers that keep it as an account setting."""
+
+    def fetch_recording(self, creds: dict, call_sid: str) -> tuple[bytes, str]:
+        """The audio of a finished call and its media type. Raises ApiError 404 "recording_not_ready" if there is none yet."""
         raise NotImplementedError
 
     def can_transfer(self, creds: dict, direction: str) -> bool:

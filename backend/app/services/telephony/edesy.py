@@ -16,7 +16,9 @@ Edesy documents the dial `action` only as "notified when the dialled leg ends", 
 order. services/calling.py settles a call once both the person's ring and the whole call have ended, or shortly after
 either one if the other never comes (see Leg.raw["leg_end"] / ["call_end"]).
 
-Recording is switched on for the number in the Edesy portal, not per call, so the CRM's "Record calls" switch is hidden.
+Recording is an account setting on the number (recording_enabled), not per call: the CRM's "Record calls" switch turns it
+on or off there (on connect it is switched on). Edesy keeps the audio and its download links expire, so the CRM never
+stores a link: when someone presses Play on a call, the server asks Edesy for that call's recording and streams it.
 Webhooks carry the CRM's secret token in the URL; if the owner also has Edesy's signing secret (Edesy gives it on
 request), each webhook's X-Webhook-Signature is checked too.
 """
@@ -69,13 +71,13 @@ class Edesy(Provider):
     shown_hooks = ("connect",)
     one_at_a_time = True
     ring_end_hook = True  # each ring's end comes separately from the "what next?" redirect
-    can_record = False
+    plays_recordings = True
 
     # ---- REST ------------------------------------------------------------------------------------------------
 
     def _call(self, method: str, creds: dict, path: str, **kw) -> httpx.Response:
         try:
-            return httpx.request(method, f"{API}/{path}", headers={"Authorization": f"Bearer {creds['api_key']}"}, timeout=15, **kw)
+            return httpx.request(method, f"{API}/{path}", headers={"Authorization": f"Bearer {creds['api_key']}"}, timeout=30 if "media" in path else 15, **kw)
         except httpx.HTTPError:
             raise ApiError(502, "calling_unreachable", "Couldn't reach Edesy. Please try again in a minute.")
 
@@ -128,6 +130,38 @@ class Edesy(Provider):
         if r.status_code >= 400:
             log.warning("edesy inbound binding refused: %s", r.text[:300])
         return {"number_id": str(nid), "inbound_bound": r.status_code < 400}
+
+    def set_recording(self, creds: dict, on: bool) -> None:
+        nid = creds.get("number_id")
+        if not nid:
+            raise ApiError(409, "calling_reconnect", "The CRM doesn't know this number's id in Edesy. Reconnect Edesy in Integrations.")
+        r = self._call("PATCH", creds, f"phone-numbers/{nid}", json={"recording_enabled": on})
+        if r.status_code >= 400:
+            log.warning("edesy recording switch refused: %s", r.text[:300])
+            raise ApiError(409, "calling_refused", f"Edesy wouldn't change recording: {self._error(r)}")
+
+    def fetch_recording(self, creds: dict, call_sid: str) -> tuple[bytes, str]:
+        not_ready = ApiError(404, "recording_not_ready", "There's no recording for this call yet. Edesy can take a minute after the call; try again shortly.")
+        r = self._call("GET", creds, f"calls/{call_sid}/recordings")
+        if r.status_code == 404:
+            raise not_ready
+        if r.status_code >= 400:
+            raise ApiError(502, "recording_failed", f"Edesy couldn't list this call's recordings: {self._error(r)}")
+        body = r.json() or {}
+        rows = body.get("data") if isinstance(body, dict) else body
+        if isinstance(rows, dict):
+            rows = rows.get("items") or rows.get("recordings") or []
+        ready = [x for x in rows if isinstance(x, dict) and x.get("status") == "completed" and (x.get("recording_sid") or x.get("id"))] if isinstance(rows, list) else []
+        if not ready:
+            raise not_ready
+        sid = ready[-1].get("recording_sid") or ready[-1].get("id")
+        m = self._call("GET", creds, f"recordings/{sid}/media", follow_redirects=True)
+        if m.status_code == 404:
+            raise not_ready
+        if m.status_code >= 400 or not m.content:
+            raise ApiError(502, "recording_failed", "Edesy couldn't send the recording. Try again in a minute.")
+        kind = (m.headers.get("content-type") or ready[-1].get("mime_type") or "audio/mpeg").split(";")[0].strip()
+        return m.content, kind if kind.startswith("audio/") else "audio/mpeg"
 
     def authentic(self, creds: dict, req: Request, url: str) -> bool:
         """With a signing secret: X-Webhook-Signature is "v1=" + hex HMAC-SHA256 of "<timestamp>.<raw body>", and the

@@ -46,6 +46,11 @@ def connect(i: Integration, body: dict) -> dict:
     cfg.setdefault("webhook_token", svc.new_webhook_config()["webhook_token"])
     i.config = cfg
     creds.update(p.setup(creds, {k: svc.webhook_url(i, k) for k in p.hooks}))
+    if p.plays_recordings:
+        try:
+            p.set_recording(creds, bool(svc.routing(i)["record"]))  # best effort: the owner can flip Record calls in Manage
+        except ApiError:
+            pass
     # One calling provider at a time: connecting this one switches calling over from the other.
     other = svc.find_connection(g.workspace.id)
     if other is not None and other.id != i.id:
@@ -67,7 +72,7 @@ def _settings(i: Integration) -> dict:
     creds = integrations.get_creds(i)
     return {"provider": i.provider, "account_label": i.account_label, "hooks": _hooks(i), "routing": {**svc.routing(i), "mode": svc.mode(i)},
             "has_flow": bool(creds.get("flow_app_id")), "modes": list(p.modes), "live_transfer": p.live_transfer, "has_client_first": p.has_client_first,
-            "can_record": p.can_record, "auto_setup": creds.get("inbound_bound"),
+            "can_record": p.can_record, "plays_recordings": p.plays_recordings, "auto_setup": creds.get("inbound_bound"),
             "fields": [{**f, "value": None if f.get("secret") else creds.get(f["key"])} for f in p.fields]}
 
 
@@ -128,6 +133,8 @@ def update_settings():
         raise ApiError(422, "validation_error", f"{p.name} can only ring your team's mobiles.", {"mode": "Not available"})
     if r["client_first"] and p.has_client_first and not integrations.get_creds(i).get("flow_app_id"):
         raise ApiError(422, "validation_error", "Add the call flow app ID first (reconnect and fill it in).", {"client_first": "Needs the call flow"})
+    if "record" in body:
+        p.set_recording(svc.creds_for(i), bool(r["record"]))  # providers that keep recording as a setting (Edesy) switch it there
     i.config = {**(i.config or {}), "routing": r}
     audit.record("calling.settings_updated", entity_type="integration", entity_id=i.id, summary="Updated calling settings")
     db.session.commit()

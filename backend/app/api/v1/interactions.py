@@ -4,14 +4,14 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
-from flask import Blueprint, g, request
+from flask import Blueprint, Response, g, request
 
 from app.core import search_expr
 from app.core.auth import protect, require
 from app.core.crud import CrudResource
 from app.core.errors import ApiError, not_found
 from app.core.responses import created, no_content, ok
-from app.extensions import db
+from app.extensions import db, limiter
 from app.models import Call, Company, Contact, Deal, Email, EmailTemplate, FileAsset, Lead, Meeting, Note, Project, Task, Unit
 from app.models.base import utcnow
 from app.schemas.common import parse
@@ -99,6 +99,15 @@ class CallResource(_Related):
 
     def label(self, o):
         return f"call {o.outcome or ''}"
+
+    def serialize_many(self, objs):
+        out = super().serialize_many(objs)
+        from app.services import calling
+
+        for d, o in zip(out, objs):
+            d.pop("recording_url", None)  # a provider's own link is never handed out; recordings are played through /recording
+            d["has_recording"] = calling.has_recording(o)
+        return out
 
     def prepare_create(self, data):
         data["user_id"] = g.user.id
@@ -203,6 +212,22 @@ class EmailResource(_Related):
 
 for resource, bp_ in ((NoteResource(), notes_bp), (CallResource(), calls_bp), (MeetingResource(), meetings_bp)):
     resource.register(bp_)
+@calls_bp.get("/<uuid:cid>/recording")
+@protect("meetings.read")
+@limiter.limit("120 per hour")
+def call_recording(cid):
+    """The audio of a call made through the company number, fetched from the calling provider for whoever may see the call."""
+    from app.services import calling
+
+    call = CallResource().get_or_404(cid)
+    audio, kind = calling.recording_audio(call)
+    db.session.commit()  # the audit entry
+    r = Response(audio, mimetype=kind)
+    r.headers["Cache-Control"] = "private, no-store"
+    r.headers["Content-Disposition"] = 'inline; filename="call-recording"'
+    return r
+
+
 email_res = EmailResource()
 email_res.register(emails_bp)
 

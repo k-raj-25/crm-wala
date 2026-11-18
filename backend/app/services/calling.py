@@ -358,6 +358,32 @@ def _record_of(c: Call) -> tuple[str | None, Any]:
     return None, None
 
 
+# ---- recordings --------------------------------------------------------------------------------------------------
+
+MAX_RECORDING = 60 * 1024 * 1024
+
+
+def has_recording(call: Call) -> bool:
+    """Whether Play can be offered: a talked-on call through a provider whose recordings the CRM fetches itself."""
+    p = PROVIDERS.get(call.provider or "")
+    return bool(p and p.plays_recordings and call.provider_call_id and call.status == "completed" and (call.duration_seconds or 0) > 0)
+
+
+def recording_audio(call: Call) -> tuple[bytes, str]:
+    """Ask the provider for this call's recording now (its links expire, so none is ever stored)."""
+    if not has_recording(call):
+        raise ApiError(404, "recording_not_found", "This call has no recording.")
+    i = db.session.query(Integration).filter(Integration.workspace_id == call.workspace_id, Integration.provider == call.provider,
+                                             Integration.status.in_(("connected", "error")), Integration.credentials_enc.isnot(None)).first()
+    if i is None:
+        raise ApiError(409, "calling_not_connected", "Calling isn't connected any more, so this recording can't be fetched.")
+    audio, kind = adapter(i.provider).fetch_recording(creds_for(i), call.provider_call_id)
+    if len(audio) > MAX_RECORDING:
+        raise ApiError(413, "recording_too_large", "This recording is too large to play here.")
+    audit.record("call.recording_played", entity_type="call", entity_id=call.id, summary="Played a call recording")
+    return audio, kind
+
+
 # ---- provider webhooks -------------------------------------------------------------------------------------------
 
 def _by_sid(i: Integration, sid: str) -> Call | None:
