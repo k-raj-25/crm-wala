@@ -167,10 +167,9 @@ export function LeadView(p: LeadViewProps) {
   const tabsRef = React.useRef<HTMLDivElement>(null);
   const goTab = (t: string) => { p.setTab(t); requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); };
 
-  const phoneNote = lead.phone ? <span className="hidden font-normal opacity-75 tabular @3xl:inline" translate="no">({lead.phone})</span> : null;
-  // the big Call button: the company number when calling is set up, otherwise log a call made from your own phone
-  const callBig = p.companyCall ? <CallButton entity="lead" id={id} name={name} label={<>Call lead {phoneNote}</>} />
-    : can("meetings.create") ? <Button variant="secondary" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call {phoneNote}</Button> : null;
+  // the header's Call, as on the client page: the company number when calling is set up, otherwise log a call made from your own phone
+  const callBig = p.companyCall ? <CallButton entity="lead" id={id} name={name} />
+    : can("meetings.create") ? <Button variant="secondary" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> <span className="hidden sm:inline">Call</span></Button> : null;
   // the same, green, for Do this next
   const callGo = p.companyCall ? <CallButton entity="lead" id={id} name={name} variant="go" label="Call now" /> : <Button variant="go" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call</Button>;
   const visit = () => ui.openCreate("meeting", { lead_id: id, kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) });
@@ -253,11 +252,9 @@ export function LeadView(p: LeadViewProps) {
           </div>
         </div>
         <div className="flex flex-col gap-2 @4xl:max-w-[34rem] @4xl:items-end" data-band-actions>
-          <div className="grid grid-cols-1 gap-2 @lg:flex @lg:flex-wrap @4xl:justify-end">
-          {callBig}
-          {waOn && <Button variant="go" onClick={() => goTab("whatsapp")} data-action="reply-whatsapp"><WhatsAppIcon mono /> Reply on WhatsApp{waInfo.waiting > 0 && <span className="ml-0.5 grid min-w-5 place-items-center rounded-full bg-white px-1.5 text-xs font-bold text-go tabular" aria-label={`${waInfo.waiting} waiting`}>{waInfo.waiting}</span>}</Button>}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 @4xl:justify-end">
+            {waOn && <Button variant="secondary" onClick={() => goTab("whatsapp")} data-action="reply-whatsapp"><WhatsAppIcon /> <span className="hidden sm:inline">WhatsApp</span></Button>}
+            {callBig}
             {p.voice}
             {p.waHelper}
             {can("meetings.create") && <Button variant="secondary" size="icon" onClick={visit} aria-label="Create visit" title="Create visit"><CalendarPlus /></Button>}
