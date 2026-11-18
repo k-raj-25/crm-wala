@@ -164,7 +164,9 @@ function Topbar() {
 
 function Shell({ children, panel }: { children: React.ReactNode; panel?: React.ReactNode }) {
   const router = useRouter(); const pathname = usePathname(); const ui = useUI();
-  const pendingPath = usePendingPath();
+  const rawPending = usePendingPath();
+  /* Moving between Settings sections keeps the Settings menu on screen (its own layout shows the section skeleton), so the menu's highlight can slide instead of the whole page being swapped for a skeleton. */
+  const pendingPath = rawPending && rawPending.startsWith("/app/settings/") && pathname.startsWith("/app/settings/") ? null : rawPending;
   const [collapsed, setCollapsed] = useLocalStorage("sidebar-collapsed", false);
   const { data: me, isLoading, error } = useMe();
   const { restricted } = useAccess();
