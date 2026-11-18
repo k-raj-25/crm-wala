@@ -2,7 +2,7 @@
 import { Bell, BellRing, Building2, GraduationCap, UserCheck, Clock, ClipboardList, CreditCard, Database, Eye, FileClock, GitBranch, KeyRound, ListChecks, Mail, Palette, Send, Shield, Smartphone, Sparkles, Tags, Timer, Trophy, User, Users, Wand2 } from "lucide-react";
 import * as React from "react";
 import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { cn } from "@crm/ui";
 import { PageContainer, PageHeader } from "@/components/shell/page";
@@ -21,10 +21,8 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   const path = usePathname(); const { can, has, me } = useAccess();
   const allowed = (perm?: string) => !perm || (perm === "owner" ? me?.role?.key === "owner" : can(perm));
   const nav = React.useRef<HTMLElement>(null);
-  /* The active highlight glides between sections like the sidebar's; it just snaps when the device or the Less motion setting asks for less movement. */
-  const osReduced = useReducedMotion(); const [lessMotion, setLessMotion] = React.useState(false);
-  React.useEffect(() => { const r = document.documentElement; const f = () => setLessMotion(r.dataset.motion === "reduced"); f(); const o = new MutationObserver(f); o.observe(r, { attributes: true, attributeFilter: ["data-motion"] }); return () => o.disconnect(); }, []);
-  const glide = osReduced || lessMotion ? { duration: 0 } : { type: "spring" as const, stiffness: 500, damping: 40 };
+  /* The active highlight always glides between sections, whatever the Less motion setting says. */
+  const glide = { type: "spring" as const, stiffness: 500, damping: 40 };
   /* Keep the current section's tab in view when the menu is a sideways strip on a phone. */
   React.useEffect(() => {
     const el = nav.current; const on = el?.querySelector<HTMLElement>('[aria-current="page"]');
