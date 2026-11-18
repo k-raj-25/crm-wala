@@ -607,3 +607,51 @@ def test_photo_send_failures_are_explained(client, meta, monkeypatch):
     monkeypatch.setattr(integrations, "get_creds", lambda i: (_ for _ in ()).throw(ValueError("bad key")))
     r = client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "text": "hi"})
     assert r.status_code == 409 and r.get_json()["error"]["code"] == "whatsapp_reconnect"
+
+
+def test_chat_attach_lists_property_documents_and_sends_one(client, meta):
+    """Attach → Property document: brochures, price lists and floor plans saved on projects and flats, this lead's own project
+    first, searchable, with files WhatsApp can't carry greyed out. Picking one sends it in the chat with an optional message."""
+    _connect(client)
+    pid, uid = _unit(client)
+    other = client.post("/api/v1/projects", json={"name": "Aardvark Heights", "city": "Gurgaon"}).get_json()["data"]["id"]
+    lead = client.post("/api/v1/leads", json={"first_name": "Rohit", "last_name": "Sharma", "phone": "+91 98765 43210", "project_id": pid}).get_json()["data"]
+    _upload(client, "Aardvark brochure.pdf", project_id=other, doc_kind="brochure")
+    _upload(client, "Victory Valley price list.pdf", project_id=pid, doc_kind="price_list")
+    br = _upload(client, "Victory Valley brochure.pdf", project_id=pid, doc_kind="brochure")
+    fp = _upload(client, "301 floor plan.pdf", unit_id=uid, doc_kind="floor_plan")
+    _upload(client, "Rohit's ID.pdf", lead_id=lead["id"])  # a file on the lead is not a property document
+    r = client.c.post("/api/v1/files", data={"file": (io.BytesIO(b"PK"), "rates.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+                                             "project_id": other, "doc_kind": "price_list"}, headers=client._h(), content_type="multipart/form-data")
+    assert r.status_code == 201
+
+    docs = client.get(f"/api/v1/whatsapp/documents?lead_id={lead['id']}").get_json()["data"]
+    assert [(d["filename"], d["for_them"]) for d in docs] == [
+        ("Victory Valley brochure.pdf", True), ("Victory Valley price list.pdf", True), ("301 floor plan.pdf", True),
+        ("Aardvark brochure.pdf", False), ("rates.xlsx", False)]
+    by = {d["filename"]: d for d in docs}
+    assert by["301 floor plan.pdf"]["unit"]["name"] == "Tower D-13 · Unit 301" and by["301 floor plan.pdf"]["kind_label"] == "Floor plan"
+    assert by["Victory Valley brochure.pdf"]["project"] == {"id": pid, "name": "Ireo Victory Valley"} and by["Victory Valley brochure.pdf"]["unit"] is None
+    assert by["rates.xlsx"]["sendable"] is False and by["Aardvark brochure.pdf"]["sendable"] is True
+    # a client's projects come from their deals
+    contact = client.post("/api/v1/contacts", json={"first_name": "Meena", "phone": "+91 98111 22233"}).get_json()["data"]
+    assert not any(d["for_them"] for d in client.get(f"/api/v1/whatsapp/documents?contact_id={contact['id']}").get_json()["data"])
+    assert client.post("/api/v1/deals", json={"name": "Aardvark 2BHK", "contact_id": contact["id"], "project_id": other}).status_code == 201
+    assert [d["filename"] for d in client.get(f"/api/v1/whatsapp/documents?contact_id={contact['id']}").get_json()["data"] if d["for_them"]] == ["Aardvark brochure.pdf", "rates.xlsx"]
+    # search by file, project or flat
+    assert [d["filename"] for d in client.get(f"/api/v1/whatsapp/documents?lead_id={lead['id']}&q=aardvark").get_json()["data"]] == ["Aardvark brochure.pdf", "rates.xlsx"]
+    assert [d["filename"] for d in client.get(f"/api/v1/whatsapp/documents?lead_id={lead['id']}&q=301").get_json()["data"]] == ["301 floor plan.pdf"]
+
+    # outside 24 hours a document needs the brochure template; the chat is told whether one is set
+    conv = client.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]
+    assert conv["window_open"] is False and conv["doc_template"] is False
+    assert client.patch("/api/v1/whatsapp/settings", json={"media_template": "property_brochure|en"}).status_code == 200
+    assert client.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]["doc_template"] is True
+
+    # once they've written, it goes as a plain document with the message underneath
+    assert _hook(client, _inbound("wamid.IN9", "919876543210", "Send me the brochure please")).status_code == 200
+    r = client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "file_id": br["id"], "caption": "Here's the Victory Valley brochure"})
+    assert r.status_code == 201, r.get_json()
+    assert meta.messages[-1]["document"] == {"id": f"MEDIA{len(meta.uploads)}", "filename": "Victory Valley brochure.pdf", "caption": "Here's the Victory Valley brochure"}
+    r = client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "file_id": fp["id"], "unit_id": uid})
+    assert r.status_code == 201 and r.get_json()["data"]["kind"] == "document"
