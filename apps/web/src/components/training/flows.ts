@@ -63,7 +63,7 @@ const FLOWS: Record<string, (w: Who) => Omit<Flow, "key">> = {
       { target: "list-row", click: true, optional: true, title: "Open a lead", body: "Press the first lead to open it." },
       { target: "record-actions", optional: true, title: "Everything for this buyer", body: "Lead actions has Follow up, Create visit, Edit, Convert and more; the blue Stage button moves the buyer along. Call and Reply on WhatsApp are the big buttons in the header. Don't press them now." },
       { target: "lead-next, record-side", optional: true, title: "The next step", body: "Do this next, in green, tells you what to do with this buyer. Their budget, areas and follow-ups are in the cards on the right." },
-      { target: "lead-close", click: true, optional: true, title: "Close the lead", body: "Press the ✕ at the top left (or Esc) to go back to the list. Your search is still there." },
+      { target: "lead-close", click: true, optional: true, title: "Close the lead", body: "Press ← at the top left (or Esc) to go back to the list. Your search is still there." },
       { target: "create", click: true, perm: "leads.create", title: "Now add a lead", body: "Press + to open the create menu." },
       { target: "create-lead", click: true, perm: "leads.create", title: "Choose Lead", body: "Press Lead." },
       { target: "dialog", practice: true, perm: "leads.create", title: "Practise", body: "Fill it in as if a buyer just called, then press Create lead. This is practice: nothing will be saved." },

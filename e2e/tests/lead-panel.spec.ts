@@ -47,7 +47,7 @@ test.describe("lead panel (owner)", () => {
       await expect(page.getByPlaceholder(SEARCH)).toHaveValue(lead.first);
       // everything a rep needs in one view: the bar (where you are, Lead actions, Stage), the header with the facts and big buttons,
       // the tabs, the profile, notes & follow-ups and visits
-      await expect(panel.getByRole("navigation", { name: "Breadcrumb" })).toContainText(lead.full);
+      await expect(panel.getByRole("button", { name: "Back to the list" })).toContainText("Leads"); await expect(panel.locator("h1")).toContainText(lead.full);
       await expect(panel.locator('[data-action="lead-actions"]')).toBeVisible();
       await expect(panel.locator('[data-action="status"]')).toContainText(/^Stage: /);
       for (const k of ["wants", "source", "follow-up", "owner"]) await expect(panel.locator(`[data-meta="${k}"]`)).toBeVisible();
