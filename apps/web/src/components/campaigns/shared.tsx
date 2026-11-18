@@ -33,7 +33,7 @@ export type Audience = {
 };
 export type Counts = { total: number; sent: number; delivered: number; read: number; replied: number; failed?: number; opted_out?: number; skipped?: number; not_sent?: number; waiting: number };
 /** Why people didn't get it, grouped, with what the owner can do about it. */
-export type Reason = { status: "failed" | "skipped" | "opted_out"; code: number | null; reason: string; count: number; tip: string };
+export type Reason = { status: "failed" | "skipped" | "opted_out"; code: number | null;  from_meta?: boolean; reason: string; count: number; tip: string };
 export type Insights = { timeline: { unit: "hour" | "day"; points: { at: string; sent: number; delivered: number; read: number; replied: number }[] }; reasons: Reason[] };
 export type CampaignStatus = "draft" | "scheduled" | "sending" | "paused" | "done" | "cancelled";
 export type Campaign = {

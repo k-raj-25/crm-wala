@@ -35,6 +35,7 @@ log = logging.getLogger("app.whatsapp")
 
 GRAPH = "https://graph.facebook.com"
 WINDOW = dt.timedelta(hours=24)
+NO_META_TEXT = "Delivery failed"  # the CRM's own wording, used when Meta's failure report carried no text of its own
 STATUS_RANK = {"sent": 1, "delivered": 2, "read": 3, "failed": 4}
 DOC_KINDS = {"brochure": "Brochure", "floor_plan": "Floor plan", "price_list": "Price list", "photo": "Photo", "other": "Document"}
 IMAGE_MAX_BYTES = 5 * 1024 * 1024  # Meta limits; documents may be up to 100 MB
@@ -595,7 +596,7 @@ def _status(ws_id, s: dict) -> int:
         wa_campaigns.on_status(m, new, s)
     if new == "failed":
         err = (s.get("errors") or [{}])[0]
-        m.error = ((err.get("error_data") or {}).get("details") or err.get("title") or "Delivery failed")[:400]
+        m.error = ((err.get("error_data") or {}).get("details") or err.get("title") or NO_META_TEXT)[:400]
         activities.log_activity("whatsapp", "WhatsApp message failed to deliver", workspace_id=ws_id, body=m.error, user_id=None,
                                 data={"whatsapp_message_id": str(m.id), "direction": "outbound"}, touch=False,
                                 lead_id=m.lead_id, contact_id=m.contact_id, company_id=m.company_id, deal_id=m.deal_id)

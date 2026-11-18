@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, CheckCheck, Download, EllipsisVertical, FileText, Megaphone, Mic, Paperclip, Search, Send, SendHorizontal, Smile, Speech, Trash2, UploadCloud, X, XCircle } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { ApiError, Avatar, Badge, Button, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Field, Input, NativeSelect, Popover, PopoverContent, PopoverTrigger, Skeleton, Spinner, cn, dayLabel, formatDate, useToast, WhatsAppIcon } from "@crm/ui";
+import { ApiError, Avatar, Badge, Button, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Field, Input, NativeSelect, Popover, PopoverContent, PopoverTrigger, Skeleton, Spinner, cn, dayLabel, formatDate, useToast, WhatsAppIcon, MetaIcon } from "@crm/ui";
 import { AsyncSelect } from "@/components/forms/fields";
 import { useDictation } from "@/lib/ai";
 import { api } from "@/lib/api";
@@ -13,7 +13,7 @@ import { RecordingBar, useVoiceRecorder, voiceSupported } from "./recorder";
 
 export type WaTemplate = { name: string; language: string; category: string | null; body: string; body_params: number; param_names: string[]; header: string | null; header_text?: string | null; footer?: string | null; supported: boolean; header_file?: HeaderFile | null };
 type HeaderFile = { id: string; filename: string; mime_type: string; missing?: boolean };
-export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null; campaign?: { id: string; name: string } | null; media?: WaMediaInfo | null };
+export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; error_from_meta?: boolean; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null; campaign?: { id: string; name: string } | null; media?: WaMediaInfo | null };
 export type Consent = { status: "allowed" | "stopped" | null; at: string | null; source: string | null };
 type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; messages: WaMessage[]; wa_marketing?: Consent };
 export type UnitDoc = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; scope: "unit" | "project"; created_at: string };
@@ -175,7 +175,7 @@ function Bubble({ m, first, label, template, from }: { m: WaMessage; first: bool
         {(m.body || (!isTemplate && !media)) && <p translate={m.body ? "no" : undefined} className={cn("whitespace-pre-wrap break-words", media && "mt-1")}>{m.body}{!isTemplate && spacer}</p>}
         {media && !m.body && !isTemplate && !overPicture && <p className="h-3.5" aria-hidden />}
         {isTemplate && <p translate="no" className="mt-1 text-[0.8125rem]" style={{ color: "var(--wa-meta)" }}>{template?.footer || "WhatsApp template"}{spacer}</p>}
-        {m.error && <p className="mt-1 text-xs text-danger">{m.error}</p>}
+        {m.error && <p className="mt-1 flex items-start gap-1 text-xs text-danger">{m.error_from_meta && <MetaIcon className="mt-px size-3.5 shrink-0" title="This message is from Meta (WhatsApp), not the CRM" />}<span>{m.error}</span></p>}
         <span className={cn("wa-meta", overPicture && "wa-meta-over")} title={formatDate(m.created_at, "datetime")}>{waTime(m.created_at)}<Ticks m={m} /></span>
       </div>
     </div>

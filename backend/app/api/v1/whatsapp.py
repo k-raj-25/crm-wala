@@ -196,6 +196,7 @@ def _messages(rows: list[WhatsAppMessage]) -> list[dict]:
         d["media"] = wa_media.media_view(m, files.get(m.file_id))
         d["data"] = {k: v for k, v in (d.get("data") or {}).items() if k not in ("media_id", "media_attempts")}
         d["phone"] = privacy.mask_value(f"+{m.phone}")
+        d["error_from_meta"] = bool(m.error) and m.error != svc.NO_META_TEXT  # Meta's own words, so the chat shows Meta's icon
         u = names.get(m.user_id)
         d["sender"] = {"id": u["id"], "name": u["name"]} if u else None
         d["campaign"] = {"id": str(m.campaign_id), "name": campaigns.get(m.campaign_id) or "Campaign"} if m.campaign_id else None
