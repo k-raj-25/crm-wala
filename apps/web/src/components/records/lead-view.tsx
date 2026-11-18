@@ -2,10 +2,10 @@
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, CalendarPlus, CheckSquare, ChevronDown, Copy, ExternalLink, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX, X } from "lucide-react";
+import { Calendar, CalendarPlus, CheckSquare, ChevronDown, Copy, ExternalLink, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, MoreHorizontal, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Badge, Button, Card, CardBody, CardHeader, ColorChip, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
+import { Avatar, Badge, Button, Card, CardBody, CardHeader, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useDictation } from "@/lib/ai";
 import { INTENTS, SOURCES, label } from "@/lib/constants";
@@ -198,10 +198,48 @@ export function LeadView(p: LeadViewProps) {
         {panel && p.onClose ? <button type="button" onClick={p.onClose} className="shrink-0 text-fg-muted hover:text-fg">Leads</button> : <Link href="/app/leads" className="shrink-0 text-fg-muted hover:text-fg">Leads</Link>}
         <span className="text-fg-subtle" aria-hidden>/</span>
         <span className="min-w-0 truncate font-medium" aria-current="page">{name}</span>
-        {st && <span className="hidden shrink-0 sm:inline-flex"><ColorChip color={st.color}>{st.label}</ColorChip></span>}
       </nav>
-      <div data-tour="record-actions" className="flex w-full items-center gap-2 @2xl:w-auto [&>*]:flex-1 @2xl:[&>*]:flex-none">
-        <DropdownMenu><DropdownTrigger asChild><Button variant="secondary" data-action="lead-actions" className="min-w-0 shrink justify-between @2xl:min-w-[10rem] [&>span]:w-full [&>span]:justify-between">Lead actions <ChevronDown className="!size-4 opacity-60" /></Button></DropdownTrigger>
+    </div>
+  );
+
+  const band = (
+    <section className="pb-1 pt-2" data-band>
+      <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start @4xl:justify-between">
+        <div className="flex min-w-0 flex-1 items-start gap-4">
+          <span className="hidden shrink-0 @[20rem]:block"><Avatar name={name} src={lead.avatar_url} size={56} /></span>
+          <div className="min-w-0 flex-1">
+            <h1 className="break-words text-xl font-semibold tracking-tight @[22rem]:text-2xl @2xl:text-[28px]">{canEdit ? <InlineTitle value={name} onSave={nameSave} /> : name}</h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+              <Badge tone={lead.score >= 70 ? "danger" : lead.score >= 40 ? "warning" : "neutral"} className="tabular" data-chip="score" title="Lead score: how likely they are to buy, from what we know">
+                <Flame className="size-3.5" /> <span>{HEAT(lead.score)}</span><span translate="no">{`(${lead.score}/100)`}</span>
+              </Badge>
+              <span className="inline-flex min-w-0 max-w-full">
+        {canEdit && lead.status !== "converted" ? (
+          <DropdownMenu><DropdownTrigger asChild><Button size="xs" variant="soft" data-action="status" className="max-w-full"><span className="min-w-0 truncate">{stageBtn}</span> <ChevronDown className="!size-3.5 opacity-80" /></Button></DropdownTrigger>
+            <DropdownContent align="start">{statuses.filter((s) => s.key !== "converted").map((s) => <DropdownItem key={s.key} onSelect={() => lead.status !== s.key && save({ status: s.key })}><span className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: s.color ?? "var(--fg-subtle)" }} />{s.label}{s.key === lead.status && <span className="text-xs text-fg-subtle">· current</span>}</span></DropdownItem>)}</DropdownContent></DropdownMenu>
+        ) : <Badge tone="primary" data-action="status">{stageBtn}</Badge>}
+              </span>
+              {tags.slice(0, 3).map((t) => <Badge key={t} tone="outline" className="hidden max-w-[12rem] sm:inline-flex" translate="no"><span className="truncate">{t}</span></Badge>)}
+              {tags.length > 3 && <Badge tone="outline" className="hidden sm:inline-flex">{`+${tags.length - 3}`}</Badge>}
+              <AiMarkBadge ai={(lead as { ai?: AiMark }).ai} />
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-fg-muted [&_svg]:text-fg-subtle" data-strip="meta">
+              <Meta k="wants" icon={<Home />}><span className="font-medium text-fg">{wants || "Requirement not noted yet"}</span></Meta>
+              {areas.length > 0 && <Meta k="areas" icon={<MapPin />}><span className="font-medium text-fg" title={areas.join(", ")}>{areas[0]}{areas.length > 1 ? ` +${areas.length - 1}` : ""}</span></Meta>}
+              <Meta k="source" icon={<Link2 />}>Source: <span className="font-medium text-fg">{lead.source ? label(lead.source) : "—"}</span></Meta>
+              {waInfo.last && <Meta k="last-message" icon={<WhatsAppIcon />} tone={waInfo.waiting ? "text-danger" : undefined}>Last msg: <span className="font-medium">{timeAgo(waInfo.last.created_at)}{waInfo.waiting > 0 && <span> (awaiting reply)</span>}</span></Meta>}
+              <Meta k="follow-up" icon={<Calendar />} tone={late ? "text-danger" : undefined}>Follow-up: <span className={cn("font-medium", late ? "text-danger" : "text-fg")}>{lead.next_follow_up_at ? <>{formatDate(lead.next_follow_up_at, "datetime")}{late && <span> (overdue)</span>}</> : "Not set"}</span></Meta>
+              <span className="inline-flex min-w-0 items-center gap-1.5" data-meta="owner"><User className="size-4 shrink-0" />Owner:{canEdit ? <MemberSelect size="sm" value={lead.owner_id} onChange={(v) => save({ owner_id: v })} /> : <span className="font-medium text-fg">{lead.owner?.name ?? "Unassigned"}</span>}</span>
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2 @4xl:max-w-[34rem] @4xl:items-end" data-band-actions>
+          <div data-tour="record-actions" className="flex flex-wrap items-center gap-2 @4xl:justify-end">
+            {waOn && <Button variant="secondary" onClick={() => goTab("whatsapp")} data-action="reply-whatsapp"><WhatsAppIcon /> <span className="hidden sm:inline">WhatsApp</span></Button>}
+            {callBig}
+            {p.voice}
+            {p.waHelper}
+            <DropdownMenu><DropdownTrigger asChild><Button variant="secondary" size="icon" data-action="lead-actions" aria-label="Lead actions" title="Lead actions"><MoreHorizontal /></Button></DropdownTrigger>
           <DropdownContent align="end">
             {p.companyCall && can("meetings.create") && <DropdownItem icon={<Phone />} onSelect={() => ui.openCreate("call", { lead_id: id })}>Log a call</DropdownItem>}
             {can("tasks.create") && <DropdownItem icon={<CheckSquare />} onSelect={followUp}>Follow up</DropdownItem>}
@@ -217,50 +255,6 @@ export function LeadView(p: LeadViewProps) {
             <DropdownItem icon={<Copy />} onSelect={() => { navigator.clipboard?.writeText(`${window.location.origin}/app/leads/${id}`); toast.success("Link copied"); }}>Copy link</DropdownItem>
             {can("leads.delete") && <><DropdownSeparator /><DropdownItem danger icon={<Trash2 />} onSelect={() => p.setDel(true)}>Delete lead</DropdownItem></>}
           </DropdownContent></DropdownMenu>
-        {canEdit && lead.status !== "converted" ? (
-          <DropdownMenu><DropdownTrigger asChild><Button data-action="status" className="min-w-0 shrink justify-between overflow-hidden @2xl:min-w-[11rem] [&>span]:min-w-0 [&>span]:w-full [&>span]:justify-between"><span className="min-w-0 truncate">{stageBtn}</span> <ChevronDown className="!size-4 opacity-80" /></Button></DropdownTrigger>
-            <DropdownContent align="end">{statuses.filter((s) => s.key !== "converted").map((s) => <DropdownItem key={s.key} onSelect={() => lead.status !== s.key && save({ status: s.key })}><span className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: s.color ?? "var(--fg-subtle)" }} />{s.label}{s.key === lead.status && <span className="text-xs text-fg-subtle">· current</span>}</span></DropdownItem>)}</DropdownContent></DropdownMenu>
-        ) : <span className="inline-flex h-9 items-center rounded-lg bg-primary-soft px-4 text-sm font-medium text-primary" data-action="status">{stageBtn}</span>}
-      </div>
-    </div>
-  );
-
-  const band = (
-    <section className="pb-1 pt-2" data-band>
-      <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start @4xl:justify-between">
-        <div className="flex min-w-0 flex-1 items-start gap-4">
-          <span className="hidden shrink-0 @[20rem]:block"><Avatar name={name} src={lead.avatar_url} size={56} /></span>
-          <div className="min-w-0 flex-1">
-            <h1 className="break-words text-xl font-semibold tracking-tight @[22rem]:text-2xl @2xl:text-[28px]">{canEdit ? <InlineTitle value={name} onSave={nameSave} /> : name}</h1>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-              <Badge tone={lead.score >= 70 ? "danger" : lead.score >= 40 ? "warning" : "neutral"} className="tabular" data-chip="score" title="Lead score: how likely they are to buy, from what we know">
-                <Flame className="size-3.5" /> <span>{HEAT(lead.score)}</span><span translate="no">{`(${lead.score}/100)`}</span>
-              </Badge>
-              {tags.slice(0, 3).map((t) => <Badge key={t} tone="outline" className="hidden max-w-[12rem] sm:inline-flex" translate="no"><span className="truncate">{t}</span></Badge>)}
-              {tags.length > 3 && <Badge tone="outline" className="hidden sm:inline-flex">{`+${tags.length - 3}`}</Badge>}
-              <FirstCallDone fc={fc} />
-              <AiMarkBadge ai={(lead as { ai?: AiMark }).ai} />
-            </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-fg-muted [&_svg]:text-fg-subtle" data-strip="meta">
-              <Meta k="wants" icon={<Home />}><span className="font-medium text-fg">{wants || "Requirement not noted yet"}</span></Meta>
-              {areas.length > 0 && <Meta k="areas" icon={<MapPin />}><span className="font-medium text-fg" title={areas.join(", ")}>{areas[0]}{areas.length > 1 ? ` +${areas.length - 1}` : ""}</span></Meta>}
-              <Meta k="source" icon={<Link2 />}>Source: <span className="font-medium text-fg">{lead.source ? label(lead.source) : "—"}</span></Meta>
-              {waInfo.last && <Meta k="last-message" icon={<WhatsAppIcon />} tone={waInfo.waiting ? "text-danger" : undefined}>Last msg: <span className="font-medium">{timeAgo(waInfo.last.created_at)}{waInfo.waiting > 0 && <span> (awaiting reply)</span>}</span></Meta>}
-              <Meta k="follow-up" icon={<Calendar />} tone={late ? "text-danger" : undefined}>Follow-up: <span className={cn("font-medium", late ? "text-danger" : "text-fg")}>{lead.next_follow_up_at ? <>{formatDate(lead.next_follow_up_at, "datetime")}{late && <span> (overdue)</span>}</> : "Not set"}</span></Meta>
-              <span className="inline-flex min-w-0 items-center gap-1.5" data-meta="owner"><User className="size-4 shrink-0" />Owner:{canEdit ? <MemberSelect size="sm" value={lead.owner_id} onChange={(v) => save({ owner_id: v })} /> : <span className="font-medium text-fg">{lead.owner?.name ?? "Unassigned"}</span>}</span>
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-col gap-2 @4xl:max-w-[34rem] @4xl:items-end" data-band-actions>
-          <div className="flex flex-wrap items-center gap-2 @4xl:justify-end">
-            {waOn && <Button variant="secondary" onClick={() => goTab("whatsapp")} data-action="reply-whatsapp"><WhatsAppIcon /> <span className="hidden sm:inline">WhatsApp</span></Button>}
-            {callBig}
-            {p.voice}
-            {p.waHelper}
-            {can("meetings.create") && <Button variant="secondary" size="icon" onClick={visit} aria-label="Create visit" title="Create visit"><CalendarPlus /></Button>}
-            {can("tasks.create") && <Button variant="secondary" size="icon" onClick={followUp} aria-label="Follow up" title="New follow-up"><CheckSquare /></Button>}
-            {e && can("emails.create") && <Button variant="secondary" size="icon" onClick={() => ui.openCompose({ to: e, lead_id: id })} aria-label="Email" title={`Email ${e}`}><Mail /></Button>}
-            {canEdit && <Button variant="secondary" size="icon" onClick={() => p.setEdit(true)} aria-label="Edit" title="Edit all fields"><Pencil /></Button>}
           </div>
         </div>
       </div>
@@ -320,6 +314,7 @@ export function LeadView(p: LeadViewProps) {
       {!more ? (
         <dl className="divide-y divide-border/60 px-5 pt-2">
           {noReq && <p className="py-2.5 text-[0.8125rem] text-fg-muted" data-row="empty">Nothing noted yet. Add the size, budget and areas to see flats that fit.</p>}
+          {fc && fc.status !== "closed" && (fc.called_at || fc.status === "excused") && <ProfileRow k="first-call" label="Response"><FirstCallDone fc={fc} /></ProfileRow>}
           <ProfileRow k="looking" label="Looking to">{[intent, lead.bhk].filter(Boolean).join(" · ") || <span className="font-normal text-fg-subtle">—</span>}</ProfileRow>
           <ProfileRow k="budget" label="Budget"><span className="tabular" title={budget ?? undefined}>{budgetFull ?? <span className="font-normal text-fg-subtle">—</span>}</span></ProfileRow>
           <ProfileRow k="areas" label={areas.length > 1 ? "Preferred areas" : "Preferred area"}>{areas.length ? <span className="flex flex-wrap gap-1.5" data-areas>{areas.slice(0, 3).map((a) => <span key={a} className={pill} title={a}>{a}</span>)}{areas.length > 3 && <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-fg-muted" title={areas.slice(3).join(", ")}>{`+${areas.length - 3} more`}</span>}</span> : <span className="font-normal text-fg-subtle">—</span>}</ProfileRow>

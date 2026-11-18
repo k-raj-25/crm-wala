@@ -57,7 +57,7 @@ test.describe("lead panel (owner)", () => {
       await expect(panel.getByRole("tab", { name: /activities/i })).toHaveAttribute("aria-selected", "true");
       await expect(panel.locator('[data-card="follow-ups"]')).toBeVisible();
       await expect(panel.locator('[data-card="visits"]')).toBeVisible();
-      await expect(panel.locator("[data-band-actions]").getByRole("button", { name: "Edit" })).toBeVisible();
+      await expect(panel.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit all" })).toBeVisible();
       expect(errors).toEqual([]);
     } finally { await remove(page, lead.id); }
   });
@@ -238,7 +238,7 @@ test.describe("lead panel (owner)", () => {
     const lead = await makeLead(page);
     try {
       await openFromList(page, lead.first);
-      await page.locator("[data-band-actions]").getByRole("button", { name: "Edit" }).click();
+      await page.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit all" }).click();
       const drawer = page.getByRole("dialog").filter({ hasText: /Edit lead/ });
       await expect(drawer).toBeVisible();
       await expect(drawer.getByRole("tab", { name: "Basic details" })).toHaveAttribute("aria-selected", "true");
@@ -262,7 +262,7 @@ test.describe("lead panel (owner)", () => {
     const lead = await makeLead(page);
     try {
       await openFromList(page, lead.first);
-      await page.locator("[data-band-actions]").getByRole("button", { name: "Edit" }).click();
+      await page.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit all" }).click();
       const drawer = page.getByRole("dialog").filter({ hasText: /Edit lead/ });
       await drawer.getByLabel("First name").fill("");
       await drawer.getByRole("tab", { name: "Requirements" }).click();
@@ -361,7 +361,7 @@ for (const look of ["glass", "simple"] as const) {
           await page.screenshot({ path: file });
           await testInfo.attach(`${look}-${theme}-${screen}`, { path: file, contentType: "image/png" });
           // the key actions are reachable on every screen, in the header
-          await expect(panel.locator("[data-band-actions]").getByRole("button", { name: "Edit" })).toBeVisible();
+          await expect(panel.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit all" })).toBeVisible();
           if (screen === "phone") await panel.getByRole("button", { name: "Back to the list" }).click(); else await page.keyboard.press("Escape");
           await expect(panel).toBeHidden();
           expect(errors).toEqual([]);
