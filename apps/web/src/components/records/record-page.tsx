@@ -32,6 +32,7 @@ import { CallButton, useCanCall } from "../calls/calling";
 import { CallsTab, ContactsTab, DealsTab, EmailsTab, FilesTab, MeetingsTab, NotesTab, TasksTab, type Scope } from "./related";
 import { Timeline } from "./timeline";
 import { WA_GREEN, WhatsAppTab } from "../whatsapp/whatsapp";
+import { WaCallButton } from "../whatsapp/wa-call";
 import { ScorePill } from "../list/cells";
 
 type Entity = "lead" | "contact" | "company" | "deal";
@@ -217,6 +218,7 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
           {e && can("emails.create") && <Button variant="secondary" onClick={() => ui.openCompose(composeDefaults)}><Mail /> Email</Button>}
           {wa && (rec.phone as string | null) && can("emails.create") && <Button variant="secondary" onClick={() => setTab("whatsapp")}><WhatsAppIcon /> <span className="hidden sm:inline">WhatsApp</span></Button>}
           {companyCall ? <CallButton entity={entity as "lead" | "contact"} id={id} name={name} /> : can("meetings.create") && <Button variant="secondary" onClick={() => ui.openCreate("call", { [`${entity}_id`]: id })}><Phone /> <span className="hidden sm:inline">Call</span></Button>}
+          {wa && entity === "contact" && (rec.phone as string | null) && can("emails.create") && <WaCallButton entity="contact" id={id} name={name} />}
           <DropdownMenu><DropdownTrigger asChild><Button variant="secondary" size="icon" aria-label="More actions"><MoreHorizontal /></Button></DropdownTrigger>
             <DropdownContent>
               {companyCall && can("meetings.create") && <DropdownItem icon={<Phone />} onSelect={() => ui.openCreate("call", { [`${entity}_id`]: id })}>Log a call</DropdownItem>}

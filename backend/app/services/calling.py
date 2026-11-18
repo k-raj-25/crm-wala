@@ -276,7 +276,7 @@ def _expire(call: Call) -> bool:
 
 
 def active_calls(workspace_id, user_id) -> list[Call]:
-    rows = db.session.query(Call).filter(Call.workspace_id == workspace_id, Call.user_id == user_id, Call.status.in_(LIVE), Call.provider.isnot(None),
+    rows = db.session.query(Call).filter(Call.workspace_id == workspace_id, Call.user_id == user_id, Call.status.in_(LIVE), Call.provider.isnot(None), Call.provider != "whatsapp",
                                          Call.deleted_at.is_(None)).order_by(Call.created_at.desc()).limit(5).all()
     return [c for c in rows if not _expire(c)]
 
@@ -615,10 +615,11 @@ def finish(call: Call, status: str) -> None:
     etype, entity = _record_of(call)
     who = _name(call.user_id) if call.user_id else None
     dur = f" ({call.duration_seconds // 60}m {call.duration_seconds % 60}s)" if call.duration_seconds else ""
+    wa = "WhatsApp call" if data.get("via") == "whatsapp" else "Call"
     if call.direction == "inbound":
-        title = f"Call from client answered by {who}{dur}" if status == "completed" else "Missed call from client"
+        title = f"{wa} from client answered by {who}{dur}" if status == "completed" else f"Missed {wa.lower()} from client"
     else:
-        title = f"Call by {who}{dur}" if status == "completed" else f"Call by {who}: no answer"
+        title = f"{wa} by {who}{dur}" if status == "completed" else f"{wa} by {who}: no answer"
     links = {k: getattr(call, k) for k in ("lead_id", "contact_id", "company_id", "deal_id")}
     activities.log_activity("call", title, workspace_id=call.workspace_id, user_id=call.user_id, occurred_at=call.occurred_at,
                             data={"call_id": str(call.id), "outcome": call.outcome, "direction": call.direction}, **links)
@@ -626,6 +627,6 @@ def finish(call: Call, status: str) -> None:
         mailbox.touch_contacted(call, call.occurred_at or utcnow())
     elif call.direction == "inbound" and entity is not None:
         targets = [entity.owner_id] if entity.owner_id else notifications.workspace_admins(call.workspace_id)
-        notifications.notify(call.workspace_id, targets, "call", f"Missed call: {entity.name}", "Call them back from the CRM. They'll see the company number.",
+        notifications.notify(call.workspace_id, targets, "call", f"Missed call: {entity.name}", "Message them on WhatsApp from the CRM." if data.get("via") == "whatsapp" else "Call them back from the CRM. They'll see the company number.",
                              f"/app/{'contacts' if etype == 'contact' else 'leads'}/{entity.id}")
 

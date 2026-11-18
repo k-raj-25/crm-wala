@@ -18,7 +18,7 @@ from app.extensions import db, limiter
 from app.models.base import utcnow
 from app.models import Contact, FileAsset, Integration, Lead, Unit, WhatsAppCampaign, WhatsAppMessage, WhatsAppTemplate
 from app.schemas.common import Schema, parse
-from app.services import audit, integrations, lead_visibility, privacy, sandbox, storage, wa_media, whatsapp as svc
+from app.services import audit, integrations, lead_visibility, privacy, sandbox, storage, wa_calling, wa_media, whatsapp as svc
 
 log = logging.getLogger("app.whatsapp")
 
@@ -73,11 +73,12 @@ def get_settings():
     _feature()
     i = svc.connection(g.workspace.id)
     return ok({"account_label": i.account_label, "webhook": {"url": webhook_url(i), "verify_token": (i.config or {}).get("verify_token")},
-               "media_template": (i.config or {}).get("media_template")})
+               "media_template": (i.config or {}).get("media_template"), "calling": wa_calling.enabled(i)})
 
 
 class SettingsIn(Schema):
     media_template: str | None = Field(default=None, max_length=120)  # "name|language", or null to clear
+    calling: bool | None = None  # switch WhatsApp calling on or off for the number (in Meta too)
 
 
 @bp.patch("/settings")
@@ -86,6 +87,12 @@ def update_settings():
     _feature()
     i = svc.connection(g.workspace.id)
     d = parse(SettingsIn)
+    if d.calling is not None:
+        wa_calling.set_enabled(i, d.calling)
+        audit.record("integration.updated", entity_type="integration", entity_id=i.id, summary=f"WhatsApp calling turned {'on' if d.calling else 'off'}")
+        if set(d.model_fields_set) == {"calling"}:
+            db.session.commit()
+            return ok({"media_template": (i.config or {}).get("media_template"), "calling": d.calling})
     cfg = dict(i.config or {})
     if d.media_template:
         name, _, lang = d.media_template.partition("|")
@@ -98,7 +105,78 @@ def update_settings():
         cfg.pop("media_template", None)
     i.config = cfg
     db.session.commit()
-    return ok({"media_template": cfg.get("media_template")})
+    return ok({"media_template": cfg.get("media_template"), "calling": wa_calling.enabled(i)})
+
+
+# ---- calling on WhatsApp -----------------------------------------------------------------------------------------
+
+@bp.get("/calls/status")
+@protect("calls.place")
+def call_status():
+    """Whether the Call-on-WhatsApp button shows for this person, and what it does (call, or ask their permission first)."""
+    _feature()
+    try:
+        etype, e = _recipient(*(uuid.UUID(request.args[k]) if request.args.get(k) else None for k in ("lead_id", "contact_id")))
+    except ValueError:
+        raise bad_request("Invalid id")
+    if sandbox.current():
+        return ok({"state": "off"})
+    return ok(wa_calling.status(etype, e))
+
+
+class CallAskIn(Schema):
+    lead_id: uuid.UUID | None = None
+    contact_id: uuid.UUID | None = None
+
+
+@bp.post("/calls/ask")
+@protect("calls.place")
+@limiter.limit("60 per hour")
+def call_ask():
+    _feature()
+    d = parse(CallAskIn)
+    etype, e = _recipient(d.lead_id, d.contact_id)
+    wa_calling.ask_permission(etype, e)
+    db.session.commit()
+    return ok(wa_calling.status(etype, e))
+
+
+class CallStartIn(Schema):
+    lead_id: uuid.UUID | None = None
+    contact_id: uuid.UUID | None = None
+    sdp: str = Field(min_length=20, max_length=60000)  # the browser's WebRTC offer
+
+
+@bp.post("/calls")
+@protect("calls.place")
+@limiter.limit("120 per hour")
+def call_start():
+    _feature()
+    d = parse(CallStartIn)
+    etype, e = _recipient(d.lead_id, d.contact_id)
+    call = wa_calling.start(etype, e, d.sdp)
+    db.session.commit()
+    return created(wa_calling.view(call))
+
+
+@bp.get("/calls/<uuid:call_id>")
+@protect("calls.place")
+def call_get(call_id):
+    _feature()
+    c = wa_calling.mine(g.workspace.id, call_id, g.user.id)
+    out = wa_calling.view(c)
+    db.session.commit()
+    return ok(out)
+
+
+@bp.post("/calls/<uuid:call_id>/end")
+@protect("calls.place")
+def call_end(call_id):
+    _feature()
+    c = wa_calling.mine(g.workspace.id, call_id, g.user.id)
+    out = wa_calling.hang_up(c)
+    db.session.commit()
+    return ok(out)
 
 
 @bp.get("/templates")

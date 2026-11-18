@@ -492,6 +492,9 @@ def _inbound_text(m: dict) -> tuple[str, str]:
         return "text", m["button"].get("text", "")
     if t == "interactive":
         it = m["interactive"]
+        if it.get("type") == "call_permission_reply":
+            r = it.get("call_permission_reply") or {}
+            return "other", "Allowed calls on WhatsApp" if r.get("response") == "accept" else "Declined calls on WhatsApp"
         return "text", (it.get("button_reply") or it.get("list_reply") or {}).get("title", "")
     if t in wa_media.MEDIA_TYPES:
         media = m.get(t, {})
@@ -517,6 +520,11 @@ def handle_webhook(i: Integration, payload: dict) -> dict:
                 from app.services import wa_templates
 
                 stats["templates"] = stats.get("templates", 0) + wa_templates.on_status_webhook(ws_id, v)
+                continue
+            if change.get("field") == "calls" and (not phone_number_id or (v.get("metadata") or {}).get("phone_number_id") in (None, phone_number_id)):
+                from app.services import wa_calling
+
+                stats["calls"] = stats.get("calls", 0) + wa_calling.on_webhook(i, v)
                 continue
             if change.get("field") != "messages" or (phone_number_id and (v.get("metadata") or {}).get("phone_number_id") not in (None, phone_number_id)):
                 continue

@@ -14,6 +14,7 @@ import { useAccess, useCustomFields, useMe } from "@/lib/queries";
 import type { Lead, Meeting, Note, Task } from "@/lib/types";
 import { AreaInput, AsyncSelect, MemberSelect, TagInput, fromLocalInput, toLocalInput } from "../forms/fields";
 import { CallButton } from "../calls/calling";
+import { WaCallButton } from "../whatsapp/wa-call";
 import { FirstCallBanner, dur, type FirstCall } from "../leads/first-call";
 import { NextActionCard } from "../leads/next-action";
 import { useUI } from "../shell/ui-context";
@@ -232,6 +233,7 @@ export function LeadView(p: LeadViewProps) {
           <div data-tour="record-actions" className="flex flex-wrap items-center justify-between gap-2 @4xl:justify-end">
             {waOn && <Button variant="secondary" className="max-sm:!size-10 max-sm:!px-0" onClick={() => goTab("whatsapp")} data-action="reply-whatsapp"><WhatsAppIcon /> <span className="hidden sm:inline">WhatsApp</span></Button>}
             {callBig}
+            {waOn && <WaCallButton entity="lead" id={id} name={name} className="max-sm:!size-10" />}
             {p.voice}
             {p.waHelper}
             <DropdownMenu><DropdownTrigger asChild><Button variant="secondary" size="icon" className="max-sm:!size-10" data-action="lead-actions" aria-label="Lead actions" title="Lead actions"><MoreHorizontal /></Button></DropdownTrigger>
