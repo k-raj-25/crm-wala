@@ -237,7 +237,7 @@ export function EdesyNote() {
       <p className="font-semibold text-fg">Good to know</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-4">
         <li>Calls cost about Rs 0.50 a minute from your Edesy wallet. Calls stop when the balance runs out.</li>
-        <li>Recording is switched on for the number in the Edesy portal, not here.</li>
+        <li>Recordings stay in Edesy. The CRM switches recording on for your number and plays each call\u2019s recording from the call list on the lead, so nobody needs the Edesy portal.</li>
         <li>Callbacks can be handed to a colleague (you hang up, they're rung). Outgoing calls end when you hang up.</li>
       </ul>
     </div>

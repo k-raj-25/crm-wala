@@ -256,6 +256,14 @@ ARTICLES: list[dict] = [
         "The owner switches this on in Integrations → WhatsApp → Manage → Calls on WhatsApp. Meta needs a business number with a messaging limit of at least 2,000 clients a day, and the Meta app subscribed to the “calls” webhook field. WhatsApp calls to businesses aren't offered in a few countries (for example the USA and Canada)."],
        "/app/leads", keywords="whatsapp call voice ring phone 24 hour window permission allow calls microphone green phone button", perm="calls.place",
        tips=["No green button? Either they haven't written in the last 24 hours, or the owner hasn't switched on Calls on WhatsApp."]),
+    _a("play-call-recording", "calls", "Play a call recording",
+       "Listen to a call again from the lead, without leaving the CRM.",
+       ["Open the lead or client and go to the Calls tab.",
+        "Under a call that was talked on, press Play recording. The audio loads and plays right there.",
+        "If it says the recording isn't ready, wait a minute: Edesy needs a short while after the call ends.",
+        "You see a recording only for calls on leads you may see. Each play is written to the audit log."],
+       "/app/leads", keywords="call recording play listen audio replay recorded call edesy", perm="meetings.read",
+       tips=["Recordings play for Edesy calls. The owner can switch recording off under Integrations, Edesy calling, Manage, Record calls. Tell clients that calls may be recorded."]),
     _a("callbacks", "calls", "When a client calls back",
        "Calls to the company number ring whoever handles that lead.",
        ["The CRM recognises the number and rings the lead's rep.",
@@ -303,7 +311,7 @@ ARTICLES: list[dict] = [
         "The CRM points your number's incoming calls at itself. If Manage says it couldn't, copy the URL shown there into the Edesy portal: Numbers, your number, When a call comes in, Webhook (POST).",
         "Press Call on a lead: your mobile rings from the Edesy number, and when you pick up the client is rung. Each rep needs their mobile number in Settings, Profile."],
        "/app/integrations", keywords="edesy setup api key sk_ number virtual number india kyc wallet balance webhook calling", perm="integrations.manage",
-       tips=["Edesy records calls only if recording is switched on for the number in the Edesy portal, so the CRM's Record calls switch isn't shown for Edesy.",
+       tips=["Edesy keeps the recordings. Record calls in Manage switches recording on or off for your Edesy number, and each call's recording plays from the Calls tab on the lead (see Play a call recording).",
              "Edesy also sells AI voice agents. This connection is for your team's own calls; the AI agents aren't part of it."]),
 
     # ---- WhatsApp and email -----------------------------------------------------------------------------------------------

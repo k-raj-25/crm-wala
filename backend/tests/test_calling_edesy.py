@@ -12,6 +12,7 @@ from app.extensions import db
 from app.models import Call, Integration
 from app.services.telephony import edesy
 from tests.test_calling import CLIENT, _team, _user_id
+from tests.test_phone_privacy import _member
 
 KEY = "sk_test_123"
 CREDS = {"api_key": KEY, "number": "+91 80 4719 0000"}
@@ -21,6 +22,7 @@ API = "https://voice-api.edesy.in/v1"
 class FakeEdesy:
     def __init__(self):
         self.calls, self.bound, self.n, self.refuse, self.bind_status = [], [], 0, None, 200
+        self.recording, self.recordings = [], {}
 
     def request(self, method, url, headers=None, json=None, params=None, **kw):
         req = httpx.Request(method, url)
@@ -33,6 +35,14 @@ class FakeEdesy:
         if method == "PUT" and url == f"{API}/phone-numbers/pn_1/inbound":
             self.bound.append(json)
             return httpx.Response(self.bind_status, json={"error": {"code": "inbound_conflict"}} if self.bind_status >= 400 else {"data": {}}, request=req)
+        if method == "PATCH" and url == f"{API}/phone-numbers/pn_1":
+            self.recording.append(("pn_1", json["recording_enabled"]))
+            return httpx.Response(200, json={"data": {}}, request=req)
+        if method == "GET" and url.startswith(f"{API}/calls/") and url.endswith("/recordings"):
+            sid = url.split("/")[-2]
+            return httpx.Response(200, json={"data": self.recordings.get(sid, [])}, request=req)
+        if method == "GET" and url == f"{API}/recordings/RE_1/media":
+            return httpx.Response(200, content=b"RIFFaudio", headers={"content-type": "audio/wav"}, request=req)
         if method == "POST" and url == f"{API}/calls":
             if self.refuse:
                 return httpx.Response(self.refuse, json={"error": {"code": "X", "message": "Insufficient balance"}}, request=req)
@@ -91,7 +101,8 @@ def test_connect_checks_the_key_and_number_and_sets_up_incoming_calls(app, ed):
     assert data["account_label"] == "Edesy · +918047190000"
     assert ed.bound[0]["target"] == "webhook" and ed.bound[0]["webhook_url"].endswith("/connect")
     s = data["calling"]
-    assert [h["key"] for h in s["hooks"]] == ["connect"] and s["auto_setup"] is True and s["can_record"] is False
+    assert [h["key"] for h in s["hooks"]] == ["connect"] and s["auto_setup"] is True and s["can_record"] is True and s["plays_recordings"] is True
+    assert ed.recording == [("pn_1", True)]
     assert s["modes"] == ["phone"] and all(f.get("value") is None for f in s["fields"] if f.get("secret"))
     st = owner.get("/api/v1/calling/status").get_json()["data"]
     assert st["provider"] == "edesy" and st["can_transfer_inbound"] and not st["can_transfer_outbound"]
@@ -220,3 +231,30 @@ def test_signing_secret_is_checked_when_given(app, ed):
     assert _hook(owner, app, "connect", payload, form=True).status_code == 403
     assert _hook(owner, app, "connect", payload, form=True, secret="nope").status_code == 403
     assert _hook(owner, app, "connect", payload, form=True, secret="whsec").status_code == 200
+
+
+def test_recordings_play_through_the_crm_and_follow_the_record_switch(app, ed):
+    owner, rep, mgr = _team(app)
+    _connect(owner)
+    lead = owner.post("/api/v1/leads", json={"first_name": "Jasmine", "phone": CLIENT, "owner_id": _user_id(rep)}).get_json()["data"]
+    rep.post("/api/v1/calling/call", json={"lead_id": lead["id"]})
+    cid = rep.get(f"/api/v1/calls?lead_id={lead['id']}").get_json()["data"][0]["id"]
+    # still ringing: nothing to play
+    assert rep.get(f"/api/v1/calls/{cid}/recording").status_code == 404
+    _hook(owner, app, "status", {"CallSid": "CA_1", "CallStatus": "in-progress", "Direction": "outbound-api"})
+    _hook(owner, app, "status", {"CallSid": "CA_1", "DialCallStatus": "completed", "DialCallDuration": "75"}, "leg=client")
+    row = rep.get(f"/api/v1/calls?lead_id={lead['id']}").get_json()["data"][0]
+    assert row["has_recording"] is True and "recording_url" not in row
+    # Edesy hasn't finished the file yet
+    r = rep.get(f"/api/v1/calls/{cid}/recording")
+    assert r.status_code == 404 and "isn't ready" in r.get_json()["error"]["message"] or "no recording" in r.get_json()["error"]["message"]
+    ed.recordings["CA_1"] = [{"recording_sid": "RE_1", "status": "completed"}]
+    r = rep.get(f"/api/v1/calls/{cid}/recording")
+    assert r.status_code == 200 and r.data == b"RIFFaudio" and r.mimetype == "audio/wav" and "no-store" in r.headers["Cache-Control"]
+    # someone who may not see the lead can't play it
+    stranger = _member(app, owner, "sales_rep", "other@acme.io")
+    assert stranger.get(f"/api/v1/calls/{cid}/recording").status_code == 404
+    # the Record calls switch turns recording off and on at Edesy
+    assert owner.patch("/api/v1/calling/settings", json={"record": False}).status_code == 200
+    assert owner.patch("/api/v1/calling/settings", json={"record": True}).status_code == 200
+    assert ed.recording[-2:] == [("pn_1", False), ("pn_1", True)]
