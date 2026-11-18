@@ -14,7 +14,7 @@ import { CALLING_PROVIDERS, CallingConnectFields, CallingHooks, CallingManage, c
 
 type Integ = { provider: string; name: string; category: string; description: string; feature: string | null; status: "not_connected" | "connected" | "error" | "reconnect"; mode: "live" | "sandbox" | null; account_label: string | null; last_synced_at: string | null; last_error: string | null; config: { endpoints?: { url: string; events: string[] }[]; last_result?: AcresResult }; live_capable: boolean };
 type Resp = { categories: string[]; integrations: Integ[]; webhook_events: string[]; lead_form: { token: string; endpoint: string }; portal_intake?: Record<string, string> };
-const COLORS: Record<string, string> = { gmail: "#ea4335", outlook: "#0a64c8", slack: "#611f69", microsoft_teams: "#5b5fc7", whatsapp: "#25d366", "99acres": "#0a68d8", exotel: "#1f6feb", twilio: "#f22f46", zoom: "#2d8cff", google_calendar: "#4285f4", google_contacts: "#4285f4", google_sheets: "#0f9d58", stripe: "#635bff", razorpay: "#0c2451", mailchimp: "#f7b500", meta_lead_ads: "#1877f2", google_analytics: "#f9ab00", zapier: "#ff4a00", webhooks: "#475569" };
+const COLORS: Record<string, string> = { gmail: "#ea4335", outlook: "#0a64c8", slack: "#611f69", microsoft_teams: "#5b5fc7", whatsapp: "#25d366", "99acres": "#0a68d8", exotel: "#1f6feb", twilio: "#f22f46", edesy: "#ff6a00", zoom: "#2d8cff", google_calendar: "#4285f4", google_contacts: "#4285f4", google_sheets: "#0f9d58", stripe: "#635bff", razorpay: "#0c2451", mailchimp: "#f7b500", meta_lead_ads: "#1877f2", google_analytics: "#f9ab00", zapier: "#ff4a00", webhooks: "#475569" };
 const RANK = { connected: 0, error: 1, reconnect: 1, not_connected: 2 } as const;
 const STATUS = { connected: ["success", "Connected"], not_connected: ["neutral", "Not connected"], error: ["danger", "Error"], reconnect: ["warning", "Reconnect"] } as const;
 
@@ -30,7 +30,7 @@ export default function IntegrationsPage() {
   const [cat, setCat] = React.useState("All"); const [search, setSearch] = React.useState(""); const [dlg, setDlg] = React.useState<Integ | null>(null); const [disc, setDisc] = React.useState<Integ | null>(null);
   const [url, setUrl] = React.useState(""); const [eps, setEps] = React.useState("");  const [secret, setSecret] = React.useState<string | null>(null); const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState<string | null>(null);
   const [wa, setWa] = React.useState<WaCreds>({ phone_number_id: "", waba_id: "", access_token: "", app_secret: "" }); const [hook, setHook] = React.useState<WaWebhook | null>(null); const [reconnecting, setReconnecting] = React.useState(false);
-  const [tel, setTel] = React.useState<Record<string, string>>(emptyCallingCreds()); const [telHooks, setTelHooks] = React.useState<CallingSettings["hooks"] | null>(null);
+  const [tel, setTel] = React.useState<Record<string, string>>(emptyCallingCreds()); const [telHooks, setTelHooks] = React.useState<CallingSettings["hooks"] | null>(null); const [telAuto, setTelAuto] = React.useState<boolean | null | undefined>(undefined);
   const [acres, setAcres] = React.useState<AcresCreds>(emptyAcresCreds());
   const refresh = () => qc.invalidateQueries({ queryKey: ["integrations"] });
   React.useEffect(() => { const c = sp.get("connect"); if (c && q.data) { const i = q.data.integrations.find((x) => x.provider === c); if (i) { setDlg(i); setTel(emptyCallingCreds(i.provider)); } } if (sp.get("connected")) toast.success("Connected"); if (sp.get("error")) toast.error("Couldn't connect", "Authorisation failed. Please try again."); }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -41,7 +41,7 @@ export default function IntegrationsPage() {
       const body = i.provider === "slack" ? { webhook_url: url } : i.provider === "webhooks" ? { endpoints: eps.split("\n").map((l) => l.trim()).filter(Boolean).map((u) => ({ url: u, events: [] })) } : i.provider === "whatsapp" ? wa : CALLING_PROVIDERS.includes(i.provider) ? callingBody(tel, reconnecting) : i.provider === "99acres" ? acres : {};
       const r = await api.post<Integ & { auth_url?: string; signing_secret?: string; webhook?: WaWebhook; calling?: CallingSettings; result?: AcresResult }>(`/api/v1/integrations/${i.provider}/connect`, body);
       if (r.auth_url) { window.location.href = r.auth_url; return; }
-      if (r.calling) { setTelHooks(r.calling.hooks); setTel(emptyCallingCreds(i.provider)); refresh(); qc.invalidateQueries({ queryKey: ["calling-status"] }); qc.invalidateQueries({ queryKey: ["calling-settings"] }); return; }
+      if (r.calling) { setTelHooks(r.calling.hooks); setTelAuto(r.calling.auto_setup); setTel(emptyCallingCreds(i.provider)); refresh(); qc.invalidateQueries({ queryKey: ["calling-status"] }); qc.invalidateQueries({ queryKey: ["calling-settings"] }); return; }
       if (i.provider === "99acres") { setDlg(null); setAcres(emptyAcresCreds()); refresh(); qc.invalidateQueries({ queryKey: ["leads"] }); toast.success("99acres connected", r.result?.created ? `${acresSummary(r.result)} from the last 7 days, ${routing === "review" ? "waiting in Awaiting review" : "given to your team"}.` : "No enquiries in the last 7 days. New ones are checked every 15 minutes."); return; }
       if (r.webhook) { setHook(r.webhook); setWa({ phone_number_id: "", waba_id: "", access_token: "", app_secret: "" }); refresh(); return; }
       if (r.signing_secret) { setSecret(r.signing_secret); } else { setDlg(null); toast.success(`${i.name} connected`, r.mode === "sandbox" ? "Running in sandbox mode — no data leaves your workspace." : undefined); }
@@ -85,7 +85,7 @@ export default function IntegrationsPage() {
               <WhatsAppWebhook hook={hook} intro />
               <DialogFooter><Button onClick={() => { setDlg(null); setHook(null); }}>Done</Button></DialogFooter>
             </> : telHooks ? <>
-              <CallingHooks hooks={telHooks} intro provider={dlg.provider} />
+              <CallingHooks hooks={telHooks} intro provider={dlg.provider} autoSetup={telAuto} />
               <DialogFooter><Button onClick={() => { setDlg(null); setTelHooks(null); }}>Done</Button></DialogFooter>
             </> : dlg.status === "connected" ? <>
               <p className="text-sm text-fg-muted">Connected as <strong className="text-fg">{dlg.account_label}</strong>{dlg.mode === "sandbox" && " (sandbox)"}.</p>

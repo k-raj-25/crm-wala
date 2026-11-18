@@ -13,9 +13,9 @@ export type LiveCall = { id: string; direction: "inbound" | "outbound"; status: 
 type Target = { user_id: string; name: string; role: string; avatar_url: string | null; has_phone: boolean };
 type ProviderField = { key: string; label: string; hint?: string; info?: string; secret?: boolean; optional?: boolean; options?: { value: string; label: string }[]; value?: string | null };
 type Routing = { inbound: "lead_owner" | "fallback"; fallback_user_id: string | null; ring_fallback_too: boolean; create_leads: boolean; record: boolean; ring_seconds: number; client_first: boolean; greeting: boolean; mode: "phone" | "browser" };
-export type CallingSettings = { provider: string; account_label: string; hooks: { key: string; label: string; url: string }[]; routing: Routing; has_flow: boolean; modes: ("phone" | "browser")[]; live_transfer: boolean; has_client_first: boolean; fields: ProviderField[] };
+export type CallingSettings = { provider: string; account_label: string; hooks: { key: string; label: string; url: string }[]; routing: Routing; has_flow: boolean; modes: ("phone" | "browser")[]; live_transfer: boolean; has_client_first: boolean; can_record?: boolean; auto_setup?: boolean | null; fields: ProviderField[] };
 /** Integrations that are calling providers. One is connected at a time; connecting another switches calling over. */
-export const CALLING_PROVIDERS = ["exotel", "twilio"];
+export const CALLING_PROVIDERS = ["exotel", "twilio", "edesy"];
 
 export const useCalling = () => useQuery({ queryKey: ["calling-status"], staleTime: 60_000, retry: false, queryFn: () => api.get<Status>("/api/v1/calling/status") });
 
@@ -203,7 +203,12 @@ export const TWILIO_FIELDS: ProviderField[] = [
   { key: "mode", label: "How your team talks", info: "Ring their mobile: Twilio rings the employee's own phone first, then joins the client. Talk in the CRM: employees use a headset or the computer's microphone, no mobile needed. You can change this later.",
     options: [{ value: "phone", label: "Ring their mobile, then the client" }, { value: "browser", label: "Talk in the CRM with the computer's microphone" }] },
 ];
-const fieldsFor = (provider: string) => (provider === "twilio" ? TWILIO_FIELDS : EXOTEL_FIELDS);
+export const EDESY_FIELDS: ProviderField[] = [
+  { key: "api_key", label: "API key", secret: true, hint: "Starts with sk_", info: "Sign in at voice-app.edesy.in and open API Keys. Create a key and copy it straight away: Edesy shows the whole key only once." },
+  { key: "number", label: "Edesy number", hint: "The virtual number clients see and call back", info: "Edesy portal → Numbers lists the numbers you have bought (buying one needs KYC, about a day). Copy it with the country code, e.g. +91 80 4719 0000." },
+  { key: "signing_secret", label: "Webhook signing secret", secret: true, optional: true, hint: "Only if Edesy gave you one", info: "Edesy gives this on request (edesy.in/contact). With it, the CRM checks every call update really comes from Edesy. Without it, the secret link the CRM gives Edesy is the check." },
+];
+const fieldsFor = (provider: string) => (provider === "twilio" ? TWILIO_FIELDS : provider === "edesy" ? EDESY_FIELDS : EXOTEL_FIELDS);
 const PICKS = ["subdomain", "mode"]; // dropdowns with a default, not typed details
 export const emptyCallingCreds = (provider = "exotel") => Object.fromEntries(fieldsFor(provider).map((f) => [f.key, f.key === "subdomain" ? "api.in.exotel.com" : f.key === "mode" ? "phone" : ""])) as Record<string, string>;
 export const callingCredsReady = (v: Record<string, string>, reconnect: boolean, provider = "exotel") => reconnect ? Object.entries(v).some(([k, x]) => !PICKS.includes(k) && x.trim()) : fieldsFor(provider).every((f) => f.optional || PICKS.includes(f.key) || !!v[f.key]?.trim());
@@ -225,12 +230,27 @@ export function TwilioIndiaNote() {
   );
 }
 
+/** What to know about Edesy before relying on it. */
+export function EdesyNote() {
+  return (
+    <div className="rounded-lg bg-bg-subtle p-3 text-xs leading-relaxed text-fg-muted">
+      <p className="font-semibold text-fg">Good to know</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-4">
+        <li>Calls cost about Rs 0.50 a minute from your Edesy wallet. Calls stop when the balance runs out.</li>
+        <li>Recording is switched on for the number in the Edesy portal, not here.</li>
+        <li>Callbacks can be handed to a colleague (you hang up, they're rung). Outgoing calls end when you hang up.</li>
+      </ul>
+    </div>
+  );
+}
+
 export function CallingConnectFields({ value, onChange, reconnect, provider = "exotel" }: { value: Record<string, string>; onChange: (v: Record<string, string>) => void; reconnect?: boolean; provider?: string }) {
-  const twilio = provider === "twilio";
+  const twilio = provider === "twilio"; const edesy = provider === "edesy";
   const fields = fieldsFor(provider).filter((f) => !(reconnect && f.key === "mode"));
   return (
     <div className="space-y-3">
       <p className="text-sm text-fg-muted">{twilio ? "Use your firm's own Twilio account. The CRM sets up your number's call settings and browser calling in it for you, so clients never see an employee's number and employees never see the client's."
+        : edesy ? "Use your firm's own Edesy account. Every call goes out from your Edesy number, and the CRM sets up the number's incoming calls for you, so clients never see an employee's number and employees never see the client's."
         : "Use your firm's own Exotel account. Every call then goes out from your ExoPhone, so clients never see an employee's number and employees never see the client's."}{reconnect && " Leave a field empty to keep the saved value."}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map((f) => (
@@ -241,6 +261,7 @@ export function CallingConnectFields({ value, onChange, reconnect, provider = "e
         ))}
       </div>
       {twilio && <TwilioIndiaNote />}
+      {edesy && <EdesyNote />}
     </div>
   );
 }
@@ -254,7 +275,16 @@ function CopyRow({ label, text }: { label: string; text: string }) {
   );
 }
 
-export function CallingHooks({ hooks, intro, provider = "exotel" }: { hooks: CallingSettings["hooks"]; intro?: boolean; provider?: string }) {
+export function CallingHooks({ hooks, intro, provider = "exotel", autoSetup }: { hooks: CallingSettings["hooks"]; intro?: boolean; provider?: string; autoSetup?: boolean | null }) {
+  if (provider === "edesy") return (
+    <div className="space-y-3">
+      {intro && <p className="text-sm">Connected. Press Call on any lead: your mobile rings from the Edesy number, then the client.</p>}
+      <p className="text-xs text-fg-muted">{autoSetup === false
+        ? <>The CRM couldn't set up your number's incoming calls by itself. So callbacks reach your team, paste this in the Edesy portal under <b className="text-fg">Numbers → your number → When a call comes in</b> (Webhook, POST).</>
+        : <>Your number's incoming calls are set up. If someone changes them in the Edesy portal later, put this back under <b className="text-fg">Numbers → your number → When a call comes in</b> (Webhook, POST).</>}</p>
+      {hooks.map((h) => <CopyRow key={h.key} label="When a call comes in" text={h.url} />)}
+    </div>
+  );
   if (provider === "twilio") return (
     <div className="space-y-3">
       {intro && <p className="text-sm">Connected. Your Twilio number is set up: calls to it now ring your team through the CRM, and browser calling is ready if you turn it on.</p>}
@@ -291,7 +321,7 @@ export function CallingManage() {
   const browser = r.mode === "browser";
   return (
     <div className="space-y-4 border-t border-border pt-4">
-      <CallingHooks hooks={s.data.hooks} provider={s.data.provider} />
+      <CallingHooks hooks={s.data.hooks} provider={s.data.provider} autoSetup={s.data.auto_setup} />
       <div className="space-y-4 border-t border-border pt-4">
         {s.data.modes.length > 1 && (
           <Field label="How your team talks" info="Ring their mobile: the employee's own phone rings first, then the client is joined. Talk in the CRM: employees use a headset or the computer's microphone, and callbacks ring in the CRM tab (and on their mobile too, if it's on their profile)."
@@ -316,11 +346,12 @@ export function CallingManage() {
         </Field>
         <Row title="Ring the fallback person if nobody picks up" hint="Also sends an unanswered hand-over back to whoever handed it over."><Switch checked={r.ring_fallback_too} disabled={busy} onCheckedChange={(v) => save({ ring_fallback_too: v })} aria-label="Ring the fallback person if nobody picks up" /></Row>
         <Row title="New numbers become leads" hint="A caller who isn't in the CRM yet is added as a lead from “call”."><Switch checked={r.create_leads} disabled={busy} onCheckedChange={(v) => save({ create_leads: v })} aria-label="New numbers become leads" /></Row>
-        <Row title="Record calls" hint="Recordings are linked on each call. Tell clients calls may be recorded."><Switch checked={r.record} disabled={busy} onCheckedChange={(v) => save({ record: v })} aria-label="Record calls" /></Row>
+        {s.data.can_record !== false && <Row title="Record calls" hint="Recordings are linked on each call. Tell clients calls may be recorded."><Switch checked={r.record} disabled={busy} onCheckedChange={(v) => save({ record: v })} aria-label="Record calls" /></Row>}
         <Row title="Tell the client who they're being connected to" hint="“Please hold, connecting you to Priya.”"><Switch checked={r.greeting} disabled={busy} onCheckedChange={(v) => save({ greeting: v })} aria-label="Greeting" /></Row>
         {s.data.has_client_first && <Row title="Ring the client first on outgoing calls" hint={s.data.has_flow ? "The client is rung, hears a short hold message, then your phone rings. Lets outgoing calls be handed over too." : "Add the call flow app ID (reconnect) to turn this on. Without it, outgoing calls can't be handed over."}><Switch checked={r.client_first} disabled={busy || !s.data.has_flow} onCheckedChange={(v) => save({ client_first: v })} aria-label="Ring the client first on outgoing calls" /></Row>}
         {s.data.live_transfer && <p className="text-xs text-fg-muted">Any live call can be handed over: the colleague is rung straight away and nobody has to hang up first.</p>}
         {s.data.provider === "twilio" && <TwilioIndiaNote />}
+        {s.data.provider === "edesy" && <EdesyNote />}
         <Field label="Ring each phone for"><NativeSelect value={String(r.ring_seconds)} disabled={busy} onChange={(e) => save({ ring_seconds: Number(e.target.value) })}>{[15, 20, 30, 45, 60].map((n) => <option key={n} value={n}>{n} seconds</option>)}</NativeSelect></Field>
       </div>
     </div>
