@@ -204,13 +204,32 @@ export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "l
   const voice = useVoiceRecorder(() => sendVoiceRef.current());
   const count = c?.messages.length;
   const toBottom = React.useCallback(() => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; }, []);
-  React.useEffect(() => { toBottom(); }, [count, toBottom]);
+  // Stay glued to the newest message: jump there on open and when the count changes, and again as images/videos finish loading
+  // (they grow the chat after the first scroll). If the rep has scrolled up to read history, leave them where they are.
+  const stuck = React.useRef(true);
+  const lastId = c?.messages[c.messages.length - 1]?.id;
+  const loaded = !!c;
+  React.useEffect(() => {
+    const el = scroller.current; if (!el) return;
+    const onScroll = () => { stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; };
+    const onMedia = () => { if (stuck.current) toBottom(); };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("load", onMedia, true); el.addEventListener("loadedmetadata", onMedia, true);
+    return () => { el.removeEventListener("scroll", onScroll); el.removeEventListener("load", onMedia, true); el.removeEventListener("loadedmetadata", onMedia, true); };
+  }, [loaded, toBottom]);
+  React.useEffect(() => { stuck.current = true; }, [entity, id]);
+  React.useEffect(() => {
+    // A message you just sent, or the first paint, always goes to the bottom; an incoming one only if you were already there.
+    if (!stuck.current) return;
+    toBottom(); const r = requestAnimationFrame(toBottom); const t = setTimeout(toBottom, 300);
+    return () => { cancelAnimationFrame(r); clearTimeout(t); };
+  }, [count, lastId, loaded, toBottom]);
   // A new reply also lands on the Activity timeline, so refresh it when the chat grows.
   React.useEffect(() => { if (count !== undefined) qc.invalidateQueries({ queryKey: ["timeline"] }); }, [count, qc]);
   // The message box grows with what you type, up to about six lines, like WhatsApp's.
   React.useEffect(() => { const el = box.current; if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 144)}px`; } }, [text]);
   const send = async (body: Record<string, unknown>) => {
-    setBusy(true);
+    setBusy(true); stuck.current = true;
     // A sent template closes its panel, so the chat (and the message that just went) is visible again.
     try { await api.post("/api/v1/whatsapp/send", { [`${entity}_id`]: id, ...body }); setText(""); if (body.template) setMode("text"); qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Sent on WhatsApp"); return null; }
     catch (e) { toast.error("Couldn't send", errText(e)); return e; } finally { setBusy(false); }
@@ -226,7 +245,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "l
   };
   const sendDoc = async (caption: string) => {
     if (!doc || busy) return;
-    setBusy(true);
+    setBusy(true); stuck.current = true;
     try {
       const fileId = doc.doc ? doc.doc.id : await uploadToRecord(doc.local);
       const m = await api.post<WaMessage>("/api/v1/whatsapp/send", { [`${entity}_id`]: id, file_id: fileId, ...(doc.doc?.unit ? { unit_id: doc.doc.unit.id } : {}), caption: caption.trim() || undefined });
@@ -245,7 +264,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "l
   };
   const sendVoice = async () => {
     if (busy) return;
-    setBusy(true);
+    setBusy(true); stuck.current = true;
     try {
       const blob = await voice.finish();
       if (!blob) { toast.error("Nothing was recorded", "Hold the phone closer and try again."); return; }
