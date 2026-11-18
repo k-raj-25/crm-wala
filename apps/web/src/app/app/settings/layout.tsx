@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import { cn } from "@crm/ui";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { useAccess } from "@/lib/queries";
-import { usePendingPath } from "@/components/shell/pending-nav";
 
 const GROUPS = [
   { title: "Personal", items: [["profile", "Profile & preferences", User], ["appearance", "Appearance & language", Palette], ["notifications", "Notifications", Bell], ["security", "Security", Shield], ["install", "Install the app", Smartphone]] },
@@ -19,7 +18,7 @@ const FEATURE: Record<string, string> = { ai: "ai_assistant" };
 const TABLE_SECTIONS = new Set(["team", "roles", "training", "data", "audit"]);
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
-  const current = usePathname(); const path = usePendingPath() ?? current; const { can, has, me } = useAccess();
+  const path = usePathname(); const { can, has, me } = useAccess();
   const allowed = (perm?: string) => !perm || (perm === "owner" ? me?.role?.key === "owner" : can(perm));
   const nav = React.useRef<HTMLElement>(null);
   /* The active highlight glides between sections like the sidebar's; it just snaps when the device or the Less motion setting asks for less movement. */
