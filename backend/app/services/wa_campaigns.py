@@ -948,6 +948,11 @@ def _tip(status: str, code: int | None, detail: str | None) -> str:
     return STATUS_TIP.get(status, STATUS_TIP["failed"])
 
 
+def detail_from_meta(status: str, code: int | None) -> bool:
+    """True when a failed recipient's reason is Meta's own text. A code the CRM has its own wording for (ERRORS) isn't."""
+    return status == "failed" and code is not None and code not in ERRORS
+
+
 def reasons(c: WhatsAppCampaign) -> list[dict]:
     """People who didn't get the message (or stopped offers) grouped by reason, biggest first, each with what to do."""
     R = WhatsAppCampaignRecipient
@@ -957,7 +962,8 @@ def reasons(c: WhatsAppCampaign) -> list[dict]:
     for status, code, detail, n in rows:
         label = ERRORS.get(code) if code in ERRORS else (detail or ("Replied STOP or tapped Stop promotions" if status == "opted_out" else "No reason given by WhatsApp"))
         key = (status, code if code in ERRORS else None, label)
-        g = groups.setdefault(key, {"status": status, "code": key[1], "reason": label, "count": 0, "tip": _tip(status, code, detail)})
+        g = groups.setdefault(key, {"status": status, "code": key[1], "reason": label, "count": 0, "tip": _tip(status, code, detail),
+                                                     "from_meta": detail_from_meta(status, code)})
         g["count"] += int(n)
     return sorted(groups.values(), key=lambda g: (-g["count"], g["reason"]))
 

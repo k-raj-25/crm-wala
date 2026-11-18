@@ -791,6 +791,7 @@ def recipients(cid):
     rows = q.order_by(R.replied_at.desc().nullslast(), R.sent_at.desc().nullslast(), R.created_at, R.id).limit(per).offset((page - 1) * per).all()
     out = [{"id": str(r.id), "name": r.name, "phone": privacy.mask_value(f"+{r.phone}"), "lead_id": str(r.lead_id) if r.lead_id else None,
             "contact_id": str(r.contact_id) if r.contact_id else None, "status": r.status, "detail": r.detail,
+            "detail_from_meta": svc.detail_from_meta(r.status, r.error_code),
             "sent_at": r.sent_at.isoformat() if r.sent_at else None, "delivered_at": r.delivered_at.isoformat() if r.delivered_at else None,
             "read_at": r.read_at.isoformat() if r.read_at else None, "replied_at": r.replied_at.isoformat() if r.replied_at else None} for r in rows]
     return ok(out, {"page": page, "per_page": per, "total": total, "pages": max((total + per - 1) // per, 1)})

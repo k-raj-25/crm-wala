@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import * as React from "react";
 import {
-  AreaTrend, Badge, Button, Card, CardHeader, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Input, Progress, Segmented, Skeleton,
+  AreaTrend, Badge, Button, Card, CardHeader, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Input, MetaIcon, Progress, Segmented, Skeleton,
   Table, TBody, TD, TH, THead, TR, Tooltip, cn, formatDate, timeAgo, useDebounce, useToast,
 } from "@crm/ui";
 import { PageContainer, PageHeader } from "@/components/shell/page";
@@ -16,9 +16,10 @@ import {
 } from "./shared";
 
 type Recipient = {
-  id: string; name: string; phone: string; lead_id: string | null; contact_id: string | null; status: string; detail: string | null;
+  id: string; name: string; phone: string; lead_id: string | null; contact_id: string | null; status: string; detail: string | null; detail_from_meta?: boolean;
   sent_at: string | null; delivered_at: string | null; read_at: string | null; replied_at: string | null;
 };
+const META_NOTE = "This reason is Meta's own wording (WhatsApp), not the CRM's";
 type Page = { data: Recipient[]; meta: { page: number; pages: number; total: number } };
 type View = "all" | "replied" | "read" | "no_reply" | "waiting" | "not_sent" | "failed" | "skipped" | "opted_out";
 
@@ -252,7 +253,7 @@ function ReasonsCard({ reasons, sent, onShow }: { reasons?: Reason[]; sent: numb
         {reasons.map((r, i) => (
           <li key={i} className="flex min-w-0 flex-col rounded-xl border border-border p-4">
             <div className="flex items-start justify-between gap-3">
-              <p className="min-w-0 text-sm font-medium">{r.reason}</p>
+              <p className="flex min-w-0 items-start gap-1.5 text-sm font-medium">{r.from_meta && <MetaIcon className="mt-0.5 size-4 shrink-0" title={META_NOTE} />}<span>{r.reason}</span></p>
               <Badge tone={r.status === "opted_out" ? "warning" : r.status === "skipped" ? "neutral" : "danger"} className="shrink-0 tabular">{nf(r.count)}</Badge>
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-bg-subtle"><div className="h-full rounded-full" style={{ width: `${(r.count / max) * 100}%`, background: r.status === "opted_out" ? STEP_COLOR.opted_out : r.status === "skipped" ? "var(--fg-subtle)" : STEP_COLOR.failed }} /></div>
@@ -325,12 +326,12 @@ function Recipients({ c, n, view, setView }: { c: Campaign; n: Counts; view: Vie
                   <TD className="max-w-[16rem]">
                     {href ? <Link href={href} className="block truncate font-medium hover:underline">{r.name}</Link> : <p className="truncate font-medium">{r.name}</p>}
                     <p className="truncate text-xs text-fg-subtle">{r.phone}</p>
-                    {r.detail && <p className="truncate text-xs text-fg-subtle lg:hidden" title={r.detail}>{r.detail}</p>}
+                    {r.detail && <p className="flex items-center gap-1 truncate text-xs text-fg-subtle lg:hidden" title={r.detail}>{r.detail_from_meta && <MetaIcon className="size-3.5 shrink-0" title={META_NOTE} />}<span className="truncate">{r.detail}</span></p>}
                   </TD>
                   <TD><Badge tone={s.tone}>{s.label}</Badge>{latest && <span className="ml-2 md:hidden"><When at={latest} /></span>}</TD>
                   <TD className="hidden md:table-cell"><When at={r.sent_at} /></TD><TD className="hidden md:table-cell"><When at={r.delivered_at} /></TD>
                   <TD className="hidden md:table-cell"><When at={r.read_at} /></TD><TD className="hidden md:table-cell"><When at={r.replied_at} /></TD>
-                  <TD className="hidden max-w-[22rem] lg:table-cell"><span className="line-clamp-2 text-xs text-fg-muted" title={r.detail ?? undefined}>{r.detail ?? ""}</span></TD>
+                  <TD className="hidden max-w-[22rem] lg:table-cell"><span className="line-clamp-2 text-xs text-fg-muted" title={r.detail ?? undefined}>{r.detail_from_meta && <MetaIcon className="mr-1 inline size-3.5 align-[-2px]" title={META_NOTE} />}{r.detail ?? ""}</span></TD>
                 </TR>);
             })}</TBody>
           </Table>
