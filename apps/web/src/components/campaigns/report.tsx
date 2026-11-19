@@ -129,7 +129,7 @@ function CampaignReport({ c }: { c: Campaign }) {
 function FlowCard({ f }: { f: FlowReport }) {
   return (
     <Card className="mb-5" data-testid="campaign-flow">
-      <CardHeader title={`Reply flow: ${f.flow.name ?? ""}`} description={`${nf(f.answered)} of ${nf(f.sent)} people tapped an answer. ${nf(f.handed_over)} chats were handed to a rep.${f.followups_sent ? ` ${nf(f.followups_sent)} got a follow-up.` : ""}`} />
+      <CardHeader title={`WhatsApp Automation: ${f.flow.name ?? ""}`} description={`${nf(f.answered)} of ${nf(f.sent)} people tapped an answer. ${nf(f.handed_over)} chats were handed to a rep.${f.followups_sent ? ` ${nf(f.followups_sent)} got a follow-up.` : ""}`} />
       <div className="space-y-4 px-5 pb-5">
         {f.steps.map((s) => (
           <div key={s.id}>

@@ -78,6 +78,11 @@ def test_flows_are_owner_only_and_checked(app, meta):
     assert r.status_code == 200 and r.get_json()["data"]["unreachable"] == ["s3"]
     r = put([step("s1", actions=[{"type": "status", "status": "nope"}])])
     assert r.status_code == 422
+    # where each card sits on the builder canvas is kept (rounded, kept in range); anything odd is dropped
+    r = put([step("s1", options=[{"label": "Yes", "next": "s2"}]) | {"pos": {"x": 12.6, "y": -40}}, step("s2") | {"pos": {"x": "far", "y": 1}},
+             step("s3") | {"pos": {"x": 10**9, "y": 0}}])
+    got = r.get_json()["data"]["steps"]
+    assert r.status_code == 200 and got[0]["pos"] == {"x": 13, "y": -40} and "pos" not in got[1] and got[2]["pos"] == {"x": 100000, "y": 0}
     cp = owner.post(f"{BASE}/{f['id']}/copy").get_json()["data"]
     assert cp["name"] == "Home check (copy)" and cp["steps"] == owner.get(f"{BASE}/{f['id']}").get_json()["data"]["steps"]
     assert owner.delete(f"{BASE}/{cp['id']}").status_code == 200

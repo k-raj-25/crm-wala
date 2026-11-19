@@ -16,6 +16,8 @@ How it works
   nobody has opened the 24-hour window yet, so WhatsApp would only allow a template.
 - Steps can also do things when someone reaches them: tell the rep, hand the chat over to the rep (the flow stops talking),
   add a tag, or set the lead's status.
+- In the CRM this is called "WhatsApp Automation". The builder is a canvas; each step may carry `pos` ({x, y}), where its card
+  sits on that canvas. Sending ignores it.
 """
 from __future__ import annotations
 
@@ -42,6 +44,7 @@ FOLLOWUP_MAX_HOURS = 22
 ACTION_TYPES = ("notify", "handover", "tag", "status")
 NUDGE = "Please tap one of the options below 👇"
 HANDOVER_TEXT = "Thanks! One of our team will message you here shortly."
+POS_MAX = 100_000      # where a step sits on the builder canvas; only the screen uses it
 _ID = re.compile(r"^[a-z0-9]{1,12}$")
 
 
@@ -123,6 +126,12 @@ def clean_steps(raw, lead_statuses: list[str] | None = None) -> list[dict]:
             elif t not in [x["type"] for x in actions]:
                 actions.append({"type": t})
         step = {"id": s["id"], "name": name, "text": text, "options": opts, "actions": actions}
+        pos = s.get("pos")
+        if isinstance(pos, dict):
+            try:
+                step["pos"] = {k: max(-POS_MAX, min(POS_MAX, round(float(pos.get(k) or 0)))) for k in ("x", "y")}
+            except (TypeError, ValueError, OverflowError):
+                pass
         fu = s.get("followup")
         if n > 0 and opts and isinstance(fu, dict) and (fu.get("text") or "").strip():
             try:
