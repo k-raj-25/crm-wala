@@ -63,8 +63,10 @@ def _stage(p: Pipeline, ref) -> PipelineStage:
 
 
 def propose_manage_pipeline(action: str, pipeline: str | None = None, name: str | None = None, stage: str | None = None, probability: int | None = None,
-                            kind: str | None = None, color: str | None = None, move_deals_to: str | None = None) -> dict:
-    """Deal pipelines: add, rename, make_default or delete a pipeline; add_stage, edit_stage (name, probability, kind, colour) or remove_stage."""
+                            kind: str | None = None, color: str | None = None, move_deals_to: str | None = None, order: list[str] | None = None,
+                            position: int | None = None) -> dict:
+    """Deal pipelines: add, rename, make_default or delete a pipeline; add_stage, edit_stage (name, probability, kind, colour), remove_stage
+    or reorder_stages (the full order, or one stage and its new position)."""
     act = str(action or "").strip().lower().replace(" ", "_")
     base = "/api/v1/pipelines"
     if act in ("add", "create", "new"):
@@ -101,6 +103,26 @@ def propose_manage_pipeline(action: str, pipeline: str | None = None, name: str 
         return _add(proposal("delete_pipeline", f"Delete the pipeline {p.name}", record=rec, changes=[change("name", "Pipeline", None, p.name, input="readonly")],
                              warning="Its closed deals stay in reports. This can't be undone.", ops=[{"method": "DELETE", "path": path}]))
     _need("pipelines.update", "change pipelines")
+    if act in ("reorder_stages", "reorder", "order_stages", "move_stage"):
+        cur = sorted(p.stages, key=lambda x: x.position)
+        if order:
+            picked = [_stage(p, x) for x in order]
+            if len({x.id for x in picked}) != len(picked):
+                raise ActionError("Name each stage once.")
+            rest = [x for x in cur if x.id not in {y.id for y in picked}]
+            new = picked + rest
+        elif stage and position:
+            st = _stage(p, stage)
+            new = [x for x in cur if x.id != st.id]
+            new.insert(max(0, min(int(position) - 1, len(new))), st)
+        else:
+            raise ActionError("Give the stages in their new order (order), or a stage and its new position (1 = first).")
+        if [x.id for x in new] == [x.id for x in cur]:
+            raise ActionError("The stages are already in that order.")
+        return _add(proposal("reorder_stages", f"Reorder the stages of {p.name}", record=rec, url="/app/pipeline",
+                             changes=[_diff("order", "Stages", " → ".join(x.name for x in cur), " → ".join(x.name for x in new))],
+                             ops=[{"method": "PUT", "path": path + "/stages/order", "body": {"ids": [str(x.id) for x in new]}}],
+                             undo=[{"method": "PUT", "path": path + "/stages/order", "body": {"ids": [str(x.id) for x in cur]}}]))
     if act in ("add_stage", "new_stage"):
         n = str(name or stage or "").strip()[:60]
         if not n:
@@ -158,7 +180,7 @@ def propose_manage_pipeline(action: str, pipeline: str | None = None, name: str 
             rows.append(change("move", "Its deals move to", None, f"{to.name} ({n} deal{'s' if n != 1 else ''})", input="readonly"))
         return _add(proposal("remove_stage", f"Remove the stage {st.name} from {p.name}", record=rec, changes=rows, warning="This can't be undone.",
                              ops=[{"method": "DELETE", "path": spath + q}]))
-    raise ActionError("For pipelines I can add, rename, make_default or delete a pipeline, and add_stage, edit_stage or remove_stage.")
+    raise ActionError("For pipelines I can add, rename, make_default or delete a pipeline, and add_stage, edit_stage, remove_stage or reorder_stages.")
 
 
 # ---- automations ----------------------------------------------------------------------------------------------------------
@@ -210,10 +232,8 @@ def _steps(steps: list[dict]) -> tuple[list[dict], list[str]]:
     return out, names
 
 
-def propose_create_automation(name: str, trigger: str, steps: list[dict], stage: str | None = None, active: bool = True) -> dict:
-    """An automation: when <trigger> happens, do these steps in order."""
-    _feature("automation_builder", "Automations")
-    _need("automations.create", "create automations")
+def _build_automation(trigger: str, steps: list[dict], stage: str | None) -> tuple[str, dict, list[str], str]:
+    """(trigger key, straight-line graph, step labels, "When" label) for an automation."""
     from app.services import automation as engine
 
     t = str(trigger or "").strip().lower().replace(" ", "_")
@@ -226,8 +246,18 @@ def propose_create_automation(name: str, trigger: str, steps: list[dict], stage:
     graph = {"nodes": [{"id": "trigger", "type": "trigger", "data": {"trigger_type": t, "config": {"stage": stage} if stage else {}}, "position": {"x": 0, "y": 0}}, *nodes],
              "edges": [{"id": f"e{i}", "source": a["id"], "target": b["id"]} for i, (a, b) in
                        enumerate(zip([{"id": "trigger"}, *nodes], nodes))]}
+    return t, graph, names, engine.TRIGGERS[t]["label"] + (f" (to {stage})" if stage else "")
+
+
+def propose_create_automation(name: str, trigger: str, steps: list[dict], stage: str | None = None, active: bool = True) -> dict:
+    """An automation: when <trigger> happens, do these steps in order."""
+    _feature("automation_builder", "Automations")
+    _need("automations.create", "create automations")
+    from app.services import automation as engine
+
+    t, graph, names, when = _build_automation(trigger, steps, stage)
     n = str(name or "").strip()[:160] or engine.TRIGGERS[t]["label"]
-    rows = [change("name", "Name", None, n), change("trigger", "When", None, engine.TRIGGERS[t]["label"] + (f" (to {stage})" if stage else ""), input="readonly"),
+    rows = [change("name", "Name", None, n), change("trigger", "When", None, when, input="readonly"),
             change("graph", "Then", None, graph, input="readonly", display_to=" → ".join(names)),
             change("active", "Turned on", None, "Yes" if active else "No, saved off", input="readonly")]
     body = {"name": "{{name}}", "trigger_type": t, "trigger_config": {"stage": stage} if stage else {}, "graph": "{{graph}}", "is_active": bool(active)}
@@ -235,6 +265,13 @@ def propose_create_automation(name: str, trigger: str, steps: list[dict], stage:
                          description="It runs by itself from now on" + (" (it's saved turned off)." if not active else ". Turn it off any time on the Automations page."),
                          ops=[{"method": "POST", "path": "/api/v1/automations", "body": body}],
                          undo=[{"method": "DELETE", "path": "/api/v1/automations/{{result.0.id}}"}]))
+
+
+def _step_label(node: dict) -> str:
+    from app.services import automation as engine
+
+    at = (node.get("data") or {}).get("action_type") or node.get("type") or "step"
+    return (engine.ACTIONS.get(at) or {}).get("label") or str(at).replace("_", " ")
 
 
 def _automation(ref) -> Automation:
@@ -247,8 +284,9 @@ def _automation(ref) -> Automation:
     return a
 
 
-def propose_update_automation(automation: str, action: str, name: str | None = None) -> dict:
-    """Turn an automation on or off, rename it, or delete it."""
+def propose_update_automation(automation: str, action: str, name: str | None = None, steps: list[dict] | None = None, trigger: str | None = None,
+                              stage: str | None = None) -> dict:
+    """Turn an automation on or off, rename it, delete it, test it (a dry run) or replace its steps (and trigger)."""
     _feature("automation_builder", "Automations")
     a = _automation(automation)
     path = f"/api/v1/automations/{a.id}"
@@ -272,7 +310,30 @@ def propose_update_automation(automation: str, action: str, name: str | None = N
         _need("automations.delete", "delete automations")
         return _add(proposal("delete_automation", f"Delete the automation {a.name}", record=rec, warning="It stops running and is removed. This can't be undone.",
                              changes=[change("name", "Automation", None, a.name, input="readonly")], ops=[{"method": "DELETE", "path": path}]))
-    raise ActionError("For an automation I can turn it on or off, rename it or delete it. To change its steps, use the Automations page.")
+    if act in ("steps", "replace_steps", "edit_steps", "change_steps", "edit"):
+        _need("automations.update", "change automations")
+        import json
+
+        st = stage if stage is not None else (a.trigger_config or {}).get("stage")
+        t, graph, names, when = _build_automation(trigger or a.trigger_type, steps or [], st)
+        shown = " → ".join(names)
+        old_steps = " → ".join(_step_label(n) for n in (a.graph or {}).get("nodes", []) if n.get("type") not in ("trigger",)) or "None"
+        body = {"graph": "{{graph}}", "trigger_type": t, "trigger_config": {"stage": st} if st else {}}
+        # Undo puts the old steps back, unless they hold {{fields}} (an email's {{first_name}}) that the undo would blank out.
+        safe = '"{{' not in json.dumps(a.graph or {})
+        return _add(proposal("update_automation", f"Change the steps of {a.name}", record=rec, url=f"/app/automations/{a.id}",
+                             changes=[change("trigger", "When", None, when, input="readonly"), _diff("steps", "Steps", old_steps, shown),
+                                      change("graph", "New steps", None, graph, input="readonly", display_to=shown)],
+                             description="Only straight-line steps can be made here; branches (if/else) are built on the Automations page.",
+                             ops=[{"method": "PATCH", "path": path, "body": body}],
+                             undo=[{"method": "PATCH", "path": path, "body": {"graph": a.graph, "trigger_type": a.trigger_type, "trigger_config": a.trigger_config or {}}}] if safe else None))
+    if act in ("test", "dry_run", "try"):
+        _need("automations.update", "test automations")
+        return _add(proposal("test_automation", f"Test the automation {a.name}", record=rec, url=f"/app/automations/{a.id}",
+                             changes=[change("name", "Automation", None, a.name, input="readonly")],
+                             description="A dry run: it walks through the steps and shows what would happen, without sending or changing anything.",
+                             ops=[{"method": "POST", "path": path + "/test", "body": {}}], extra={"open_result": f"/app/automations/{a.id}", "open_label": "Open the automation"}))
+    raise ActionError("For an automation I can turn it on or off, rename it, delete it, test it, or replace its steps (action steps). Branches are built on the Automations page.")
 
 
 def list_automations() -> dict:
@@ -561,10 +622,13 @@ _S = {"type": "string"}
 _A = {"type": "array", "items": {"type": "string"}}
 SPECS: list[dict] = [
     {"name": "propose_manage_pipeline", "description": "Deal pipelines: add, rename, make_default or delete a pipeline; add_stage, edit_stage (name, probability %, kind open|won|lost, colour) "
-                                                       "or remove_stage (move_deals_to another stage when it has deals). pipeline defaults to the default one.",
-     "input_schema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["add", "rename", "make_default", "delete", "add_stage", "edit_stage", "remove_stage"]},
+                                                       "or remove_stage (move_deals_to another stage when it has deals), or reorder_stages (order: every stage name in the new order, "
+                                                       "or stage + position, 1 = first). pipeline defaults to the default one.",
+     "input_schema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["add", "rename", "make_default", "delete", "add_stage", "edit_stage", "remove_stage",
+                                                                                              "reorder_stages"]},
                                                        "pipeline": _S, "name": _S, "stage": _S, "probability": {"type": "integer"}, "kind": {"type": "string", "enum": ["open", "won", "lost"]},
-                                                       "color": _S, "move_deals_to": _S}, "required": ["action"]}},
+                                                       "color": _S, "move_deals_to": _S, "order": {"type": "array", "items": _S}, "position": {"type": "integer"}},
+                      "required": ["action"]}},
     {"name": "propose_create_automation", "description": "Make an automation: when trigger (lead.created, deal.created, deal.stage_changed with stage, task.completed, contact.updated, "
                                                          "form.submitted) happens, run steps in order. Each step: {action: send_email (to record|owner, subject, body) | create_task (title, "
                                                          "due_in_days, priority) | assign_user (user name, or round_robin) | add_tag (tag) | change_status (value) | send_notification (title, body, "
@@ -572,8 +636,10 @@ SPECS: list[dict] = [
                                                          "ai_draft_reply (channel)}. Text can use {{first_name}}.",
      "input_schema": {"type": "object", "properties": {"name": _S, "trigger": _S, "stage": _S, "steps": {"type": "array", "items": {"type": "object"}},
                                                        "active": {"type": "boolean"}}, "required": ["trigger", "steps"]}},
-    {"name": "propose_update_automation", "description": "Turn an automation on or off, rename it, or delete it.",
-     "input_schema": {"type": "object", "properties": {"automation": _S, "action": {"type": "string", "enum": ["on", "off", "rename", "delete"]}, "name": _S},
+    {"name": "propose_update_automation", "description": "Turn an automation on or off, rename it, delete it, test it (dry run, nothing is sent), or replace its "
+                                                         "steps (action steps: steps in the same shape as propose_create_automation; trigger and stage optional).",
+     "input_schema": {"type": "object", "properties": {"automation": _S, "action": {"type": "string", "enum": ["on", "off", "rename", "delete", "test", "steps"]}, "name": _S,
+                                                       "steps": {"type": "array", "items": {"type": "object"}}, "trigger": _S, "stage": _S},
                       "required": ["automation", "action"]}},
     {"name": "propose_import", "description": "Import rows the user PASTED into the chat (CSV or copied from Excel, first line = headers) as leads, clients, companies, deals or projects. "
                                               "Up to 500 rows. A file on their device must go through Settings > Import.",

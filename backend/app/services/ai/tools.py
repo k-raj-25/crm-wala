@@ -422,7 +422,7 @@ READ_SPECS += [
     {"name": "find_duplicates", "description": "Possible duplicate leads or clients (same email, phone, or name and company), with record ids for merging.",
      "input_schema": {"type": "object", "properties": {"entity": {"type": "string", "enum": ["lead", "contact"]}}}},
     {"name": "get_settings", "description": "Current settings in one area (company areas, or the user's own: my_profile, my_look, my_language, my_celebrations, my_notifications). Shows the keys propose_update_settings takes.",
-     "input_schema": {"type": "object", "properties": {"area": {"type": "string", "enum": ["attendance", "reminders", "lead_assignment", "welcome", "first_call", "lead_visibility", "motivation", "rentals", "campaigns", "company", "company_look", "company_language", "my_profile", "my_look", "my_language", "my_celebrations", "my_notifications"]}}, "required": ["area"]}},
+     "input_schema": {"type": "object", "properties": {"area": {"type": "string", "enum": ["attendance", "reminders", "lead_assignment", "welcome", "first_call", "lead_visibility", "motivation", "rentals", "campaigns", "company", "company_look", "company_language", "training", "calling", "ai", "my_profile", "my_look", "my_language", "my_celebrations", "my_notifications"]}}, "required": ["area"]}},
     {"name": "my_attendance", "description": "The user's own attendance: today's check-in/out, this month, leave left this year (balances) and their leave requests.",
      "input_schema": {"type": "object", "properties": {}}},
     {"name": "team_attendance", "description": "Managers/owner: who is in, late, absent or on leave on a day (default today) and leave requests waiting for their approval.",
@@ -487,6 +487,20 @@ def find_duplicates(entity: str = "lead") -> dict:
 
 
 TOOLS.update({"list_automations": list_automations, "find_duplicates": find_duplicates})
+
+
+def crm_lookup(what: str, record: str | None = None, from_date: str | None = None, to_date: str | None = None, days: int | None = None, mine: bool | None = None,
+               month: str | None = None, search: str | None = None, status: str | None = None, unread_only: bool | None = None, team: bool | None = None,
+               record_type: str | None = None) -> dict:
+    from app.services.ai import lookups
+
+    return lookups.lookup(what, record, from_date, to_date, days, mine, month, search, status, unread_only, team, record_type)
+
+
+TOOLS["crm_lookup"] = crm_lookup
+from app.services.ai.lookups import SPEC as _LOOKUP_SPEC  # noqa: E402  (lookups imports actions, which doesn't import this module)
+
+READ_SPECS.append(_LOOKUP_SPEC)
 TOOLS.update({"find_flats": find_flats, "list_projects": list_projects, "list_site_visits": list_site_visits, "run_report": run_report, "list_team": list_team,
               "help_topics": help_topics, "list_calls": list_calls, "recent_activity": recent_activity})
 TOOL_SPECS = READ_SPECS  # kept for callers that only need read tools

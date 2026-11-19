@@ -484,12 +484,24 @@ def propose_send_whatsapp(record: dict | str, text: str) -> dict:
                          ops=[{"method": "POST", "path": "/api/v1/whatsapp/send", "body": {fk: str(row.id), "text": "{{text}}"}}]))
 
 
-def propose_send_email(record: dict | str, subject: str, body: str, send_at: str | None = None) -> dict:
+def propose_send_email(record: dict | str, subject: str | None = None, body: str | None = None, send_at: str | None = None, template: str | None = None,
+                       attach: list[dict] | None = None) -> dict:
     _need("emails.create", "send emails")
     fk, row = _person(record)
     to = getattr(row, "email", None)
     if not to:
         raise ActionError(f"{row.name} has no email address. Ask for it, or add it to their record first.")
+    if template:
+        from app.services.ai.workflow_actions import find_email_template
+
+        t = find_email_template(template)
+        subject, body = subject or t.subject, body or t.body
+    files = []
+    for a in attach or []:
+        from app.services.ai.workflow_actions import find_document
+
+        a = a if isinstance(a, dict) else {"project": str(a)}
+        files.append(find_document(a.get("project"), a.get("kind"), None, a.get("name")))
     if not subject or not body:
         raise ActionError("What should the email's subject and message be?")
     when = parse_when(send_at) if send_at else None
@@ -499,6 +511,9 @@ def propose_send_email(record: dict | str, subject: str, body: str, send_at: str
     if when:
         payload["scheduled_at"] = "{{send_at}}"
         rows.append(change("send_at", "Send at", None, when, input="datetime", display_to=when_label(when)))
+    if files:
+        payload["attachment_file_ids"] = [str(f.id) for f in files]
+        rows.append(change("files", "Attached", None, ", ".join(f.filename for f in files), input="readonly"))
     rec = {"type": fk[:-3], "id": str(row.id), "name": row.name, "url": _url(fk, row)}
     return _add(proposal("send_email", f"Email {row.name}", record=rec, changes=rows,
                          description="Sent from your company email when you approve. A sent email can't be taken back.",
@@ -524,13 +539,14 @@ def propose_call(record: dict | str) -> dict:
 
 DELETABLE = {"lead": ("leads", "leads.delete"), "client": ("contacts", "contacts.delete"), "contact": ("contacts", "contacts.delete"), "deal": ("deals", "deals.delete"),
              "task": ("tasks", "tasks.delete"), "note": ("notes", "notes.delete"), "visit": ("meetings", "meetings.delete"),
-             "rental": ("rentals", "units.delete"), "project": ("projects", "projects.delete"), "flat": ("units", "units.delete")}
+             "rental": ("rentals", "units.delete"), "project": ("projects", "projects.delete"), "flat": ("units", "units.delete"),
+             "builder": ("companies", "companies.delete"), "call": ("calls", "meetings.delete"), "meeting": ("meetings", "meetings.delete")}
 
 
 def propose_delete(what: str, record: str) -> dict:
     t = str(what or "").lower().strip()
     if t not in DELETABLE:
-        raise ActionError("I can delete a lead, client, deal, task, note, site visit, rent agreement, project or flat.")
+        raise ActionError("I can delete a lead, client, builder, deal, task, note, call log, site visit, meeting, rent agreement, project or flat.")
     path, perm = DELETABLE[t]
     _need(perm, f"delete {t}s")
     if t == "lead":
@@ -557,6 +573,30 @@ def propose_delete(what: str, record: str) -> dict:
     elif t == "flat":
         row = find_unit(record)
         label, url = unit_label(row), f"/app/projects/{row.project_id}?tower={row.tower_id}"
+    elif t == "builder":
+        from app.services.ai.workflow_actions import find_builder
+
+        row = find_builder(record)
+        label, url = row.name, "/app/companies"
+    elif t == "call":
+        from app.services.ai.workflow_actions import _find_call
+
+        from app.models import Call
+
+        rid = _uuid(record)
+        if rid and db.session.query(Call.id).filter(Call.id == rid, Call.workspace_id == g.workspace.id).first():
+            row = _find_call(None, record)
+        else:  # the latest call log with that lead
+            row = _find_call({"type": "lead", "id": record} if rid else record)
+        label, url = f"Call log from {when_label(row.occurred_at or row.created_at)}" + (f": {row.notes[:60]}" if row.notes else ""), None
+    elif t == "meeting":
+        from app.models import Meeting
+
+        q = db.session.query(Meeting).filter(Meeting.workspace_id == g.workspace.id, Meeting.deleted_at.is_(None), Meeting.kind == "meeting")
+        row = q.filter(Meeting.id == _uuid(record)).first() if _uuid(record) else q.filter(Meeting.title.ilike(f"%{str(record).strip()}%")).order_by(Meeting.starts_at.desc()).first()
+        if row is None:
+            raise ActionError(f"I couldn't find a meeting called “{record}”.")
+        label, url = f"{row.title} · {when_label(row.starts_at)}", "/app/calendar"
     elif t == "visit":
         from app.models import Meeting
 
@@ -629,13 +669,22 @@ SPECS: list[dict] = [
                       "required": ["client", "changes"]}},
     {"name": "propose_send_whatsapp", "description": "Send a WhatsApp message to a lead or client from the company number. Write the full message text.",
      "input_schema": {"type": "object", "properties": {"record": _REC, "text": {"type": "string"}}, "required": ["record", "text"]}},
-    {"name": "propose_send_email", "description": "Send (or schedule) an email to a lead or client from the user's company email. Write the subject and the full message.",
+    {"name": "propose_send_email", "description": "Send (or schedule) an email to a lead or client from the user's company email. Write the subject and the full message, "
+                                                  "or use a saved email template. attach: project documents already in the CRM, e.g. [{project, kind: brochure}].",
      "input_schema": {"type": "object", "properties": {"record": _REC, "subject": {"type": "string"}, "body": {"type": "string"},
-                                                       "send_at": {"type": "string", "description": "Optional ISO date-time to send later"}}, "required": ["record", "subject", "body"]}},
+                                                       "send_at": {"type": "string", "description": "Optional ISO date-time to send later"},
+                                                       "template": {"type": "string", "description": "A saved email template's name"},
+                                                       "attach": {"type": "array", "items": {"type": "object", "properties": {
+                                                           "project": {"type": "string"}, "kind": {"type": "string", "enum": ["brochure", "price_list", "floor_plan", "photo", "other"]},
+                                                           "name": {"type": "string"}}}}},
+                      "required": ["record"]}},
     {"name": "propose_call", "description": "Call a lead or client through the company number (the user's phone or browser rings first).",
      "input_schema": {"type": "object", "properties": {"record": _REC}, "required": ["record"]}},
-    {"name": "propose_delete", "description": "Delete a lead, client, deal, task, note, site visit, rent agreement, project (with its towers and flats) or flat. Only when the user clearly asks to delete it.",
-     "input_schema": {"type": "object", "properties": {"what": {"type": "string", "enum": ["lead", "client", "deal", "task", "note", "visit", "rental", "project", "flat"]},
-                                                       "record": {"type": "string", "description": "Its id or name (for a task: words from its title; for a visit: the lead's name; for a note: words from it)"}},
+    {"name": "propose_delete", "description": "Delete a lead, client, builder, deal, task, note, call log, site visit, meeting, rent agreement, project (with its towers and flats) "
+                                              "or flat. Only when the user clearly asks to delete it.",
+     "input_schema": {"type": "object", "properties": {"what": {"type": "string", "enum": ["lead", "client", "builder", "deal", "task", "note", "call", "visit", "meeting", "rental",
+                                                                                            "project", "flat"]},
+                                                       "record": {"type": "string", "description": "Its id or name (for a task: words from its title; for a visit or call log: the lead's "
+                                                                                                   "name; for a note: words from it; for a meeting: its title)"}},
                       "required": ["what", "record"]}},
 ]
