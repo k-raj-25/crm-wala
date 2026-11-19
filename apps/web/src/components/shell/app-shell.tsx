@@ -164,7 +164,7 @@ function Topbar() {
   );
 }
 
-function Shell({ children, panel }: { children: React.ReactNode; panel?: React.ReactNode }) {
+function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter(); const pathname = usePathname(); const ui = useUI();
   const rawPending = usePendingPath();
   /* Moving between Settings sections keeps the Settings menu on screen (its own layout shows the section skeleton), so the menu's highlight can slide instead of the whole page being swapped for a skeleton. */
@@ -210,7 +210,6 @@ function Shell({ children, panel }: { children: React.ReactNode; panel?: React.R
           </AnimatePresence>
           {/* The clicked page's skeleton, shown at once while the route itself is still on its way. */}
           {pendingPath && <RouteSkeleton path={pendingPath} />}
-          {panel}
         </main>
       </div>
       <MobileNav />
@@ -258,7 +257,7 @@ function LanguageSync() {
 /** Gives every table's Columns picker the signed-in person's id, so each person's choice is kept apart on a shared browser. */
 function ColumnsUser({ children }: { children: React.ReactNode }) { const { data: me } = useMe(); return <ColumnPrefsProvider userKey={me?.user?.id}>{children}</ColumnPrefsProvider>; }
 
-export function AppShell({ children, panel }: { children: React.ReactNode; panel?: React.ReactNode }) {
-  return <UIProvider><ColumnsUser><AppearanceSync><LanguageSync /><TourProvider><WaPopupProvider><Shell panel={panel}>{children}</Shell></WaPopupProvider></TourProvider></AppearanceSync></ColumnsUser></UIProvider>;
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return <UIProvider><ColumnsUser><AppearanceSync><LanguageSync /><TourProvider><WaPopupProvider><Shell>{children}</Shell></WaPopupProvider></TourProvider></AppearanceSync></ColumnsUser></UIProvider>;
 }
 export { Menu, AlertTriangle };

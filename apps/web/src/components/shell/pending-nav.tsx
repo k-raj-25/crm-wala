@@ -13,16 +13,12 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const set = (p: string | null) => { if (p !== pending) { pending = p; emit(); } };
 
-/** Lead pages open as a slide-in panel when reached from inside the app (see app/app/@panel). */
-export const opensInPanel = (path: string) => /^\/app\/leads\/[^/]+\/?$/.test(path);
-
 /** Call before `router.push(href)` so programmatic navigations get the same instant feedback as links. */
 export function startNavigation(href: string) {
   if (typeof window === "undefined") return;
   let url: URL;
   try { url = new URL(href, window.location.href); } catch { return; }
   if (url.origin !== window.location.origin || !url.pathname.startsWith("/app") || url.pathname === window.location.pathname) return;
-  if (opensInPanel(url.pathname)) return; // a lead slides in over the page you are on, so that page must stay put
   set(url.pathname);
 }
 

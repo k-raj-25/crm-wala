@@ -197,20 +197,18 @@ test.describe("lead at a glance (owner)", () => {
     } finally { await remove(page, r.data.id); }
   });
 
-  test("the slide-in panel shows the same summaries", async ({ page }) => {
+  test("the lead page shows the same summaries", async ({ page }) => {
     const lead = await makeLead(page, { bhk: "3 BHK", locations: AREAS });
     try {
       await page.goto("/app/leads");
       await page.getByPlaceholder("Search leads by name, phone or email…").fill(lead.first);
       await expect(page).toHaveURL(/[?&]q=/);
       await page.getByRole("link", { name: new RegExp(lead.first) }).first().click();
-      const panel = page.locator("[data-lead-panel]");
+      const panel = page.locator("[data-lead-view]");
       await expect(panel.locator('[data-card="lead-profile"] [data-areas]')).toContainText("+5 more");
       await expect(panel.locator('[data-card="visits"] button[aria-expanded]')).toHaveAttribute("aria-expanded", "false");
       await panel.locator('[data-card="lead-profile"]').getByRole("button", { name: "Show more" }).click();
       await expect(panel.getByText("Sohna Road", { exact: true })).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(panel).toBeHidden();
     } finally { await remove(page, lead.id); }
   });
 });
@@ -323,7 +321,7 @@ test.describe("lead at a glance (sales rep)", () => {
     await settled(page);
     // not a lead another test just made (and may delete a moment later): the newest ones sit at the top of the list
     await page.locator("a[href^='/app/leads/']").filter({ hasNotText: /Glance|Panel|Look|Bare|Compare|Test/ }).first().click();
-    const panel = page.locator("[data-lead-panel]");
+    const panel = page.locator("[data-lead-view]");
     await expect(panel.locator('[data-card="lead-profile"]')).toBeVisible();
     await expect(panel.locator('[data-card="visits"] button[aria-expanded]')).toHaveAttribute("aria-expanded", "false");
     await expect(panel.locator("[data-band]")).not.toContainText(/\b\d{10}\b/);                 // the Call button shows the number masked
