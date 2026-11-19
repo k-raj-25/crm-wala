@@ -165,6 +165,16 @@ export function LeadView(p: LeadViewProps) {
   const waInfo = useWaInfo(id, p.wa && !!lead.phone);
   const fc = lead.first_call as FirstCall | null | undefined;
   const tabsRef = React.useRef<HTMLDivElement>(null);
+  const stickyMarkRef = React.useRef<HTMLDivElement>(null);
+  const [tabsStuck, setTabsStuck] = React.useState(false);
+  React.useEffect(() => {
+    let raf = 0;
+    const check = () => { raf = 0; const el = stickyMarkRef.current; if (el) setTabsStuck(el.getBoundingClientRect().bottom <= 76); };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(check); };
+    check();
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => { window.removeEventListener("scroll", onScroll, true); if (raf) cancelAnimationFrame(raf); };
+  }, []);
   const goTab = (t: string) => { p.setTab(t); requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); };
 
   // the header's Call, as on the client page: the company number when calling is set up, otherwise log a call made from your own phone
@@ -283,7 +293,8 @@ export function LeadView(p: LeadViewProps) {
   const main = (
     <div ref={tabsRef} data-tour="record-timeline" data-col="activity" className="min-w-0 scroll-mt-16">
       <Tabs value={p.tab} onValueChange={p.setTab}>
-        <TabsList className="sticky top-[76px] z-20">{tabs.filter((t) => t.show).map((t) => <TabsTrigger key={t.k} value={t.k} className="gap-1.5 [&>svg]:size-4 [&>svg]:opacity-70">{t.icon}{t.l}</TabsTrigger>)}</TabsList>
+        <div ref={stickyMarkRef} aria-hidden className="h-px" />
+        <TabsList className={cn("sticky top-[76px] z-20 -mt-px bg-transparent transition-[background-color,box-shadow] duration-300 ease-out motion-reduce:transition-none", tabsStuck && "bg-surface shadow-sm")}>{tabs.filter((t) => t.show).map((t) => <TabsTrigger key={t.k} value={t.k} className="gap-1.5 [&>svg]:size-4 [&>svg]:opacity-70">{t.icon}{t.l}</TabsTrigger>)}</TabsList>
         <div className="pt-6">
           <TabsContent value="overview">{activity}</TabsContent>
           {p.matches && <TabsContent value="matches"><div className="space-y-3">{p.matches}</div></TabsContent>}
