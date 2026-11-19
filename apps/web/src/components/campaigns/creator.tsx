@@ -168,7 +168,7 @@ export function CampaignCreator({ c }: { c: Campaign }) {
                   <ListUpload campaignId={c.id} aud={aud} onSaved={(x) => { qc.setQueryData(key, x); setAud((a) => ({ ...a, upload: x.audience.upload })); }} />
                 </div>
                 <p className="text-xs text-fg-muted">A list is a CSV or Excel file with a Phone column; Name and Consent (yes / no) columns are optional. Bad and repeated numbers are shown before anything is added.</p>
-                <AddedSummary aud={aud} setA={setA} />
+                <AddedSummary aud={aud} setA={setA} state={p?.picked_state} />
               </div>
               <div>
                 <p className="mb-2 text-sm font-medium">Consent</p>

@@ -48,7 +48,7 @@ export type Campaign = {
 };
 export type Preview = {
   count: number; matched: number; count_allowed: number; count_allowed_or_recent: number; excluded: Record<string, number>; sample: string[]; cost: number; price_each: number; days: number;
-  count_new: number; picked: number; uploaded: number;
+  count_new: number; picked: number; picked_state: Record<string, number>; uploaded: number;
 };
 
 export const OVERVIEW_KEY = ["wa-campaigns", "overview"];

@@ -183,7 +183,22 @@ export function ListUpload({ campaignId, aud, onSaved }: { campaignId: string; a
 }
 
 /** What's been added by hand: picked people and uploaded lists, each with a way to take it back out. */
-export function AddedSummary({ aud, setA }: { aud: Audience; setA: (ch: Partial<Audience>) => void }) {
+const PICK_WHY: Record<string, string> = {
+  no_consent: "not allowed WhatsApp offers and not added or in touch recently, so left out. Mark them “Allowed” on their WhatsApp tab, or pick a longer “Recent” window",
+  stopped: "asked to stop WhatsApp offers, so always left out",
+  tagged: "has a tag you chose to leave out (see Leave out these tags)",
+  no_phone: "no usable mobile number",
+  us_number: "a +1 number, which Meta blocks for offers",
+  recent_campaign: "already got a campaign in the last few days",
+};
+function pickedNote(state: Record<string, number> | undefined, consent: string): string[] {
+  if (!state) return [];
+  const lines = Object.entries(PICK_WHY).filter(([k]) => state[k]).map(([k, why]) => `${state[k]} picked: ${why}.`);
+  if (state.recent && consent === "allowed") lines.push(`${state.recent} picked: only counted under “Also people who enquired recently”.`);
+  return lines;
+}
+export function AddedSummary({ aud, setA, state }: { aud: Audience; setA: (ch: Partial<Audience>) => void; state?: Record<string, number> }) {
+  const notes = pickedNote(state, aud.consent);
   const picked = aud.picked_lead_ids.length + aud.picked_contact_ids.length;
   if (!picked && !aud.upload.count) return null;
   return (
@@ -191,6 +206,7 @@ export function AddedSummary({ aud, setA }: { aud: Audience; setA: (ch: Partial<
       {picked > 0 && <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-bg-subtle px-3 py-2">
         <span><UserPlus className="mr-1.5 inline size-4 text-fg-muted" /><b className="tabular">{nf(aud.picked_lead_ids.length)}</b> leads and <b className="tabular">{nf(aud.picked_contact_ids.length)}</b> clients picked by hand</span>
         <Button size="xs" variant="ghost" onClick={() => setA({ picked_lead_ids: [], picked_contact_ids: [] })}><Trash2 /> Remove</Button>
+        {notes.length > 0 && <ul className="basis-full space-y-0.5 text-xs text-fg-muted" data-testid="picked-why">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
       </li>}
       {aud.upload.count > 0 && <li className="rounded-lg bg-bg-subtle px-3 py-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
