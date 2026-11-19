@@ -25,13 +25,22 @@ const WHY: Partial<Record<WaMediaInfo["status"], string>> = {
   no_space: "Not kept: your plan's storage is full.",
 };
 
+/** Files already loaded this visit, by message: switching tabs or chats and coming back shows them at once instead of fetching
+ * them again. The oldest are let go past this many. */
+const KEEP = 200;
+const loaded = new Map<string, string>();
+const keep = (messageId: string, url: string) => {
+  const old = loaded.get(messageId); if (old && old !== url) URL.revokeObjectURL(old);
+  loaded.delete(messageId); loaded.set(messageId, url);
+  while (loaded.size > KEEP) { const [k, u] = loaded.entries().next().value as [string, string]; loaded.delete(k); URL.revokeObjectURL(u); }
+};
+
 /** Loads a chat file through the API (signed-in cookies, one refresh on expiry) and hands back a local link to it. */
 function useMediaUrl(messageId: string) {
-  const [url, setUrl] = React.useState<string | null>(null);
+  const [url, setUrl] = React.useState<string | null>(() => loaded.get(messageId) ?? null);
   const [state, setState] = React.useState<"idle" | "loading" | "error">("idle");
   const [error, setError] = React.useState<string | null>(null);
-  const live = React.useRef<string | null>(null);
-  React.useEffect(() => () => { if (live.current) URL.revokeObjectURL(live.current); }, []);
+  const live = React.useRef<string | null>(loaded.get(messageId) ?? null);
   const load = React.useCallback(async (download = false): Promise<string | null> => {
     if (live.current && !download) return live.current;
     setState("loading"); setError(null);
@@ -42,7 +51,7 @@ function useMediaUrl(messageId: string) {
         throw new ApiError(res.status, e?.error?.code ?? "error", e?.error?.message ?? "Couldn't load this file.");
       }
       const u = URL.createObjectURL(await res.blob());
-      if (live.current) URL.revokeObjectURL(live.current);
+      keep(messageId, u);
       live.current = u; setUrl(u); setState("idle");
       return u;
     } catch (e) {
