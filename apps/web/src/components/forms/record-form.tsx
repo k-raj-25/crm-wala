@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { CALL_OUTCOMES, INTENTS, PRIORITIES, PROPERTY_TYPES, SOURCES, label as pretty } from "@/lib/constants";
 import { BHK_OPTIONS } from "@/lib/realestate";
 import { useCustomFields, usePipelines, useMe } from "@/lib/queries";
+import { isMasked } from "@/components/records/phone-field";
 import type { CustomFieldDef } from "@/lib/types";
 import { AreaInput, AsyncSelect, MemberSelect, TagInput, fromLocalInput, toLocalInput } from "./fields";
 
@@ -90,6 +91,9 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
     if (kind === "lead" && !Array.isArray(v.locations) && typeof v.location === "string") v.locations = v.location.split(/[;|\n]+/).map((a) => a.trim()).filter(Boolean);  // a prefill with one area string
     return v;
   });
+  // A hidden (masked) saved number can't be changed by someone who can't see it: grey the box out and never send it.
+  const phoneLocked = editing && isMasked(initial?.phone);
+  const lockedCustom = (k: string) => editing && isMasked((initial?.custom as Record<string, unknown> | undefined)?.[k]);
   const [custom, setCustom] = React.useState<Record<string, unknown>>(() => ({ ...((initial?.custom as Record<string, unknown>) ?? {}) }));
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -134,7 +138,9 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
       case "select": return <NativeSelect {...common} value={(v as string) ?? ""} onChange={(e) => set(f.key, e.target.value || null)}>{!f.options?.some(([k]) => k === (v ?? "")) && <option value="">Select…</option>}{f.options!.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</NativeSelect>;
       case "related": return <RelatedPicker value={v as { type: string; id: string } | null} onChange={(x) => set(f.key, x)} />;
       case "checkbox": return <Checkbox checked={!!v} onCheckedChange={(c) => set(f.key, c)} />;
-      default: return <Input {...common} type={f.type === "tel" ? "tel" : f.type} value={(v as string) ?? ""} onChange={(e) => set(f.key, e.target.value)} onBlur={f.key === "email" || f.key === "phone" ? checkDup : undefined} placeholder={f.placeholder} />;
+      default:
+        if (f.key === "phone" && phoneLocked) return <><Input {...common} type="tel" value={(v as string) ?? ""} disabled readOnly /><p className="mt-1 text-xs text-fg-subtle">Hidden by your workspace owner. Only someone who can see phone numbers can change it.</p></>;
+        return <Input {...common} type={f.type === "tel" ? "tel" : f.type} value={(v as string) ?? ""} onChange={(e) => set(f.key, e.target.value)} onBlur={f.key === "email" || f.key === "phone" ? checkDup : undefined} placeholder={f.placeholder} />;
     }
   };
 
@@ -153,13 +159,14 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
       if (f.key === "attendees") v = typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean).map((email) => ({ name: email.split("@")[0], email })) : [];
       if (["value", "annual_revenue", "probability", "budget_min", "budget_max"].includes(f.key) && v !== null) v = Number(v);
       if (f.key === "tags" || f.type === "areas") v = v ?? [];
+      if (f.key === "phone" && phoneLocked) continue;
       p[f.key] = v;
     }
     if (kind === "deal") { p.currency = values.currency ?? me?.workspace?.currency ?? "INR"; if (!p.value) p.value = 0; }
     if (kind === "meeting") { const start = new Date(values.starts_at as string); p.ends_at = new Date(start.getTime() + Number(values.duration ?? 30) * 60000).toISOString(); }
     if (kind === "call") { const when = values.when as string | null; if (p.status === "scheduled") p.scheduled_at = when; else p.occurred_at = when ?? new Date().toISOString(); p.duration_seconds = values.duration_minutes ? Number(values.duration_minutes) * 60 : null; if (!p.outcome) p.outcome = null; }
     if (kind === "meeting" || kind === "task" || kind === "note" || kind === "call") for (const t of ["lead", "contact", "company", "deal"]) if (defaults?.[`${t}_id`] && !p[`${t}_id`]) p[`${t}_id`] = defaults[`${t}_id`];
-    if (cfg.custom && Object.keys(custom).length) p.custom = custom;
+    if (cfg.custom && Object.keys(custom).length) p.custom = Object.fromEntries(Object.entries(custom).filter(([k]) => !lockedCustom(k)));
     return p;
   };
 
@@ -221,7 +228,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
               <h3 className="text-sm font-semibold">{g.label}</h3>
               <div className="grid gap-4 sm:grid-cols-2">
                 {grid(cfg.fields.filter((f) => g.keys.includes(f.key)))}
-                {i === groups.length - 1 && (customDefs.data ?? []).map((d) => <Field key={d.id} label={d.label} required={d.required} error={errors[`custom.${d.key}`]} className={cn(d.field_type === "multi_select" && "sm:col-span-2")}><CustomInput def={d} value={custom[d.key]} onChange={(v) => setCustom((c) => ({ ...c, [d.key]: v }))} /></Field>)}
+                {i === groups.length - 1 && (customDefs.data ?? []).map((d) => <Field key={d.id} label={d.label} required={d.required} error={errors[`custom.${d.key}`]} className={cn(d.field_type === "multi_select" && "sm:col-span-2")}><CustomInput def={d} disabled={lockedCustom(d.key)} value={custom[d.key]} onChange={(v) => setCustom((c) => ({ ...c, [d.key]: v }))} /></Field>)}
               </div>
             </div>
           ))}
@@ -244,7 +251,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
   );
 }
 
-export function CustomInput({ def, value, onChange }: { def: CustomFieldDef; value: unknown; onChange: (v: unknown) => void }) {
+export function CustomInput({ def, value, onChange, disabled }: { def: CustomFieldDef; value: unknown; onChange: (v: unknown) => void; disabled?: boolean }) {
   const v = value as never;
   switch (def.field_type) {
     case "number": case "currency": return <Input type="number" value={(v as string) ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} />;
@@ -252,6 +259,6 @@ export function CustomInput({ def, value, onChange }: { def: CustomFieldDef; val
     case "checkbox": return <div className="flex h-9 items-center"><Checkbox checked={!!v} onCheckedChange={onChange} /></div>;
     case "dropdown": return <NativeSelect value={(v as string) ?? ""} onChange={(e) => onChange(e.target.value)}><option value="">—</option>{def.options.map((o) => <option key={o}>{o}</option>)}</NativeSelect>;
     case "multi_select": { const cur = (v as string[]) ?? []; return <div className="flex flex-wrap gap-2">{def.options.map((o) => <button type="button" key={o} onClick={() => onChange(cur.includes(o) ? cur.filter((x) => x !== o) : [...cur, o])} className={cn("rounded-full border px-3 py-1 text-xs font-medium", cur.includes(o) ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{o}</button>)}</div>; }
-    default: return <Input type={def.field_type === "email" ? "email" : def.field_type === "url" ? "url" : def.field_type === "phone" ? "tel" : "text"} value={(v as string) ?? ""} onChange={(e) => onChange(e.target.value)} />;
+    default: return <Input type={def.field_type === "email" ? "email" : def.field_type === "url" ? "url" : def.field_type === "phone" ? "tel" : "text"} disabled={disabled} value={(v as string) ?? ""} onChange={(e) => onChange(e.target.value)} />;
   }
 }
