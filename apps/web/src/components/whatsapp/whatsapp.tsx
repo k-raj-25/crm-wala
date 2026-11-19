@@ -214,27 +214,47 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
   const voice = useVoiceRecorder(() => sendVoiceRef.current());
   const count = c?.messages.length;
   const content = React.useRef<HTMLDivElement>(null);
-  // "Stuck" = the rep is at the newest message (or opened the chat), so the chat follows whatever is added. Scrolling up to read
-  // history un-sticks it, so a reply arriving meanwhile never yanks them back down; scrolling to the end sticks it again.
+  // "Stuck" = the rep is at the newest message (or just opened the chat), so the chat follows whatever is added. Only the rep's own
+  // scrolling (wheel, trackpad, touch, keys, dragging the scrollbar) can un-stick it. Scroll events the browser fires by itself, as
+  // a photo swaps its spinner for the picture and the chat shrinks then grows, are ignored: reading those as "scrolled up" is what
+  // left the chat stranded partway up once the photos had loaded.
   const stuck = React.useRef(true);
-  // The position we last scrolled to ourselves: the browser reports that scroll a frame late, by when a photo may already have grown
-  // the chat, and that late report must not be mistaken for the rep scrolling up.
-  const pinned = React.useRef(-1);
-  const pin = React.useCallback((el: HTMLElement) => { el.scrollTop = el.scrollHeight; pinned.current = el.scrollTop; }, []);
+  const pin = React.useCallback((el: HTMLElement) => { el.scrollTop = el.scrollHeight; }, []);
   const toBottom = React.useCallback(() => { const el = scroller.current; if (el) { stuck.current = true; pin(el); } }, [pin]);
   const chatShown = !!(c?.connected && c.phone);
   React.useEffect(() => {
     const el = scroller.current; const inner = content.current; if (!el || !inner) return;
-    const onScroll = () => { if (Math.abs(el.scrollTop - pinned.current) < 1.5) return; stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; };
-    // Photos are fetched after the chat first paints (a small spinner, then the picture), so the chat keeps growing after the first
-    // scroll to the bottom. Watching its size, rather than a one-off scroll, keeps the newest message in view as each photo lands,
-    // as the composer grows, and when the window is resized or the phone keyboard opens.
-    const follow = () => { if (stuck.current && el.clientHeight > 0) pin(el); };
+    let touchedAt = 0; let raf = 0;
+    const touched = () => { touchedAt = Date.now(); };
+    const onKey = (e: KeyboardEvent) => { if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key)) touched(); };
+    const onDown = (e: PointerEvent) => { if (e.target === el) touched(); }; // the scrollbar itself
+    // A scroll within a moment of the rep touching the chat is theirs (trackpad and phone flings keep going after the finger lifts,
+    // so each of their scrolls extends the moment); at the end it sticks again, anywhere above it doesn't.
+    const onScroll = () => {
+      if (Date.now() - touchedAt > 1200) return;
+      touchedAt = Date.now();
+      stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    };
+    // Photos are fetched after the chat first paints (a spinner, then the picture), so the chat keeps growing after the first jump
+    // to the bottom. Watch its size, and each photo or video as it finishes loading, and keep following while stuck. Pinning again
+    // on the next frame catches a picture whose height only lands after it decodes.
+    const follow = () => {
+      if (!stuck.current || el.clientHeight === 0) return;
+      pin(el); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (stuck.current) pin(el); });
+    };
     el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("wheel", touched, { passive: true }); el.addEventListener("touchstart", touched, { passive: true }); el.addEventListener("touchmove", touched, { passive: true });
+    el.addEventListener("keydown", onKey); el.addEventListener("pointerdown", onDown);
+    el.addEventListener("load", follow, true); el.addEventListener("loadedmetadata", follow, true);
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(follow) : null;
     ro?.observe(inner); ro?.observe(el);
     follow();
-    return () => { el.removeEventListener("scroll", onScroll); ro?.disconnect(); };
+    return () => {
+      cancelAnimationFrame(raf); ro?.disconnect();
+      el.removeEventListener("scroll", onScroll); el.removeEventListener("wheel", touched); el.removeEventListener("touchstart", touched); el.removeEventListener("touchmove", touched);
+      el.removeEventListener("keydown", onKey); el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("load", follow, true); el.removeEventListener("loadedmetadata", follow, true);
+    };
   }, [chatShown, pin]);
   // A different chat starts at its newest message; a changed message count (new message, or one you just sent) follows if stuck.
   React.useEffect(() => { stuck.current = true; }, [entity, id]);
