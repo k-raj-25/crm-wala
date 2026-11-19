@@ -346,7 +346,7 @@ export function LeadView(p: LeadViewProps) {
   );
 
   const side = (
-    <div data-tour="record-side" data-col="side" className="min-w-0 space-y-4">
+    <div data-tour="record-side" data-col="side" className="min-w-0 space-y-4 @4xl:sticky @4xl:top-[76px] @4xl:max-h-[calc(100dvh-92px)] @4xl:overflow-y-auto @4xl:overscroll-contain @4xl:pb-1 @4xl:hide-scrollbar">
       {profile}
       <NotesFollowUps id={id} lead={lead} name={name} setTab={goTab} />
       <Visits id={id} name={name} lead={lead} onAll={() => goTab("meetings")} />
