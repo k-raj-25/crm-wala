@@ -666,6 +666,9 @@ def process_all() -> dict:
     out: Counter = Counter()
     for wid in wids:
         out.update(process(wid))
+    from app.services import wa_flows
+
+    out.update({f"followup_{k}": v for k, v in wa_flows.process_followups().items()})  # flow reminders go out even when no campaign is sending
     return dict(out)
 
 

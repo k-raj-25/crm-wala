@@ -169,3 +169,42 @@ def test_typed_answers_nudge_then_hand_over_and_stop_is_never_taken(app, meta):
     # Bala (who answered "Not now" and is done) typing STOP is a plain STOP, not a flow matter
     _hook(owner, _inbound("wamid.B2", "919800000002", "STOP", "Bala"))
     assert owner.get(f"/api/v1/leads/{lead2['id']}").get_json()["data"]["wa_marketing"] == "stopped"
+
+
+def test_followup_goes_out_once_when_nobody_taps(app, meta, monkeypatch):
+    from app.services import wa_campaigns
+
+    owner, _ = signup(app)
+    _connect(owner)
+    _all_day(owner)
+    monkeypatch.setattr(wa_campaigns.cache, "client", lambda: None)
+    f = _flow(owner)
+    steps = f["steps"]
+    steps[0]["followup"] = {"after_hours": 3, "text": "ignored on the opening step"}  # nobody has opened the 24h window yet
+    steps[1]["followup"] = {"after_hours": 3, "text": "Still there, {{first_name}}? Tap an option below."}
+    bad = owner.put(f"{BASE}/{f['id']}", json={"steps": [steps[0], {**steps[1], "followup": {"after_hours": 30, "text": "x"}}, *steps[2:]]})
+    assert bad.status_code == 422 and "between 1 and 22" in bad.get_json()["error"]["message"]
+    saved = owner.put(f"{BASE}/{f['id']}", json={"steps": steps}).get_json()["data"]["steps"]
+    assert "followup" not in saved[0] and saved[1]["followup"]["after_hours"] == 3
+    lead, c, r = _launch(owner, meta, f)
+    pay = [b for b in meta.messages[0]["template"]["components"] if b["type"] == "button"][0]["parameters"][0]["payload"]
+    _hook(owner, _tap_hook("wamid.T1", PHONE, "button", pay, "Yes, I am"))
+    n = len(meta.messages)
+    with app.app_context(), bypass_scope():
+        run = db.session.query(WhatsAppFlowRun).one()
+        assert run.followup_due is not None
+        out = wa_campaigns.process_all()
+        assert not out.get("followup_sent") and len(meta.messages) == n  # not due yet
+        run.followup_due = run.followup_due.replace(year=2020)
+        db.session.commit()
+        out = wa_campaigns.process_all()
+        assert out["followup_sent"] == 1
+        assert wa_campaigns.process_all().get("followup_sent", 0) == 0  # only once
+    last = meta.messages[-1]
+    assert last["interactive"]["body"]["text"] == "Still there, Asha? Tap an option below."
+    assert [b["reply"]["title"] for b in last["interactive"]["action"]["buttons"]] == ["Talk to an expert", "Send me details"]
+    rep = owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}/insights").get_json()["data"]["flow"]
+    assert rep["followups_sent"] == 1
+    # tapping after the reminder carries on as normal
+    _hook(owner, _tap_hook("wamid.T2", PHONE, "interactive", last["interactive"]["action"]["buttons"][0]["reply"]["id"], "Talk to an expert"))
+    assert "will message you here shortly" in meta.messages[-1]["text"]["body"]

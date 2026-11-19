@@ -785,6 +785,8 @@ class WhatsAppFlowRun(Base, UUIDPk, Timestamps, Tenant, Serializable):
     strikes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # typed words that matched no option
     last_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     path: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # [{step, option, label, to, at}]
+    followup_due: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), index=True)  # when to nudge them if they still haven't tapped
+    followup_sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class WhatsAppCampaign(Base, UUIDPk, Timestamps, Tenant, Serializable):

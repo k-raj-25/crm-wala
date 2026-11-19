@@ -129,11 +129,11 @@ function CampaignReport({ c }: { c: Campaign }) {
 function FlowCard({ f }: { f: FlowReport }) {
   return (
     <Card className="mb-5" data-testid="campaign-flow">
-      <CardHeader title={`Reply flow: ${f.flow.name ?? ""}`} description={`${nf(f.answered)} of ${nf(f.sent)} people tapped an answer. ${nf(f.handed_over)} chats were handed to a rep.`} />
+      <CardHeader title={`Reply flow: ${f.flow.name ?? ""}`} description={`${nf(f.answered)} of ${nf(f.sent)} people tapped an answer. ${nf(f.handed_over)} chats were handed to a rep.${f.followups_sent ? ` ${nf(f.followups_sent)} got a follow-up.` : ""}`} />
       <div className="space-y-4 px-5 pb-5">
         {f.steps.map((s) => (
           <div key={s.id}>
-            <p className="flex items-baseline justify-between gap-2 text-sm font-medium"><span className="truncate">{s.opening ? "Opening message" : s.name}</span><span className="tabular text-xs font-normal text-fg-muted">{nf(s.reached)} {s.reached === 1 ? "person" : "people"}</span></p>
+            <p className="flex items-baseline justify-between gap-2 text-sm font-medium"><span className="truncate">{s.opening ? "Opening message" : s.name}</span><span className="tabular text-xs font-normal text-fg-muted">{nf(s.reached)} {s.reached === 1 ? "person" : "people"}{s.followups_sent ? ` · ${nf(s.followups_sent)} followed up` : ""}</span></p>
             {s.options.length > 0 && <ul className="mt-1.5 space-y-1.5">
               {s.options.map((o) => (
                 <li key={o.id} className="text-xs">

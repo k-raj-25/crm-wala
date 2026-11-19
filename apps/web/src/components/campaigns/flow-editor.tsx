@@ -74,6 +74,7 @@ function Editor({ flow }: { flow: Flow }) {
             <p>2. When someone taps one, the step it leads to is sent straight away, with its own answers.</p>
             <p>3. A step can also tag the person, set their status, tell you, or hand the chat to the rep.</p>
             <p>Up to 3 answers show as buttons, 4 to 10 as a list. Answers are at most {LABEL_MAX} letters. Use {FIELDS} in messages.</p>
+            <p>A step can send one follow-up if nobody taps in time (not on the opening message: WhatsApp only allows a template there).</p>
             <p>If someone types instead of tapping, they're shown the options once more, then the chat goes to the rep.</p>
           </CardBody></Card>
           {orphans.length > 0 && <p className="rounded-xl bg-warning-soft/60 px-3 py-2.5 text-xs text-warning">No answer leads to: {orphans.join(", ")}. Nobody will see {orphans.length === 1 ? "it" : "them"} until an answer points there.</p>}
@@ -128,6 +129,17 @@ function StepCard({ s, i, steps, names, statuses, onChange, onRemove }: {
             {has("tag") && <Input className="h-8 w-44" maxLength={40} value={has("tag")?.tag ?? ""} placeholder="e.g. hot-lead" aria-label="Tag" onChange={(e) => setAct("tag", { tag: e.target.value })} />}</div>
           <div className="flex flex-wrap items-center gap-2 text-sm"><label className="flex items-center gap-2"><input type="checkbox" checked={!!has("status")} onChange={(e) => toggle("status", e.target.checked, { status: statuses[0]?.key })} /> Set the lead's status to</label>
             {has("status") && <NativeSelect className="w-auto" value={has("status")?.status ?? ""} aria-label="Status" onChange={(e) => setAct("status", { status: e.target.value })}>{statuses.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</NativeSelect>}</div>
+        </div>}
+        {!opening && s.options.length > 0 && <div className="space-y-2 border-t border-border pt-3">
+          <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={!!s.followup} onChange={(e) => onChange({ followup: e.target.checked ? { after_hours: 3, text: "" } : null })} /> Follow up if they don't answer</label>
+          {s.followup && <>
+            <div className="flex flex-wrap items-center gap-2 text-sm">After
+              <NativeSelect className="w-auto" value={String(s.followup.after_hours)} aria-label="Follow up after" onChange={(e) => onChange({ followup: { ...s.followup!, after_hours: Number(e.target.value) } })}>
+                {[1, 2, 3, 6, 12, 22].map((h) => <option key={h} value={h}>{h} {h === 1 ? "hour" : "hours"}</option>)}
+              </NativeSelect> without a tap, send this once, with the same answers:</div>
+            <Textarea rows={2} maxLength={1024} value={s.followup.text} placeholder="e.g. Still interested, {{first_name}}? Tap an option below." aria-label="Follow-up message" onChange={(e) => onChange({ followup: { ...s.followup!, text: e.target.value } })} />
+            <p className="text-xs text-fg-muted">Sent at most once, only inside WhatsApp's 24-hour window, so 22 hours is the longest wait. An empty message means no follow-up.</p>
+          </>}
         </div>}
         {!opening && s.text && <div className="rounded-xl bg-bg-subtle p-3" aria-label="How it looks in WhatsApp">
           <div className="max-w-[18rem] rounded-lg bg-surface px-3 py-2 text-sm shadow-sm"><p className="whitespace-pre-wrap">{sample(s.text)}</p></div>

@@ -11,6 +11,9 @@ How it works
 - A person's progress is a `WhatsAppFlowRun`, created at their first tap. Taps on older buttons still work (they simply
   jump to that answer's next step). Typed words that match an answer's label count as a tap; any other typed word gets
   the options once more, and a second one hands the chat to the rep. STOP words are never taken by a flow.
+- A step after the first can carry a follow-up: if the person hasn't tapped within N hours (1 to 22, inside the 24-hour window)
+  they get one reminder message with the same answers. A job (part of the campaign job) sends it. The opening message can't:
+  nobody has opened the 24-hour window yet, so WhatsApp would only allow a template.
 - Steps can also do things when someone reaches them: tell the rep, hand the chat over to the rep (the flow stops talking),
   add a tag, or set the lead's status.
 """
@@ -35,6 +38,7 @@ BUTTON_MAX = 3          # up to this many answers show as reply buttons; more be
 LABEL_MAX = 20          # WhatsApp's limit for a button's text
 TEXT_MAX = 1024
 WINDOW = dt.timedelta(hours=24)
+FOLLOWUP_MAX_HOURS = 22
 ACTION_TYPES = ("notify", "handover", "tag", "status")
 NUDGE = "Please tap one of the options below 👇"
 HANDOVER_TEXT = "Thanks! One of our team will message you here shortly."
@@ -118,7 +122,19 @@ def clean_steps(raw, lead_statuses: list[str] | None = None) -> list[dict]:
                 actions.append({"type": "status", "status": st})
             elif t not in [x["type"] for x in actions]:
                 actions.append({"type": t})
-        steps.append({"id": s["id"], "name": name, "text": text, "options": opts, "actions": actions})
+        step = {"id": s["id"], "name": name, "text": text, "options": opts, "actions": actions}
+        fu = s.get("followup")
+        if n > 0 and opts and isinstance(fu, dict) and (fu.get("text") or "").strip():
+            try:
+                hrs = int(fu.get("after_hours") or 0)
+            except (TypeError, ValueError):
+                hrs = 0
+            if not 1 <= hrs <= FOLLOWUP_MAX_HOURS:
+                bad(f"The follow-up in {label} must wait between 1 and {FOLLOWUP_MAX_HOURS} hours. WhatsApp only lets you write for 24 hours after their last tap.")
+            if len(fu["text"].strip()) > TEXT_MAX:
+                bad(f"The follow-up in {label} is too long: WhatsApp allows {TEXT_MAX} characters.")
+            step["followup"] = {"after_hours": hrs, "text": fu["text"].strip()}
+        steps.append(step)
     return steps
 
 
@@ -251,7 +267,7 @@ def on_inbound(i, m: dict, phone: str, etype: str, entity, text: str) -> bool:
         _take(i, c, run, step, opt, etype, entity)
         return True
     run.strikes += 1
-    run.last_at = utcnow()
+    run.last_at, run.followup_due = utcnow(), None
     if run.strikes == 1:
         _send(i, c, run, etype, entity, {**step, "text": f"{NUDGE}\n\n{step['text']}" if len(step["text"]) + len(NUDGE) + 2 <= TEXT_MAX else step["text"]})
         return True
@@ -274,7 +290,7 @@ def _run(c: WhatsAppCampaign, r: WhatsAppCampaignRecipient, etype: str, entity, 
 def _take(i, c: WhatsAppCampaign, run: WhatsAppFlowRun, step: dict, opt: dict, etype: str, entity) -> None:
     now = utcnow()
     run.path = [*(run.path or []), {"step": step["id"], "option": opt["id"], "label": opt["label"], "to": opt["next"], "at": now.isoformat()}]
-    run.last_at, run.strikes = now, 0
+    run.last_at, run.strikes, run.followup_due = now, 0, None
     nxt = _step(c.flow, opt["next"]) if opt["next"] else None
     if nxt is None:
         run.status = "done"
@@ -284,6 +300,9 @@ def _take(i, c: WhatsAppCampaign, run: WhatsAppFlowRun, step: dict, opt: dict, e
     for a in nxt.get("actions") or []:
         _act(c, run, a, etype, entity, nxt, opt)
     _send(i, c, run, etype, entity, nxt)
+    fu = nxt.get("followup")
+    if fu and run.status == "waiting":
+        run.followup_due = now + dt.timedelta(hours=fu["after_hours"])
 
 
 def _act(c: WhatsAppCampaign, run: WhatsAppFlowRun, a: dict, etype: str, entity, step: dict, opt: dict) -> None:
@@ -340,6 +359,52 @@ def _send_text(i, entity, etype: str, text: str, c: WhatsAppCampaign) -> None:
         log.warning("flow hand-over message not sent to %s: %s", entity.id, e.message)
 
 
+# ---- follow-ups ----------------------------------------------------------------------------------------------------
+
+def process_followups(limit: int = 200) -> dict:
+    """Part of the every-minute campaign job (RLS bypassed): send the reminder to people who still haven't tapped."""
+    from app.core.tenant import tenant_scope
+
+    now = utcnow()
+    wids = [w for (w,) in db.session.query(WhatsAppFlowRun.workspace_id).filter(
+        WhatsAppFlowRun.status == "waiting", WhatsAppFlowRun.followup_due <= now).distinct().limit(50)]
+    out: Counter = Counter()
+    for wid in wids:
+        with tenant_scope(wid):
+            out.update(_followups(wid, now, limit))
+    return dict(out)
+
+
+def _followups(wid, now: dt.datetime, limit: int) -> Counter:
+    from app.services import whatsapp
+
+    out: Counter = Counter()
+    try:
+        i = whatsapp.connection(wid)
+    except ApiError:
+        return out
+    runs = db.session.query(WhatsAppFlowRun).filter(
+        WhatsAppFlowRun.workspace_id == wid, WhatsAppFlowRun.status == "waiting", WhatsAppFlowRun.followup_due <= now) \
+        .order_by(WhatsAppFlowRun.followup_due).limit(limit).with_for_update(skip_locked=True).all()
+    for run in runs:
+        run.followup_due = None  # one reminder only, and never twice even if the send below is interrupted
+        db.session.commit()
+        c = db.session.get(WhatsAppCampaign, run.campaign_id)
+        step = _step(c.flow or {}, run.step_id) if c else None
+        fu = (step or {}).get("followup")
+        etype, model, eid = ("lead", Lead, run.lead_id) if run.lead_id else ("contact", Contact, run.contact_id)
+        entity = db.session.get(model, eid) if eid else None
+        if not fu or not step["options"] or entity is None or entity.deleted_at is not None or getattr(entity, "wa_marketing", None) == "stopped" \
+                or not whatsapp.window_open(wid, run.phone):
+            out["skipped"] += 1
+            continue
+        _send(i, c, run, etype, entity, {**step, "text": fu["text"], "name": f"{step['name']} (follow-up)"})
+        run.followup_sent_at = utcnow()
+        db.session.commit()
+        out["sent"] += 1
+    return out
+
+
 # ---- reporting ---------------------------------------------------------------------------------------------------
 
 def report(c: WhatsAppCampaign) -> dict | None:
@@ -362,7 +427,7 @@ def report(c: WhatsAppCampaign) -> dict | None:
     out = []
     for n, s in enumerate(steps):
         got = sent if n == 0 else len(reached[s["id"]])
-        out.append({"id": s["id"], "name": s["name"], "opening": n == 0, "reached": got,
+        out.append({"id": s["id"], "name": s["name"], "opening": n == 0, "reached": got, "followups_sent": sum(1 for r in runs if r.step_id == s["id"] and r.followup_sent_at),
                     "options": [{"id": o["id"], "label": o["label"], "next": o["next"], "taps": len(taps.get((s["id"], o["id"]), ()))} for o in s["options"]]})
     return {"flow": {"id": c.flow.get("id"), "name": c.flow.get("name")}, "sent": sent, "answered": len(runs), "handed_over": status.get("handed_over", 0),
-            "finished": status.get("done", 0), "waiting": status.get("waiting", 0), "steps": out}
+            "finished": status.get("done", 0), "waiting": status.get("waiting", 0), "followups_sent": sum(1 for r in runs if r.followup_sent_at), "steps": out}

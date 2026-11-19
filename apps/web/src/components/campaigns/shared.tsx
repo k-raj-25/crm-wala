@@ -35,8 +35,8 @@ export type Counts = { total: number; sent: number; delivered: number; read: num
 /** Why people didn't get it, grouped, with what the owner can do about it. */
 export type Reason = { status: "failed" | "skipped" | "opted_out"; code: number | null;  from_meta?: boolean; reason: string; count: number; tip: string };
 export type FlowReport = {
-  flow: { id: string | null; name: string | null }; sent: number; answered: number; handed_over: number; finished: number; waiting: number;
-  steps: { id: string; name: string; opening: boolean; reached: number; options: { id: string; label: string; next: string | null; taps: number }[] }[];
+  flow: { id: string | null; name: string | null }; sent: number; answered: number; handed_over: number; finished: number; waiting: number; followups_sent: number;
+  steps: { id: string; name: string; opening: boolean; reached: number; followups_sent: number; options: { id: string; label: string; next: string | null; taps: number }[] }[];
 };
 export type Insights = { timeline: { unit: "hour" | "day"; points: { at: string; sent: number; delivered: number; read: number; replied: number }[] }; reasons: Reason[]; flow: FlowReport | null };
 export type CampaignStatus = "draft" | "scheduled" | "sending" | "paused" | "done" | "cancelled";

@@ -12,7 +12,8 @@ import { api } from "@/lib/api";
 
 export type FlowOption = { id: string; label: string; next: string | null };
 export type FlowAction = { type: "notify" | "handover" | "tag" | "status"; tag?: string; status?: string };
-export type FlowStep = { id: string; name: string; text: string; options: FlowOption[]; actions: FlowAction[] };
+export type FlowFollowup = { after_hours: number; text: string };
+export type FlowStep = { id: string; name: string; text: string; options: FlowOption[]; actions: FlowAction[]; followup?: FlowFollowup | null };
 export type Flow = { id: string; name: string; steps: FlowStep[]; step_count: number; used_by: number; unreachable: string[]; updated_at: string | null; lead_statuses?: { key: string; label: string }[] };
 
 export const FLOWS_KEY = ["wa-flows"];
