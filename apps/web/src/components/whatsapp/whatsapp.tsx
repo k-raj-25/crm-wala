@@ -17,7 +17,10 @@ export type WaTemplate = { name: string; language: string; category: string | nu
 type HeaderFile = { id: string; filename: string; mime_type: string; missing?: boolean };
 export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; error_from_meta?: boolean; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null; campaign?: { id: string; name: string } | null; media?: WaMediaInfo | null };
 export type Consent = { status: "allowed" | "stopped" | null; at: string | null; source: string | null };
-type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; doc_template?: boolean; messages: WaMessage[]; wa_marketing?: Consent };
+type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; doc_template?: boolean; messages: WaMessage[]; has_more?: boolean; wa_marketing?: Consent };
+/** How many messages the chat opens with; older ones load in pages of this size as the rep scrolls up. */
+const PAGE = 30;
+const byTime = (a: WaMessage, b: WaMessage) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 export type UnitDoc = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; scope: "unit" | "project"; created_at: string };
 
 export const DOC_KINDS: [string, string][] = [["brochure", "Brochure"], ["floor_plan", "Floor plan"], ["price_list", "Price list"], ["other", "Other"]];
@@ -196,8 +199,32 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
   onPopOut?: () => void;
 }) {
   const qc = useQueryClient(); const toast = useToast(); const { can, me } = useAccess(); const pop = useWaPopup();
-  const conv = useQuery({ queryKey: ["wa-conversation", entity, id], refetchInterval: (q) => (q.state.status === "error" || !active ? false : 3_000), retry: 1, queryFn: () => api.get<Conversation>("/api/v1/whatsapp/conversation", { [`${entity}_id`]: id }) });
+  // The newest page, refreshed every few seconds while the chat is showing.
+  const conv = useQuery({ queryKey: ["wa-conversation", entity, id, "latest"], refetchInterval: (q) => (q.state.status === "error" || !active ? false : 3_000), retry: 1, queryFn: () => api.get<Conversation>("/api/v1/whatsapp/conversation", { [`${entity}_id`]: id, limit: PAGE }) });
   const c = conv.data;
+  // Older pages, loaded as the rep scrolls to the top. Every message seen stays in the pool, so one that slides out of the newest
+  // page as replies arrive doesn't leave a gap; the newest copy of a message wins (its ticks change).
+  const [older, setOlder] = React.useState<{ key: string; messages: WaMessage[]; more: boolean | null }>({ key: "", messages: [], more: null });
+  const chatKey = `${entity}:${id}`;
+  const pool = React.useRef<{ key: string; byId: Map<string, WaMessage> }>({ key: chatKey, byId: new Map() });
+  const messages = React.useMemo(() => {
+    if (pool.current.key !== chatKey) pool.current = { key: chatKey, byId: new Map() };
+    const byId = pool.current.byId;
+    if (older.key === chatKey) for (const m of older.messages) if (!byId.has(m.id)) byId.set(m.id, m);
+    for (const m of c?.messages ?? []) byId.set(m.id, m);
+    return [...byId.values()].sort(byTime);
+  }, [c?.messages, older, chatKey]);
+  const hasOlder = (older.key === chatKey && older.more !== null ? older.more : c?.has_more) ?? false;
+  const [loadingOlder, setLoadingOlder] = React.useState(false);
+  const loadOlder = React.useCallback(async () => {
+    if (loadingOlder || !hasOlder || !messages.length) return;
+    setLoadingOlder(true);
+    try {
+      const r = await api.get<{ messages: WaMessage[]; has_more: boolean }>("/api/v1/whatsapp/conversation", { [`${entity}_id`]: id, limit: PAGE, before: messages[0].id });
+      setOlder((o) => ({ key: chatKey, messages: [...r.messages, ...(o.key === chatKey ? o.messages : [])], more: r.has_more }));
+    } catch (e) { toast.error("Couldn't load older messages", errText(e)); } finally { setLoadingOlder(false); }
+  }, [loadingOlder, hasOlder, messages, entity, id, chatKey, toast]);
+  const loadOlderRef = React.useRef(loadOlder); loadOlderRef.current = loadOlder;
   const templates = useWaTemplates(!!c?.connected);
   const [text, setText] = React.useState(""); const [busy, setBusy] = React.useState(false); const [mode, setMode] = React.useState<"text" | "template" | "doc">("text");
   // Attach → Property document / From this device: the file waiting to be confirmed (null while picking from the list).
@@ -212,35 +239,50 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
   React.useEffect(() => { if (!draft?.text) return; setText(draft.text); setMode("text"); setTimeout(() => { box.current?.focus(); const l = box.current?.value.length ?? 0; box.current?.setSelectionRange(l, l); }, 150); }, [draft?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const sendVoiceRef = React.useRef<() => void>(() => undefined);
   const voice = useVoiceRecorder(() => sendVoiceRef.current());
-  const count = c?.messages.length;
+  const lastId = messages[messages.length - 1]?.id;
   const content = React.useRef<HTMLDivElement>(null);
-  // "Stuck" = the rep is at the newest message (or just opened the chat), so the chat follows whatever is added. Only the rep's own
-  // scrolling (wheel, trackpad, touch, keys, dragging the scrollbar) can un-stick it. Scroll events the browser fires by itself, as
-  // a photo swaps its spinner for the picture and the chat shrinks then grows, are ignored: reading those as "scrolled up" is what
-  // left the chat stranded partway up once the photos had loaded.
+  // The chat opens hidden behind a spinner for a moment, while the newest page's photos load, and is shown already at the newest
+  // message, so nothing shifts as it appears. A slow photo doesn't hold it up for more than a couple of seconds.
+  const [revealed, setRevealed] = React.useState(false);
+  // "Stuck" = the rep is at the newest message, so the chat follows whatever is added. Only the rep's own scrolling (wheel,
+  // trackpad, touch, keys, dragging the scrollbar) can un-stick it; scrolls the browser makes by itself as content changes size
+  // are ignored. When not stuck, the message at the top of the view is kept in place as photos above it load and older pages
+  // are added above it (done here because Safari doesn't do this by itself).
   const stuck = React.useRef(true);
+  const anchor = React.useRef<{ node: Element; top: number } | null>(null);
   const pin = React.useCallback((el: HTMLElement) => { el.scrollTop = el.scrollHeight; }, []);
   const toBottom = React.useCallback(() => { const el = scroller.current; if (el) { stuck.current = true; pin(el); } }, [pin]);
   const chatShown = !!(c?.connected && c.phone);
   React.useEffect(() => {
     const el = scroller.current; const inner = content.current; if (!el || !inner) return;
     let touchedAt = 0; let raf = 0;
-    const touched = () => { touchedAt = Date.now(); };
+    // Pushing up against the top (wheel or finger) asks for older messages too: there's no scroll to report once at the very top.
+    const touched = () => { touchedAt = Date.now(); if (el.scrollTop < 400) void loadOlderRef.current(); };
     const onKey = (e: KeyboardEvent) => { if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key)) touched(); };
     const onDown = (e: PointerEvent) => { if (e.target === el) touched(); }; // the scrollbar itself
-    // A scroll within a moment of the rep touching the chat is theirs (trackpad and phone flings keep going after the finger lifts,
-    // so each of their scrolls extends the moment); at the end it sticks again, anywhere above it doesn't.
-    const onScroll = () => {
-      if (Date.now() - touchedAt > 1200) return;
-      touchedAt = Date.now();
-      stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    const remember = () => {
+      const top0 = el.getBoundingClientRect().top;
+      for (const n of Array.from(inner.children)) { const r = n.getBoundingClientRect(); if (r.bottom > top0) { anchor.current = { node: n, top: r.top - top0 }; return; } }
     };
-    // Photos are fetched after the chat first paints (a spinner, then the picture), so the chat keeps growing after the first jump
-    // to the bottom. Watch its size, and each photo or video as it finishes loading, and keep following while stuck. Pinning again
-    // on the next frame catches a picture whose height only lands after it decodes.
+    const restore = () => {
+      const a = anchor.current; if (!a || !a.node.isConnected) return;
+      const now = a.node.getBoundingClientRect().top - el.getBoundingClientRect().top;
+      if (Math.abs(now - a.top) >= 1) el.scrollTop += now - a.top;
+    };
+    // A scroll within a moment of the rep touching the chat is theirs (trackpad and phone flings keep going after the finger lifts,
+    // so each of their scrolls extends the moment); at the end it sticks again, anywhere above it doesn't. Near the top, the next
+    // older page loads.
+    const onScroll = () => {
+      if (Date.now() - touchedAt <= 1200) { touchedAt = Date.now(); stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }
+      if (!stuck.current) remember();
+      if (el.scrollTop < 400 && el.clientHeight > 0) void loadOlderRef.current();
+    };
+    // Whenever the chat changes size (a photo lands, a message arrives, an older page is added, the box grows, the window resizes):
+    // stay at the newest message if stuck, otherwise keep the rep's place. Again on the next frame for a photo that decodes late.
     const follow = () => {
-      if (!stuck.current || el.clientHeight === 0) return;
-      pin(el); cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (stuck.current) pin(el); });
+      if (el.clientHeight === 0) return;
+      const go = () => { if (stuck.current) pin(el); else restore(); };
+      go(); cancelAnimationFrame(raf); raf = requestAnimationFrame(go);
     };
     el.addEventListener("scroll", onScroll, { passive: true });
     el.addEventListener("wheel", touched, { passive: true }); el.addEventListener("touchstart", touched, { passive: true }); el.addEventListener("touchmove", touched, { passive: true });
@@ -256,9 +298,21 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
       el.removeEventListener("load", follow, true); el.removeEventListener("loadedmetadata", follow, true);
     };
   }, [chatShown, pin]);
-  // A different chat starts at its newest message; a changed message count (new message, or one you just sent) follows if stuck.
-  React.useEffect(() => { stuck.current = true; }, [entity, id]);
-  React.useEffect(() => { if (stuck.current) toBottom(); }, [count, toBottom]);
+  // A different chat opens fresh: hidden until ready, at its newest message.
+  React.useEffect(() => { stuck.current = true; anchor.current = null; setRevealed(false); }, [entity, id]);
+  // Show the chat once the photos in it have loaded (no spinners left, every picture decoded), or after 2.5 seconds at most.
+  React.useEffect(() => {
+    if (!chatShown || revealed) return;
+    const started = Date.now();
+    const t = setInterval(() => {
+      const el = scroller.current; const inner = content.current; if (!el || !inner || el.clientHeight === 0) return;
+      const ready = !inner.querySelector(".wa-media-load") && Array.from(inner.querySelectorAll("img")).every((i) => i.complete);
+      if (ready || Date.now() - started > 2500) { clearInterval(t); toBottom(); setRevealed(true); requestAnimationFrame(toBottom); }
+    }, 50);
+    return () => clearInterval(t);
+  }, [chatShown, revealed, toBottom]);
+  // A new message at the bottom (or one you just sent) follows if stuck.
+  React.useEffect(() => { if (stuck.current) toBottom(); }, [lastId, toBottom]);
   // Coming back to a chat that was hidden (popup tab, or the page's tab): catch up at once, and land on the newest message.
   const wasActive = React.useRef(active);
   React.useEffect(() => {
@@ -266,7 +320,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
     wasActive.current = active;
   }, [active, qc, entity, id, toBottom]);
   // A new reply also lands on the Activity timeline, so refresh it when the chat grows.
-  React.useEffect(() => { if (count !== undefined) qc.invalidateQueries({ queryKey: ["timeline"] }); }, [count, qc]);
+  React.useEffect(() => { if (lastId !== undefined) qc.invalidateQueries({ queryKey: ["timeline"] }); }, [lastId, qc]);
   // The message box grows with what you type, up to about six lines, like WhatsApp's.
   React.useEffect(() => { const el = box.current; if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 144)}px`; } }, [text]);
   const send = async (body: Record<string, unknown>) => {
@@ -325,7 +379,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
   const docsOk = windowOpen || !!c.doc_template; // after 24 hours a document can only go inside the brochure template
   const tab = mode === "template" ? "template" : mode === "doc" && docsOk ? "doc" : windowOpen ? "text" : "closed"; const canSend = can("emails.create");
   const q = search?.trim().toLowerCase() ?? "";
-  const shown = q ? c.messages.filter((m) => [m.body, m.data?.filename, m.template_name, m.media?.filename, m.media && (m.media.type === "audio" && m.media.voice ? "voice note" : m.media.type === "image" ? "photo" : m.media.type)].some((v) => v?.toLowerCase().includes(q))) : c.messages;
+  const shown = q ? messages.filter((m) => [m.body, m.data?.filename, m.template_name, m.media?.filename, m.media && (m.media.type === "audio" && m.media.voice ? "voice note" : m.media.type === "image" ? "photo" : m.media.type)].some((v) => v?.toLowerCase().includes(q))) : messages;
   const tplByName = new Map((templates.data ?? []).map((t) => [t.name, t]));
   const sendText = () => { if (text.trim() && !busy) send({ text }); };
   const insert = (e: string) => {
@@ -370,11 +424,17 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
         </div>
 
         {/* The chat itself on WhatsApp's doodle wallpaper. */}
-        <div ref={scroller} className="wa-wall min-h-0 flex-1 overflow-y-auto px-3 pb-3 sm:px-[6%]">
+        <div className="relative flex min-h-0 flex-1 flex-col">
+        <div ref={scroller} className={cn("wa-wall min-h-0 flex-1 overflow-y-auto px-3 pb-3 sm:px-[6%]", !revealed && "invisible")} aria-busy={!revealed}>
           <div ref={content}>
           <p className="wa-notice wa-notice-info">Messages here go from your company&apos;s WhatsApp Business number.</p>
           {c.practice && <p className="wa-notice">Practice: messages stay in the CRM. Nobody receives them.</p>}
-          {!c.messages.length ? <p className="wa-notice">No WhatsApp messages yet.</p> : !shown.length ? <p className="wa-notice">No messages match “{search}”.</p> : shown.map((m, i) => {
+          {/* Older messages load by themselves as you scroll up; the button is there for a chat too short to scroll. */}
+          {hasOlder && <div className="flex justify-center pt-2">
+            {loadingOlder ? <span className="wa-day inline-flex items-center gap-2"><Spinner className="size-3.5" /> Loading older messages…</span>
+              : <button type="button" className="wa-day" onClick={() => void loadOlder()}>Load older messages</button>}
+          </div>}
+          {!messages.length ? <p className="wa-notice">No WhatsApp messages yet.</p> : !shown.length ? <p className="wa-notice">No messages match “{search}”.</p> : shown.map((m, i) => {
             const prev = shown[i - 1]; const newDay = !prev || dayKey(prev.created_at) !== dayKey(m.created_at);
             const who = (x: WaMessage) => (x.direction === "inbound" ? "them" : x.campaign ? `c:${x.campaign.id}` : `s:${x.sender?.id ?? ""}`);
             const first = newDay || who(prev) !== who(m);
@@ -388,6 +448,8 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
           })}
           {!windowOpen && <p className="wa-notice">It&apos;s been over 24 hours since {firstName} last wrote, so WhatsApp only allows an approved template.</p>}
           </div>
+        </div>
+        {!revealed && <div className="wa-wall absolute inset-0 grid place-items-center" role="status" aria-label="Loading the chat"><Spinner className="size-6" /></div>}
         </div>
 
         {/* Composer: attach, emoji, message box and mic or send, like WhatsApp's bottom bar. */}
