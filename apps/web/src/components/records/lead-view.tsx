@@ -294,7 +294,7 @@ export function LeadView(p: LeadViewProps) {
     <div ref={tabsRef} data-tour="record-timeline" data-col="activity" className="min-w-0 scroll-mt-16">
       <Tabs value={p.tab} onValueChange={p.setTab}>
         <div ref={stickyMarkRef} aria-hidden className="h-px" />
-        <TabsList className={cn("sticky top-[76px] z-20 -mt-px bg-transparent transition-[background-color,box-shadow] duration-300 ease-out motion-reduce:transition-none", tabsStuck && "bg-surface shadow-sm")}>{tabs.filter((t) => t.show).map((t) => <TabsTrigger key={t.k} value={t.k} className="gap-1.5 [&>svg]:size-4 [&>svg]:opacity-70">{t.icon}{t.l}</TabsTrigger>)}</TabsList>
+        <TabsList className={cn("sticky top-[76px] z-20 -mt-px bg-transparent transition-[background-color,box-shadow] duration-300 ease-out motion-reduce:transition-none", tabsStuck && "bg-surface-solid shadow-sm")}>{tabs.filter((t) => t.show).map((t) => <TabsTrigger key={t.k} value={t.k} className="gap-1.5 [&>svg]:size-4 [&>svg]:opacity-70">{t.icon}{t.l}</TabsTrigger>)}</TabsList>
         <div className="pt-6">
           <TabsContent value="overview">{activity}</TabsContent>
           {p.matches && <TabsContent value="matches"><div className="space-y-3">{p.matches}</div></TabsContent>}
