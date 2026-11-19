@@ -136,17 +136,17 @@ test.describe("lead at a glance (owner)", () => {
     } finally { await remove(page, lead.id); }
   });
 
-  test("what a person opens stays open on the next lead and after a refresh", async ({ page }) => {
+  test("the profile card always starts collapsed; other blocks stay as the person left them", async ({ page }) => {
     const a = await makeLead(page, { bhk: "2 BHK" }); const b = await makeLead(page, { bhk: "4 BHK" });
     try {
       await openLead(page, a.id);
       await card(page, "lead-profile").getByRole("button", { name: "Show more" }).click();
       await card(page, "visits").locator("button[aria-expanded]").click();
       await openLead(page, b.id);
-      await expect(card(page, "lead-profile").getByRole("button", { name: "Show less" })).toBeVisible();
+      await expect(card(page, "lead-profile").getByRole("button", { name: "Show more" })).toBeVisible();
       await expect(card(page, "visits").locator("button[aria-expanded]")).toHaveAttribute("aria-expanded", "true");
       await page.reload();
-      await expect(card(page, "lead-profile").getByRole("button", { name: "Show less" })).toBeVisible();
+      await expect(card(page, "lead-profile").getByRole("button", { name: "Show more" })).toBeVisible();
     } finally { await remove(page, a.id); await remove(page, b.id); }
   });
 

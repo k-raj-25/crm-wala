@@ -192,7 +192,9 @@ export function LeadView(p: LeadViewProps) {
   const areas: string[] = lead.locations ?? []; const tags: string[] = lead.tags ?? [];
   const wants = [lead.bhk, intent, budget].filter(Boolean).join(" · ");
   const noReq = !intent && !lead.bhk && !budget && !lead.project_name && !lead.unit_label && !areas.length;
-  const [more, setMore] = useFold("lead-profile");
+  // Not remembered: the profile card always starts collapsed on a lead, and goes back to collapsed when the lead changes or closes.
+  const [more, setMore] = React.useState(false);
+  React.useEffect(() => { setMore(false); }, [id]);
   const [view, setView] = useFold("lead-activity-log"); // false = cards (the default), true = the full log
   const tl = useTimeline("lead", id); const loaded = tl.data?.pages.flatMap((x) => x.data).length ?? 0;
   const matchCount = useQuery({ queryKey: ["lead-matches", id, !!(lead.bhk || lead.budget_max || lead.intent)], enabled: !!p.matches && can("units.read"), queryFn: () => api.get<unknown[]>(`/api/v1/leads/${id}/matches`) }).data?.length;
