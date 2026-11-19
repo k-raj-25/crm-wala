@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Check, Minus, Plus, Star } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Avatar, Badge, Button, Card, Logo, Segmented, cn, formatMoney } from "@crm/ui";
+import { Avatar, Badge, Button, Card, Logo, Segmented, WhatsAppIcon, cn, formatMoney } from "@crm/ui";
 import { Container, Reveal, Section } from "./primitives";
 
 const INTEGRATIONS = [["Gmail", "#ea4335"], ["Outlook", "#0a64c8"], ["Google Calendar", "#4285f4"], ["Slack", "#611f69"], ["Microsoft Teams", "#5b5fc7"], ["WhatsApp", "#25d366"], ["Zoom", "#2d8cff"], ["Stripe", "#635bff"], ["Razorpay", "#0c2451"], ["Zapier", "#ff4a00"], ["Webhooks", "#475569"], ["Google Sheets", "#0f9d58"]];
@@ -13,7 +13,7 @@ export function Integrations() {
       <div className="mx-auto grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {INTEGRATIONS.map(([n, c], i) => (
           <Reveal key={n} delay={(i % 4) * 0.05}>
-            <Card hover className="flex items-center gap-3 p-4"><span className="flex size-9 items-center justify-center rounded-lg text-sm font-bold text-white" style={{ background: c }}>{n[0]}</span><span className="text-sm font-medium">{n}</span></Card>
+            <Card hover className="flex items-center gap-3 p-4">{n === "WhatsApp" ? <WhatsAppIcon className="size-9" /> : <span className="flex size-9 items-center justify-center rounded-lg text-sm font-bold text-white" style={{ background: c }}>{n[0]}</span>}<span className="text-sm font-medium">{n}</span></Card>
           </Reveal>
         ))}
       </div>

@@ -2,11 +2,11 @@
 import { Background, BackgroundVariant, Controls, Handle, MarkerType, Panel, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow, useUpdateNodeInternals, type Connection, type Edge, type EdgeChange, type Node, type NodeChange, type NodeProps, type OnConnectEnd } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bell, Clock, Flag, HandHelping, Hash, LayoutGrid, MessageCircle, MousePointerClick, Plus, Save, Tag, Trash2, Unlink, UserCheck, X } from "lucide-react";
+import { ArrowLeft, Bell, Clock, Flag, HandHelping, Hash, LayoutGrid, MousePointerClick, Plus, Save, Tag, Trash2, Unlink, UserCheck, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import * as React from "react";
-import { Badge, Button, Drawer, ErrorState, Field, Input, NativeSelect, Skeleton, Textarea, cn, useMediaQuery, useTheme, useToast } from "@crm/ui";
+import { Badge, Button, Drawer, ErrorState, Field, Input, NativeSelect, Skeleton, Textarea, WhatsAppIcon, cn, useMediaQuery, useTheme, useToast } from "@crm/ui";
 import { PageContainer } from "@/components/shell/page";
 import { api } from "@/lib/api";
 import { FLOWS_KEY, type Flow, type FlowAction, type FlowOption, type FlowStep } from "./flows";
@@ -64,7 +64,7 @@ function StepCardNode({ id, data, selected }: NodeProps<StepNode>) {
       className={cn("rounded-2xl border shadow-md transition-shadow", selected ? "border-primary ring-2 ring-primary/30" : orphan ? "border-warning/60" : "border-border hover:border-border-strong")}>
       <div className="relative flex items-center gap-2.5 px-3.5 pb-2 pt-3">
         <Handle type="target" position={Position.Left} isConnectable={!opening} className={cn("!size-4 !border-2 !bg-fg-subtle", opening && "!hidden")} style={{ borderColor: "var(--surface-solid)" }} aria-label="Connect an answer here" />
-        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", opening ? "bg-primary text-primary-fg" : "bg-primary-soft text-primary")}><MessageCircle className="size-4" /></span>
+        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", opening ? "bg-primary text-primary-fg" : "bg-primary-soft text-primary")}><WhatsAppIcon className="size-5" /></span>
         <div className="min-w-0 flex-1">
           <p className="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-subtle">{opening ? "Opening message" : "Reply"}</p>
           <p translate="no" className="truncate text-sm font-semibold">{s.name || "Untitled"}</p>
