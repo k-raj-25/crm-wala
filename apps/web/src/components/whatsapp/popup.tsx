@@ -86,7 +86,7 @@ export function WaPopup() {
         className="glass-pop fixed inset-0 z-[55] flex animate-fade-in flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] md:inset-auto md:bottom-6 md:right-[5.5rem] md:z-[45] md:h-[min(42rem,calc(100dvh-7rem))] md:w-[26rem] md:rounded-2xl md:border md:border-border md:p-0 md:shadow-lg">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border pl-3.5 pr-2">
           <WhatsAppIcon className="size-5 shrink-0" />
-          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">WhatsApp chats <span className="font-normal text-fg-subtle">· {chats.length}</span></h2>
+          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">WhatsApp <span className="font-normal text-fg-subtle">· {chats.length}</span></h2>
           <Button variant="ghost" size="icon-sm" aria-label="Minimise chats" title="Minimise: chats stay open" onClick={() => pop.setMinimized(true)}><Minus /></Button>
           <Button variant="ghost" size="icon-sm" aria-label="Close all chats" title="Close all chats" onClick={pop.closeAll}><X /></Button>
         </header>
