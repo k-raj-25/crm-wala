@@ -349,6 +349,7 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
     phone = recipient_phone(entity)
     practice = sandbox.is_sandbox(ws_id)  # training workspace: recorded in the CRM, never sent to Meta
     data: dict = {"practice": True} if practice else {}
+    sent_media: dict = {}  # what we uploaded to Meta; its id lets the CRM ask for the file again if our copy is lost
     if template:
         params = [str(p)[:1000] for p in template.get("params") or []]
         names = template.get("param_names") or [str(n + 1) for n in range(len(params))]
@@ -358,6 +359,7 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
             comps.append({"type": "header", "parameters": [{"type": kind_, kind_: media}]})
         elif file is not None and not practice:
             kind_, media = _media(i, file, template.get("header"))
+            sent_media = media
             comps.append({"type": "header", "parameters": [{"type": kind_, kind_: media}]})
         if params:
             comps.append({"type": "body", "parameters": _body_parameters(names, params)})
@@ -369,6 +371,7 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
             raise ApiError(409, "whatsapp_window_closed", f"{entity.name} hasn't messaged you in the last 24 hours, so WhatsApp only allows approved templates. "
                            "Voice notes can be sent once they reply.")
         kind_, media = ("audio", {}) if practice else _media(i, file)
+        sent_media = media
         payload, kind, body = {"to": phone, "type": "audio", "audio": media}, "audio", None
         data.update({"type": "audio", "voice": True})
     elif file is not None:
@@ -382,6 +385,7 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
             params = [entity.first_name, label][: int(mt.get("body_params", 0))]
             return send(i, entity_type, entity, template={**mt, "params": params}, file=file, unit=unit)
         kind_, media = ("document", {"filename": file.filename}) if practice else _media(i, file)
+        sent_media = dict(media)
         if caption:
             media["caption"] = caption[:1000]
         payload, kind, body = {"to": phone, "type": kind_, kind_: media}, "document", caption
@@ -399,7 +403,8 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
     m = WhatsAppMessage(workspace_id=ws_id, direction="outbound", status="sent", kind=kind, phone=phone, body=body,
                         template_name=template["name"] if template else None, template_language=template.get("language") if template else None,
                         file_id=file.id if file else None, unit_id=unit.id if unit else None, user_id=user_id, wa_message_id=wamid, campaign_id=campaign_id,
-                        data={**data, **({"filename": file.filename, "doc_kind": file.doc_kind} if file else {})}, **links)
+                        data={**data, **({"filename": file.filename, "doc_kind": file.doc_kind} if file else {}),
+                              **({"media_id": str(sent_media["id"])[:100], "mime_type": file.mime_type} if file and sent_media.get("id") else {})}, **links)
     db.session.add(m)
     db.session.flush()
     if kind == "audio":
