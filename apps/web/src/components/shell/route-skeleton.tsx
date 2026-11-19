@@ -55,9 +55,8 @@ export function RecordSkeleton() {
 }
 
 /** The lead page (LeadView): breadcrumb bar with two buttons, the tinted band, then tabs on the left and the profile on
- *  the right. Same container queries as the real view, so it also fits the slide-in panel. `bare` drops the page
- *  container, for use inside the panel. */
-export function LeadSkeleton({ bare }: { bare?: boolean }) {
+ *  the right. Same container queries as the real view. */
+export function LeadSkeleton() {
   const body = (
     <div className="@container min-w-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
@@ -76,7 +75,7 @@ export function LeadSkeleton({ bare }: { bare?: boolean }) {
       </div>
     </div>
   );
-  return <Status>{bare ? <div className="px-2 pt-2 sm:px-3">{body}</div> : <PageContainer>{body}</PageContainer>}</Status>;
+  return <Status><PageContainer>{body}</PageContainer></Status>;
 }
 
 export function BoardSkeleton() {

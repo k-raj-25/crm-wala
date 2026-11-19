@@ -2,7 +2,7 @@
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Calendar, CalendarPlus, CheckSquare, ChevronDown, Copy, ExternalLink, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, MoreHorizontal, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX, X } from "lucide-react";
+import { ArrowLeft, Calendar, CalendarPlus, CheckSquare, ChevronDown, Copy, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, MoreHorizontal, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, Button, Card, CardBody, CardHeader, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
@@ -32,7 +32,6 @@ export type LeadViewProps = {
   id: string; lead: Rec; save: (p: Record<string, unknown>) => Promise<unknown>; canEdit: boolean;
   tab: string; setTab: (t: string) => void; setEdit: (o: boolean) => void; setConvert: (o: boolean) => void; setDel: (o: boolean) => void;
   /** Slid in over the list (true) or shown as a full page after a direct link (false). */
-  panel: boolean; onClose?: () => void;
   refresh: () => void; refreshing: boolean;
   wa: boolean; companyCall: boolean;
   /** Pieces RecordPage builds: the voice log and WhatsApp helper buttons, each tab's content, the summary and the matches. */
@@ -148,13 +147,13 @@ function FirstCallDone({ fc }: { fc?: FirstCall | null }) {
 }
 
 /**
- * How a lead is laid out, whether it slides in over the list or is opened by a direct link:
+ * How a lead is laid out, as a full page:
  *  - a bar with where you are, Lead actions and the Stage picker
  *  - a tinted header: who they are, how warm, what they want, and the big Call / Reply on WhatsApp buttons
  *  - below, the tabs (Activity first, with Do this next and the latest activity as cards) beside the profile and notes & follow-ups.
  */
 export function LeadView(p: LeadViewProps) {
-  const { id, lead, save, canEdit, panel } = p;
+  const { id, lead, save, canEdit } = p;
   const { can, has } = useAccess(); const ui = useUI(); const toast = useToast(); const { data: me } = useMe(); const customDefs = useCustomFields("lead");
   const statuses = me?.workspace?.lead_statuses ?? []; const st = statuses.find((s) => s.key === lead.status);
   const cur = me?.workspace?.currency ?? "INR";
@@ -191,10 +190,8 @@ export function LeadView(p: LeadViewProps) {
 
   const stageBtn = st ? `Stage: ${st.label}` : `Stage: ${label(lead.status)}`;
   const bar = (
-    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 pb-3", panel && "sticky top-0 z-[5] -mx-2 border-b border-border bg-bg/85 px-2 pt-2 backdrop-blur-md sm:-mx-3 sm:px-3", !panel && "mb-1")} data-lead-bar>
-      {panel && p.onClose
-        ? <button type="button" onClick={p.onClose} data-tour="lead-close" aria-label="Back to the list" title="Close (Esc)" className="inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> Leads</button>
-        : <Link href="/app/leads" className="inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> Leads</Link>}
+    <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-2 pb-3" data-lead-bar>
+      <Link href="/app/leads" data-tour="lead-close" className="inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> Leads</Link>
     </div>
   );
 
@@ -247,7 +244,6 @@ export function LeadView(p: LeadViewProps) {
             {lead.converted_contact_id && <DropdownItem icon={<User />} onSelect={() => { window.location.href = `/app/contacts/${lead.converted_contact_id}`; }}>View client</DropdownItem>}
             <DropdownSeparator />
             <DropdownItem icon={<RefreshCw className={cn(p.refreshing && "animate-spin")} />} onSelect={p.refresh}>Refresh</DropdownItem>
-            {panel && <DropdownItem icon={<ExternalLink />} onSelect={() => { window.location.href = `/app/leads/${id}`; }}>Open as a full page</DropdownItem>}
             <DropdownItem icon={<Copy />} onSelect={() => { navigator.clipboard?.writeText(`${window.location.origin}/app/leads/${id}`); toast.success("Link copied"); }}>Copy link</DropdownItem>
             {can("leads.delete") && <><DropdownSeparator /><DropdownItem danger icon={<Trash2 />} onSelect={() => p.setDel(true)}>Delete lead</DropdownItem></>}
           </DropdownContent></DropdownMenu>
@@ -362,9 +358,9 @@ export function LeadView(p: LeadViewProps) {
   );
 
   return (
-    <div className={cn("@container min-w-0", panel ? "h-full overflow-y-auto overscroll-contain px-2 pb-24 sm:px-3 md:pb-4" : "")} data-lead-view={panel ? "panel" : "page"}>
+    <div className="@container min-w-0" data-lead-view="page">
       {bar}
-      <div className={cn("space-y-6", panel && "pt-3")}>
+      <div className="space-y-6">
         {band}
         <div className="grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
           {main}

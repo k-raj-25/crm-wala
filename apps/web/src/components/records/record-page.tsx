@@ -83,7 +83,7 @@ function StageStepper({ deal, onMove }: { deal: Deal; onMove: (stageId: string, 
   );
 }
 
-export function RecordPage({ entity, panel = false, onClose }: { entity: Entity; panel?: boolean; onClose?: () => void }) {
+export function RecordPage({ entity }: { entity: Entity }) {
   const { id } = useParams<{ id: string }>(); const router = useRouter(); const qc = useQueryClient(); const toast = useToast(); const ui = useUI(); const cheer = useMotivationPrefs();
   const { can, has } = useAccess(); const canCall = useCanCall(); const { data: me } = useMe(); const pipelines = usePipelines(); const customDefs = useCustomFields(entity);
   const plural = PLURAL[entity]; const base = `/api/v1/${plural}`; const listHref = entity === "deal" ? "/app/pipeline" : `/app/${plural}`; // deals live in Pipeline, which remembers board/list itself
@@ -115,7 +115,7 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
   const runAi = async () => { setAiBusy(true); try { const r = await api.post<{ summary: string; ai: boolean }>("/api/v1/ai/summarize", { entity, id }); setAi(r); qc.invalidateQueries({ queryKey: ["ai-usage"] }); } catch (e) { toast.error("Couldn't summarize", (e as Error).message); } finally { setAiBusy(false); } };
   React.useEffect(() => { if (entity === "deal" && has("ai_assistant")) api.get<{ suggested: number; reasons: string[] }>(`${base}/${id}/ai/probability`).then(setAiSug).catch(() => {}); }, [entity, id, base, has, (rec as Deal | undefined)?.stage_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (q.isLoading) return entity === "lead" ? <LeadSkeleton bare={panel} /> : <RecordSkeleton />;
+  if (q.isLoading) return entity === "lead" ? <LeadSkeleton /> : <RecordSkeleton />;
   if (q.isError || !rec) return <PageContainer><ErrorState kind={(q.error as { status?: number })?.status === 404 ? "generic" : "unavailable"} title={(q.error as { status?: number })?.status === 404 ? `This ${entity} doesn't exist` : undefined} description={(q.error as { status?: number })?.status === 404 ? "It may have been deleted, or you may not have access." : undefined} onRetry={() => q.refetch()} action={<Button variant="secondary" asChild><Link href={listHref}>Back to {plural}</Link></Button>} /></PageContainer>;
 
   const name: string = (rec as Contact).name ?? (rec as Lead).name ?? "";
@@ -173,7 +173,7 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
   );
   if (entity === "lead") {
     const live = lead.status !== "converted" && lead.status !== "lost";
-    const view = <LeadView id={id} lead={lead as Lead & Record<string, any>} save={save} canEdit={canEdit} panel={panel} onClose={onClose} // eslint-disable-line @typescript-eslint/no-explicit-any
+    const view = <LeadView id={id} lead={lead as Lead & Record<string, any>} save={save} canEdit={canEdit} // eslint-disable-line @typescript-eslint/no-explicit-any
       tab={tab} setTab={setTab} setEdit={setEdit} setConvert={setConvert} setDel={setDel} wa={wa} companyCall={companyCall}
       refresh={() => { qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["tasks"] }); qc.invalidateQueries({ queryKey: ["meetings"] }); qc.invalidateQueries({ queryKey: ["notes"] }); qc.invalidateQueries({ queryKey: ["next-action"] }); q.refetch(); }} refreshing={q.isFetching}
       voice={<LeadVoiceLog leadId={id} phone={lead.phone} iconOnly />} waHelper={<LeadWhatsApp leadId={id} phone={lead.phone} iconOnly />}
@@ -190,9 +190,7 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
         <MatchingFlats bare leadId={id} hasRequirement={!!(lead.bhk || lead.budget_max || lead.intent)} firstName={lead.first_name ?? name.split(" ")[0]} phone={lead.phone} />
         <MatchingSocieties bare leadId={id} version={`${lead.bhk}|${lead.budget_min}|${lead.budget_max}|${(lead.locations ?? []).join(";")}|${lead.intent}|${lead.project_id}`} currency={me?.workspace?.currency} />
       </> : null} />;
-    return panel
-      ? <div className="flex h-full min-h-0 flex-col">{view}{dialogs}</div>
-      : <PageContainer>{view}{dialogs}</PageContainer>;
+    return <PageContainer>{view}{dialogs}</PageContainer>;
   }
 
   return (
