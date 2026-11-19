@@ -327,7 +327,9 @@ def build(ws: Workspace, audience: dict) -> dict:
             rows += [("contact", r) for r in _contact_query(ws.id, a, since)]
         if a["entity"] in ("leads", "both"):
             rows += [("lead", r) for r in _lead_query(ws.id, a, since)]
-    rows += _picked_rows(ws.id, a)
+    picked_rows = _picked_rows(ws.id, a)
+    picked_keys = {(e, r[0]) for e, r in picked_rows}
+    rows += picked_rows
     # The same record found by a filter and ticked by hand (or in the file) is one person, not a "same number".
     seen_ids: set = set()
     deduped = []
@@ -354,6 +356,7 @@ def build(ws: Workspace, audience: dict) -> dict:
     excluded_tags = set(a["exclude_tags"])
 
     out_reasons: Counter = Counter()
+    picked_state: Counter = Counter()  # what happened to each person ticked by hand, so the page can say why they show as 0
     best: dict[str, dict] = {}  # phone -> candidate with the strongest consent
     rank = {"allowed": 2, "recent": 1, None: 0}
     for etype, r in rows:
@@ -362,22 +365,29 @@ def build(ws: Workspace, audience: dict) -> dict:
         grant = (etype, rid) in grants and consent is None
         if grant:
             consent = "allowed"
+        is_picked = (etype, rid) in picked_keys
         if not phone:
             out_reasons["no_phone"] += 1
+            picked_state["no_phone"] += is_picked
             continue
         if consent == "stopped" or phone in stopped:
             out_reasons["stopped"] += 1
+            picked_state["stopped"] += is_picked
             continue
         if excluded_tags & {t.lower() for t in tags or []}:
             out_reasons["tagged"] += 1
+            picked_state["tagged"] += is_picked
             continue
         if a["skip_us"] and phone.startswith("1") and len(phone) == 11:
             out_reasons["us_number"] += 1
+            picked_state["us_number"] += is_picked
             continue
         if phone in had_campaign:
             out_reasons["recent_campaign"] += 1
+            picked_state["recent_campaign"] += is_picked
             continue
         level = "allowed" if consent == "allowed" else ("recent" if (created and created >= recent_cut) or phone in wrote_recently else None)
+        picked_state[level or "no_consent"] += is_picked
         cand = {"lead_id": rid if etype == "lead" else None, "contact_id": rid if etype == "contact" else None,
                 "name": f"{first} {last or ''}".strip()[:200], "phone": phone, "level": level, "grant": grant, "new": etype == "upload"}
         cur = best.get(phone)
@@ -396,7 +406,7 @@ def build(ws: Workspace, audience: dict) -> dict:
     if left_out_consent:
         reasons["no_consent"] = left_out_consent
     return {"audience": a, "matched": len(rows), "recipients": chosen, "count_allowed": len(allowed), "count_allowed_or_recent": len(allowed) + len(recent),
-            "excluded": reasons, "count_new": sum(1 for c in chosen if c["new"])}
+            "excluded": reasons, "picked_state": {k: v for k, v in picked_state.items() if v}, "count_new": sum(1 for c in chosen if c["new"])}
 
 
 def _picked_rows(ws_id, a: dict) -> list[tuple[str, tuple]]:
@@ -467,7 +477,7 @@ def preview(ws: Workspace, audience: dict, category: str | None = None) -> dict:
     n = len(b["recipients"])
     each = price(cfg, category)
     return {"audience": audience_view(b["audience"]), "matched": b["matched"], "count": n, "count_allowed": b["count_allowed"],
-            "count_allowed_or_recent": b["count_allowed_or_recent"], "excluded": b["excluded"], "count_new": b["count_new"],
+            "count_allowed_or_recent": b["count_allowed_or_recent"], "excluded": b["excluded"], "count_new": b["count_new"], "picked_state": b["picked_state"],
             "picked": len(b["audience"]["picked_lead_ids"]) + len(b["audience"]["picked_contact_ids"]), "uploaded": len(b["audience"]["upload"]["people"]),
             "sample": [c["name"] for c in b["recipients"][:6]], "cost": float(round(each * n, 2)), "price_each": float(round(each, 4)),
             "days": max(1, math.ceil(n / max(int(cfg["daily_limit"]), 1))) if n else 0}
