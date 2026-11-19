@@ -89,6 +89,19 @@ AREAS: dict[str, tuple[str, str, dict[str, tuple]]] = {
     "company_language": ("/api/v1/language", "/app/settings/workspace", {
         "language": (("en", "hi", "hi-Latn", "pa"), "Starting language for everyone"),
     }),
+    "training": ("/api/v1/training/settings", "/app/settings/training", {
+        "enabled": ("bool", "Training on"), "mode": (("gate", "remind"), "New people"), "everyone": ("bool", "Also for people who joined before"),
+        "practice": ("bool", "Practice workspace"),
+    }),
+    "calling": ("/api/v1/calling/settings", "/app/integrations", {
+        "mode": (("phone", "browser"), "Employees talk on"), "inbound": (("lead_owner", "fallback"), "Incoming calls ring"), "fallback_user_id": ("member", "Back-up person"),
+        "ring_fallback_too": ("bool", "Also ring the back-up person"), "create_leads": ("bool", "Unknown callers become leads"), "record": ("bool", "Record calls"),
+        "ring_seconds": ("int", "Ring for (seconds, 10-60)"), "client_first": ("bool", "Ring the client first"), "greeting": ("bool", "Play the greeting"),
+    }),
+    "ai": ("/api/v1/ai/settings", "/app/settings/ai", {
+        "mask_pii": ("bool", "Hide phone numbers and emails from the AI"), "monthly_limit": ("int", "AI requests a month (company)"),
+        "user_limit": ("int", "AI requests a month (each person)"), "instructions": ("textarea", "Extra instructions for Mona"),
+    }),
     # the person's own settings: anyone can change these for themselves
     "my_profile": ("/api/v1/me/preferences", "/app/settings/profile", {
         "name": ("text", "Your name"), "job_role": ("text", "Job title"), "phone": ("text", "Your mobile number"),
@@ -115,17 +128,27 @@ def _fill_notification_fields() -> None:
         AREAS["my_notifications"][2][f"prefs.{t}.email"] = ("bool", f"{label}: by email")
 
 
+def _fill_ai_features() -> None:
+    from app.services.ai.settings import FEATURES
+
+    for k, label, _ in FEATURES:
+        AREAS["ai"][2][f"features.{k}"] = ("bool", f"AI: {label}")
+
+
+_fill_ai_features()
 _fill_notification_fields()
 PERSONAL = {"my_profile", "my_look", "my_language", "my_celebrations", "my_notifications"}
-METHOD = {"company": "PATCH", "my_profile": "PATCH"}
-PERM = {"campaigns": "campaigns.manage", "lead_visibility": "owner", "company_look": "owner", "company_language": "owner"}
+METHOD = {"company": "PATCH", "my_profile": "PATCH", "calling": "PATCH"}
+PERM = {"campaigns": "campaigns.manage", "lead_visibility": "owner", "company_look": "owner", "company_language": "owner", "training": "owner",
+        "calling": "integrations.manage"}
 LANG_LABELS = {"en": "English", "hi": "Hindi", "hi-Latn": "Hinglish", "pa": "Punjabi"}
 TITLES = {"attendance": "Change attendance settings", "reminders": "Change reminder pop-ups", "lead_assignment": "Change how new leads are assigned",
           "welcome": "Change welcome messages", "first_call": "Change the first-call clock", "lead_visibility": "Change who sees which leads",
           "motivation": "Change celebrations and targets", "rentals": "Change rent renewal reminders", "campaigns": "Change campaign sending rules",
           "company": "Change company details", "company_look": "Change how the CRM looks for everyone", "company_language": "Change the starting language",
           "my_profile": "Change your profile", "my_look": "Change how the CRM looks for you", "my_language": "Change your language",
-          "my_celebrations": "Change your celebrations", "my_notifications": "Change your notifications"}
+          "my_celebrations": "Change your celebrations", "my_notifications": "Change your notifications", "training": "Change team training",
+          "calling": "Change how company calls work", "ai": "Change the AI assistant's settings"}
 
 
 def _current(a: str) -> dict:
@@ -153,6 +176,21 @@ def _current(a: str) -> dict:
         return {**{k: v for k, v in motivation.settings_for(ws).items() if k in ("celebrate", "sound", "team_wins")}, **motivation.personal_for(u)}
     if a == "my_notifications":
         return {"prefs": {t: prefs_for(g.member, t) for t in NOTIFICATION_TYPES}}
+    if a == "training":
+        from app.services import training
+
+        return training.settings_for(ws)
+    if a == "calling":
+        from app.services import calling
+
+        i = calling.find_connection(ws.id)
+        if i is None:
+            raise ActionError("Company calling isn't connected yet. Connecting needs the provider's keys, typed in Settings > Integrations.")
+        return calling.routing(i)
+    if a == "ai":
+        from app.services.ai import settings as ai_settings
+
+        return ai_settings.public_view(ws.id)
     return {"attendance": attendance, "reminders": reminders, "lead_assignment": lead_routing, "welcome": auto_welcome, "first_call": first_call,
             "lead_visibility": lead_visibility, "motivation": motivation, "rentals": rentals, "campaigns": wa_campaigns}[a].settings_for(ws)
 
@@ -172,12 +210,15 @@ AREA_ALIASES = {"leave": "attendance", "office hours": "attendance", "office_hou
                 "lead_access": "lead_visibility", "celebrations": "motivation", "targets": "motivation", "rent_reminders": "rentals", "wa_campaigns": "campaigns",
                 "workspace": "company", "company_details": "company", "phone_privacy": "company", "appearance": "my_look", "theme": "my_look", "look": "my_look",
                 "language": "my_language", "profile": "my_profile", "me": "my_profile", "notifications": "my_notifications", "my_appearance": "my_look",
-                "company_appearance": "company_look"}
+                "company_appearance": "company_look", "tutorials": "training", "onboarding": "training", "calls": "calling", "telephony": "calling",
+                "phone_calls": "calling", "assistant": "ai", "mona": "ai", "ai_assistant": "ai"}
 LABELS = {"off": "Off", "ask": "Ask (can skip)", "require": "Required", "always": "Whenever the CRM is open", "checked_in": "Only while checked in",
           "en": "English", "hi": "Hindi", "hi-Latn": "Hinglish", "pa": "Punjabi", "own": "Only their own leads", "team": "Their team's leads", "all": "All leads",
           "glass": "Glass", "simple": "Simple", "system": "Same as the device", "light": "Light", "dark": "Dark", "large": "Large", "xl": "Extra large",
           "normal": "Normal", "compact": "Compact", "roomy": "Roomy", "high": "High", "full": "Full", "reduced": "Less motion",
-          "auto": "Assigned to a rep automatically", "review": "Reviewed first (Awaiting review)", "chime": "Chime", "bell": "Bell", "soft": "Soft"}
+          "auto": "Assigned to a rep automatically", "review": "Reviewed first (Awaiting review)", "chime": "Chime", "bell": "Bell", "soft": "Soft",
+          "gate": "Must finish it before using the CRM", "remind": "Reminders only", "phone": "Their own mobile", "browser": "This browser",
+          "lead_owner": "The lead's owner", "fallback": "The back-up person"}
 
 
 def _area(area: str) -> str:
@@ -264,6 +305,8 @@ def _value(kind, v, label: str):
         return _days(v)
     if kind == "members":
         return [str(find_member(x).id) for x in (v if isinstance(v, list) else [v])]
+    if kind == "member":
+        return str(find_member(v).id)
     if kind == "list":
         return [str(x).strip().lower() for x in (v if isinstance(v, list) else str(v).split(",")) if str(x).strip()]
     if kind == "ints":
@@ -287,6 +330,8 @@ def _show(kind, v):
     if kind == "members":
         names = dict(db.session.query(User.id, User.name).filter(User.id.in_([_uuid(x) for x in v if _uuid(x)])).all()) if v else {}
         return ", ".join(names.get(_uuid(x), "?") for x in v) if v else "Everyone who sells (no one picked)"
+    if kind == "member":
+        return _show("members", [v])[0:200] if v else "None"
     if kind in ("list", "ints"):
         return ", ".join(str(x) for x in v) if v else "None"
     if isinstance(kind, tuple):
@@ -298,11 +343,11 @@ def settings_view(area: str) -> dict:
     """Current values of one settings page, as the assistant reads them (read tool)."""
     try:
         a = _area(area)
-        if a in ("welcome", "campaigns"):
+        if a in ("welcome", "campaigns", "training", "calling", "ai"):
             _check_perm(a)
+        cur = _current(a)
     except ActionError as e:
         return {"error": str(e)}
-    cur = _current(a)
     out = {"area": a, "url": AREAS[a][1], "settings": {label: _show(kind, _get(cur, k)) for k, (kind, label) in AREAS[a][2].items()}}
     if a == "attendance":
         out["settings"]["Holidays"] = [f"{h['date']} {h['name']}" for h in cur.get("holidays") or []]
@@ -641,7 +686,9 @@ SPECS: list[dict] = [
                     "my_notifications (prefs.<type>.in_app / .email). Company settings (owner/admin): attendance (start_time, end_time, grace_minutes, half_day_hours, weekly_off, "
                     "location, allowances.casual/sick/earned/comp_off, holidays via add_holidays/remove_holidays), reminders, lead_assignment (mode auto|review, pool = rep names), "
                     "welcome, first_call, lead_visibility, motivation (targets), rentals, campaigns (sending hours, daily limit), company (name, timezone, currency, hide_phones), "
-                    "company_look, company_language. Call get_settings first to see the keys and current values. Only the keys given change.",
+                    "company_look, company_language, training (enabled, mode gate|remind, everyone, practice; owner), calling (mode phone|browser, inbound "
+                    "lead_owner|fallback, fallback_user_id = a teammate, record, ring_seconds, create_leads, client_first, greeting), ai (mask_pii, monthly_limit, "
+                    "user_limit, instructions, features.<chat|actions|capture|…>). Call get_settings first to see the keys and current values. Only the keys given change.",
      "input_schema": {"type": "object", "properties": {"area": {"type": "string", "enum": list(AREAS)}, "changes": {"type": "object", "description": "{key: new value}, e.g. {\"start_time\": \"9:30 am\", \"weekly_off\": [\"sun\", \"sat\"]}"},
                                                        "add_holidays": {"type": "array", "items": {"type": "object", "properties": {"date": {"type": "string"}, "name": {"type": "string"}}}},
                                                        "remove_holidays": {"type": "array", "items": {"type": "string"}}}, "required": ["area"]}},

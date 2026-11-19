@@ -6,7 +6,8 @@ import { useAccess } from "./queries";
 
 /** One field the assistant wants to change. `to` is what gets sent; people can edit it before approving. */
 export type AiChange = { key: string; label: string; from: unknown; to: unknown; input: "text" | "number" | "money" | "select" | "datetime" | "date" | "textarea" | "tags" | "readonly"; options?: { value: string; label: string }[] | null; display_from?: unknown; display_to?: unknown };
-export type AiOp = { method: "POST" | "PATCH" | "PUT" | "DELETE"; path: string; body?: unknown };
+/** `download`: the call answers with a file (a CSV, PDF or ZIP) that is saved on this device under that name. */
+export type AiOp = { method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; path: string; body?: unknown; download?: string };
 export type AiProposal = {
   id: string; kind: string; title: string; description?: string | null; record?: { type: string; id: string; name: string; url?: string } | null; changes: AiChange[]; ops: AiOp[]; undo?: AiOp[] | null;
   items?: { id: string; name: string; url?: string; hint?: string }[] | null; warning?: string | null; url?: string | null; open_result?: string; duplicates?: { id: string; name: string; type: string; url: string; match?: string }[];
@@ -73,12 +74,27 @@ const withVia = (p: string) => p + (p.includes("?") ? "&" : "?") + "via=ai";
 async function call(op: AiOp, body: unknown) {
   if (!safePath(op.path)) throw new Error("The assistant prepared a change this app can't make.");
   const path = withVia(op.path);
+  if (op.download) return saveFile(op, path, body);
   switch (op.method) {
+    case "GET": return api.get<Record<string, unknown>>(path);
     case "POST": return api.post<Record<string, unknown>>(path, body);
     case "PATCH": return api.patch<Record<string, unknown>>(path, body);
     case "PUT": return api.put<Record<string, unknown>>(path, body);
     case "DELETE": await api.delete(path); return {};
   }
+}
+
+/** Exports and PDFs: fetch the file as the signed-in person and save it, like the Download buttons on the pages do. */
+async function saveFile(op: AiOp, path: string, body: unknown) {
+  const res = await api.raw(op.method, path, op.method === "GET" ? undefined : body);
+  if (!res.ok) {
+    const e = (await res.json().catch(() => null))?.error;
+    throw new Error(e?.message ?? "The download didn't work. Please try again.");
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a"); a.href = url; a.download = op.download!.replace(/[\\/:*?"<>|]+/g, "-"); document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return { downloaded: a.download };
 }
 
 /** This device's location for a check-in, or null when the person says no / it isn't available (the server decides if that's allowed). */

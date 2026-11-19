@@ -94,7 +94,7 @@ def build_audience(audience: dict | None) -> tuple[dict, list[dict]]:
     return out, rows
 
 
-def _template(name: str, language: str | None = None) -> dict:
+def _template(name: str, language: str | None = None, media_ok: bool = False) -> dict:
     from app.services.ai.share_actions import _templates
 
     ts = [t for t in _templates() if t["name"] == str(name or "").strip() and (not language or t["language"] == language)]
@@ -103,8 +103,9 @@ def _template(name: str, language: str | None = None) -> dict:
     t = ts[0]
     if not t["supported"]:
         raise ActionError(f"The template {t['name']} needs header text or link values the CRM can't fill. Pick another one.")
-    if t["header"] in ("IMAGE", "DOCUMENT") and not t["header_file_id"]:
-        raise ActionError(f"The template {t['name']} shows a photo or PDF at the top; pick the file on the Campaigns page. Offer propose_navigation to {PAGE}.")
+    if t["header"] in ("IMAGE", "DOCUMENT") and not t["header_file_id"] and not media_ok:
+        raise ActionError(f"The template {t['name']} shows a {'photo' if t['header'] == 'IMAGE' else 'PDF'} at the top. Name the project whose "
+                          f"{'photo' if t['header'] == 'IMAGE' else 'brochure, price list or floor plan'} to use (header_project), or pick the file on the Campaigns page.")
     return t
 
 
@@ -134,13 +135,34 @@ def _money(v: float) -> str:
 
 
 def propose_create_campaign(name: str, template: str, params: list[str] | None = None, audience: dict | None = None, send: str = "draft",
-                            scheduled_at: str | None = None, language: str | None = None) -> dict:
-    """Make a WhatsApp campaign. send: draft (save only), now, or schedule (with scheduled_at)."""
+                            scheduled_at: str | None = None, language: str | None = None, automation: str | None = None, header_project: str | None = None,
+                            header_kind: str | None = None) -> dict:
+    """Make a WhatsApp campaign. send: draft (save only), now, or schedule (with scheduled_at). automation: a WhatsApp Automation
+    that answers the template's reply buttons. header_project: the project whose photo / PDF goes at the top of a media template."""
     _gate()
     from app.services import whatsapp, wa_campaigns as svc
 
-    t = _template(template, language)
+    t = _template(template, language, media_ok=bool(header_project))
     vals = _params(t, params)
+    patch_extra: dict = {}
+    extra_rows: list[dict] = []
+    if header_project and t["header"] in ("IMAGE", "DOCUMENT"):
+        from app.services.ai.workflow_actions import find_document
+
+        f = find_document(header_project, header_kind, t["header"])
+        patch_extra["header_file_id"] = str(f.id)
+        extra_rows.append(change("header", "At the top", None, f.filename, input="readonly"))
+    if automation:
+        from app.services import wa_flows
+        from app.services.ai.workflow_actions import find_flow
+
+        fl = find_flow(automation)
+        try:
+            wa_flows.opening_buttons(fl.steps or [], t)
+        except Exception as e:  # the page's own message about buttons that don't match
+            raise ActionError(getattr(e, "message", str(e))) from e
+        patch_extra["flow_id"] = str(fl.id)
+        extra_rows.append(change("automation", "Replies handled by", None, f"WhatsApp Automation “{fl.name}”", input="readonly"))
     aud, aud_rows = build_audience(audience)
     pv = svc.preview(g.workspace, svc.clean_audience(aud, svc.settings_for(g.workspace)), t.get("category"))
     mode = str(send or "draft").strip().lower()
@@ -155,14 +177,14 @@ def propose_create_campaign(name: str, template: str, params: list[str] | None =
     rows = [change("name", "Campaign name", None, str(name or t["name"]).strip()[:120]),
             change("template", "Template", None, f"{t['name']} ({t['category'].title() if t.get('category') else 'template'})", input="readonly"),
             change("params", "Blanks", None, vals, input="readonly", display_to=" | ".join(vals) or "None"),
-            change("sample", "Looks like", None, sample, input="readonly"), *aud_rows,
+            change("sample", "Looks like", None, sample, input="readonly"), *extra_rows, *aud_rows,
             change("count", "Gets it", None, f"{pv['count']} people" + (f" (of {pv['matched']} matching)" if pv["matched"] != pv["count"] else "")
                    + (f", e.g. {', '.join(pv['sample'][:3])}" if pv["sample"] else ""), input="readonly")]
     if pv.get("cost"):
         rows.append(change("cost", "About", None, f"{_money(pv['cost'])} in WhatsApp charges" + (f", over {pv['days']} days (daily limit)" if pv["days"] > 1 else ""), input="readonly"))
     ops = [{"method": "POST", "path": "/api/v1/wa-campaigns/campaigns", "body": {"name": "{{name}}"}},
            {"method": "PATCH", "path": "/api/v1/wa-campaigns/campaigns/{{result.0.id}}", "body": {"template": {"name": t["name"], "language": t["language"]},
-                                                                                                "params": "{{params}}", "audience": aud}}]
+                                                                                                "params": "{{params}}", "audience": aud, **patch_extra}}]
     undo = None
     if mode == "draft":
         undo = [{"method": "DELETE", "path": "/api/v1/wa-campaigns/campaigns/{{result.0.id}}"}]
@@ -198,7 +220,7 @@ def find_campaign(ref) -> WhatsAppCampaign:
 
 
 ACTIONS = {"pause": (("sending", "scheduled"), "Pause"), "resume": (("paused",), "Resume"), "cancel": (("sending", "scheduled", "paused"), "Cancel"),
-           "send": (("draft",), "Send"), "delete": (("draft", "cancelled", "done"), "Delete"), "copy": (None, "Copy")}
+           "send": (("draft",), "Send"), "delete": (("draft", "cancelled", "done"), "Delete"), "copy": (None, "Copy"), "test": (("draft", "scheduled", "paused"), "Test")}
 
 
 def propose_campaign_action(campaign: str, action: str, scheduled_at: str | None = None) -> dict:
@@ -208,9 +230,10 @@ def propose_campaign_action(campaign: str, action: str, scheduled_at: str | None
 
     c = find_campaign(campaign)
     act = str(action or "").strip().lower()
-    act = {"stop": "pause", "hold": "pause", "start": "resume", "continue": "resume", "launch": "send", "schedule": "send", "duplicate": "copy", "remove": "delete"}.get(act, act)
+    act = {"stop": "pause", "hold": "pause", "start": "resume", "continue": "resume", "launch": "send", "schedule": "send", "duplicate": "copy", "remove": "delete",
+                                   "test_send": "test", "try": "test", "preview": "test"}.get(act, act)
     if act not in ACTIONS:
-        raise ActionError("For a campaign I can pause, resume, cancel, send, copy or delete.")
+        raise ActionError("For a campaign I can pause, resume, cancel, send, copy, delete or test (send it to your own WhatsApp first).")
     allowed, verb = ACTIONS[act]
     if allowed and c.status not in allowed:
         raise ActionError(f"“{c.name}” is {STATUS_LABELS.get(c.status, c.status).lower()}, so it can't be {verb.lower()}{'d' if verb.endswith('e') else 'ed'} now.")
@@ -230,6 +253,16 @@ def propose_campaign_action(campaign: str, action: str, scheduled_at: str | None
                  change("when", "Sends", None, when_label(when) if when else "Now", input="readonly")]
         ops = [{"method": "POST", "path": base + "/launch", "body": {"scheduled_at": when.isoformat()} if when else {}}]
         warning = f"This sends a WhatsApp message to {pv['count']} people. Sent messages can't be taken back."
+    elif act == "test":
+        try:
+            svc.check_ready(c)
+        except Exception as e:
+            raise ActionError(f"“{c.name}” isn't ready to test: {getattr(e, 'message', e)}") from e
+        if not g.user.phone:
+            raise ActionError("Add your mobile number to your profile first (I can do that: propose_update_settings, area my_profile), then I'll send the test.")
+        rows.append(change("to", "Sent to", None, "Your own WhatsApp number (from your profile)", input="readonly"))
+        ops = [{"method": "POST", "path": base + "/test", "body": {}}]
+        desc = "Sends one copy to you, filled with sample details, so you can see how it looks. Nobody else gets it."
     elif act == "pause":
         ops, undo = [{"method": "POST", "path": base + "/pause"}], [{"method": "POST", "path": base + "/resume"}]
     elif act == "resume":
@@ -310,10 +343,15 @@ SPECS: list[dict] = [
                     "send it now or schedule it. Blanks can use {{first_name}}, {{project}}, {{area}}, {{rep_name}}, {{company}}. The card shows how many people get it.",
      "input_schema": {"type": "object", "properties": {"name": {"type": "string"}, "template": {"type": "string"}, "params": {"type": "array", "items": {"type": "string"}},
                                                        "language": {"type": "string"}, "audience": _AUD, "send": {"type": "string", "enum": ["draft", "now", "schedule"]},
-                                                       "scheduled_at": {"type": "string", "description": "ISO local time, with send=schedule"}}, "required": ["name", "template"]}},
-    {"name": "propose_campaign_action", "description": "Owner only: pause, resume, cancel, send (a draft, now or at scheduled_at), copy or delete a WhatsApp campaign.",
+                                                       "scheduled_at": {"type": "string", "description": "ISO local time, with send=schedule"},
+                                                       "automation": {"type": "string", "description": "A WhatsApp Automation (name) that answers the template's reply buttons"},
+                                                       "header_project": {"type": "string", "description": "For a template with a photo/PDF at the top: the project whose file to use"},
+                                                       "header_kind": {"type": "string", "enum": ["photo", "brochure", "price_list", "floor_plan", "other"]}},
+                      "required": ["name", "template"]}},
+    {"name": "propose_campaign_action", "description": "Owner only: pause, resume, cancel, send (a draft, now or at scheduled_at), copy, delete, or test (one copy to "
+                                                       "the user's own WhatsApp) a WhatsApp campaign.",
      "input_schema": {"type": "object", "properties": {"campaign": {"type": "string", "description": "Campaign name or id"},
-                                                       "action": {"type": "string", "enum": ["pause", "resume", "cancel", "send", "copy", "delete"]},
+                                                       "action": {"type": "string", "enum": ["pause", "resume", "cancel", "send", "copy", "delete", "test"]},
                                                        "scheduled_at": {"type": "string"}}, "required": ["campaign", "action"]}},
     {"name": "propose_set_wa_consent", "description": "Record that a lead or client agreed to WhatsApp offers (allowed) or asked to stop (stopped).",
      "input_schema": {"type": "object", "properties": {"record": {"type": "object", "properties": {"type": {"type": "string", "enum": ["lead", "contact"]}, "id": {"type": "string"},

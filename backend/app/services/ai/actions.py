@@ -717,11 +717,13 @@ def voice_confirmable(p: dict) -> bool:
 
 AUTO_KINDS = {"create_lead", "create_task", "log_note", "log_call", "schedule_visit", "visit_log", "update_lead", "update_task",
               "apply_leave", "check_in", "check_out", "create_deal", "update_deal", "create_client", "update_client",
-              "add_rental", "update_rental", "update_project", "edit_flat", "update_my_settings"}
+              "add_rental", "update_rental", "update_project", "edit_flat", "update_my_settings", "create_builder", "update_builder",
+              "update_note", "update_call", "schedule_meeting", "notifications_read"}
 # The person's own check-in / check-out and a call that rings their own phone first have no undo, but a misheard "yes"
 # costs nothing that can't be fixed (a manager corrects the day; the call can be hung up). Messages, deletes and leave
 # decisions stay a tap on the screen.
-YES_WITHOUT_UNDO = {"check_in", "check_out", "place_call"}
+YES_WITHOUT_UNDO = {"check_in", "check_out", "place_call", "download", "notifications_read", "training_reminder", "sync_integration",
+                    "test_automation", "campaign_test"}
 
 
 def voice_auto(p: dict) -> bool:
@@ -874,4 +876,7 @@ PROPOSERS.update(_camp.PROPOSERS)
 from app.services.ai import admin_actions as _admin  # noqa: E402  pipelines, automations, pasted imports, duplicates, custom fields, teams, roles
 
 PROPOSERS.update(_admin.PROPOSERS)
-SPECS[-1:-1] = _more.SPECS + _prop.SPECS + _share.SPECS + _set.SPECS + _camp.SPECS + _admin.SPECS  # propose_navigation stays last
+from app.services.ai import workflow_actions as _flow  # noqa: E402  builders, WhatsApp templates and Automation, downloads, bulk, notes, calls, meetings, more
+
+PROPOSERS.update(_flow.PROPOSERS)
+SPECS[-1:-1] = _more.SPECS + _prop.SPECS + _share.SPECS + _set.SPECS + _camp.SPECS + _admin.SPECS + _flow.SPECS  # propose_navigation stays last

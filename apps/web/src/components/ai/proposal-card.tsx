@@ -1,6 +1,6 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowRight, Check, ExternalLink, Pencil, Sparkles, Undo2, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Download, ExternalLink, Pencil, Sparkles, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -36,6 +36,7 @@ export function ProposalCard({ p, onDone, compact }: { p: AiProposal; onDone?: (
   const [vals, setVals] = React.useState<Record<string, unknown>>(() => Object.fromEntries(p.changes.map((c) => [c.key, c.to])));
   const [err, setErr] = React.useState<string | null>(null); const [result, setResult] = React.useState<string | null>(p.result_url ?? null);
   const editable = p.changes.some((c) => c.input !== "readonly");
+  const isDownload = p.ops.length > 0 && p.ops.every((o) => !!o.download);
   const changed = (c: AiChange) => JSON.stringify(vals[c.key]) !== JSON.stringify(c.to);
   const display = (c: AiChange) => changed(c) ? (c.input === "datetime" ? fmtWhen(vals[c.key]) : c.input === "select" ? opts(c).find((o) => o.value === vals[c.key])?.label ?? show(vals[c.key]) : show(vals[c.key])) : show(c.display_to);
   const refresh = () => qc.invalidateQueries();
@@ -83,7 +84,7 @@ export function ProposalCard({ p, onDone, compact }: { p: AiProposal; onDone?: (
       {err && <p role="alert" className="mx-4 my-2 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{err}</p>}
       <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-2.5">
         {state === "open" || state === "editing" || state === "running" ? <>
-          <Button size="sm" onClick={() => void approve()} loading={state === "running"}><Check /> {state === "editing" ? "Save & approve" : "Approve"}</Button>
+          <Button size="sm" onClick={() => void approve()} loading={state === "running"}>{isDownload ? <><Download /> Download</> : <><Check /> {state === "editing" ? "Save & approve" : "Approve"}</>}</Button>
           {editable && state !== "editing" && <Button size="sm" variant="secondary" onClick={() => setState("editing")}><Pencil /> Edit</Button>}
           <Button size="sm" variant="ghost" onClick={cancel}>Cancel</Button>
         </> : state === "done" ? <>
