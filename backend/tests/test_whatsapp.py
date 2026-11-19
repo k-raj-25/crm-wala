@@ -584,6 +584,41 @@ def test_send_a_voice_note_from_the_chat(client, meta):
     assert bad.status_code == 415
 
 
+def test_lost_sent_voice_note_is_fetched_again_from_meta(client, meta, app, monkeypatch):
+    """A note sent from the CRM keeps the id Meta gave it on upload, so if our saved copy is wiped it comes back from Meta."""
+    from app.core.tenant import bypass_scope
+    from app.extensions import db
+    from app.models import FileAsset, WhatsAppMessage
+    from app.services import storage
+
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Rohit", "phone": "+91 98765 43210"}).get_json()["data"]
+    _hook(client, _inbound("wamid.HI", "919876543210", "Hello"))
+    rec = (FIXTURES / "voice-note-chrome.webm").read_bytes()
+    r = client.c.post("/api/v1/whatsapp/send-voice", data={"lead_id": lead["id"], "file": (io.BytesIO(rec), "voice.webm", "audio/webm")},
+                      headers=client._h(), content_type="multipart/form-data")
+    assert r.status_code == 201, r.get_json()
+    mid = r.get_json()["data"]["id"]
+    sent = meta.uploads[-1]["bytes"]
+    with app.app_context(), bypass_scope():
+        m = db.session.get(WhatsAppMessage, mid)
+        assert m.data["media_id"] == "MEDIA1"
+        storage.get_storage().delete(db.session.get(FileAsset, m.file_id).storage_key)
+
+    base_get = meta.get
+
+    def get(url, params=None, headers=None, **kw):
+        if url.startswith("https://lookaside.example/"):
+            return httpx.Response(200, content=sent, headers={"Content-Type": "audio/ogg"}, request=httpx.Request("GET", url))
+        if url.endswith("/MEDIA1"):
+            return meta._r(200, {"url": "https://lookaside.example/MEDIA1", "mime_type": "audio/ogg", "file_size": len(sent), "id": "MEDIA1"})
+        return base_get(url, params=params, headers=headers, **kw)
+
+    monkeypatch.setattr(whatsapp.httpx, "get", get)
+    got = client.c.get(f"/api/v1/whatsapp/messages/{mid}/media", headers=client._h())
+    assert got.status_code == 200 and got.data == sent
+
+
 def _photo(cl, pid, name="entrance.png"):
     r = cl.c.post("/api/v1/files", data={"file": (io.BytesIO(b"\x89PNG\r\n\x1a\n test"), name, "image/png"), "project_id": pid, "doc_kind": "photo"},
                   headers=cl._h(), content_type="multipart/form-data")

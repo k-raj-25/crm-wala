@@ -516,11 +516,11 @@ def message_media(mid):
 
 
 def _recover_lost(m: WhatsAppMessage, fa: FileAsset) -> tuple[bytes, FileAsset]:
-    """The saved copy of this chat file is missing from storage. A received file is fetched again from WhatsApp while Meta
-    still has it; otherwise say plainly what happened instead of a generic server error."""
+    """The saved copy of this chat file is missing from storage. A received file, or one we sent (we keep the id Meta gave
+    it on upload), is fetched again from WhatsApp while Meta still has it; otherwise say plainly what happened."""
     log.warning("whatsapp media %s: saved file %s missing from storage", m.id, fa.storage_key)
     i = integrations.get(g.workspace.id, "whatsapp")
-    if m.direction == "inbound" and (m.data or {}).get("media_id") and i is not None and i.credentials_enc:
+    if (m.data or {}).get("media_id") and i is not None and i.credentials_enc:
         status = wa_media.refetch_lost(i, m, fa)
         db.session.commit()
         if status == "ready":
