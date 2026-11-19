@@ -66,7 +66,7 @@ export function CampaignsPage() {
         more={o?.connected ? <>
           <Button variant="ghost" onClick={() => setSettings(true)}><Settings2 /> Settings</Button>
           <Button variant="secondary" asChild><Link href="/app/campaigns/templates"><FileText /> Templates</Link></Button>
-          <Button variant="secondary" asChild><Link href="/app/campaigns/flows"><GitBranch /> Reply flows</Link></Button>
+          <Button variant="secondary" asChild><Link href="/app/campaigns/flows"><GitBranch /> WhatsApp Automation</Link></Button>
         </> : undefined}
         actions={o?.connected ? <Button onClick={create} loading={creating}><Plus /> New campaign</Button> : undefined} />
       {ov.isError ? <ErrorState onRetry={() => ov.refetch()} description={(ov.error as Error).message} /> : !o ? <Skeleton className="h-72 rounded-2xl" /> : !o.connected ? (

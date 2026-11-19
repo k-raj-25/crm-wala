@@ -213,16 +213,16 @@ export function CampaignCreator({ c }: { c: Campaign }) {
                       onChange={(e) => setParams(params.map((x, j) => (j === i ? e.target.value : x)))} aria-label={`Blank ${n}`} />
                   </Field>))}
               </div>}
-              {t && <Field label="Reply flow (optional)" hint="Choose a flow to answer people automatically when they tap one of the template's reply buttons.">
+              {t && <Field label="WhatsApp Automation (optional)" hint="Choose an automation to answer people automatically when they tap one of the template's reply buttons.">
                 <div className="space-y-2">
-                  <NativeSelect value={c.flow_id ?? ""} onChange={(e) => patch(e.target.value ? { flow_id: e.target.value } : { clear_flow: true })} aria-label="Reply flow">
-                    <option value="">No flow: people just reply</option>
+                  <NativeSelect value={c.flow_id ?? ""} onChange={(e) => patch(e.target.value ? { flow_id: e.target.value } : { clear_flow: true })} aria-label="WhatsApp Automation">
+                    <option value="">No automation: people just reply</option>
                     {(flows.data ?? []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                   </NativeSelect>
-                  {flow && !flow.steps[0]?.options.length && <p className="rounded-lg bg-warning-soft/60 px-3 py-2 text-xs text-warning">The first step of this flow has no answers yet. <Link className="underline" href={`/app/campaigns/flows/${flow.id}`}>Open the flow</Link></p>}
+                  {flow && !flow.steps[0]?.options.length && <p className="rounded-lg bg-warning-soft/60 px-3 py-2 text-xs text-warning">The first step of this automation has no answers yet. <Link className="underline" href={`/app/campaigns/flows/${flow.id}`}>Open the automation</Link></p>}
                   {flow && !!missingAnswers.length && <p className="rounded-lg bg-warning-soft/60 px-3 py-2 text-xs text-warning" data-testid="flow-mismatch">
-                    This template has no reply button called {missingAnswers.map((m) => `“${m}”`).join(" or ")}. Add it to the template (copy it, add the button, send it for approval) or rename the answer in <Link className="underline" href={`/app/campaigns/flows/${flow.id}`}>the flow</Link>. Template buttons now: {replyButtons.length ? replyButtons.join(", ") : "none"}.</p>}
-                  {flow && flowOk && <p className="rounded-lg bg-success-soft/50 px-3 py-2 text-xs text-fg-muted">Matched: {flow.steps[0].options.map((o) => o.label).join(", ")}. <Link className="text-primary hover:underline" href={`/app/campaigns/flows/${flow.id}`}>Edit the flow</Link></p>}
+                    This template has no reply button called {missingAnswers.map((m) => `“${m}”`).join(" or ")}. Add it to the template (copy it, add the button, send it for approval) or rename the answer in <Link className="underline" href={`/app/campaigns/flows/${flow.id}`}>the automation</Link>. Template buttons now: {replyButtons.length ? replyButtons.join(", ") : "none"}.</p>}
+                  {flow && flowOk && <p className="rounded-lg bg-success-soft/50 px-3 py-2 text-xs text-fg-muted">Matched: {flow.steps[0].options.map((o) => o.label).join(", ")}. <Link className="text-primary hover:underline" href={`/app/campaigns/flows/${flow.id}`}>Edit the automation</Link></p>}
                 </div>
               </Field>}
               {(t?.header === "IMAGE" || t?.header === "DOCUMENT") && <Field label={t.header === "IMAGE" ? "Photo at the top" : "PDF at the top"} hint="Sent to WhatsApp once and reused for everyone.">
@@ -255,7 +255,7 @@ export function CampaignCreator({ c }: { c: Campaign }) {
                 <p className="text-sm">{p ? <><b className="tabular">{nf(p.count)}</b> {p.count === 1 ? "person" : "people"} · about <b>{rupees(p.cost)}</b> incl. {gstPct}% GST</> : "…"}{later ? ` · ${formatDate(later.toISOString(), "datetime")}` : ""}</p>
                 <Button disabled={!ready} onClick={() => setConfirm(true)}><Rocket /> {when === "later" ? "Schedule campaign" : "Launch campaign"}</Button>
               </div>
-              {!ready && <p className="text-xs text-fg-muted">{!t ? "Choose a template first." : !flowOk ? "The reply flow and the template's buttons don't match yet (see What it says)." : (p?.count ?? 0) === 0 ? "Nobody can get it yet: widen the filters, add people, or change the consent choice." : when === "later" && !at ? "Pick the date and time." : "Fill every blank and add the header file."}</p>}
+              {!ready && <p className="text-xs text-fg-muted">{!t ? "Choose a template first." : !flowOk ? "The WhatsApp Automation and the template's buttons don't match yet (see What it says)." : (p?.count ?? 0) === 0 ? "Nobody can get it yet: widen the filters, add people, or change the consent choice." : when === "later" && !at ? "Pick the date and time." : "Fill every blank and add the header file."}</p>}
             </div>
           </Step>
         </div>
