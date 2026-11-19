@@ -12,7 +12,7 @@ export function AuthShell({ title, subtitle, children, footer, wide }: { title: 
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <div className="flex flex-col px-5 py-6 sm:px-10">
         <div className="flex items-center justify-between"><Link href="/" aria-label="Home"><Logo /></Link><div className="flex items-center gap-1"><LanguageMenu /><ThemeToggle /></div></div>
-        <div className="mx-auto flex w-full flex-1 flex-col justify-center py-10" style={{ maxWidth: wide ? 520 : 400 }}>
+        <div className={cn("mx-auto flex w-full flex-1 flex-col justify-start py-8 sm:pt-16 lg:justify-center lg:py-10", wide ? "max-w-[640px] lg:max-w-[520px]" : "max-w-[520px] lg:max-w-[400px]")}>
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
             <h1 className="text-[28px] font-semibold tracking-tight">{title}</h1>
             {subtitle && <p className="mt-2 text-[0.9375rem] text-fg-muted">{subtitle}</p>}
