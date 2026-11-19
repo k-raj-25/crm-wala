@@ -174,7 +174,7 @@ function Bubble({ m, first, label, template, from }: { m: WaMessage; first: bool
       {/* The sender's name sits just above each of our bubbles, small and quiet. */}
       {label && <p className="wa-sender">{label}</p>}
       <div className={cn("wa-bubble", out ? "wa-out" : "wa-in", first && !sticker && "wa-tail", media && "wa-has-media", sticker && "wa-sticker")}>
-        {media ? <WaMedia messageId={m.id} media={media} from={out ? undefined : from} />
+        {media ? <WaMedia messageId={m.id} media={media} from={out ? undefined : from} mine={out} />
           : m.data?.filename && <p className="wa-doc"><FileText className="size-5 shrink-0" style={{ color: "var(--wa-meta)" }} /><span className="min-w-0 truncate">{m.data.filename}</span></p>}
         {isTemplate && <p translate="no" className="mb-1 font-semibold">{template?.header_text || humanise(m.template_name!)}</p>}
         {(m.body || (!isTemplate && !media)) && <p translate={m.body ? "no" : undefined} className={cn("whitespace-pre-wrap break-words", media && "mt-1")}>{m.body}{!isTemplate && spacer}</p>}

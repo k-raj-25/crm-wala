@@ -3,6 +3,7 @@ import { Download, FileText, ImageOff, Mic, Play, RotateCw, Video } from "lucide
 import * as React from "react";
 import { ApiError, Button, Dialog, DialogContent, Spinner, cn } from "@crm/ui";
 import { api } from "@/lib/api";
+import { VoiceLoading, VoicePlayer } from "./voice-player";
 
 export type WaMediaInfo = {
   type: "image" | "video" | "audio" | "sticker" | "document";
@@ -73,7 +74,7 @@ function Placeholder({ media, text, onRetry, busy }: { media: WaMediaInfo; text:
 }
 
 /** The photo, video, sticker, voice note or document inside one chat bubble. */
-export function WaMedia({ messageId, media, from }: { messageId: string; media: WaMediaInfo; from?: string }) {
+export function WaMedia({ messageId, media, from, mine: mineNote }: { messageId: string; media: WaMediaInfo; from?: string; mine?: boolean }) {
   const f = useMediaUrl(messageId);
   const [open, setOpen] = React.useState(false);
   const [play, setPlay] = React.useState(false);
@@ -124,6 +125,16 @@ export function WaMedia({ messageId, media, from }: { messageId: string; media: 
   }
 
   if (media.type === "audio") {
+    if (media.voice) {
+      if (play && f.url) return <VoicePlayer src={f.url} seed={messageId} mine={mineNote} />;
+      if (f.state === "loading") return <VoiceLoading />;
+      return (
+        <button type="button" className="wa-voice wa-voice-start w-full text-left" aria-label="Play voice note" onClick={async () => { if (await load()) setPlay(true); }}>
+          <span className="wa-voice-btn"><Play className="wa-voice-ic" aria-hidden /></span>
+          <span className="wa-voice-main"><span className="wa-voice-track wa-voice-idle" /><span className="wa-voice-time">{size(media.size_bytes) || "Voice note"}</span></span>
+        </button>
+      );
+    }
     if (play && f.url) return <audio src={f.url} controls autoPlay className="wa-audio" />;
     return (
       <button type="button" className="wa-doc w-full text-left" onClick={async () => { if (await load()) setPlay(true); }}>

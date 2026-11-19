@@ -225,6 +225,35 @@ html:not(.dark) body:has(.noir) {
 .wa-play { display: inline-flex; align-items: center; justify-content: center; width: 3.25rem; height: 3.25rem; border-radius: 9999px; background: rgba(11, 20, 26, 0.55); color: #fff; }
 .wa-play-sm { width: 2.25rem; height: 2.25rem; flex-shrink: 0; background: var(--wa-green); }
 .wa-audio { width: min(17rem, 70vw); height: 2.5rem; }
+/* Voice note player: play button, waveform that fills as it plays, time, speed. Colours follow the bubble. */
+.wa-voice { --vp-off: color-mix(in srgb, var(--wa-meta) 45%, transparent); --vp-on: var(--wa-meta); display: flex; align-items: center; gap: 0.5rem; width: min(17.5rem, 68vw); min-height: 2.75rem; padding: 0.25rem 0.375rem 0.125rem 0.125rem; }
+.wa-voice-mine { --vp-on: #4a7d6e; }
+.dark .wa-voice-mine { --vp-on: #7fd6c2; --vp-off: rgba(233, 237, 239, 0.35); }
+.wa-voice-start { cursor: pointer; background: none; }
+.wa-voice-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; flex-shrink: 0; border-radius: 9999px; background: var(--wa-green); color: #fff; transition: transform 140ms, filter 140ms; }
+.wa-voice-btn:hover { filter: brightness(1.08); }
+.wa-voice-btn:active { transform: scale(0.92); }
+.wa-voice-btn:focus-visible, .wa-voice-speed:focus-visible, .wa-voice-track:focus-visible { outline: 2px solid var(--wa-green); outline-offset: 2px; }
+.wa-voice-ic { width: 1.25rem; height: 1.25rem; fill: currentColor; transition: opacity 180ms, transform 220ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+.wa-voice-btn .wa-voice-pause { position: absolute; opacity: 0; transform: scale(0.4) rotate(-45deg); }
+.wa-voice[data-playing] .wa-voice-play { opacity: 0; transform: scale(0.4) rotate(45deg); }
+.wa-voice[data-playing] .wa-voice-pause { opacity: 1; transform: none; }
+.wa-voice-main { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 0.125rem; padding-bottom: 0.875rem; }
+.wa-voice-track { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 2px; height: 1.75rem; cursor: pointer; touch-action: none; user-select: none; }
+.wa-voice-idle { background: repeating-linear-gradient(90deg, var(--vp-off) 0 2px, transparent 2px 5px); height: 0.875rem; border-radius: 2px; margin: 0.4375rem 0; }
+.wa-voice-bar { flex: 1 1 0; min-width: 2px; max-width: 4px; border-radius: 2px; background: var(--vp-off); transition: background-color 120ms, transform 200ms; }
+.wa-voice-bar-on { background: var(--vp-on); }
+.wa-voice[data-playing] .wa-voice-bar-on:nth-last-child(-n+4) { transform: scaleY(1.12); }
+.wa-voice-knob { position: absolute; top: 50%; width: 0.75rem; height: 0.75rem; margin: -0.375rem 0 0 -0.375rem; border-radius: 9999px; background: var(--wa-green); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: left 120ms linear, transform 120ms; }
+.wa-voice-track:active .wa-voice-knob { transform: scale(1.25); transition: transform 120ms; }
+.wa-voice-time { position: absolute; left: 0; bottom: 0; font-size: 0.6875rem; line-height: 1; color: var(--wa-meta); font-variant-numeric: tabular-nums; }
+.wa-voice-start .wa-voice-time { position: absolute; }
+.wa-voice-speed { display: inline-flex; align-items: center; justify-content: center; min-width: 2.25rem; height: 1.75rem; flex-shrink: 0; margin-bottom: 0.875rem; padding: 0 0.375rem; border-radius: 9999px; background: var(--wa-doc); color: var(--wa-text); font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; transition: transform 120ms; }
+.wa-voice-speed:active { transform: scale(0.92); }
+@media (prefers-reduced-motion: reduce) {
+  .wa-voice *, .wa-voice-btn { transition: none !important; }
+  .wa-voice[data-playing] .wa-voice-bar-on { transform: none !important; }
+}
 /* Recording a voice note: a pulsing red dot beside the timer. */
 .wa-rec-dot { width: 0.625rem; height: 0.625rem; flex-shrink: 0; border-radius: 9999px; background: #ea0038; animation: wa-listen 1.2s ease-in-out infinite; }
 
