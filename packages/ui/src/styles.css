@@ -286,6 +286,11 @@
 
 @layer base {
   * { border-color: var(--border); }
+  /* Anything you can click shows the pointer hand (Tailwind v4 leaves buttons on the arrow). Disabled ones show not-allowed. */
+  :is(button, summary, select, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"], [role="link"], a[href], area[href], label[for], input:is([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="reset"], [type="file"], [type="range"], [type="color"])):not(:disabled, [aria-disabled="true"]) { cursor: pointer; }
+  :is(button, select, input:is([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="reset"], [type="file"]), [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"]):is(:disabled, [aria-disabled="true"]) { cursor: not-allowed; }
+  /* a label wrapping a checkbox/radio is clickable too */
+  label:has(> input:is([type="checkbox"], [type="radio"]):not(:disabled)) { cursor: pointer; }
   html { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; font-feature-settings: "cv11", "ss01"; }
   body { background: var(--bg); color: var(--fg); font-size: 0.875rem; line-height: 1.5; }
   /* Language (apps/web/src/lib/i18n): hidden for a moment while a language file loads, so English doesn't flash first */
