@@ -248,6 +248,27 @@ def test_webhook_security(client, meta):
     assert client.post("/api/v1/inbound/whatsapp/not-a-real-token-at-all", json={}).status_code == 404
 
 
+def test_chat_loads_newest_page_then_older_pages(client, meta):
+    _connect(client)
+    lead = client.post("/api/v1/leads", json={"first_name": "Rohit", "phone": "+91 98765 43210"}).get_json()["data"]
+    for i in range(7):
+        _hook(client, _inbound(f"wamid.PG{i}", "919876543210", f"Message {i}"))
+    url = f"/api/v1/whatsapp/conversation?lead_id={lead['id']}"
+    first = client.get(url + "&limit=3").get_json()["data"]
+    assert len(first["messages"]) == 3 and first["has_more"] is True and first["connected"] is True
+    seen = [m["id"] for m in first["messages"]]
+    oldest, more = first["messages"][0]["id"], True
+    while more:
+        page = client.get(url + f"&limit=3&before={oldest}").get_json()["data"]
+        assert "connected" not in page and page["messages"]
+        seen = [m["id"] for m in page["messages"]] + seen
+        oldest, more = page["messages"][0]["id"], page["has_more"]
+    # every message once, oldest first, and no limit still gives the whole (short) chat
+    full = client.get(url).get_json()["data"]
+    assert seen == [m["id"] for m in full["messages"]] and len(seen) == 7 and full["has_more"] is False
+    assert client.get(url + "&before=not-an-id").status_code == 400
+
+
 def test_unknown_number_becomes_a_lead(client, meta):
     _connect(client)
     assert _hook(client, _inbound("wamid.NEW", "919000000001", "Price of 2 BHK?", name="Neha Kapoor")).get_json()["data"]["messages"] == 1

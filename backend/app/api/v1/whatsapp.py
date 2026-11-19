@@ -7,6 +7,7 @@ import uuid
 from urllib.parse import quote
 
 from flask import Blueprint, Response, current_app, g, request
+from sqlalchemy import and_, or_
 from pydantic import Field
 
 from app.core.auth import protect
@@ -317,15 +318,34 @@ def conversation():
     except ValueError:
         raise bad_request("Invalid id")
     col = WhatsAppMessage.lead_id if etype == "lead" else WhatsAppMessage.contact_id
-    rows = db.session.query(WhatsAppMessage).filter(WhatsAppMessage.workspace_id == g.workspace.id, col == e.id) \
-        .order_by(WhatsAppMessage.created_at.desc()).limit(100).all()
+    # The chat opens on the newest page and loads older ones as the rep scrolls up: ?limit= (1-100, default 100) and
+    # ?before=<message id> for the page just older than that message. has_more says whether anything older is left.
+    try:
+        limit = max(1, min(int(request.args.get("limit") or 100), 100))
+    except ValueError:
+        raise bad_request("Invalid limit")
+    qy = db.session.query(WhatsAppMessage).filter(WhatsAppMessage.workspace_id == g.workspace.id, col == e.id)
+    if request.args.get("before"):
+        try:
+            pivot = db.session.query(WhatsAppMessage).filter(WhatsAppMessage.id == uuid.UUID(request.args["before"]), WhatsAppMessage.workspace_id == g.workspace.id,
+                                                             col == e.id).one_or_none()
+        except ValueError:
+            raise bad_request("Invalid message id")
+        if pivot is None:
+            raise not_found("Message")
+        qy = qy.filter(or_(WhatsAppMessage.created_at < pivot.created_at, and_(WhatsAppMessage.created_at == pivot.created_at, WhatsAppMessage.id < pivot.id)))
+    rows = qy.order_by(WhatsAppMessage.created_at.desc(), WhatsAppMessage.id.desc()).limit(limit + 1).all()
+    has_more = len(rows) > limit
+    msgs = _messages(list(reversed(rows[:limit])))
+    if request.args.get("before"):  # an older page: just the messages, the rest hasn't changed
+        return ok({"messages": msgs, "has_more": has_more})
     phone = svc.normalize_phone(e.phone)
     if sandbox.current():  # training workspace: practise freely, nothing leaves the CRM
         return ok({"phone": privacy.mask_value(phone and f"+{phone}"), "connected": True, "practice": True, "window_open": bool(phone),
-                   "messages": _messages(list(reversed(rows)))})
+                   "messages": msgs, "has_more": has_more})
     i = integrations.get(g.workspace.id, "whatsapp")
     return ok({"phone": privacy.mask_value(phone and f"+{phone}"), "connected": bool(i and i.status in ("connected", "error")),
-               "window_open": bool(phone) and svc.window_open(g.workspace.id, phone), "messages": _messages(list(reversed(rows))),
+               "window_open": bool(phone) and svc.window_open(g.workspace.id, phone), "messages": msgs, "has_more": has_more,
                # a brochure template is set, so a document can still go after 24 hours (it goes out inside that template)
                "doc_template": bool(i and (i.config or {}).get("media_template")),
                "wa_marketing": {"status": e.wa_marketing, "at": e.wa_marketing_at.isoformat() if e.wa_marketing_at else None, "source": e.wa_marketing_source}})
