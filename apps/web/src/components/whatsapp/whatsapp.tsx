@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Building2, Check, CheckCheck, Download, EllipsisVertical, FileText, Megaphone, Mic, Monitor, Paperclip, Search, Send, SendHorizontal, Smile, Speech, Trash2, UploadCloud, X, XCircle } from "lucide-react";
+import { ArrowLeft, Building2, Check, CheckCheck, Download, EllipsisVertical, ExternalLink, FileText, Megaphone, Mic, Monitor, Paperclip, PictureInPicture2, Search, Send, SendHorizontal, Smile, Speech, Trash2, UploadCloud, X, XCircle } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { ApiError, Avatar, Badge, Button, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Field, Input, NativeSelect, Popover, PopoverContent, PopoverTrigger, Skeleton, Spinner, cn, dayLabel, formatDate, useToast, WhatsAppIcon, MetaIcon } from "@crm/ui";
@@ -8,6 +8,7 @@ import { AsyncSelect } from "@/components/forms/fields";
 import { useDictation } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
+import { useWaPopup } from "@/lib/wa-popup";
 import { WaMedia, type WaMediaInfo } from "./media";
 import { DocConfirm, DocPicker, localFileProblem, useUploadToRecord, type DocChoice } from "./doc-share";
 import { RecordingBar, useVoiceRecorder, voiceSupported } from "./recorder";
@@ -184,9 +185,18 @@ function Bubble({ m, first, label, template, from }: { m: WaMessage; first: bool
 }
 
 /** WhatsApp conversation with a lead or contact, drawn like WhatsApp itself: header, doodle wallpaper, bubbles, composer. */
-export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "lead" | "contact"; id: string; firstName: string; name?: string; /** a message to put in the box (n changes each time, so the same text can be sent again) */ draft?: { text: string; n: number } }) {
-  const qc = useQueryClient(); const toast = useToast(); const { can, me } = useAccess();
-  const conv = useQuery({ queryKey: ["wa-conversation", entity, id], refetchInterval: (q) => (q.state.status === "error" ? false : 3_000), retry: 1, queryFn: () => api.get<Conversation>("/api/v1/whatsapp/conversation", { [`${entity}_id`]: id }) });
+export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active = true, onPopOut }: {
+  entity: "lead" | "contact"; id: string; firstName: string; name?: string;
+  /** a message to put in the box (n changes each time, so the same text can be sent again) */ draft?: { text: string; n: number };
+  /** Shown inside the floating WhatsApp window: fills it, and the header gets a button to open the lead's (or client's) page. */
+  popup?: { onOpenRecord: () => void };
+  /** False while this chat is hidden behind another one in the window: it stops checking for new messages until it is shown again. */
+  active?: boolean;
+  /** Called after the chat was popped out into the floating window (the page can then drop its own copy). */
+  onPopOut?: () => void;
+}) {
+  const qc = useQueryClient(); const toast = useToast(); const { can, me } = useAccess(); const pop = useWaPopup();
+  const conv = useQuery({ queryKey: ["wa-conversation", entity, id], refetchInterval: (q) => (q.state.status === "error" || !active ? false : 3_000), retry: 1, queryFn: () => api.get<Conversation>("/api/v1/whatsapp/conversation", { [`${entity}_id`]: id }) });
   const c = conv.data;
   const templates = useWaTemplates(!!c?.connected);
   const [text, setText] = React.useState(""); const [busy, setBusy] = React.useState(false); const [mode, setMode] = React.useState<"text" | "template" | "doc">("text");
@@ -205,6 +215,12 @@ export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "l
   const count = c?.messages.length;
   const toBottom = React.useCallback(() => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; }, []);
   React.useEffect(() => { toBottom(); }, [count, toBottom]);
+  // Coming back to a chat that was hidden: catch up at once, and land on the newest message.
+  const wasActive = React.useRef(active);
+  React.useEffect(() => {
+    if (active && !wasActive.current) { void qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); requestAnimationFrame(toBottom); }
+    wasActive.current = active;
+  }, [active, qc, entity, id, toBottom]);
   // A new reply also lands on the Activity timeline, so refresh it when the chat grows.
   React.useEffect(() => { if (count !== undefined) qc.invalidateQueries({ queryKey: ["timeline"] }); }, [count, qc]);
   // The message box grows with what you type, up to about six lines, like WhatsApp's.
@@ -279,10 +295,11 @@ export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "l
     dictation.start(DICTATION_LANG[lang] ?? "en-IN");
   };
   const title = name || firstName;
+  const recordWord = entity === "lead" ? "lead" : "client";
   return (
-    <div className="space-y-3">
-      {c.wa_marketing && <ConsentRow entity={entity} id={id} consent={c.wa_marketing} canEdit={can(entity === "lead" ? "leads.update" : "contacts.update")} />}
-      <div className="wa-chat flex h-[min(40rem,75dvh)] flex-col overflow-hidden rounded-xl border border-border">
+    <div className={popup ? "flex h-full min-h-0 flex-col" : "space-y-3"}>
+      {!popup && c.wa_marketing && <ConsentRow entity={entity} id={id} consent={c.wa_marketing} canEdit={can(entity === "lead" ? "leads.update" : "contacts.update")} />}
+      <div className={cn("wa-chat flex flex-col overflow-hidden", popup ? "min-h-0 flex-1" : "h-[min(40rem,75dvh)] rounded-xl border border-border")}>
         {/* Header: who you're talking to, like the top bar of a WhatsApp chat. */}
         <div className="wa-bar flex h-14 shrink-0 items-center gap-3 px-3">
           {search === null ? <>
@@ -291,8 +308,12 @@ export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "l
               <p translate="no" className="truncate font-medium">{title}</p>
               <p className="truncate text-xs" style={{ color: "var(--wa-meta)" }}><span translate="no">{c.phone}</span> · {windowOpen ? "free messages open" : "templates only"}</p>
             </div>
+            {popup && <button type="button" className="wa-icon" aria-label={`Open ${recordWord} details`} title={`Open ${recordWord} details`} onClick={popup.onOpenRecord}><ExternalLink className="size-5" /></button>}
+            {!popup && pop && <button type="button" className="wa-icon" aria-label="Pop out chat" title="Pop out chat: keep it open while you use the rest of the CRM" onClick={() => { pop.open({ entity, id, name: title }); onPopOut?.(); }}><PictureInPicture2 className="size-5" /></button>}
             <button type="button" className="wa-icon" aria-label="Search this chat" onClick={() => setSearch("")}><Search className="size-5" /></button>
             <DropdownMenu><DropdownTrigger asChild><button type="button" className="wa-icon" aria-label="Chat menu"><EllipsisVertical className="size-5" /></button></DropdownTrigger><DropdownContent align="end">
+              {popup && <DropdownItem onSelect={popup.onOpenRecord}>Open {recordWord} details</DropdownItem>}
+              {!popup && pop && <DropdownItem onSelect={() => { pop.open({ entity, id, name: title }); onPopOut?.(); }}>Pop out chat</DropdownItem>}
               <DropdownItem onSelect={() => setSearch("")}>Search</DropdownItem>
               {canSend && (windowOpen || !c.practice) && <DropdownItem onSelect={() => setMode(tab === "template" ? "text" : "template")}>{tab === "template" ? (windowOpen ? "Type a message" : "Close template") : "Send a template"}</DropdownItem>}
               {canSend && docsOk && <DropdownItem onSelect={openDocs}>Share a property document</DropdownItem>}

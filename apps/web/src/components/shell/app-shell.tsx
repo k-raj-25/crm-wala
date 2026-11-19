@@ -19,6 +19,8 @@ import { QuickCreateDrawer, QuickCreateMenu } from "./quick-create";
 import { CompareTray } from "@/components/compare/compare-tray";
 import { LiveCalls } from "@/components/calls/calling";
 import { WaCallCard } from "@/components/whatsapp/wa-call";
+import { WaPopup } from "@/components/whatsapp/popup";
+import { WaPopupProvider } from "@/lib/wa-popup";
 import { ReminderPopups } from "@/components/reminders/reminders";
 import { Celebrations } from "@/components/motivation/celebration";
 import { CallNowPopup } from "@/components/leads/first-call";
@@ -217,6 +219,7 @@ function Shell({ children, panel }: { children: React.ReactNode; panel?: React.R
       <WaCallCard />
       <ReminderPopups />
       <AlertToasts />
+      <WaPopup />
       <Celebrations />
       <CallNowPopup />
       {!me.workspace.sandbox_of && <><LocationTracker /><PortalTime /></>}
@@ -256,6 +259,6 @@ function LanguageSync() {
 function ColumnsUser({ children }: { children: React.ReactNode }) { const { data: me } = useMe(); return <ColumnPrefsProvider userKey={me?.user?.id}>{children}</ColumnPrefsProvider>; }
 
 export function AppShell({ children, panel }: { children: React.ReactNode; panel?: React.ReactNode }) {
-  return <UIProvider><ColumnsUser><AppearanceSync><LanguageSync /><TourProvider><Shell panel={panel}>{children}</Shell></TourProvider></AppearanceSync></ColumnsUser></UIProvider>;
+  return <UIProvider><ColumnsUser><AppearanceSync><LanguageSync /><TourProvider><WaPopupProvider><Shell panel={panel}>{children}</Shell></WaPopupProvider></TourProvider></AppearanceSync></ColumnsUser></UIProvider>;
 }
 export { Menu, AlertTriangle };

@@ -141,7 +141,7 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
               <TabsContent value="emails"><EmailsTab scope={scope} defaults={composeDefaults} /></TabsContent>
               <TabsContent value="calls"><CallsTab scope={scope} /></TabsContent>
               <TabsContent value="meetings"><MeetingsTab scope={scope} /></TabsContent>
-              {wa && <TabsContent value="whatsapp"><WhatsAppTab entity={entity as "lead" | "contact"} id={id} firstName={rec.first_name as string} name={name} draft={draft} /></TabsContent>}
+              {wa && <TabsContent value="whatsapp"><WhatsAppTab entity={entity as "lead" | "contact"} id={id} firstName={rec.first_name as string} name={name} draft={draft} onPopOut={() => setTab("overview")} /></TabsContent>}
               {(entity === "contact" || entity === "company") && <TabsContent value="deals"><DealsTab scope={scope} /></TabsContent>}
               {entity === "company" && <TabsContent value="contacts"><ContactsTab companyId={id} companyName={name} /></TabsContent>}
               <TabsContent value="files"><FilesTab scope={scope} /></TabsContent>
@@ -180,7 +180,7 @@ export function RecordPage({ entity, panel = false, onClose }: { entity: Entity;
       panes={{
         notes: <NotesTab scope={scope} />, tasks: <TasksTab scope={scope} />, emails: <EmailsTab scope={scope} defaults={composeDefaults} />, calls: <CallsTab scope={scope} />,
         meetings: <MeetingsTab scope={scope} />, files: <FilesTab scope={scope} />,
-        whatsapp: wa ? <WhatsAppTab entity="lead" id={id} firstName={rec.first_name as string} name={name} draft={draft} /> : null,
+        whatsapp: wa ? <WhatsAppTab entity="lead" id={id} firstName={rec.first_name as string} name={name} draft={draft} onPopOut={() => setTab("overview")} /> : null,
       }}
       ai={has("ai_assistant") && can("ai.use") ? <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary-soft/60 to-surface p-4" data-card="summary">
         <div className="flex items-center justify-between gap-2"><p className="flex items-center gap-2 text-sm font-semibold">{ai?.ai ? <Sparkles className="size-4 text-primary" /> : <StickyNote className="size-4 text-primary" />}{aiTitle}</p>{!ai && <Button size="xs" variant="soft" onClick={runAi} loading={aiBusy}>Summarize</Button>}</div>

@@ -96,6 +96,17 @@ self.addEventListener("push", (event) => {
   })());
 });
 
+// A new WhatsApp message points at "/app/leads/<id>?tab=whatsapp". With the CRM already open the page puts that chat in its
+// floating WhatsApp window; with it closed we open the app with the same ask (the page reads ?waChat= and opens the window).
+function waChatUrl(link) {
+  try {
+    const u = new URL(link, self.location.origin);
+    const p = u.pathname.split("/").filter(Boolean);
+    if (p.length !== 3 || p[0] !== "app" || (p[1] !== "leads" && p[1] !== "contacts") || u.searchParams.get("tab") !== "whatsapp") return null;
+    return "/app?waChat=" + (p[1] === "leads" ? "lead" : "contact") + ":" + encodeURIComponent(p[2]);
+  } catch (e) { return null; }
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = event.notification.data || {};
@@ -108,7 +119,7 @@ self.addEventListener("notificationclick", (event) => {
       win.postMessage({ type: "crm-open", link: link, id: data.id || null });
       return;
     }
-    await self.clients.openWindow(link);
+    await self.clients.openWindow(waChatUrl(link) || link);
   })());
 });
 `;

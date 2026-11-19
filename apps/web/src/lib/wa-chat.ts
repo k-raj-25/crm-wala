@@ -20,3 +20,16 @@ export function useOpenWaChat() {
     else navigate(router, waChatHref(t));
   }, [router]);
 }
+
+export type WaChatRef = { entity: "lead" | "contact"; id: string };
+
+/** The chat an alert or push notification points at ("/app/leads/<id>?tab=whatsapp"), or null for any other link. */
+export function waChatFromLink(link: string | null | undefined): WaChatRef | null {
+  if (!link) return null;
+  try {
+    const u = new URL(link, "http://x");
+    const [app, kind, id, ...rest] = u.pathname.split("/").filter(Boolean);
+    if (app !== "app" || (kind !== "leads" && kind !== "contacts") || !id || rest.length || u.searchParams.get("tab") !== "whatsapp") return null;
+    return { entity: kind === "contacts" ? "contact" : "lead", id };
+  } catch { return null; }
+}
