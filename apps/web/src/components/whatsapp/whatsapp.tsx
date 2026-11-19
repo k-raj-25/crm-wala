@@ -20,6 +20,9 @@ export type Consent = { status: "allowed" | "stopped" | null; at: string | null;
 type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; doc_template?: boolean; messages: WaMessage[]; has_more?: boolean; wa_marketing?: Consent };
 /** How many messages the chat opens with; older ones load in pages of this size as the rep scrolls up. */
 const PAGE = 30;
+/** Messages kept per chat for this visit to the CRM (cleared on reload). */
+const chats = new Map<string, { byId: Map<string, WaMessage>; more: boolean | null }>();
+const chatStore = (key: string) => { let x = chats.get(key); if (!x) { x = { byId: new Map(), more: null }; chats.set(key, x); } return x; };
 const byTime = (a: WaMessage, b: WaMessage) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 export type UnitDoc = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; scope: "unit" | "project"; created_at: string };
 
@@ -170,7 +173,7 @@ function Bubble({ m, first, label, template, from }: { m: WaMessage; first: bool
   // Room at the end of the last line for the time and ticks, which sit in the corner.
   const spacer = <span className={cn("wa-meta-space", out && "wa-meta-space-out")} aria-hidden />;
   return (
-    <div className={cn("flex flex-col", out ? "items-end" : "items-start", first ? "mt-3" : label ? "mt-1.5" : "mt-0.5")}>
+    <div data-msg={m.id} className={cn("flex flex-col", out ? "items-end" : "items-start", first ? "mt-3" : label ? "mt-1.5" : "mt-0.5")}>
       {/* The sender's name sits just above each of our bubbles, small and quiet. */}
       {label && <p className="wa-sender">{label}</p>}
       <div className={cn("wa-bubble", out ? "wa-out" : "wa-in", first && !sticker && "wa-tail", media && "wa-has-media", sticker && "wa-sticker")}>
@@ -202,28 +205,27 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
   // The newest page, refreshed every few seconds while the chat is showing.
   const conv = useQuery({ queryKey: ["wa-conversation", entity, id, "latest"], refetchInterval: (q) => (q.state.status === "error" || !active ? false : 3_000), retry: 1, queryFn: () => api.get<Conversation>("/api/v1/whatsapp/conversation", { [`${entity}_id`]: id, limit: PAGE }) });
   const c = conv.data;
-  // Older pages, loaded as the rep scrolls to the top. Every message seen stays in the pool, so one that slides out of the newest
-  // page as replies arrive doesn't leave a gap; the newest copy of a message wins (its ticks change).
-  const [older, setOlder] = React.useState<{ key: string; messages: WaMessage[]; more: boolean | null }>({ key: "", messages: [], more: null });
+  // Every message loaded for this chat so far (the newest page, refreshed every few seconds, plus the older pages loaded by
+  // scrolling up) is kept for the whole visit, so switching to Activity or Notes and back doesn't load them all again, and a
+  // message that slides out of the newest page as replies arrive doesn't leave a gap. The newest copy of a message wins (ticks change).
   const chatKey = `${entity}:${id}`;
-  const pool = React.useRef<{ key: string; byId: Map<string, WaMessage> }>({ key: chatKey, byId: new Map() });
+  const store = chatStore(chatKey);
+  const [olderTick, setOlderTick] = React.useState(0);
   const messages = React.useMemo(() => {
-    if (pool.current.key !== chatKey) pool.current = { key: chatKey, byId: new Map() };
-    const byId = pool.current.byId;
-    if (older.key === chatKey) for (const m of older.messages) if (!byId.has(m.id)) byId.set(m.id, m);
-    for (const m of c?.messages ?? []) byId.set(m.id, m);
-    return [...byId.values()].sort(byTime);
-  }, [c?.messages, older, chatKey]);
-  const hasOlder = (older.key === chatKey && older.more !== null ? older.more : c?.has_more) ?? false;
+    for (const m of c?.messages ?? []) store.byId.set(m.id, m);
+    return [...store.byId.values()].sort(byTime);
+  }, [c?.messages, store, olderTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hasOlder = (store.more !== null ? store.more : c?.has_more) ?? false;
   const [loadingOlder, setLoadingOlder] = React.useState(false);
   const loadOlder = React.useCallback(async () => {
     if (loadingOlder || !hasOlder || !messages.length) return;
     setLoadingOlder(true);
     try {
       const r = await api.get<{ messages: WaMessage[]; has_more: boolean }>("/api/v1/whatsapp/conversation", { [`${entity}_id`]: id, limit: PAGE, before: messages[0].id });
-      setOlder((o) => ({ key: chatKey, messages: [...r.messages, ...(o.key === chatKey ? o.messages : [])], more: r.has_more }));
+      for (const m of r.messages) if (!store.byId.has(m.id)) store.byId.set(m.id, m);
+      store.more = r.has_more; setOlderTick((n) => n + 1);
     } catch (e) { toast.error("Couldn't load older messages", errText(e)); } finally { setLoadingOlder(false); }
-  }, [loadingOlder, hasOlder, messages, entity, id, chatKey, toast]);
+  }, [loadingOlder, hasOlder, messages, entity, id, store, toast]);
   const loadOlderRef = React.useRef(loadOlder); loadOlderRef.current = loadOlder;
   const templates = useWaTemplates(!!c?.connected);
   const [text, setText] = React.useState(""); const [busy, setBusy] = React.useState(false); const [mode, setMode] = React.useState<"text" | "template" | "doc">("text");
@@ -250,7 +252,11 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
   // are added above it (done here because Safari doesn't do this by itself).
   const stuck = React.useRef(true);
   const anchor = React.useRef<{ node: Element; top: number } | null>(null);
-  const pin = React.useCallback((el: HTMLElement) => { el.scrollTop = el.scrollHeight; }, []);
+  const rememberRef = React.useRef<() => void>(() => undefined);
+  // Where the chat last scrolled itself to. The browser reports that scroll a frame later, by when a photo may have changed the
+  // layout again; that late report must not be taken as the rep scrolling, or as the place to keep.
+  const selfTop = React.useRef(-1);
+  const pin = React.useCallback((el: HTMLElement) => { el.scrollTop = el.scrollHeight; selfTop.current = el.scrollTop; }, []);
   const toBottom = React.useCallback(() => { const el = scroller.current; if (el) { stuck.current = true; pin(el); } }, [pin]);
   const chatShown = !!(c?.connected && c.phone);
   React.useEffect(() => {
@@ -262,19 +268,25 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
     const onDown = (e: PointerEvent) => { if (e.target === el) touched(); }; // the scrollbar itself
     const remember = () => {
       const top0 = el.getBoundingClientRect().top;
-      for (const n of Array.from(inner.children)) { const r = n.getBoundingClientRect(); if (r.bottom > top0) { anchor.current = { node: n, top: r.top - top0 }; return; } }
+      // Only a message counts: the notices and the "Load older messages" row sit above every page, so holding one of them still
+      // would leave the view at the top while a page is added below it.
+      for (const n of Array.from(inner.querySelectorAll("[data-msg]"))) { const r = n.getBoundingClientRect(); if (r.bottom > top0) { anchor.current = { node: n, top: r.top - top0 }; return; } }
     };
+    rememberRef.current = remember;
     const restore = () => {
       const a = anchor.current; if (!a || !a.node.isConnected) return;
       const now = a.node.getBoundingClientRect().top - el.getBoundingClientRect().top;
-      if (Math.abs(now - a.top) >= 1) el.scrollTop += now - a.top;
+      if (Math.abs(now - a.top) >= 1) { el.scrollTop += now - a.top; selfTop.current = el.scrollTop; }
     };
     // A scroll within a moment of the rep touching the chat is theirs (trackpad and phone flings keep going after the finger lifts,
     // so each of their scrolls extends the moment); at the end it sticks again, anywhere above it doesn't. Near the top, the next
     // older page loads.
     const onScroll = () => {
-      if (Date.now() - touchedAt <= 1200) { touchedAt = Date.now(); stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }
-      if (!stuck.current) remember();
+      if (Math.abs(el.scrollTop - selfTop.current) < 1) return;
+      if (Date.now() - touchedAt <= 1200) {
+        touchedAt = Date.now(); stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        if (!stuck.current) remember();
+      }
       if (el.scrollTop < 400 && el.clientHeight > 0) void loadOlderRef.current();
     };
     // Whenever the chat changes size (a photo lands, a message arrives, an older page is added, the box grows, the window resizes):
@@ -432,7 +444,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
           {/* Older messages load by themselves as you scroll up; the button is there for a chat too short to scroll. */}
           {hasOlder && <div className="flex justify-center pt-2">
             {loadingOlder ? <span className="wa-day inline-flex items-center gap-2"><Spinner className="size-3.5" /> Loading older messages…</span>
-              : <button type="button" className="wa-day" onClick={() => void loadOlder()}>Load older messages</button>}
+              : <button type="button" className="wa-day" onClick={() => { stuck.current = false; rememberRef.current(); void loadOlder(); }}>Load older messages</button>}
           </div>}
           {!messages.length ? <p className="wa-notice">No WhatsApp messages yet.</p> : !shown.length ? <p className="wa-notice">No messages match “{search}”.</p> : shown.map((m, i) => {
             const prev = shown[i - 1]; const newDay = !prev || dayKey(prev.created_at) !== dayKey(m.created_at);
