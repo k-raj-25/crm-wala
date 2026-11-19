@@ -21,7 +21,7 @@ export default function AutomationsPage() {
   const locked = (q.error as { code?: string } | null)?.code === "feature_unavailable";
   return (
     <PageContainer>
-      <PageHeader title="Automations" description="Do the repetitive work automatically — assign, email, create tasks and remind." actions={can("automations.create") && !locked ? <Button asChild><Link href="/app/automations/new"><Plus /> New automation</Link></Button> : undefined} />
+      <PageHeader title="Automations" actions={can("automations.create") && !locked ? <Button asChild><Link href="/app/automations/new"><Plus /> New automation</Link></Button> : undefined} />
       {locked ? <ErrorState kind="permission" title="Automations aren't included in your plan" description="Upgrade to unlock the visual automation builder." action={<Button asChild><Link href="/app/billing">See plans</Link></Button>} />
         : q.isError ? <ErrorState kind="unavailable" onRetry={() => q.refetch()} />
         : q.isLoading ? <div className="space-y-3">{[0, 1].map((i) => <Skeleton key={i} className="h-24" />)}</div>
@@ -38,7 +38,7 @@ export default function AutomationsPage() {
                     {can("automations.delete") && <Button variant="ghost" size="xs" onClick={() => setDel(a)}>Delete</Button>}</div>
                 </Card>); })}</div>)}
             {can("automations.create") && <section><h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" /> Start from a template</h2>
-              <div className="grid gap-3 md:grid-cols-3">{TEMPLATES.map((t) => <button key={t.name} onClick={() => fromTemplate(t)} className="rounded-xl border border-border bg-surface p-5 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"><p className="font-semibold">{t.name}</p><p className="mt-1 text-[0.8125rem] text-fg-muted">{t.description}</p><p className="mt-3 text-xs font-medium text-primary">{t.steps.length} steps · Use template →</p></button>)}</div></section>}
+              <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]">{TEMPLATES.map((t) => <button key={t.name} onClick={() => fromTemplate(t)} className="rounded-xl border border-border bg-surface p-5 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"><p className="font-semibold">{t.name}</p><p className="mt-1 text-[0.8125rem] text-fg-muted">{t.description}</p><p className="mt-3 text-xs font-medium text-primary">{t.steps.length} steps · Use template →</p></button>)}</div></section>}
           </div>)}
       <ConfirmDialog open={!!del} onOpenChange={(o) => !o && setDel(null)} title={`Delete “${del?.name}”?`} description="It will stop running immediately. Past run history is kept in the audit log." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/api/v1/automations/${del!.id}`); qc.invalidateQueries({ queryKey: ["automations"] }); toast.success("Automation deleted"); }} />
     </PageContainer>

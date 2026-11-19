@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CalendarClock, FileText, Megaphone, Plus, Rocket, Send, ShieldCheck, Trash2, UploadCloud, Users } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check, FileText, Megaphone, Plus, Rocket, Send, ShieldCheck, Trash2, UploadCloud, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -14,6 +14,7 @@ import {
   EXCLUDED, MultiPick, PhonePreview, SAMPLE, fillBody, hourLabel, nf, rupees, tplLabel, useCampaignTemplates, useOverview, withSamples,
   type ApprovedTemplate, type Audience, type Campaign, type Preview,
 } from "./shared";
+import { AddedSummary, ListUpload, PeoplePicker } from "./recipients-extra";
 import { TemplateEditor } from "./templates";
 
 type Options = {
@@ -25,8 +26,8 @@ const cap = (s: string) => s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCa
 
 function Step({ n, title, description, children, done }: { n: number; title: string; description?: string; children: React.ReactNode; done?: boolean }) {
   return (
-    <Card>
-      <CardHeader title={<span className="flex items-center gap-2.5"><span className={cn("flex size-6 items-center justify-center rounded-full text-xs font-semibold", done ? "bg-success text-white" : "bg-primary-soft text-primary")}>{n}</span>{title}</span>} description={description} />
+    <Card id={`step-${n}`} className="scroll-mt-4">
+      <CardHeader title={<span className="flex items-center gap-2.5"><span className={cn("flex size-6 items-center justify-center rounded-full text-xs font-semibold", done ? "bg-success text-white" : "bg-primary-soft text-primary")}>{done ? <Check className="size-3.5" /> : n}</span>{title}</span>} description={description} />
       <CardBody className="pt-0">{children}</CardBody>
     </Card>
   );
@@ -39,6 +40,7 @@ export function CampaignCreator({ c }: { c: Campaign }) {
   const key = ["wa-campaigns", "one", c.id];
   const [name, setName] = React.useState(c.name);
   const [aud, setAud] = React.useState<Audience>(c.audience);
+  const [picking, setPicking] = React.useState(false);
   const [params, setParams] = React.useState<string[]>(c.params);
   const [when, setWhen] = React.useState<"now" | "later">("now"); const [at, setAt] = React.useState("");
   const [testPhone, setTestPhone] = React.useState(""); const [testing, setTesting] = React.useState(false);
@@ -57,7 +59,7 @@ export function CampaignCreator({ c }: { c: Campaign }) {
   const first = React.useRef(true);
   React.useEffect(() => { if (first.current) { first.current = false; return; } patch({ audience: debAud }); }, [debAud]); // eslint-disable-line react-hooks/exhaustive-deps
   const preview = useQuery({ queryKey: ["wa-campaigns", "preview", debAud, c.template?.category], placeholderData: (p) => p,
-    queryFn: () => api.post<Preview>("/api/v1/wa-campaigns/preview", { audience: debAud, category: c.template?.category }) });
+    queryFn: () => api.post<Preview>("/api/v1/wa-campaigns/preview", { audience: debAud, category: c.template?.category, campaign_id: c.id }) });
   const debParams = useDebounce(params, 600);
   React.useEffect(() => { if (JSON.stringify(debParams) !== JSON.stringify(c.params) && c.template) patch({ params: debParams }); }, [debParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -94,26 +96,46 @@ export function CampaignCreator({ c }: { c: Campaign }) {
     toast.success(r.status === "scheduled" ? "Campaign scheduled" : "Campaign started", r.status === "scheduled" ? `It goes out ${formatDate(r.scheduled_at!, "datetime")}.` : `${nf(r.total)} people. You can pause it any time.`);
   };
 
-  const o = ov.data; const p = preview.data; const s = o?.settings; const op = opts.data;
+  const o = ov.data; const p = preview.data; const s = o?.settings; const op = opts.data; const gstPct = Number(s?.gst ?? 18);
   const values = params.map((x) => withSamples(x));
   const body = t ? fillBody(t.body, t.param_names, values) : "";
   const ready = !!t && params.filter((x) => x.trim()).length >= (t?.body_params ?? 0) && (!(t?.header === "IMAGE" || t?.header === "DOCUMENT") || !!c.header_file_id) && (p?.count ?? 0) > 0 && (when === "now" || !!at);
   const later = when === "later" && at ? new Date(at) : null;
+  const filled = !!t && params.filter((x) => x.trim()).length >= (t?.body_params ?? 0) && (!(t?.header === "IMAGE" || t?.header === "DOCUMENT") || !!c.header_file_id);
+  const steps = [
+    { n: 1, title: "Who gets it", done: (p?.count ?? 0) > 0, sub: p ? `${nf(p.count)} ${p.count === 1 ? "person" : "people"}` : "…" },
+    { n: 2, title: "What it says", done: filled, sub: t ? tplLabel(t.name) : "Pick a template" },
+    { n: 3, title: "When it goes", done: when === "now" || !!at, sub: when === "now" ? "Right away" : at ? formatDate(new Date(at).toISOString(), "datetime") : "Pick a time" },
+    { n: 4, title: "Check and launch", done: false, sub: ready ? "Ready to launch" : "Finish the steps above" },
+  ];
   const quietNote = s && !(s.quiet_start === 0 && s.quiet_end === 24) ? `Messages only go out between ${hourLabel(s.quiet_start)} and ${hourLabel(s.quiet_end)}.` : "";
 
   return (
     <PageContainer>
-      <PageHeader title={c.name} back={<Button variant="link" asChild className="mb-2 text-fg-muted"><Link href="/app/campaigns"><ArrowLeft /> Campaigns</Link></Button>}
-        description="Draft. Pick who gets it, what it says and when it goes. Nothing is sent until you launch."
+      <PageHeader title={c.name} ai={c.ai} back={<Button variant="link" asChild className="mb-2 text-fg-muted"><Link href="/app/campaigns"><ArrowLeft /> Campaigns</Link></Button>}
         actions={<Button variant="ghost" onClick={() => setDel(true)}><Trash2 /> Delete draft</Button>} />
+      <ol className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="Steps" data-testid="campaign-steps">
+        {steps.map((x) => (
+          <li key={x.n} className="min-w-0">
+            <a href={`#step-${x.n}`} className={cn("flex h-full items-center gap-3 rounded-xl border px-3 py-2.5 hover:bg-surface-hover", x.done ? "border-success/40 bg-success-soft/40" : x.n === 4 && ready ? "border-primary bg-primary-soft/50" : "border-border bg-surface")}>
+              <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold", x.done ? "bg-success text-white" : "bg-primary-soft text-primary")}>{x.done ? <Check className="size-4" /> : x.n}</span>
+              <span className="min-w-0"><span className="block truncate text-sm font-medium">{x.title}</span><span translate="no" className="block truncate text-xs text-fg-muted">{x.sub}</span></span>
+            </a>
+          </li>))}
+      </ol>
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-5">
           <Card><CardBody><Field label="Campaign name" hint="Only you see this.">
             <Input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== c.name && patch({ name })} />
           </Field></CardBody></Card>
 
-          <Step n={1} title="Who gets it" description="Filter your buyers. People who can't or shouldn't get it are left out automatically, with the reason on the right." done={(p?.count ?? 0) > 0}>
+          <Step n={1} title="Who gets it" description="Filter your buyers, pick people from the CRM, upload a list of numbers, or mix them. People who can't or shouldn't get it are left out automatically, with the reason on the right." done={(p?.count ?? 0) > 0}>
             {!op ? <Skeleton className="h-48" /> : <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium">Everyone matching filters</p>
+                <label className="flex items-center gap-2 text-xs text-fg-muted"><Switch checked={aud.use_filters} onCheckedChange={(x) => setA({ use_filters: x })} aria-label="Use filters" />{aud.use_filters ? "On" : "Off"}</label>
+              </div>
+              {!aud.use_filters ? <p className="rounded-lg bg-bg-subtle px-3 py-2 text-xs text-fg-muted">Filters are off: only the people you pick or upload below get it.</p> : <>
               <Segmented value={aud.entity} onChange={(v) => setA({ entity: v })} options={[{ value: "leads", label: "Leads" }, { value: "contacts", label: "Clients" }, { value: "both", label: "Both" }]} />
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {aud.entity !== "contacts" && <>
@@ -133,6 +155,15 @@ export function CampaignCreator({ c }: { c: Campaign }) {
                 <NativeSelect value={String(aud.created_days ?? "")} onChange={(e) => setA({ created_days: e.target.value ? Number(e.target.value) : null })} aria-label="Added">
                   <option value="">Added any time</option>{[7, 30, 90, 180, 365].map((n) => <option key={n} value={n}>Added in the last {n} days</option>)}
                 </NativeSelect>
+              </div></>}
+              <div className="space-y-2.5 border-t border-border pt-4">
+                <p className="text-sm font-medium">Add people yourself</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="secondary" onClick={() => setPicking(true)}><UserPlus /> Pick from the CRM</Button>
+                  <ListUpload campaignId={c.id} aud={aud} onSaved={(x) => { qc.setQueryData(key, x); setAud((a) => ({ ...a, upload: x.audience.upload })); }} />
+                </div>
+                <p className="text-xs text-fg-muted">A list is a CSV or Excel file with a Phone column; Name and Consent (yes / no) columns are optional. Bad and repeated numbers are shown before anything is added.</p>
+                <AddedSummary aud={aud} setA={setA} />
               </div>
               <div>
                 <p className="mb-2 text-sm font-medium">Consent</p>
@@ -155,7 +186,7 @@ export function CampaignCreator({ c }: { c: Campaign }) {
             </div>}
           </Step>
 
-          <Step n={2} title="What it says" description="Choose an approved template and what goes in each blank." done={ready || (!!t && params.every((x) => x.trim()))}>
+          <Step n={2} title="What it says" description="Choose an approved template and what goes in each blank." done={filled}>
             {tpls.isLoading ? <Skeleton className="h-10" /> : <div className="space-y-4">
               <div className="flex flex-wrap items-end gap-2">
                 <Field label="Template" className="min-w-0 flex-1">
@@ -204,10 +235,10 @@ export function CampaignCreator({ c }: { c: Campaign }) {
                 <Button variant="secondary" loading={testing} disabled={!t} onClick={sendTest}><Send /> Send test</Button>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-bg-subtle px-4 py-3">
-                <p className="text-sm">{p ? <><b className="tabular">{nf(p.count)}</b> {p.count === 1 ? "person" : "people"} · about <b>{rupees(p.cost)}</b> incl. GST</> : "…"}{later ? ` · ${formatDate(later.toISOString(), "datetime")}` : ""}</p>
+                <p className="text-sm">{p ? <><b className="tabular">{nf(p.count)}</b> {p.count === 1 ? "person" : "people"} · about <b>{rupees(p.cost)}</b> incl. {gstPct}% GST</> : "…"}{later ? ` · ${formatDate(later.toISOString(), "datetime")}` : ""}</p>
                 <Button disabled={!ready} onClick={() => setConfirm(true)}><Rocket /> {when === "later" ? "Schedule campaign" : "Launch campaign"}</Button>
               </div>
-              {!ready && <p className="text-xs text-fg-muted">{!t ? "Choose a template first." : (p?.count ?? 0) === 0 ? "Nobody can get it yet: widen the filters or the consent choice." : when === "later" && !at ? "Pick the date and time." : "Fill every blank and add the header file."}</p>}
+              {!ready && <p className="text-xs text-fg-muted">{!t ? "Choose a template first." : (p?.count ?? 0) === 0 ? "Nobody can get it yet: widen the filters, add people, or change the consent choice." : when === "later" && !at ? "Pick the date and time." : "Fill every blank and add the header file."}</p>}
             </div>
           </Step>
         </div>
@@ -216,7 +247,9 @@ export function CampaignCreator({ c }: { c: Campaign }) {
           <Card><CardBody>
             <p className="flex items-center gap-2 text-xs font-medium text-fg-muted"><Users className="size-3.5" />Will get it</p>
             <p className="mt-1 text-3xl font-semibold tabular">{p ? nf(p.count) : <Skeleton className="h-9 w-20" />}</p>
-            {p && <p className="text-xs text-fg-muted">about {rupees(p.cost)} incl. GST · {rupees(p.price_each)} each, charged only when delivered</p>}
+            {p && <p className="text-xs text-fg-muted">about {rupees(p.cost)} incl. {gstPct}% GST · {rupees(p.price_each)} each, charged only when delivered</p>}
+            {p && gstPct > 0 && <p className="text-xs text-fg-subtle" data-testid="cost-before-gst">{rupees(p.cost / (1 + gstPct / 100))} before GST + {rupees(p.cost - p.cost / (1 + gstPct / 100))} GST</p>}
+            {p && p.count_new > 0 && <p className="mt-2 text-xs text-fg-muted" data-testid="new-clients-note">{nf(p.count_new)} uploaded {p.count_new === 1 ? "number isn't" : "numbers aren't"} in the CRM yet. At launch {p.count_new === 1 ? "it's" : "they're"} saved as clients tagged “campaign upload”, so replies show in WhatsApp chats.</p>}
             {p && Object.keys(p.excluded).length > 0 && <ul className="mt-3 space-y-1 border-t border-border pt-3 text-xs">
               <li className="text-fg-muted">Left out</li>
               {Object.entries(p.excluded).sort((a, b) => b[1] - a[1]).map(([k, n]) => <li key={k} className="flex justify-between gap-3"><span className="text-fg-muted">{EXCLUDED[k] ?? k}</span><span className="tabular">{nf(n)}</span></li>)}
@@ -230,10 +263,11 @@ export function CampaignCreator({ c }: { c: Campaign }) {
       </div>
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} tone="primary" confirmLabel={when === "later" ? "Schedule" : "Send now"}
         title={when === "later" ? `Schedule for ${p ? nf(p.count) : ""} people?` : `Send to ${p ? nf(p.count) : ""} people now?`}
-        description={<>About {p ? rupees(p.cost) : "…"} including GST, charged by Meta when messages are delivered. You can pause or cancel it, but messages already sent can't be taken back.</>}
+        description={<>About {p ? rupees(p.cost) : "…"} including {gstPct}% GST{p && gstPct > 0 ? ` (${rupees(p.cost / (1 + gstPct / 100))} before GST)` : ""}, charged by Meta when messages are delivered. You can pause or cancel it, but messages already sent can't be taken back.</>}
         onConfirm={async () => { try { await launch(); } catch (e) { toast.error("Couldn't launch", e instanceof ApiError ? e.message : (e as Error).message); throw e; } }} />
       <ConfirmDialog open={del} onOpenChange={setDel} title="Delete this draft?" confirmLabel="Delete" description="Nothing was sent. The draft goes away."
         onConfirm={async () => { await api.delete(`/api/v1/wa-campaigns/campaigns/${c.id}`); qc.invalidateQueries({ queryKey: ["wa-campaigns"] }); router.push("/app/campaigns"); }} />
+      <PeoplePicker open={picking} onOpenChange={setPicking} aud={aud} options={op} onDone={(l, ct) => setA({ picked_lead_ids: l, picked_contact_ids: ct })} />
       <TemplateEditor open={writing} onOpenChange={setWriting} template={null} languages={o?.languages ?? { en: "English" }}
         onSaved={(x) => { qc.invalidateQueries({ queryKey: ["wa-campaigns", "templates"] }); if (x.status !== "approved") toast.toast({ tone: "info", title: "Waiting for Meta", description: "Pick it here once it's approved, usually within minutes." }); }} />
     </PageContainer>

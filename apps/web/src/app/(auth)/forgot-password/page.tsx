@@ -8,12 +8,14 @@ import { z } from "zod";
 import { Button, Field, Input } from "@crm/ui";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { api } from "@/lib/api";
+import { useRedirectIfSignedIn } from "@/lib/session";
 
 const schema = z.object({ email: z.string().email("Enter a valid email") });
 export default function ForgotPage() {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema) });
   const [sent, setSent] = useState<{ dev?: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useRedirectIfSignedIn();
   if (sent) return (
     <AuthShell title="Check your email" subtitle="If an account exists for that address, we've sent a link to reset your password. It expires in 1 hour.">
       <div className="mb-6 flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary"><MailCheck className="size-7" /></div>

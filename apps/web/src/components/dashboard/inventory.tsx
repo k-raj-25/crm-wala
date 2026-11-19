@@ -10,6 +10,7 @@ import { STATUS, STATUS_ORDER } from "@/lib/realestate";
 import type { CountMap, Project } from "@/lib/realestate";
 
 /** Home: the whole portfolio in one glance — how many flats are free, held, sold — and which project needs attention. */
+/** Sized by its own width (container query): side by side when it gets a full row, stacked when Home puts it in a column. */
 export function InventorySnapshot() {
   const { resolved } = useTheme();
   const q = useQuery({ queryKey: ["projects", "snapshot"], queryFn: () => api.page<Project>("/api/v1/projects", { per_page: 50 }), refetchInterval: 120_000 });
@@ -18,14 +19,14 @@ export function InventorySnapshot() {
   projects.forEach((p) => STATUS_ORDER.forEach((s) => { counts[s] = (counts[s] ?? 0) + (p.summary.counts[s] ?? 0); }));
   const total = projects.reduce((n, p) => n + p.summary.total, 0);
   return (
-    <Card>
+    <Card className="@container h-full">
       <CardHeader title="Your inventory" description={total ? `${total} flats across ${projects.length} project${projects.length === 1 ? "" : "s"}` : "Every flat you sell or rent, at a glance"} actions={<Link href="/app/projects" className="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-primary hover:underline">Open projects <ArrowRight className="size-3.5" /></Link>} />
       <CardBody className="pt-3">
         {q.isLoading ? <Skeleton className="h-28" /> : !projects.length ? <EmptyState compact icon={<Building2 />} title="No projects yet" description="Add a project and its towers to see every flat here." /> : (
-          <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
+          <div className="grid gap-5 @3xl:grid-cols-[1.1fr_1fr] @3xl:gap-6">
             <div>
               <StatusBar counts={counts} height={12} />
-              <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-4">
+              <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2.5 @md:grid-cols-3 @3xl:grid-cols-2 @5xl:grid-cols-4">
                 {STATUS_ORDER.filter((s) => counts[s]).map((s) => (
                   <li key={s} className="flex items-center gap-2 text-sm"><span className="size-2.5 rounded-full" style={{ background: resolved === "dark" ? STATUS[s].bgDark : STATUS[s].bg }} /><span className="tabular font-semibold">{counts[s]}</span><span className="text-fg-muted">{STATUS[s].label}</span></li>
                 ))}

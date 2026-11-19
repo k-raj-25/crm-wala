@@ -1,10 +1,13 @@
-# Calling through the company number (Exotel)
+# Calling through the company number (Exotel or Twilio)
 
 Employees call leads and clients from the CRM. The CRM rings the employee's own mobile from the company's virtual
 number (an Exotel "ExoPhone") and bridges the client in. The client only ever sees the company number, and the
 employee never sees the client's number, so a lead can't be taken outside the firm. When a client calls the company
 number back, the call rings whoever handles that lead, else the fallback person (the owner by default). A live call
 can be handed over: Owners and Admins to anyone, everyone else to their manager.
+
+The owner picks one provider: **Exotel** (below) or **Twilio** (see "Twilio" at the end). Only one is connected at a
+time; connecting the other switches calling over and disconnects the first. Call history stays.
 
 ## 1. On Exotel
 
@@ -59,3 +62,40 @@ fallback person if nobody picks up" is on). Exotel only supports this "blind" ha
 - Permissions: `calls.place` (Owner, Admin, Manager, Sales Rep) and `calls.transfer_any` (Owner, Admin).
 - The provider sits behind `backend/app/services/telephony/`; Knowlarity, MyOperator or Twilio can be added as
   another adapter without touching the rest.
+
+## Twilio
+
+Twilio works in one of two ways, chosen by the owner (Integrations → Twilio calling, and later under Manage):
+
+- **Ring their mobile, then the client.** Like Exotel: Twilio rings the employee's own phone from the Twilio number,
+  then joins the client.
+- **Talk in the CRM.** Employees talk in the CRM page with a headset or the computer's microphone (Twilio Voice JS
+  SDK). No mobile is needed. Callbacks ring in the open CRM tab, and on the employee's mobile too if it's on their
+  profile. The page only ever sends the CRM call id; the server tells Twilio which number to ring.
+
+### Setup
+
+1. In the Twilio console, buy or move a number into the account (Phone Numbers → Manage → Active numbers).
+2. **Integrations → Twilio calling → Connect.** Paste the **Account SID** and **Auth Token** (console.twilio.com home,
+   Account Info) and the number, and pick how your team talks.
+3. That's it. The CRM sets the number's **A call comes in** and **status** webhooks, and creates an API key and a TwiML
+   app ("CRM-Wala browser calling") for browser calling, in your Twilio account.
+
+### How it differs from Exotel
+
+- Incoming calls ring one person at a time (the lead's person, then the fallback person). Each ring ends with Twilio
+  asking the CRM what to do next.
+- A hand-over doesn't need the employee to hang up: once the client has picked up, the client's side of the call is
+  moved to ring the colleague straight away (Twilio's update-call API). Any call can be handed over, in or out.
+- Every webhook is checked against Twilio's `X-Twilio-Signature` (keyed by the Auth Token), on top of the secret URL.
+- Recordings are dual-channel and saved on the call when Twilio says they are ready.
+
+### India caveats
+
+- Twilio rings Indian mobiles only from a **non-Indian** Twilio number, so clients see a foreign number, and calling it
+  back is an international call for them.
+- Indian Twilio numbers can only take calls if they are **toll-free**, and need KYC documents and Twilio's approval.
+- Talking in the CRM needs a steady internet connection; a weak one means choppy sound.
+- For a local Indian company number, Exotel fits better.
+
+Twilio calling was tested against a stand-in for Twilio's API, not a real Twilio account yet.

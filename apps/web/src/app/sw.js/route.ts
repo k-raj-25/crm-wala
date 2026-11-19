@@ -78,6 +78,39 @@ self.addEventListener("fetch", (event) => {
   if (SHELL_URLS.includes(p)) { event.respondWith(caches.match(req, { cacheName: SHELL }).then((r) => r || fetch(req))); return; }
   // everything else (page data for in-app moves, images, the society page) goes to the network as normal
 });
+
+// ---- alerts (web push) ----
+// The server sends each new alert here the moment it's saved. If the CRM is open and in front, the page shows it as a
+// toast at the bottom right; otherwise it becomes a phone or computer notification. Tapping it opens the right screen.
+self.addEventListener("push", (event) => {
+  let n = {};
+  try { n = event.data ? event.data.json() : {}; } catch (e) { n = { title: event.data ? event.data.text() : "" }; }
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    wins.forEach((c) => c.postMessage({ type: "crm-alert", alert: n }));
+    if (wins.some((c) => c.visibilityState === "visible")) return;
+    await self.registration.showNotification((n.type === "whatsapp_reply" ? String(n.title || "").replace(/^WhatsApp reply: /, "") : n.title) || "CRM Wala", {
+      body: n.body || "", tag: n.id ? "crm-" + n.id : undefined, icon: n.type === "whatsapp_reply" ? "/icons/whatsapp-192.png" : "/icons/icon-192.png", badge: "/icons/maskable-192.png",
+      data: { link: n.link || "/app/notifications", id: n.id || null },
+    });
+  })());
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  const link = data.link || "/app/notifications";
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const win = wins.find((c) => new URL(c.url).origin === self.location.origin);
+    if (win) {
+      await win.focus();
+      win.postMessage({ type: "crm-open", link: link, id: data.id || null });
+      return;
+    }
+    await self.clients.openWindow(link);
+  })());
+});
 `;
 
 export function GET() {

@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import { COMPANY_SIZES, INDUSTRIES, ROLES_TITLES } from "@/lib/constants";
 import { applyApiErrors } from "@/lib/forms";
 import { keys } from "@/lib/queries";
+import { useRedirectIfSignedIn } from "@/lib/session";
 import type { Me } from "@/lib/types";
 
 const schema = z.object({
@@ -30,6 +31,7 @@ export default function SignupPage() {
   const pw = useWatch({ control, name: "password" }) ?? "";
   const [formError, setFormError] = useState<string | null>(null);
   const days = cfg.data?.trial_days ?? 3;
+  useRedirectIfSignedIn();
 
   const onSubmit = async (v: V) => {
     setFormError(null);
@@ -56,6 +58,7 @@ export default function SignupPage() {
         {formError && <p role="alert" className="flex items-center gap-2 text-sm text-danger sm:col-span-2"><AlertCircle className="size-4 shrink-0" />{formError}</p>}
         <div className="sm:col-span-2">
           <Button type="submit" size="lg" className="w-full" loading={isSubmitting} disabled={cfg.data?.signups_enabled === false}>Create workspace & start trial</Button>
+          <p className="mt-3 text-center text-xs text-fg-subtle">By creating a workspace you agree to how we handle data. <Link href="/privacy" className="font-medium text-primary hover:underline">Read the Privacy Policy</Link></p>
           <ul className="mt-4 grid gap-1.5 text-[0.8125rem] text-fg-muted sm:grid-cols-2">{[`${days} days of full access`, "Cancel or upgrade any time", "Import your leads in minutes", "Your data is never deleted"].map((t) => <li key={t} className="flex items-center gap-2"><Check className="size-3.5 text-success" />{t}</li>)}</ul>
         </div>
       </form>

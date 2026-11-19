@@ -83,6 +83,20 @@ class AiConversation(Base, UUIDPk, Timestamps, Tenant, Serializable):
     messages: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
 
 
+class AiMark(Base, UUIDPk, Tenant, Serializable):
+    """A record the AI assistant (Mona) created or changed on someone's behalf: one row per record, so any screen can say so."""
+
+    __tablename__ = "ai_marks"
+    __table_args__ = (UniqueConstraint("workspace_id", "entity_id", name="uq_ai_marks_entity"),)
+
+    entity_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    entity_type: Mapped[str] = mapped_column(String(60))
+    created: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    updated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    by: Mapped[str | None] = mapped_column(String(200))
+
+
 class Integration(Base, UUIDPk, Timestamps, Tenant, Serializable):
     __tablename__ = "integrations"
     # Uniqueness is (workspace, provider, connecting user) via a COALESCE index created in migration 0004.
@@ -227,3 +241,18 @@ class UserActivityDay(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     day: Mapped[dt.date] = mapped_column(Date, primary_key=True)
     workspace_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
+
+
+class PushSubscription(Base, UUIDPk, Timestamps, Serializable):
+    """One browser or installed app that asked for alerts while the CRM is closed (web push). Belongs to a person, not a
+    workspace, so it is not row-level secured; only the push service reads `endpoint`, and only our server holds the keys."""
+
+    __tablename__ = "push_subscriptions"
+    __hidden__ = ("p256dh", "auth")
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(1000), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    user_agent: Mapped[str | None] = mapped_column(String(300))
+    last_sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))

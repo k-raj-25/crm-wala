@@ -15,12 +15,17 @@ from flask import current_app
 from app.core import crypto
 
 
+class MissingFile(Exception):
+    """The file's record exists but its bytes are gone from storage (e.g. a server whose local disk is wiped on each deploy)."""
+
+
 class Storage(Protocol):
     def put(self, key: str, data: BinaryIO, content_type: str) -> None: ...
     def delete(self, key: str) -> None: ...
     def signed_url(self, key: str, filename: str, expires: int = 300) -> str: ...
     def open(self, key: str) -> Path: ...
     def read(self, key: str) -> bytes: ...
+    def exists(self, key: str) -> bool: ...
 
 
 class LocalStorage:
@@ -55,8 +60,14 @@ class LocalStorage:
     def open(self, key):
         return self._path(key)
 
+    def exists(self, key):
+        return self._path(key).is_file()
+
     def read(self, key):
-        return self._path(key).read_bytes()
+        try:
+            return self._path(key).read_bytes()
+        except FileNotFoundError as e:
+            raise MissingFile(key) from e
 
 
 class S3Storage:
@@ -82,8 +93,21 @@ class S3Storage:
     def open(self, key):  # pragma: no cover
         raise NotImplementedError
 
+    def exists(self, key):  # pragma: no cover
+        from botocore.exceptions import ClientError
+
+        try:
+            self.client.head_object(Bucket=self.bucket, Key=key)
+            return True
+        except ClientError as e:
+            # Only a clear "not there" counts as missing; any other hiccup assumes the file is fine and lets the send decide.
+            return e.response.get("Error", {}).get("Code") not in ("404", "NoSuchKey", "NotFound")
+
     def read(self, key):  # pragma: no cover
-        return self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+        try:
+            return self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+        except self.client.exceptions.NoSuchKey as e:
+            raise MissingFile(key) from e
 
 
 def get_storage() -> Storage:

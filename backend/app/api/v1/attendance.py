@@ -162,6 +162,7 @@ def check_in():
     loc = d.location.model_dump() if d.location else None
     svc.check_in(g.workspace, g.user.id, d.mode, loc, d.note)
     locations.record_check(g.workspace, g.member, loc, "check_in")
+    audit.record("attendance.checked_in", entity_type="user", entity_id=g.user.id, summary=f"{g.user.name} checked in ({svc.MODES.get(d.mode, d.mode)})")
     db.session.commit()
     return ok(svc.today_for(g.workspace, g.member))
 
@@ -182,6 +183,7 @@ def check_out():
     loc = d.location.model_dump() if d.location else None
     svc.check_out(g.workspace, g.user.id, loc, d.note)
     locations.record_check(g.workspace, g.member, loc, "check_out")
+    audit.record("attendance.checked_out", entity_type="user", entity_id=g.user.id, summary=f"{g.user.name} checked out")
     db.session.commit()
     return ok(svc.today_for(g.workspace, g.member))
 
@@ -301,6 +303,8 @@ def list_leave():
 def request_leave():
     d = parse(LeaveIn)
     lv = svc.request_leave(g.workspace, g.member, d.kind, d.start_date, d.end_date or d.start_date, d.half_day, d.reason)
+    audit.record("leave.requested", entity_type="leave_request", entity_id=lv.id,
+                 summary=f"{g.user.name} asked for {svc.LEAVE_KINDS[lv.kind].lower()} {lv.start_date:%d %b %Y}" + (f" to {lv.end_date:%d %b %Y}" if lv.end_date != lv.start_date else ""))
     db.session.commit()
     return created(svc.leave_rows([lv], _scope(), g.user.id)[0])
 
@@ -326,6 +330,8 @@ def decide(leave_id):
         raise forbidden("Only their manager or the owner can approve this.", "permission_denied")
     d = parse(DecideIn)
     svc.decide(g.workspace, lv, g.user.id, d.approve, d.note)
+    audit.record("leave.approved" if d.approve else "leave.rejected", entity_type="leave_request", entity_id=lv.id,
+                 summary=f"{'Approved' if d.approve else 'Turned down'} leave from {lv.start_date:%d %b %Y}")
     db.session.commit()
     return ok(svc.leave_rows([lv], scope, g.user.id)[0])
 
@@ -339,5 +345,6 @@ def cancel(leave_id):
     if lv.status not in ("pending", "approved") or (lv.status == "approved" and lv.start_date <= svc.today(g.workspace)):
         raise ApiError(409, "cannot_cancel", "Only pending leave, or approved leave that hasn't started, can be cancelled.")
     lv.status = "cancelled"
+    audit.record("leave.cancelled", entity_type="leave_request", entity_id=lv.id, summary=f"{g.user.name} cancelled leave from {lv.start_date:%d %b %Y}")
     db.session.commit()
     return ok(svc.leave_rows([lv], _scope(), g.user.id)[0])

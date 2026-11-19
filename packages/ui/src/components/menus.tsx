@@ -58,7 +58,7 @@ export function Select({ value, onValueChange, options, placeholder = "Select…
     <S.Root value={value ?? undefined} onValueChange={onValueChange} disabled={disabled} defaultOpen={defaultOpen}>
       <S.Trigger id={id} aria-invalid={invalid || undefined} aria-label={ariaLabel} autoFocus={autoFocus} onKeyDown={onKeyDown}
         className={cn("flex w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-left text-sm shadow-xs transition-[border-color,box-shadow] hover:border-border-strong focus:border-primary focus:outline-none focus:ring-4 focus:ring-[var(--ring)] disabled:opacity-60 data-[placeholder]:text-fg-subtle aria-[invalid=true]:border-danger", size === "sm" ? "h-8 text-[0.8125rem]" : "h-9", className)}>
-        <S.Value placeholder={placeholder} /><S.Icon><ChevronDown className="size-4 text-fg-subtle" /></S.Icon>
+        <span className="min-w-0 truncate whitespace-nowrap"><S.Value placeholder={placeholder} /></span><S.Icon className="shrink-0"><ChevronDown className="size-4 text-fg-subtle" /></S.Icon>
       </S.Trigger>
       <S.Portal>
         <S.Content position="popper" sideOffset={6} className="anim-pop z-[90] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden glass-pop rounded-lg border border-border p-1.5 shadow-lg">
@@ -92,11 +92,18 @@ export const TabsContent = ({ className, ...p }: T.TabsContentProps) => <T.Conte
 
 /* ---------- Segmented control ---------- */
 export function Segmented<V extends string>({ value, onChange, options, size = "md", className }: { value: V; onChange: (v: V) => void; options: { value: V; label: React.ReactNode; icon?: React.ReactNode }[]; size?: "sm" | "md"; className?: string }) {
+  const list = React.useRef<HTMLDivElement>(null);
+  /* On a phone the options can be wider than the screen: scroll inside the control (never the page) so the chosen one is visible. */
+  React.useEffect(() => {
+    const el = list.current; const on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!el || !on || el.scrollWidth <= el.clientWidth) return;
+    el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  }, [value]);
   return (
-    <div role="tablist" className={cn("inline-flex rounded-full bg-bg-subtle p-0.5", className)}>
+    <div ref={list} role="tablist" className={cn("hide-scrollbar inline-flex max-w-full overflow-x-auto rounded-full bg-bg-subtle p-0.5", className)}>
       {options.map((o) => (
         <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)}
-          className={cn("flex items-center gap-1.5 rounded-full px-3 font-medium transition-all [&_svg]:size-3.5", size === "sm" ? "h-7 text-xs" : "h-8 text-[0.8125rem]", value === o.value ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg")}>
+          className={cn("flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 font-medium transition-all [&_svg]:size-3.5", size === "sm" ? "h-7 text-xs" : "h-8 text-[0.8125rem]", value === o.value ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg")}>
           {o.icon}{o.label}
         </button>
       ))}

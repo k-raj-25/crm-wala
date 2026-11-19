@@ -4,7 +4,7 @@ import { Check, Lock, RotateCcw, Sun } from "lucide-react";
 import * as React from "react";
 import { ACCENTS, APPEARANCE_DEFAULTS, Badge, Button, Segmented, Skeleton, Switch, cn, useToast, type Appearance } from "@crm/ui";
 import { api } from "@/lib/api";
-import { keys, setAppearanceView, useAppearance, useMe } from "@/lib/queries";
+import { beginAppearanceWrite, keys, setAppearanceView, useAppearance, useMe } from "@/lib/queries";
 import { LanguageCards, usePickLanguage } from "@/components/i18n/language-picker";
 import type { Lang } from "@/lib/i18n";
 import type { AppearanceView, LanguageView, Me } from "@/lib/types";
@@ -38,13 +38,14 @@ function useSave() {
   const qc = useQueryClient(); const toast = useToast(); const view = useAppearance();
   return React.useCallback(async (target: "company" | "mine" | "reset", ch: Change & { allow_personal?: boolean } = {}) => {
     if (!view) return;
-    const before = view;
+    const before = view; const w = beginAppearanceWrite();
     if (target !== "reset") setAppearanceView(qc, predict(view, ch, target));
     try {
       const url = target === "company" ? "/api/v1/appearance" : "/api/v1/appearance/me";
       const v = target === "reset" ? (await api.delete(url)) as unknown as AppearanceView : await api.put<AppearanceView>(url, ch);
-      setAppearanceView(qc, v);
-    } catch (e) { setAppearanceView(qc, before); toast.error("Couldn't save", (e as Error).message); }
+      if (w.latest()) setAppearanceView(qc, v);
+    } catch (e) { if (w.latest()) setAppearanceView(qc, before); toast.error("Couldn't save", (e as Error).message); }
+    finally { w.done(); }
   }, [view, qc, toast]);
 }
 
@@ -119,7 +120,7 @@ function LookForm({ value, onChange, note, modeHint }: { value: Appearance; onCh
             </button>
           ))}
         </div>)}
-      {row("motion", "Stops the moving background and page animations. Also saves battery.", <Switch checked={value.motion === "reduced"} onCheckedChange={(c) => onChange({ motion: c ? "reduced" : "full" })} aria-label="Less motion" />)}
+      {row("motion", "Holds the project tower still: its sky, clouds, cars and sweeping light stop. Nothing else is affected.", <Switch checked={value.motion === "reduced"} onCheckedChange={(c) => onChange({ motion: c ? "reduced" : "full" })} aria-label="Less motion" />)}
     </Divided>
   );
 }

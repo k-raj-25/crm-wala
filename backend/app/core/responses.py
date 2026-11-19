@@ -6,7 +6,9 @@ from flask import jsonify
 
 
 def ok(data: Any = None, meta: dict | None = None, status: int = 200):
-    body: dict[str, Any] = {"data": data}
+    from app.services import ai_marks
+
+    body: dict[str, Any] = {"data": ai_marks.annotate(data)}
     if meta is not None:
         body["meta"] = meta
     resp = jsonify(body)

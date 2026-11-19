@@ -2,8 +2,8 @@
 import { Copy, FileAudio, Mic, MicOff, Send } from "lucide-react";
 import * as React from "react";
 import { Button, Segmented, Textarea, cn, useToast } from "@crm/ui";
-import { isMasked } from "@/components/records/phone-field";
-import { useAiStatus, useDictation, waLink } from "@/lib/ai";
+import { useAiStatus, useDictation } from "@/lib/ai";
+import { useOpenWaChat } from "@/lib/wa-chat";
 import { api } from "@/lib/api";
 
 export type DictLang = "en-IN" | "hi-IN";
@@ -34,16 +34,16 @@ export function VoiceInput({ onText, className }: { onText: (t: string) => void;
 /** Appends a dictated phrase to existing text with a space or new line. */
 export const appendText = (cur: string, t: string) => (cur.trim() ? cur.replace(/\s+$/, "") + (/[.!?।]$/.test(cur.trim()) ? " " : ". ") + t : t);
 
-/** An editable WhatsApp message with Copy and Send on WhatsApp. */
-export function WaMessage({ value, onChange, phone, label = "WhatsApp message", rows = 4 }: { value: string; onChange: (v: string) => void; phone?: string | null; label?: string; rows?: number }) {
-  const toast = useToast(); const id = React.useId();
+/** An editable WhatsApp message with Copy and Send, which opens the lead's WhatsApp chat in the CRM with it ready to send. */
+export function WaMessage({ value, onChange, leadId, label = "WhatsApp message", rows = 4, onOpen }: { value: string; onChange: (v: string) => void; /** the lead the message is for: Send opens that lead's WhatsApp chat in the CRM */ leadId?: string | null; label?: string; rows?: number; onOpen?: () => void }) {
+  const toast = useToast(); const id = React.useId(); const openChat = useOpenWaChat();
   return (
     <div className="rounded-xl border border-border bg-surface-2 p-3">
       <label htmlFor={id} className="mb-1.5 block text-xs font-medium text-fg-muted">{label}</label>
       <Textarea id={id} rows={rows} value={value} onChange={(e) => onChange(e.target.value)} className="bg-surface" />
       <div className="mt-2 flex flex-wrap gap-2">
         <Button size="sm" variant="secondary" disabled={!value.trim()} onClick={() => { navigator.clipboard?.writeText(value); toast.success("Copied"); }}><Copy /> Copy</Button>
-        {phone && isMasked(phone) ? <span className="self-center text-xs text-fg-subtle">Copy it into the record's WhatsApp tab to send.</span> : phone ? <Button size="sm" variant="soft" disabled={!value.trim()} asChild><a href={waLink(phone, value)} target="_blank" rel="noreferrer"><Send /> Send on WhatsApp</a></Button> : <span className="self-center text-xs text-fg-subtle">Add a phone number to send it on WhatsApp.</span>}
+        {leadId ? <Button size="sm" variant="soft" disabled={!value.trim()} onClick={() => { onOpen?.(); openChat({ entity: "lead", id: leadId, text: value }); }}><Send /> Send in WhatsApp chat</Button> : <span className="self-center text-xs text-fg-subtle">Copy it into the lead's WhatsApp tab to send.</span>}
       </div>
     </div>
   );

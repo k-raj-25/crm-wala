@@ -22,6 +22,7 @@ from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.services import audit, integrations, privacy
 from app.services import wa_campaigns as svc
+from app.services import wa_template_rules
 from app.services import wa_templates as tpl
 from app.services import whatsapp
 
@@ -66,6 +67,7 @@ class SettingsIn(Schema):
     exclude_tags: list[str] | None = Field(default=None, max_length=50)
     price_marketing: float | None = Field(default=None, ge=0, le=100)
     price_utility: float | None = Field(default=None, ge=0, le=100)
+    gst: float | None = Field(default=None, ge=0, le=40)
 
 
 @bp.put("/settings")
@@ -229,6 +231,29 @@ def update_template(tid):
     return ok(tpl.serialize(t, _files_map([t.header_file_id])))
 
 
+class CheckButton(Schema):  # lenient: the editor checks half-written buttons too
+    type: str | None = Field(default=None, max_length=20)
+    text: str | None = Field(default=None, max_length=40)
+    url: str | None = Field(default=None, max_length=2000)
+
+
+class CheckIn(Schema):
+    category: str = Field(max_length=20)
+    body: str = Field(default="", max_length=4000)
+    header_type: str | None = Field(default=None, max_length=10)
+    header_text: str | None = Field(default=None, max_length=200)
+    footer: str | None = Field(default=None, max_length=200)
+    buttons: list[CheckButton] = Field(default_factory=list, max_length=10)
+
+
+@bp.post("/templates/check")
+@protect(PERM)
+@limiter.limit("600 per hour")
+def check_template():
+    """Hints that an Update (Utility) template reads like Marketing, shown live in the editor. Never blocks saving."""
+    return ok({"warnings": wa_template_rules.check(parse(CheckIn).model_dump(mode="json"))})
+
+
 @bp.post("/templates/<uuid:tid>/submit")
 @protect(PERM)
 @limiter.limit("60 per hour")
@@ -298,6 +323,7 @@ def audience_options():
 class PreviewIn(Schema):
     audience: dict = Field(default_factory=dict)
     category: str | None = Field(default=None, max_length=20)
+    campaign_id: uuid.UUID | None = None
 
 
 @bp.post("/preview")
@@ -306,10 +332,180 @@ class PreviewIn(Schema):
 def preview():
     _feature()
     d = parse(PreviewIn)
+    saved = _campaign(d.campaign_id).audience if d.campaign_id else None
     try:
-        return ok(svc.preview(g.workspace, d.audience, d.category))
+        return ok(svc.preview(g.workspace, svc.merge_audience(d.audience, saved), d.category))
     except (ValueError, TypeError):
         raise bad_request("Some filters aren't valid")
+
+
+# People to tick by hand. Owner-only like the rest of the page; numbers still follow the workspace's phone privacy.
+PEOPLE_PER_PAGE = 50
+
+
+def _people_query(kind: str, args):
+    model = Lead if kind == "leads" else Contact
+    q = db.session.query(model).filter(model.workspace_id == g.workspace.id, model.deleted_at.is_(None))
+    if model is Lead:
+        q = q.filter(Lead.converted_at.is_(None))
+        if args.getlist("status"):
+            q = q.filter(Lead.status.in_(args.getlist("status")[:30]))
+        if args.getlist("source"):
+            q = q.filter(Lead.source.in_(args.getlist("source")[:50]))
+        if args.getlist("project_id"):
+            try:
+                q = q.filter(Lead.project_id.in_([uuid.UUID(x) for x in args.getlist("project_id")[:300]]))
+            except ValueError:
+                raise bad_request("project_id isn't valid")
+    tags = [t.lower()[:60] for t in args.getlist("tag")[:50]]
+    if tags:
+        q = q.filter(svc._tags_any(model.tags, tags))
+    consent = args.get("consent")
+    if consent == "allowed":
+        q = q.filter(model.wa_marketing == "allowed")
+    elif consent == "stopped":
+        q = q.filter(model.wa_marketing == "stopped")
+    elif consent == "not_asked":
+        q = q.filter(model.wa_marketing.is_(None))
+    term = (args.get("q") or "").strip()[:80].replace("%", "")
+    if term:
+        like = f"%{term}%"
+        name = func.concat(model.first_name, " ", func.coalesce(model.last_name, ""))
+        conds = [name.ilike(like), model.email.ilike(like)]
+        digits = "".join(ch for ch in term if ch.isdigit())
+        if len(digits) >= 4 and privacy.can_view():  # searching by number would let a hidden number be guessed
+            conds.append(func.regexp_replace(func.coalesce(model.phone, ""), r"\D", "", "g").contains(digits))
+        q = q.filter(or_(*conds))
+    return model, q
+
+
+@bp.get("/people")
+@protect(PERM)
+def people():
+    _feature()
+    kind = request.args.get("kind") if request.args.get("kind") in ("leads", "contacts") else "leads"
+    model, q = _people_query(kind, request.args)
+    if request.args.get("ids_only") == "1":  # "select all that match": just the ids, up to the cap
+        ids = [str(i) for (i,) in q.with_entities(model.id).order_by(model.created_at.desc()).limit(svc.MAX_PICKED)]
+        return ok({"ids": ids, "capped": len(ids) >= svc.MAX_PICKED})
+    try:
+        page = max(int(request.args.get("page", 1)), 1)
+    except ValueError:
+        raise bad_request("page must be a number")
+    total = q.count()
+    rows = q.order_by(model.created_at.desc(), model.id).limit(PEOPLE_PER_PAGE).offset((page - 1) * PEOPLE_PER_PAGE).all()
+    labels = {s["key"]: s.get("label") or s["key"] for s in (g.workspace.settings or {}).get("lead_statuses") or []}
+    out = [{"id": str(r.id), "name": f"{r.first_name} {r.last_name or ''}".strip(), "phone": r.phone or None,
+            "status": labels.get(r.status, r.status) if model is Lead else None, "tags": list(r.tags or [])[:4],
+            "wa_marketing": r.wa_marketing} for r in rows]
+    out = privacy.mask_records("lead" if model is Lead else "contact", out)
+    return ok(out, {"page": page, "per_page": PEOPLE_PER_PAGE, "total": total, "pages": max((total + PEOPLE_PER_PAGE - 1) // PEOPLE_PER_PAGE, 1)})
+
+
+# ---- uploaded lists of numbers -------------------------------------------------------------------------------------
+
+PHONE_HEADERS = {"phone", "phone number", "mobile", "mobile number", "mobile no", "mob", "mob no", "phone no", "contact", "contact number", "contact no",
+                 "number", "numbers", "whatsapp", "whatsapp number", "whatsapp no", "cell", "tel", "telephone"}
+NAME_HEADERS = {"name", "full name", "fullname", "first name", "firstname", "client name", "customer name", "buyer name", "naam", "contact name", "lead name"}
+CONSENT_HEADERS = {"consent", "whatsapp consent", "whatsapp offers", "opt in", "optin", "opted in", "allowed", "agreed", "marketing", "whatsapp marketing"}
+
+
+def _norm_h(h: str) -> str:
+    return " ".join("".join(ch if ch.isalnum() else " " for ch in h.lower()).split())
+
+
+def _read_numbers(data: bytes, filename: str) -> dict:
+    """Read a CSV / Excel list: find the number, name and consent columns, check every row, drop repeats."""
+    from app.services import importer
+
+    headers, rows = importer.parse_file(data, filename)
+    norm = [_norm_h(h) for h in headers]
+    looks = lambda v: whatsapp.normalize_phone(v) is not None and sum(ch.isdigit() for ch in v) >= 8  # noqa: E731
+    phone_col = next((i for i, h in enumerate(norm) if h in PHONE_HEADERS), None)
+    if phone_col is None:  # no header we know: the column where most cells are numbers
+        sample = rows[:200]
+        scores = [sum(1 for r in sample if i < len(r) and looks(r[i])) for i in range(len(headers))]
+        phone_col = max(range(len(headers)), key=lambda i: scores[i]) if any(scores) else None
+        if phone_col is None:
+            raise bad_request("Couldn't find a column of phone numbers. Put the numbers in a column called “Phone”.", "no_phone_column")
+        if looks(headers[phone_col]):  # the file has no header row: the first line is a number too
+            rows = [list(headers)] + rows
+    name_col = next((i for i, h in enumerate(norm) if h in NAME_HEADERS and i != phone_col), None)
+    consent_col = next((i for i, h in enumerate(norm) if h in CONSENT_HEADERS and i != phone_col), None)
+    valid: dict[str, dict] = {}
+    invalid: list[dict] = []
+    repeats = 0
+    for n, r in enumerate(rows, start=2):
+        raw = (r[phone_col] if phone_col < len(r) else "").strip()
+        name = (r[name_col] if name_col is not None and name_col < len(r) else "").strip()[:200]
+        if not raw:
+            if any(c.strip() for c in r):
+                invalid.append({"row": n, "value": "", "name": name, "reason": "No number"})
+            continue
+        if any(ch.isalpha() for ch in raw.replace("ext", "")):
+            invalid.append({"row": n, "value": raw[:40], "name": name, "reason": "Has letters in it"})
+            continue
+        phone = whatsapp.normalize_phone(raw)
+        if phone is None:
+            digits = sum(ch.isdigit() for ch in raw)
+            invalid.append({"row": n, "value": raw[:40], "name": name, "reason": "Too short" if digits < 10 else "Too long"})
+            continue
+        if phone in valid:
+            repeats += 1
+            continue
+        c = (r[consent_col] if consent_col is not None and consent_col < len(r) else "").strip().lower()
+        valid[phone] = {"phone": phone, "name": name, "consent": "allowed" if c in svc.YES else ("no" if c in svc.NO else None)}
+    return {"columns": {"phone": headers[phone_col] if phone_col < len(headers) else None, "name": headers[name_col] if name_col is not None else None,
+                        "consent": headers[consent_col] if consent_col is not None else None},
+            "valid": list(valid.values()), "invalid": invalid, "repeats": repeats, "rows": len(rows)}
+
+
+@bp.post("/campaigns/<uuid:cid>/upload")
+@protect(PERM)
+@limiter.limit("60 per hour")
+def upload_numbers(cid):
+    """Check a list of numbers (dry_run=1 shows what would be added) and add it to the campaign's audience."""
+    _feature()
+    c = _campaign(cid)
+    if c.status != "draft":
+        raise ApiError(409, "campaign_locked", "This campaign has been launched; its list can't change.")
+    f = request.files.get("file")
+    if f is None or not f.filename:
+        raise bad_request("Choose a CSV or Excel file.")
+    name = f.filename.rsplit("/", 1)[-1][:120]
+    if not name.lower().endswith((".csv", ".txt", ".xlsx", ".xlsm", ".xls")):
+        raise bad_request("Upload a CSV or Excel (.xlsx) file.", "unsupported_file")
+    got = _read_numbers(f.read(), name)
+    saved = (c.audience or {}).get("upload") or {}
+    have = {p["phone"] for p in saved.get("people") or []}
+    new = [p for p in got["valid"] if p["phone"] not in have]
+    already = len(got["valid"]) - len(new)
+    room = max(svc.MAX_UPLOADED - len(have), 0)
+    over = max(len(new) - room, 0)
+    new = new[:room]
+    in_crm = svc.match_numbers(g.workspace.id, [p["phone"] for p in new[:20]]) if new else {}
+    see = privacy.can_view()
+    def crm_name(phone):  # who in the CRM has this number; just "yes" for someone who may not link numbers to people
+        hit = in_crm.get(phone)
+        if hit is None:
+            return None
+        r = hit[1]
+        return f"{r[1]} {r[2] or ''}".strip() if see else True
+
+    sample = [{"phone": f"+{p['phone']}", "name": p["name"] or None, "consent": p["consent"], "in_crm": crm_name(p["phone"])} for p in new[:20]]
+    out = {"file": name, "columns": got["columns"], "rows": got["rows"], "valid": len(new), "invalid_count": len(got["invalid"]), "invalid": got["invalid"][:100],
+           "repeats": got["repeats"], "already": already, "over_limit": over, "limit": svc.MAX_UPLOADED, "sample": sample,
+           "with_consent": sum(1 for p in new if p["consent"] == "allowed")}
+    if request.args.get("dry_run") == "1" or request.form.get("dry_run") == "1":
+        return ok(out)
+    if not new:
+        raise bad_request("No new numbers in this file to add.", "nothing_to_add")
+    agreed = request.form.get("agreed") == "1" or bool(saved.get("agreed"))
+    a = dict(c.audience or {})
+    a["upload"] = {"files": [*(saved.get("files") or []), name][-20:], "agreed": agreed, "people": [*(saved.get("people") or []), *new]}
+    c.audience = svc.clean_audience(a, svc.settings_for(g.workspace))
+    db.session.commit()
+    return ok({**out, "campaign": _full(c)})
 
 
 # ---- campaigns ---------------------------------------------------------------------------------------------------
@@ -345,7 +541,7 @@ def list_campaigns():
         q = q.filter(WhatsAppCampaign.status.in_(("done", "cancelled")))
     rows = q.order_by(WhatsAppCampaign.created_at.desc()).limit(200).all()
     n = svc.counts_many([c.id for c in rows])
-    return ok([svc.serialize(c, g.workspace, n.get(c.id, {"total": 0, "sent": 0, "delivered": 0, "read": 0, "replied": 0, "not_sent": 0, "waiting": 0}))
+    return ok([svc.serialize(c, g.workspace, n.get(c.id, {"total": 0, "sent": 0, "delivered": 0, "read": 0, "replied": 0, "not_sent": 0, "waiting": 0, "failed": 0, "opted_out": 0, "skipped": 0}))
                for c in rows])
 
 
@@ -427,7 +623,7 @@ def update_campaign(cid):
             c.header_file_id, c.header_media = f.id, None
     if d.audience is not None:
         try:
-            c.audience = svc.clean_audience(d.audience, svc.settings_for(g.workspace))
+            c.audience = svc.clean_audience(svc.merge_audience(d.audience, c.audience), svc.settings_for(g.workspace))
         except (ValueError, TypeError):
             raise bad_request("Some filters aren't valid")
     if d.scheduled_at is not None and c.status == "scheduled":
@@ -555,10 +751,21 @@ def delete(cid):
     return ok({"deleted": True})
 
 
+@bp.get("/campaigns/<uuid:cid>/insights")
+@protect(PERM)
+def insights(cid):
+    """The report's chart (how sent, delivered, read and replied grew over time) and why people didn't get it, with what to do."""
+    _feature()
+    c = _campaign(cid)
+    return ok({"timeline": svc.timeline(c, g.workspace.timezone), "reasons": svc.reasons(c)})
+
+
 VIEWS = {
     "waiting": lambda R: R.status.in_(("queued", "sending")), "sent": lambda R: R.sent_at.isnot(None), "delivered": lambda R: R.delivered_at.isnot(None),
     "read": lambda R: R.read_at.isnot(None), "replied": lambda R: R.replied_at.isnot(None), "failed": lambda R: R.status == "failed",
     "opted_out": lambda R: R.status == "opted_out", "skipped": lambda R: R.status == "skipped",
+    "not_sent": lambda R: R.status.in_(("failed", "skipped")),
+    "no_reply": lambda R: R.delivered_at.isnot(None) & R.replied_at.is_(None) & (R.status != "opted_out"),
 }
 
 
@@ -584,6 +791,7 @@ def recipients(cid):
     rows = q.order_by(R.replied_at.desc().nullslast(), R.sent_at.desc().nullslast(), R.created_at, R.id).limit(per).offset((page - 1) * per).all()
     out = [{"id": str(r.id), "name": r.name, "phone": privacy.mask_value(f"+{r.phone}"), "lead_id": str(r.lead_id) if r.lead_id else None,
             "contact_id": str(r.contact_id) if r.contact_id else None, "status": r.status, "detail": r.detail,
+            "detail_from_meta": svc.detail_from_meta(r.status, r.error_code),
             "sent_at": r.sent_at.isoformat() if r.sent_at else None, "delivered_at": r.delivered_at.isoformat() if r.delivered_at else None,
             "read_at": r.read_at.isoformat() if r.read_at else None, "replied_at": r.replied_at.isoformat() if r.replied_at else None} for r in rows]
     return ok(out, {"page": page, "per_page": per, "total": total, "pages": max((total + per - 1) // per, 1)})

@@ -242,18 +242,23 @@ def cards(items, pending=False):
     return f'<div class="cards">{"".join(out)}</div>'
 
 
-MENU = [("Home", "Dashboard for Team or Me, Do this next, first-call speed, My Day."), ("Projects", "Societies, towers and flats, drawn as a building; details in a popup. Filter by location; bulk upload and compare from here."),
-        ("Inventory", "Every flat from every project in one list, filtered by location, project, status, size and budget."),
-        ("Leads", "Every enquiry; filters (including location and project), Do next column, Awaiting review."), ("Clients", "People who became clients, with full history."),
-        ("Pipeline", "Deals as cards on a board; drag between stages."), ("Calendar", "Site visits, meetings and follow-ups."),
-        ("Daily Plan", "Today's tasks and follow-ups for the person signed in."), ("Attendance", "Check in and out, leave, register, team locations."),
-        ("Inbox", "Emails sent and received through the CRM."), ("Rentals", "Rent agreements, those ending soon first; renew or mark not renewing."), ("Reports", "13 reports, CSV and PDF export, scheduled emails."),
-        ("Builders", "Companies: developers and firms linked to clients and deals."), ("Activities", "The full timeline of everything that happened."),
-        ("Automations", "When X happens, do Y."), ("AI Assistant", "Chat that reads your data and proposes changes."),
-        ("Campaigns", "Owner only, under More: WhatsApp campaigns to many buyers, templates, daily limit and sending hours."),
-        ("Integrations", "WhatsApp, Exotel, 99acres, Google, Slack, webhooks and more."),
+# Order and tags follow the sidebar's sections (apps/web/src/lib/nav.ts): Home on top, Settings at the bottom.
+MENU = [("Home", "Dashboard for Team or Me: key numbers strip, Do this next and Today's Focus beside inventory, then charts, first-call speed, My Day."),
+        ("Daily Plan", "Today's tasks and follow-ups for the person signed in. When Work is folded, its number shows on the Work heading.", "Work"),
+        ("Inbox", "Emails sent and received through the CRM.", "Work"), ("Calendar", "Site visits, meetings and follow-ups.", "Work"),
+        ("Attendance", "Check in and out, leave, register, team locations.", "Work"),
+        ("Leads", "Every enquiry; filters (including location and project), Do next column, Awaiting review.", "Sales"), ("Clients", "People who became clients, with full history.", "Sales"),
+        ("Pipeline", "Deals as cards on a board; drag between stages.", "Sales"),
+        ("Campaigns", "Owner only: WhatsApp campaigns to many buyers, templates, daily limit and sending hours.", "Sales"),
+        ("Projects", "Societies, towers and flats, drawn as a building; details in a popup. Filter by location; bulk upload and compare from here.", "Properties"),
+        ("Inventory", "Every flat from every project in one list, filtered by location, project, status, size and budget.", "Properties"),
+        ("Builders", "Companies: developers and firms linked to clients and deals.", "Properties"),
+        ("Rentals", "Rent agreements, those ending soon first; renew or mark not renewing.", "Properties"),
+        ("Reports", "13 reports, CSV and PDF export, scheduled emails.", "Insights"), ("Activities", "The full timeline of everything that happened.", "Insights"),
+        ("AI Assistant", "Chat that reads your data and proposes changes.", "Tools"), ("Automations", "When X happens, do Y.", "Tools"),
+        ("Integrations", "WhatsApp, Exotel or Twilio calling, 99acres, Google, Slack, webhooks and more.", "Tools"),
         ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide, a chat that answers how-to questions, the tour, try-its and Training."),
-        ("Settings", "Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, lead visibility (owner), welcome messages, first-call speed, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
+        ("Settings", "Pinned at the bottom of the menu. Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, lead visibility (owner), welcome messages, first-call speed, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
 
 PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parking, discount); a manager approves; they print on the booking form PDF. Plugs into step 3 and Deals.", "PR #19"),
            ("Lead leakage radar", "Owner page that spots leads leaving with a rep (lost leads that came back, unusual number reveals) and a Monday report. Plugs into the owner band.", "PR #20"),
@@ -264,9 +269,103 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
-    ("13 Nov 2026", "My month now shows commission. The owner sets a commission rate, and optional higher-rate slabs, in Settings, Motivation & targets. Each person's card leads with the commission they earned this month, "
+    ("19 Nov 2026", "My month now shows commission. The owner sets a commission rate, and optional higher-rate slabs, in Settings, Motivation & targets. Each person's card leads with the commission they earned this month, "
                     "then what is on its way from open deals and what they could earn, a ladder showing how much more in sales lifts their whole month to the next rate, and a list of this month's wins. "
                     "Their own celebration adds a commission line. Amounts stay hidden until the eye is pressed, and the leaders list and teammates' pop-ups still never show money."),
+    ("16 Nov 2026", "The AI assistant now covers the rest of the CRM's set-up. Anyone can ask it to change their own settings (light or dark, text size, language, notifications, profile); "
+                    "owners and admins can ask for any company settings page (first-call clock, lead visibility, celebrations and targets, rent reminders, campaign sending rules, company details, look and language), "
+                    "deal pipelines and stages, automations (when this happens, do these steps), custom fields, teams and custom roles. Rows pasted from Excel are imported like Settings > Import, "
+                    "and it can find duplicate leads or clients and merge them. Own settings are saved at once in Voice with Undo; imports, merges and deletes always need a tap."),
+    ("16 Nov 2026", "The CRM is now light on the computer: the moving pictures pause while you are in another tab or app, the drifting background light moves in small steps, "
+                    "and the sound for reminders and won deals only wakes when it plays. A video in another tab no longer stutters while the CRM is open."),
+    ("16 Nov 2026", "The owner can now run WhatsApp campaigns through the AI assistant: make one with an approved template, its blanks (like first name or project) and who gets it "
+                    "(leads or clients, status, source, project, area, tags, rep, BHK, budget), save it as a draft, send it now or schedule it, then pause, resume, cancel, copy or delete it, "
+                    "and ask how campaigns did. The card shows how many people get it and roughly what it costs, and sending always needs a tap. "
+                    "Anyone can also ask it to record that a client agreed to WhatsApp offers or asked to stop."),
+    ("16 Nov 2026", "Owners and admins can now ask the AI assistant to change settings: attendance (office hours, grace, weekly off, leave a year, holidays), reminder pop-ups, "
+                    "how new leads are assigned and to whom, welcome messages, tags (add, rename, recolour, delete) and lead statuses (add, rename, remove one no lead uses), "
+                    "and the team: invite someone with a role, change a role or team, turn access off or back on, withdraw an invite or remove someone. "
+                    "Each is a card using the Settings screens' own rules; settings changes can be undone, while invites, turning access off, removing someone and deleting a tag always need a tap."),
+    ("16 Nov 2026", "The AI assistant can now share with buyers: send a lead or client the society page, a comparison PDF of 2 to 4 societies or several flats, or an approved WhatsApp template with its blanks filled in. "
+                    "When the client wrote in the last 24 hours the link or PDF goes from the company WhatsApp number; otherwise the card gives a WhatsApp button with the message ready to send from the person's own phone, or the assistant offers a template. "
+                    "Email goes from the company email. All of these always wait for a tap on Approve, even in Voice."),
+    ("16 Nov 2026", "The AI assistant can now look after properties too: add a rent agreement, renew it (new end date and rent), mark it as not renewing or edit it, and list the ones ending soon; "
+                    "add a project with its first tower and flats, edit a project's details and amenities, add a tower, add floors on top, add a single flat and edit a flat's size, area or facing; "
+                    "and delete a rent agreement, project or flat. New agreements and small edits are saved at once in Voice; renewals, new projects, towers and floors ask first, and deletes always need a tap."),
+    ("15 Nov 2026", "The AI assistant, by voice or text, can now do much more of what people do on the screens, always within their own role: check in and out (with the device's location when the company asks), "
+                    "apply for or cancel their own leave, approve or turn down their team's leave, fix a teammate's attendance, add and edit clients, create deals and move them, including won or lost, "
+                    "send a WhatsApp message or an email, call a lead or client through the company number, and delete a lead, client, deal, task, note or site visit. "
+                    "Its own leave, check-ins and new entries are saved at once in Voice; messages, deletes and leave approvals always wait for a tap. It can also read your leave balance and the team's attendance. "
+                    "When it can't do something itself, it now says why instead of only offering a link. Check-ins, check-outs and leave now also appear in the audit log, marked when the AI did them."),
+    ("15 Nov 2026", "The left menu is now grouped: Home on top, Settings pinned at the bottom, and five sections in between: Work (Daily Plan, Inbox, Calendar, Attendance), Sales (Leads, Clients, Pipeline, Campaigns), "
+                    "Properties (Projects, Inventory, Builders, Rentals), Insights (Reports, Activities) and Tools (AI Assistant, Automations, Integrations). The More fold is gone. "
+                    "Only one section is open at a time; opening another closes the first. The section holding the page you are on opens by itself, and each person's open section is remembered on their device. "
+                    "Everyone sees the same sections; pages someone can't open are still hidden, and a section with nothing left in it is hidden too. A folded Work section shows the Daily Plan count on its heading. "
+                    "The phone's More sheet uses the same sections. Nothing is stored on the server."),
+    ("15 Nov 2026", "When a template carries a PDF or photo, the file list in the chat greys out files whose saved copy is gone from the server (\"lost from storage\") so they can't be picked, and a send that hits one says so next to the Upload button."),
+    ("15 Nov 2026", "Home dashboard tidied up: the eight key numbers now sit in one strip at the top (two rows on smaller screens), Do this next and a slimmer Today's Focus sit on the left with Your inventory beside them, and the charts follow in an even three-column grid. "
+                    "Recent activity sits beside the sales forecast and scrolls inside its card. Nothing was removed; Team/Me, 7d/30d/90d, My month and Customize work as before."),
+    ("15 Nov 2026", "The WhatsApp chat's template panel now closes by itself after a template is sent and always has a close (X) button. When only templates are allowed (more than 24 hours since the buyer wrote), the chat shows a \"Send a template\" button instead of keeping the panel open."),
+    ("15 Nov 2026", "The \"Send a template\" list in a buyer's WhatsApp chat now shows every approved template, including CRM-written offers with a photo or PDF at the top; it asks for that file (the one Meta approved it with by default, or another one on the lead, or a new upload). "
+                    "Templates that can't go to this person stay in the list with the reason: Marketing templates are refused for someone who asked to stop offers."),
+    ("15 Nov 2026", "WhatsApp campaigns can now go to people the owner picks by hand from the CRM (search, filters, tick a page or everyone that matches) and to an uploaded CSV or Excel list of numbers, on top of or instead of the filters. "
+                    "An uploaded list is checked first: good numbers, rows that can't be used and why, and repeats. Consent rules still apply; new numbers only count when their row says yes or the owner confirms the whole list agreed, and they are saved as clients tagged \"campaign upload\" at launch."),
+    ("15 Nov 2026", "When Meta blocks the WhatsApp account as a whole (API access blocked, a missing permission, a policy block, a locked account or a payment problem), the send error now says which, and what to do in Meta. "
+                    "The WhatsApp card in Integrations shows the same warning, running campaigns pause instead of failing every message, and the warning clears by itself once a message goes through again."),
+    ("15 Nov 2026", "Fixed: WhatsApp stickers and photos received a day earlier said \"No longer available. WhatsApp keeps files for about 30 days.\" The CRM showed that for any refusal from Meta. "
+                    "Now only a file over about 28 days old is called expired; otherwise the bubble gives the real reason (access token expired, Meta blocked access, a missing permission, "
+                    "or WhatsApp not reachable) with a retry arrow, and photos and stickers try again by themselves when the chat opens, so they appear once the WhatsApp connection is fixed. "
+                    "An expired token also flags WhatsApp for reconnecting in Integrations. No new data is stored."),
+    ("15 Nov 2026", "Inventory gets a Filters button like Leads: project stage and type, tower (once one project is picked), unit type, facing, price and rent ranges, area, floor, "
+                    "how long a flat has sat in its status, and custom project fields. Each one shows as a chip with an x; the Budget pill and the price max are one setting. "
+                    "Its list is now a table with a Columns button (facing, unit type, rent, held for and more), remembered per person in their browser. No new data is stored."),
+    ("15 Nov 2026", "Voice assistant basics: start talking while it speaks and it stops and listens; buttons under the sphere stop it talking and mute the microphone. "
+                    "It answers in a woman's voice where the device has one, and Hinglish joins English, Hindi and Punjabi, with replies in the language picked. "
+                    "Every time it opens a new conversation starts, and earlier voice conversations, with the tables they showed, can be read under History on the AI Assistant page, marked with a mic."),
+    ("15 Nov 2026", "The Leads list no longer shows the phone number under each lead's name, on a big screen or a phone; it shows the email there when there is one. The Phone column can still be turned on in Columns, and who may see full numbers has not changed."),
+    ("15 Nov 2026", "The AI assistant can now be talked to, and Voice is its default. It opens as a sphere of dots in the middle of the screen, listens straight away in English, Hindi or Punjabi, "
+                    "answers aloud and shows the result right there: tables, one record's details, figures and charts. New leads, tasks, notes, calls and site visits, and small edits to a lead or task, are saved at once and shown with Undo; "
+                    "important changes are asked first, and changes to many leads still need a tap on Approve. Everything the AI creates or changes now carries an AI mark on leads, tasks and notes. "
+                    "Each person picks Voice or Text as their default in Settings, AI assistant. Both assistants can also read recent calls and activity, mark a task done or move it, "
+                    "and move, cancel or complete a site visit. No new paid service is used."),
+    ("14 Nov 2026", "A finished WhatsApp campaign's page keeps refreshing for three days, so read and delivered receipts that arrive later show up without reloading. The Read figure explains that people with read receipts off never count as read, and a campaign with no receipts at all after ten minutes warns that WhatsApp isn't reaching the CRM's webhook."),
+    ("14 Nov 2026", "Someone already signed in who opens the Sign in, Sign up or Forgot password page now goes straight to their dashboard (or to company setup for an owner who hasn't finished it, or to the page a ?next= link asked for). The server checks the sign-in before the form is drawn; a stale or expired sign-in just shows the form. Sign out still lands on Sign in."),
+    ("14 Nov 2026", "The \"Meta may treat this as Marketing\" warning on Update templates now appears only when the template actually breaks one of Meta's rules (an offer, price pitch, "
+                    "book-now push, urgency, launch, invite, chasing a quiet buyer, greeting, one-time code, or a sales button or link). Picking Update on a new or plain template shows nothing."),
+    ("14 Nov 2026", "Campaign cost estimates now say how much GST they include and show the amount before GST too. The owner can change the GST % in Campaigns, Settings (18% by default)."),
+    ("14 Nov 2026", "Writing a WhatsApp template as an Update (Meta's Utility) now warns, as you type, when it reads like marketing: offers or discounts, price pitches, \"book now\", urgency, launches, "
+                    "event invites, chasing quiet buyers, greetings, one-time codes, sales buttons or links, ad-style emojis and capitals, or no mention of the buyer's own visit, booking or payment. "
+                    "The yellow box says why Meta may move it to Marketing (costs more, only reaches buyers who allowed offers) and offers Make it Marketing. It never stops saving. "
+                    "The rules follow Meta's template categorization guide and read English, Hinglish, Hindi and Punjabi wording."),
+    ("14 Nov 2026", "In the WhatsApp chat, your own sent messages now say You above the bubble instead of your name. Colleagues' messages still show their names, and Automation and Campaign are unchanged. The Activity timeline is unchanged."),
+    ("14 Nov 2026", "In the WhatsApp chat, every message sent from the company number now has the sender's name in small text just above the bubble: your own name, a colleague's, Automation, or Campaign and its name. Before, only colleagues' names showed, and only on the first message of a run."),
+    ("14 Nov 2026", "Twilio calling: next to Exotel, the owner can now connect Twilio in Integrations (only one is on at a time; connecting the other switches calling over). "
+                    "With just the Account SID, Auth Token and Twilio number, the CRM sets up the number and browser calling in Twilio itself. The owner picks how the team talks: "
+                    "ring their mobile, then the client (like Exotel), or talk in the CRM with a headset or the computer's microphone, where callbacks ring in the open CRM tab. "
+                    "Logging, recordings, callbacks, the fallback person, hand-overs and the first-call clock work the same; with Twilio a hand-over rings the colleague straight away. "
+                    "Indian caveats are shown honestly: clients see a non-Indian number, and Indian Twilio numbers need KYC."),
+    ("14 Nov 2026", "Sending a flat's photo or file on WhatsApp no longer fails with a vague \"something went wrong\". The message now says why: the client isn't on the allowed list of Meta's test number, "
+                    "the file is missing from storage and must be uploaded again, the WhatsApp connection needs reconnecting, or WhatsApp rejected the file. "
+                    "Outside the 24-hour window a photo goes out as a document under the brochure template, which Meta accepts."),
+    ("14 Nov 2026", "The lead page has a new layout: a bar with Home / Leads / name, a Lead actions menu and a blue Stage button; a tinted header with the name, warmth and score, first-call time, what they want, area, source, last WhatsApp message, follow-up and owner, beside big Call lead and green Reply on WhatsApp buttons (with a count of their messages waiting for a reply). Below, tabs on the left (Activities with the green Do this next card and the latest activity as cards or the full log, then Matches, WhatsApp, Summary and the rest) and, on the right, Lead Profile & Requirements and Notes & Follow-ups with a Speak button for quick spoken notes. The actions column down the right edge is gone; everything it held is in the header or Lead actions. "
+                    "Nothing a rep can do, or who may do it, has changed, and phone numbers stay hidden the same way."),
+    ("14 Nov 2026", "Fixed: a WhatsApp photo or sticker that showed once could later say \"Something went wrong on our side\". The CRM's saved copy had been deleted from the server's disk "
+                    "(a server that keeps uploads on its own disk loses them on every deploy or restart). Now, when the saved copy is missing, opening it fetches it again from WhatsApp "
+                    "while Meta still has it (about 30 days); otherwise the bubble says plainly that the copy is gone. The local uploads folder is also always backend/uploads now, "
+                    "whichever folder the server was started from."),
+    ("14 Nov 2026", "Reps can now send WhatsApp voice notes from the chat: press the green mic when the message box is empty, speak, and press send (the bin throws it away). "
+                    "Chrome, Edge and Android recordings are repacked on the server into the Ogg Opus format WhatsApp uses for voice notes, without re-recording and without any extra server software; "
+                    "Firefox already records that way; Safari's recording goes as an audio file. Voice notes go only inside the 24-hour window and stop at 5 minutes. "
+                    "Voice typing (speak and it types) moved to a small speaking-head button inside the message box."),
+    ("14 Nov 2026", "Photos, videos, stickers, voice notes and documents that clients send on WhatsApp now show in the chat bubble instead of just the words [Photo] or [Sticker]. "
+                    "Meta only sends the CRM an ID for each file, so the CRM now downloads the file from Meta straight away and keeps it with the lead or client (it also appears on their Files). "
+                    "Press a photo to see it big and download it; videos and voice notes play when pressed; documents download. Only people who can see that lead can open its files. "
+                    "Files over 25 MB, unusual file types and files Meta no longer has (after about 30 days) show a note saying why. Photos and brochures you send now show as a picture or file card too. "
+                    "Files received before this change can't be brought back."),
+    ("14 Nov 2026", "The WhatsApp tab on a lead or client now looks like a real WhatsApp chat: a header with their photo initials, name, number, search and a menu; a doodle wallpaper; their messages in white or dark grey on the left and yours in green on the right with small tails; the clock time (like 2:09 pm) and grey or blue ticks inside each bubble; Today / Yesterday separators; centred notice pills; templates as a bubble with a bold title and grey footer; and a bottom bar with attach (templates), emoji, the message box and mic or send. Your own messages no longer say You. Sending and receiving work exactly as before."),
+    ("14 Nov 2026", "The website now has a Privacy Policy page at /privacy, open to anyone without logging in. It is linked from the website footer, the sign-in and sign-up pages, and Help. It explains what is collected, which providers get data (WhatsApp, Exotel or Twilio, company email, AI keys, portals), how long it is kept, security and people's rights. The company name, address and privacy email are placeholders to fill in before launch."),
+    ("13 Nov 2026", "Check for updates (Settings, Install the app) no longer says Couldn't check right now when you are online. It now also works before the app has finished starting up and in browsers that run without the app's background helper, and only shows that message when the server really can't be reached."),
+    ("13 Nov 2026", "More where-to-find tips: the small i now also sits beside the Exotel, 99acres, Slack and webhook fields on Integrations, and in Settings beside the company email fields (with app password steps for Google, Microsoft and Zoho), the AI key and model boxes, the welcome WhatsApp template and the logo link. Nothing else changes."),
     ("13 Nov 2026", "Connect WhatsApp Business now has a small i beside each of its four fields (Phone number ID, WhatsApp Business Account ID, Access token, App secret). Hover, tap or tab to it and a note says exactly where to find that value in Meta for Developers. Nothing else changes."),
     ("11 Nov 2026", "Tables now use the full width of the screen (Leads, Clients, Builders, Inventory, Projects list, Reports, Attendance, the Team and other table pages in Settings, and every table in the admin console) and their rows are shorter, "
                     "so more fit on screen without looking cramped. Long names are cut short instead of making a row taller. No records change."),
@@ -331,9 +430,12 @@ UNVERIFIED = [
     "99acres pulling has not been tried with a real 99acres account yet; the 99acres feed format is unpublished, so the account manager may need to switch API access on.",
     "Several Integrations cards are demo-only (they never call the real service): Microsoft Teams, Zoom, Stripe and Razorpay on client records, Mailchimp, Meta Lead Ads and Google Analytics. They are not drawn as lead sources for that reason.",
     "Welcome messages on WhatsApp need an approved template on the company's number; they were read from the code, not sent to a real phone for this chart.",
+    "The assistant's new actions (leave, check-in with the device's location, deals, clients, WhatsApp, email, calls, deleting) were tested on the server with a stand-in AI; a real AI key, a real phone's location and a call placed from the assistant were not tried yet.",
+    "Showing received WhatsApp photos, videos, stickers and voice notes was tested against a stand-in for Meta's media download, not a real phone yet.",
     "WhatsApp campaigns were tested against a stand-in for Meta, not sent from a real number yet; template approval times and Meta's daily limits come from Meta.",
     "There is no buyer payment schedule (instalments, demand letters, receipts) in the CRM today. A deal holds one value and the flat's status; \"payments\" in the app means your own subscription billing.",
     "Exotel calling, WhatsApp Business and company email were read from the code, not re-tested against live accounts for this chart.",
+    "Twilio calling (both ringing mobiles and talking in the CRM) was tested against a stand-in for Twilio, not a real Twilio account or phone yet.",
     "I did not trace which leads each role can see in lists (own vs team). Reports and reminder logs follow who reports to whom; the lead lists may differ.",
 ]
 
@@ -377,7 +479,9 @@ def page():
 
     S.append('<section><div class="sec-head"><span class="eyebrow">Up close</span><h2>Each part of the CRM</h2></div>')
     S.append(area("setup", "Getting a company set up",
-                  "The owner signs up, the company's workspace is created with sensible defaults, and the owner invites the team and connects the channels they use.",
+                  "The owner signs up, the company's workspace is created with sensible defaults, and the owner invites the team and connects the channels they use. "
+                  "The public website, sign-in and sign-up pages link to the Privacy Policy (/privacy), which anyone can read without logging in. "
+                  "Someone already signed in who opens Sign in, Sign up or Forgot password goes straight to their dashboard instead.",
                   fig(D.setup(), "Six steps from sign-up to a working CRM. Each invited person gets a role and, optionally, a manager they report to.")))
     S.append(area("intake", "Leads coming in",
                   "Six ways in. Leads that arrive on their own (99acres, the website form, a new WhatsApp chat) go straight to a rep, unless the owner chose to review portal leads first. "
@@ -400,10 +504,12 @@ def page():
                   fig(D.statuses(), "The happy path runs left to right. Any open lead can be marked Not interested or Lost.")))
     S.append(area("lead-view", "Opening a lead",
                   "Click a lead anywhere in the CRM and it slides in from the right on top of the page you were on (a greyed-out strip of the list stays visible on the left, and the list keeps its search and filters). "
-                  "One view holds everything a rep needs: the name and a strip of the key facts (mobile, status, how hot, source, who it is assigned to, next follow-up), "
-                  "a short summary of the lead's details and requirements (Show all opens every field to edit in place), the activity feed with its tabs, and cards for Do this next and Follow-ups. "
-                  "Visits, Lead summary, Flats that fit and Societies to suggest start closed with one line saying what is inside, and open with one click; each person's browser remembers what they keep open. "
-                  "A column of actions runs down the right edge (call, WhatsApp, email, edit, convert, delete); on a phone the same actions sit in a row under the name. "
+                  "One view holds everything a rep needs. A bar at the top shows where you are (Home / Leads / name), a Lead actions menu (log a call, follow up, visit, note, email, edit, convert, refresh, copy link, delete) and a blue Stage button. "
+                  "Under it a tinted header shows the name, how warm the lead is (score and first tag), how fast the first call was, and one line with what they want, their area, source, when they last messaged on WhatsApp, the next follow-up and the owner. "
+                  "On its right are the big Call lead button and the green Reply on WhatsApp button, which counts the buyer's messages still waiting for a reply, plus small buttons for voice log, WhatsApp helper, visit, follow-up, email and edit. "
+                  "Below, the left side has tabs: Activities first (the green Do this next card and the latest activity as cards, with Full log for the whole timeline), then Matches, WhatsApp, Summary, Notes, Tasks, Emails, Calls, Site visits and Files. "
+                  "The right side has Lead Profile & Requirements (Show more opens every field to edit in place) and Notes & Follow-ups (Speak to say a quick note, + for a follow-up), then Visits, which starts closed; each person's browser remembers what they keep open. "
+                  "On a phone it all stacks in that order. "
                   "Edit opens a side drawer with three tabs: Basic details, Contact info and Requirements. Close with the X, Esc or the Back button. "
                   "A pasted link or a refresh shows the same lead as a full page, so shared links still work. The slide-in and the edit drawer are the same in every look.",
                   ""))
@@ -415,10 +521,11 @@ def page():
                   "Fresh leads go cold fast, so the CRM times the first call. On by default with a 60-second limit; the owner can change it.",
                   fig(D.first_call(), "Top: the clock and what stops it. Bottom: what happens when it runs out.")))
     S.append(area("calling", "Calling through the company number",
-                  "Once Exotel is connected, the Call button never shows anyone's number to the other side, so the client stays with the company if a rep leaves.",
+                  "Once Exotel or Twilio is connected (the owner picks one in Integrations), the Call button never shows anyone's number to the other side, so the client stays with the company if a rep leaves. With Twilio the owner can also let reps talk right in the CRM with a headset or the computer's microphone.",
                   fig(D.calling(), "Three phones, read top to bottom. Outgoing calls ring the rep first, then the client. Callbacks ring whoever handles that lead.")))
     S.append(area("whatsapp", "WhatsApp",
-                  "Each company connects its own WhatsApp Business number. Meta's rule decides what can be sent: anything within 24 hours of the client's last message, otherwise only an approved template.",
+                  "Each company connects its own WhatsApp Business number. Meta's rule decides what can be sent: anything within 24 hours of the client's last message, otherwise only an approved template (any approved template can be picked in the chat; one with a photo or PDF at the top asks for the file, and offers never go to someone who said stop). "
+                  "Photos, videos, stickers, voice notes and documents a client sends are fetched from Meta and shown in the chat.",
                   fig(D.whatsapp(), "Top: sending. Bottom: what happens to a reply. A message from an unknown number becomes a new lead.")))
     S.append(area("email", "Email",
                   "The owner connects the company's email account once in Settings, Email. Everyone's CRM email then goes through it, under their own name.",
@@ -462,7 +569,19 @@ def page():
                   "The owner or a manager builds simple rules: when something happens, do these steps. This is how auto-assigning leads works.",
                   fig(D.automations(), "Triggers on the left, steps on the right. Violet steps use AI when a key is connected.")))
     S.append(area("ai", "AI assistant",
-                  "Ask in plain words. The assistant never changes anything on its own: it shows a card with the change, and you approve it. Without an AI key it runs in basic mode on simple rules.",
+                  "Ask in plain words, by talking or typing. The assistant opens in Voice: a sphere of dots appears in the middle of the screen over a blurred page and listens straight away, in English, Hindi or Punjabi. "
+                  "It answers aloud and shows the result right there: a table for a list, the details for one lead, client or deal, figures and a chart for numbers. Nobody has to open the CRM pages. "
+                  "It can do what the person could do on the screens, within their role: leads, clients and deals (stage, value, won or lost), tasks, notes, calls, site visits, flats, "
+                  "their own check-in, check-out and leave (apply or cancel), approving or turning down their team's leave, fixing a teammate's day, WhatsApp messages, emails, calls through the company number, "
+                  "rent agreements (add, renew, not renewing, edit), projects, towers, floors and flats (add or edit), sending a client the society page, a comparison PDF or an approved WhatsApp template, and deleting a record. Owners and admins can also change settings by asking: office hours, weekly off, leave a year and holidays, reminder pop-ups, lead assignment, welcome messages, tags, lead statuses and the team; the owner can run WhatsApp campaigns the same way. Anyone can change their own settings by asking, and owners and admins any company setting, pipelines, automations, custom fields, teams, roles, pasted imports and duplicate merges. "
+                  "Asked to add a lead, client, deal, task, note, call or site visit, apply for leave, check in or out, or make a small edit, it saves it at once and shows what it saved, with Undo where possible. "
+                  "It asks first only when something is missing or the change is important (holding, booking or repricing a flat, converting a lead, a deal won or lost, moving or cancelling a visit or leave, calling a client, a possible duplicate). "
+                  "Sending a WhatsApp or email, deleting, approving leave and many leads at once always need a tap on Approve. "
+                  "What it can't do itself (typing a password or key, paying, picking a file from the device) it says plainly and opens the right page. "
+                  "Everything the AI creates or changes carries an AI mark on leads, tasks and notes, and the audit log says so too, because the AI can make mistakes. "
+                  "Text, a small chat where every change is a card you approve, is one tap away, and each person picks their own default in Settings, AI assistant. "
+                  "The assistant reads only what that person is allowed to see, with phone numbers hidden where they are hidden for them. Listening and reading aloud happen in the browser (Chrome, Edge, Safari), so voice adds no extra cost. "
+                  "Without an AI key it runs in basic mode on simple rules.",
                   fig(D.ai(), "Where the AI comes from, and what happens to a question.")))
     S.append(area("help", "Help: guide and questions",
                   "Help, at the bottom of the menu (More on a phone), opens a step-by-step guide to the whole CRM, organised by area and marked by who can do each thing. "
@@ -489,7 +608,7 @@ def page():
                   ""))
     S.append(area("appearance", "How the CRM looks",
                   "The owner sets one look in Settings, Appearance & language, and every employee's phone and computer follows it: liquid glass or a simple solid style, "
-                  "normal, large or extra large text, sunlight mode (darker text, solid cards), bold text, compact or roomy spacing, light or dark, the colour and less motion (which also hides the light that sweeps across a tower). "
+                  "normal, large or extra large text, sunlight mode (darker text, solid cards), bold text, compact or roomy spacing, light or dark, the colour and less motion (which also hides the light that sweeps across a tower). Moving pictures pause by themselves while the person is in another tab or app. "
                   "One button sets everything up for site visits in bright sun. The owner also decides whether employees may change their own view; "
                   "when that is off, everyone sees exactly what the owner chose, and a person's earlier changes come back if it is turned on again. "
                   "Light or dark is the one exception: every person always picks it for themselves (in Settings, Appearance & language or the menu under their name), "
@@ -511,7 +630,7 @@ def page():
     S.append('</section>')
 
     S.append('<section id="menu"><div class="sec-head"><span class="eyebrow">Finding things</span><h2>Menu map</h2>'
-             '<p>Where each part lives in the app\'s left menu. Items from Reports down sit under More.</p></div>' + cards(MENU) + '</section>')
+             '<p>Where each part lives in the app\'s left menu. Home is on top and Settings at the bottom; everything else sits in five folding sections (Work, Sales, Properties, Insights, Tools), shown on each card. Only one section is open at a time, and the one holding the page you are on opens by itself.</p></div>' + cards(MENU) + '</section>')
     S.append('<section id="coming"><div class="sec-head"><span class="eyebrow">Built, waiting to go live</span><h2>Coming next</h2>'
              '<p>These are built and waiting in review, but they are not part of the app yet, so the diagrams above leave them out except NoBroker.</p></div>'
              + cards(PENDING, pending=True) + '</section>')

@@ -20,12 +20,23 @@ export function useSetTheme() {
   const { setPref } = useTheme(); const qc = useQueryClient();
   return useCallback((p: "light" | "dark" | "system") => {
     setPref(p);
-    api.put<AppearanceView>("/api/v1/appearance/me", { mode: p }).then((v) => setAppearanceView(qc, v)).catch(() => {});
+    const w = beginAppearanceWrite();
+    api.put<AppearanceView>("/api/v1/appearance/me", { mode: p }).then((v) => { if (w.latest()) setAppearanceView(qc, v); }).catch(() => {}).finally(w.done);
   }, [setPref, qc]);
+}
+
+/** Saves of the look are "in flight" until the server answers. While any are, and for a /me answer that was asked for before
+    the latest save, the screen keeps the look the person just chose: otherwise a slower, older /me (page change, window focus,
+    another save refreshing it) lands afterwards with the old look and quietly switches the style or light/dark back. */
+let writeSeq = 0, pendingWrites = 0, lastWriteAt = 0, localView: AppearanceView | undefined;
+export function beginAppearanceWrite() {
+  const id = ++writeSeq; pendingWrites++; lastWriteAt = Date.now();
+  return { latest: () => id === writeSeq, done: () => { pendingWrites = Math.max(0, pendingWrites - 1); lastWriteAt = Date.now(); } };
 }
 
 /** Puts a fresh appearance answer into /me, which the app shell applies at once. */
 export function setAppearanceView(qc: ReturnType<typeof useQueryClient>, v: AppearanceView) {
+  localView = v;
   qc.setQueryData<Me>(keys.me, (m) => (m?.workspace ? { ...m, workspace: { ...m.workspace, appearance: v } } : m));
 }
 
@@ -34,7 +45,11 @@ export function useAppearance(): AppearanceView | undefined {
 }
 
 export function useMe() {
-  return useQuery({ queryKey: keys.me, queryFn: () => api.get<Me>("/api/v1/auth/me"), staleTime: 60_000, retry: false });
+  return useQuery({ queryKey: keys.me, queryFn: async () => {
+    const asked = Date.now(); const me = await api.get<Me>("/api/v1/auth/me");
+    if (localView && me.workspace && (pendingWrites > 0 || lastWriteAt >= asked)) return { ...me, workspace: { ...me.workspace, appearance: localView } };
+    return me;
+  }, staleTime: 60_000, retry: false });
 }
 
 /** Convenience: permission/feature checks derived from /me. */

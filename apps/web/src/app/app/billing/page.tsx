@@ -52,7 +52,7 @@ export default function BillingPage() {
   const kind = (p: Plan) => (p.is_custom ? "sales" : p.key === cur && o?.subscription.status === "active" && o.subscription.interval === interval ? "current" : o?.subscription.status !== "active" ? "choose" : (RANK[p.key] ?? 9) < (RANK[cur ?? ""] ?? 0) ? "downgrade" : "upgrade");
   return (
     <PageContainer>
-      <PageHeader title="Billing & plan" description="Manage your subscription, usage and invoices." />
+      <PageHeader title="Billing & plan" />
       {o && <StatusBanner o={o} />}
       <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
         <Card><CardHeader title="Current plan" />
@@ -78,8 +78,8 @@ export default function BillingPage() {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold tracking-tight">Compare plans</h2><p className="text-sm text-fg-muted">Upgrades apply instantly with prorated credit. Downgrades start at the end of your billing period.</p></div>
           <div className="flex items-center gap-3"><Segmented value={interval} onChange={setIntervalV} options={[{ value: "monthly", label: "Monthly" }, { value: "annual", label: "Annual" }]} />{interval === "annual" && <Badge tone="success">2 months free</Badge>}</div></div>
         <div className="mb-5 flex max-w-sm items-center gap-2"><Input icon={<Tag />} value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="Have a coupon code?" aria-label="Coupon code" /></div>
-        {!plans.data ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-80" />)}</div> : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{plans.data.map((p) => { const k = kind(p); const pr = price(p); return (
+        {!plans.data ? <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-80" />)}</div> : (
+          <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]">{plans.data.map((p) => { const k = kind(p); const pr = price(p); return (
             <Card key={p.key} className={cn("flex flex-col p-6", k === "current" && "border-primary ring-1 ring-primary/30", p.key === "growth" && k !== "current" && "shadow-md")}>
               <div className="flex items-center justify-between"><h3 className="text-lg font-semibold">{p.name}</h3>{k === "current" && <Badge tone="primary">Current</Badge>}{p.key === "growth" && k !== "current" && <Badge tone="primary">Popular</Badge>}</div><p className="mt-1 min-h-10 text-[0.8125rem] text-fg-muted">{p.tagline}</p>
               <p className="my-4 text-3xl font-semibold tracking-tight tabular">{p.is_custom || pr == null ? "Custom" : <>{formatMoney(fromMinor(pr), p.currency)}<span className="text-sm font-normal text-fg-muted"> /{interval === "annual" ? "yr" : "mo"}</span></>}</p>

@@ -5,11 +5,13 @@ import Link from "next/link";
 import * as React from "react";
 import { BarsChart, Button, LineTrend, cn, formatMoneyCompact, useToast } from "@crm/ui";
 import { Markdown } from "@/components/markdown";
-import { type AiChart, type AiProposal, useDictation } from "@/lib/ai";
+import { type AiChart, type AiProposal, type AiView, useDictation } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { ProposalList } from "./proposal-card";
+import { ViewList } from "./result-views";
 
-export type ChatMsg = { role: "user" | "assistant"; content: string; sources?: { label: string; url: string; type: string }[]; charts?: AiChart[]; proposals?: AiProposal[] };
+export type ChatMsg = { role: "user" | "assistant"; content: string; sources?: { label: string; url: string; type: string }[]; charts?: AiChart[]; proposals?: AiProposal[]; views?: AiView[]; voice?: boolean };
+export type ChatReply = { conversation_id: string; answer: string; sources: ChatMsg["sources"]; charts?: AiChart[]; proposals?: AiProposal[]; speech?: string; views?: AiView[]; lang?: "en" | "hi" | "hinglish" };
 export type PageCtx = { path: string; entity?: string; id?: string; label?: string };
 
 /** The page the person is looking at, so "move this lead to Interested" knows which lead. */
@@ -24,13 +26,14 @@ export function pageContext(pathname: string, label?: string): PageCtx {
 export function useAiChat() {
   const qc = useQueryClient(); const toast = useToast();
   const [id, setId] = React.useState<string | null>(null); const [msgs, setMsgs] = React.useState<ChatMsg[]>([]); const [busy, setBusy] = React.useState(false);
-  const send = async (m: string, page?: PageCtx) => {
+  /** Resolves to the reply, or false when it failed. `voice` asks for an answer worded for reading aloud. */
+  const send = async (m: string, page?: PageCtx, opts?: { voice?: boolean; lang?: string }): Promise<ChatReply | false> => {
     if (!m.trim() || busy) return false; setBusy(true);
     const history = msgs; setMsgs((p) => [...p, { role: "user", content: m }]);
     try {
-      const r = await api.post<{ conversation_id: string; answer: string; sources: ChatMsg["sources"]; charts?: AiChart[]; proposals?: AiProposal[] }>("/api/v1/ai/chat", { message: m, conversation_id: id, page });
+      const r = await api.post<ChatReply>("/api/v1/ai/chat", { message: m, conversation_id: id, page, voice: opts?.voice || undefined, voice_lang: opts?.voice ? opts.lang : undefined });
       setId(r.conversation_id); setMsgs((p) => [...p, { role: "assistant", content: r.answer, sources: r.sources, charts: r.charts, proposals: r.proposals }]);
-      qc.invalidateQueries({ queryKey: ["ai-usage"] }); qc.invalidateQueries({ queryKey: ["ai-convs"] }); return true;
+      qc.invalidateQueries({ queryKey: ["ai-usage"] }); qc.invalidateQueries({ queryKey: ["ai-convs"] }); return r;
     } catch (e) { setMsgs(history); toast.error("The assistant couldn't answer", (e as Error).message); return false; } finally { setBusy(false); }
   };
   const open = async (cid: string) => { const c = await api.get<{ messages: ChatMsg[] }>(`/api/v1/ai/conversations/${cid}`); setId(cid); setMsgs(c.messages); };
@@ -51,9 +54,11 @@ export function Messages({ msgs, busy, compact }: { msgs: ChatMsg[]; busy: boole
   React.useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [msgs, busy]);
   return (
     <ul className={cn("mx-auto max-w-3xl", compact ? "space-y-4" : "space-y-6")}>
-      {msgs.map((m, i) => m.role === "user" ? <li key={i} className="flex justify-end"><p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm text-primary-fg">{m.content}</p></li> : (
+      {msgs.map((m, i) => m.role === "user" ? <li key={i} className="flex items-end justify-end gap-1.5">{m.voice && <Mic className="mb-2 size-3.5 shrink-0 text-fg-subtle" aria-label="Spoken" />}<p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm text-primary-fg">{m.content}</p></li> : (
         <li key={i} className="flex gap-3">{!compact && <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary"><Sparkles className="size-4" /></span>}
           <div className="min-w-0 flex-1 space-y-2.5">{m.content && <div className={cn("rounded-2xl rounded-tl-md border border-border bg-surface", compact ? "px-3.5 py-2.5 text-sm" : "px-5 py-4")}><Markdown>{m.content}</Markdown></div>}
+            {/* a voice session's tables, records and graphs, as they were shown on the screen */}
+            <ViewList views={m.views} />
             {m.charts?.map((c, k) => <ChartView key={k} c={c} />)}
             <ProposalList items={m.proposals} compact={compact} />
             {!!m.sources?.length && <div className="flex flex-wrap gap-1.5">{m.sources.map((s, k) => <Link key={k} href={s.url} className="rounded-full border border-border px-2.5 py-0.5 text-xs text-fg-muted hover:border-primary/40 hover:text-primary">{s.label}</Link>)}</div>}</div></li>))}
@@ -64,7 +69,7 @@ export function Messages({ msgs, busy, compact }: { msgs: ChatMsg[]; busy: boole
 }
 
 /** Text box with a microphone. Enter sends, Shift+Enter adds a line. */
-export function Composer({ onSend, busy, placeholder = "Ask or tell me what to do…", autoFocus }: { onSend: (t: string) => Promise<boolean> | void; busy: boolean; placeholder?: string; autoFocus?: boolean }) {
+export function Composer({ onSend, busy, placeholder = "Ask or tell me what to do…", autoFocus }: { onSend: (t: string) => Promise<unknown> | void; busy: boolean; placeholder?: string; autoFocus?: boolean }) {
   const [text, setText] = React.useState("");
   const dict = useDictation((t) => setText((s) => (s ? s + " " : "") + t));
   const submit = async () => { const t = text.trim(); if (!t || busy) return; dict.stop(); setText(""); const ok = await onSend(t); if (ok === false) setText(t); };

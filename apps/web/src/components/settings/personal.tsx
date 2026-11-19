@@ -4,6 +4,7 @@ import { Check, Laptop, Palette, ShieldCheck, ShieldOff } from "lucide-react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import * as React from "react";
+import { enablePush, pushState, type PushState } from "@/lib/push";
 import { Badge, Button, Dialog, DialogContent, DialogFooter, Field, Input, NativeSelect, Select, Skeleton, Switch, formatDate, timeAgo, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useMe, usePipelines, keys } from "@/lib/queries";
@@ -38,6 +39,36 @@ export function ProfileSettings() {
   );
 }
 
+/** New alerts always pop up at the bottom right inside the CRM; this turns on instant alerts on this phone or computer,
+    which also arrive with the CRM closed (web push, lib/push.ts). */
+function DesktopAlerts() {
+  const toast = useToast();
+  const [state, setState] = React.useState<PushState | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => { void pushState().then(setState); }, []);
+  if (state === null) return null;
+  const turnOn = async () => {
+    setBusy(true);
+    try { const s = await enablePush(); setState(s); if (s === "on") toast.success("Alerts are on for this device"); else if (s === "blocked") toast.error("Notifications are blocked", "Allow them for this site in the browser's settings."); }
+    catch (e) { toast.error("Couldn't turn on alerts", (e as Error).message); } finally { setBusy(false); }
+  };
+  const test = async () => { try { await api.post("/api/v1/push/test"); toast.success("Test alert sent"); } catch (e) { toast.error("Couldn't send", (e as Error).message); } };
+  const text: Record<PushState, string> = {
+    on: "On for this device. New alerts arrive straight away, as a pop-up at the bottom right while the CRM is open and as a phone or computer notification when it's in the background or closed.",
+    off: "New alerts pop up at the bottom right while the CRM is open. Turn this on to get them instantly on this device, even with the CRM closed.",
+    blocked: "Notifications are blocked for this site. Allow them in the browser's site settings, then come back here.",
+    "needs-install": "On iPhone and iPad, add the CRM to your Home Screen first (Settings, Install the app), then open it from there and turn this on.",
+    unsupported: "This browser can't get alerts while the CRM is closed. New alerts still pop up at the bottom right while it's open.",
+  };
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3.5">
+      <div className="min-w-0 flex-1"><p className="text-sm font-medium">Instant alerts on this device {state === "on" && <Badge tone="success" dot>On</Badge>}</p><p className="mt-0.5 text-[0.8125rem] text-fg-muted">{text[state]}</p></div>
+      {state === "off" && <Button onClick={turnOn} loading={busy}>Turn on</Button>}
+      {state === "on" && <Button variant="secondary" onClick={test}>Send a test</Button>}
+    </div>
+  );
+}
+
 export function NotificationSettings() {
   const toast = useToast();
   const q = useQuery({ queryKey: ["notif-prefs"], queryFn: () => api.get<{ type: string; label: string; in_app: boolean; email: boolean }[]>("/api/v1/me/notification-preferences") });
@@ -47,6 +78,7 @@ export function NotificationSettings() {
   };
   return (
     <SettingsSection title="Notifications" description="Choose how you want to hear about activity. Payment and security alerts to owners can't be fully disabled.">
+      <DesktopAlerts />
       {q.isLoading ? <Skeleton className="h-64" /> : (
         <div><div className="grid grid-cols-[1fr_72px_72px] gap-2 border-b border-border pb-2 text-xs font-medium uppercase tracking-wide text-fg-subtle"><span /><span className="text-center">In-app</span><span className="text-center">Email</span></div>
           {q.data!.map((r) => <div key={r.type} className="grid grid-cols-[1fr_72px_72px] items-center gap-2 border-b border-border py-3.5 last:border-0"><span className="text-sm font-medium">{r.label}</span><span className="flex justify-center"><Switch checked={r.in_app} onCheckedChange={(v) => set(r.type, "in_app", v)} aria-label={`${r.label} in-app`} /></span><span className="flex justify-center"><Switch checked={r.email} onCheckedChange={(v) => set(r.type, "email", v)} aria-label={`${r.label} email`} /></span></div>)}</div>)}

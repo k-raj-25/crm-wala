@@ -26,8 +26,9 @@ export function range(view: View, date: Date) {
 
 function Chip({ e, onClick, compact }: { e: CalendarEvent; onClick: () => void; compact?: boolean }) {
   const k = KIND[e.kind]; const done = e.status === "completed";
-  return <button onClick={(ev) => { ev.stopPropagation(); onClick(); }} className={cn("flex w-full items-center gap-1.5 truncate rounded-md px-1.5 py-0.5 text-left text-xs font-medium transition-colors hover:brightness-95", done && "line-through opacity-60")} style={{ background: `color-mix(in srgb, ${k.color} 15%, transparent)`, color: `color-mix(in srgb, ${k.color} 70%, var(--fg))` }} title={e.title}>
-    <span className="size-1.5 shrink-0 rounded-full" style={{ background: k.color }} />{!compact && <span className="tabular shrink-0 opacity-70">{format(new Date(e.start), "h:mma").toLowerCase()}</span>}<span className="truncate">{e.title}</span></button>;
+  // compact (month cells): no dot on phones, a colour bar instead; title wraps to 2 lines so the name stays readable
+  return <button onClick={(ev) => { ev.stopPropagation(); onClick(); }} className={cn("flex w-full gap-1 rounded-md text-left font-medium transition-colors hover:brightness-95", compact ? "items-start border-l-2 px-1 py-px text-[0.625rem] leading-[1.15] sm:items-center sm:gap-1.5 sm:px-1.5 sm:py-0.5 sm:text-xs sm:leading-normal" : "items-center truncate px-1.5 py-0.5 text-xs", done && "line-through opacity-60")} style={{ background: `color-mix(in srgb, ${k.color} 15%, transparent)`, color: `color-mix(in srgb, ${k.color} 70%, var(--fg))`, borderLeftColor: compact ? k.color : undefined }} title={e.title}>
+    <span className={cn("size-1.5 shrink-0 rounded-full", compact && "hidden sm:block")} style={{ background: k.color }} />{!compact && <span className="tabular shrink-0 opacity-70">{format(new Date(e.start), "h:mma").toLowerCase()}</span>}<span className={cn("min-w-0 break-words", compact ? "line-clamp-2 sm:line-clamp-1" : "truncate")}>{e.title}</span></button>;
 }
 
 function layout(events: CalendarEvent[]) {
@@ -81,7 +82,7 @@ function MonthGrid({ date, events, onEvent, onDay }: { date: Date; events: Calen
         {days.map((d) => {
           const evs = events.filter((x) => isSameDay(new Date(x.start), d));
           return (
-            <div key={d.toISOString()} onClick={() => onDay(d)} className={cn("min-h-[104px] cursor-pointer border-b border-r border-border p-1.5 transition-colors hover:bg-surface-hover/60 [&:nth-child(7n)]:border-r-0", !isSameMonth(d, date) && "bg-bg-subtle/40")}>
+            <div key={d.toISOString()} onClick={() => onDay(d)} className={cn("min-h-[104px] min-w-0 cursor-pointer border-b border-r border-border p-0.5 sm:p-1.5 transition-colors hover:bg-surface-hover/60 [&:nth-child(7n)]:border-r-0", !isSameMonth(d, date) && "bg-bg-subtle/40")}>
               <p className={cn("mb-1 flex size-6 items-center justify-center rounded-full text-xs font-medium", isToday(d) ? "bg-primary text-primary-fg" : isSameMonth(d, date) ? "text-fg" : "text-fg-subtle")}>{format(d, "d")}</p>
               <div className="space-y-0.5">{evs.slice(0, 3).map((x) => <Chip key={x.id} e={x} onClick={() => onEvent(x)} compact />)}{evs.length > 3 && <p className="px-1.5 text-[0.6875rem] font-medium text-fg-muted">+{evs.length - 3} more</p>}</div>
             </div>

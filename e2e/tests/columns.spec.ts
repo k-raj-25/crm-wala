@@ -184,6 +184,7 @@ test.describe("Columns picker on every other table", () => {
     { url: "/app/contacts", id: "contacts" },
     { url: "/app/companies", id: "companies" },
     { url: "/app/deals", id: "deals" },
+    { url: "/app/inventory", id: "inventory" },
   ];
   for (const { url, id } of entityPages) {
     test(`${id} list: hide, show, reset`, async ({ page }) => {
@@ -327,9 +328,8 @@ test.describe("looks and screens", () => {
     const page = await ctx.newPage();
     await ctx.addCookies([{ name: "crm_lang", value: "hi", url: "http://localhost:3055" }]);
     await page.goto("/app/leads"); await settled(page);
-    await page.waitForTimeout(800);
-    const label = await button(page, "leads").innerText();
-    expect(label.trim()).not.toBe("Columns");
+    // the translation arrives a moment after the page, longer on a slow computer: wait for it instead of guessing a delay
+    await expect.poll(async () => (await button(page, "leads").innerText()).trim(), { message: "the Columns button should be in Hindi" }).not.toBe("Columns");
     await ctx.close();
   });
 });

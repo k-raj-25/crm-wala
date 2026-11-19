@@ -30,7 +30,7 @@ export function WorkspaceSettings() {
         </Divided>
       </SettingsSection>
       <SettingsSection title="Branding" description="Shown in the workspace switcher and on invoices and emails."><Divided>
-        <FieldRow label="Logo URL" hint="Square image, hosted on https."><div className="flex items-center gap-3"><Avatar name={f.name} src={f.logo_url || undefined} size={40} square /><Input value={f.logo_url} onChange={(e) => setF({ ...f, logo_url: e.target.value })} placeholder="https://…/logo.png" disabled={ro} /></div></FieldRow>
+        <FieldRow label="Logo URL" info="A web link that opens just your logo image. On your website, right-click the logo → Copy image address, or upload it to Google Drive / Dropbox and use a public direct link ending in .png or .jpg." hint="Square image, hosted on https."><div className="flex items-center gap-3"><Avatar name={f.name} src={f.logo_url || undefined} size={40} square /><Input value={f.logo_url} onChange={(e) => setF({ ...f, logo_url: e.target.value })} placeholder="https://…/logo.png" disabled={ro} /></div></FieldRow>
         <FieldRow label="Brand color"><div className="flex items-center gap-3"><input type="color" value={f.brand_color} onChange={(e) => setF({ ...f, brand_color: e.target.value })} disabled={ro} className="size-9 cursor-pointer rounded-md border border-border bg-surface p-1" aria-label="Brand color" /><code className="text-xs text-fg-muted">{f.brand_color}</code></div></FieldRow></Divided>
         <p className="mt-2 text-xs text-fg-subtle">Save changes above to apply branding.</p></SettingsSection>
       <PhonePrivacy />

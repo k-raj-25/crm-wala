@@ -5,9 +5,9 @@ import { api, authFile, settled, uniq, watchErrors } from "./helpers";
 
 /**
  * The lead view "at a glance": only what matters shows first, the rest is one click or a scroll away.
- *  - Lead details and Requirements are short summaries; Show all opens every field to edit, Show less folds it back
+ *  - Lead Profile & Requirements is a short summary; Show more opens every field to edit, Show less folds it back
  *  - long lists of areas and tags show three and a "+N more" count
- *  - Follow-ups shows the next three; Visits, Lead summary and Flats that fit start closed with one line of what is inside
+ *  - Notes & Follow-ups shows the next three; Visits starts closed with one line of what is inside; flats that fit sit in the Matches tab
  *  - what a person keeps open is remembered on their device
  *  - it holds up with a heavy lead, an empty lead, a very long name, on a phone, and in every look, text size and spacing
  */
@@ -39,7 +39,7 @@ async function addVisits(page: Page, leadId: string, past: number, coming: numbe
 async function openLead(page: Page, id: string) {
   await page.goto(`/app/leads/${id}`);
   await expect(page.locator(VIEW)).toBeVisible();
-  await expect(page.locator('[data-chip="Mobile"]')).toBeVisible();
+  await expect(page.locator('[data-card="lead-profile"]')).toBeVisible();
 }
 const card = (page: Page, name: string) => page.locator(`[data-card="${name}"]`);
 async function noSideScroll(page: Page) {
@@ -61,16 +61,17 @@ test.describe("lead at a glance (owner)", () => {
     const lead = await makeLead(page, { email: "glance@example.test", bhk: "3 BHK", intent: "buy", budget_min: 9000000, budget_max: 12500000, locations: AREAS, tags: TAGS, description: NOTE });
     try {
       await openLead(page, lead.id);
-      const req = card(page, "lead-requirements"); const det = card(page, "lead-details");
+      const req = card(page, "lead-profile"); const det = req;
       // requirements: the facts in words, three areas and how many more
       await expect(req).toContainText("3 BHK");
       await expect(req).toContainText("Buy");
       await expect(req).toContainText(/₹90,00,000 – ₹1,25,00,000/);
+      await expect(page.locator("[data-band]")).toContainText("3 BHK · Buy");                  // and in short in the header
       await expect(req.locator("[data-areas] > span")).toHaveCount(4);                       // 3 areas + the count
       await expect(req.locator("[data-areas]")).toContainText("+5 more");
       await expect(req.getByText("Sohna Road")).toHaveCount(0);
-      await expect(req.getByRole("button", { name: /^Edit / })).toHaveCount(0);               // nothing to edit until it is opened
-      // details: email, tags cut to three, the note cut to two lines; phone and source are not repeated (they are in the strip)
+      await expect(req.getByRole("button", { name: /^Edit (?!all$)/ })).toHaveCount(0);       // no field to click-edit until it is opened (the header's Edit all opens the drawer)
+      // email, tags cut to three, the note cut to two lines; source is not repeated (it is in the header)
       await expect(det).toContainText("glance@example.test");
       await expect(det).toContainText("+3 more");
       await expect(det.getByText("referral")).toHaveCount(0);
@@ -79,10 +80,9 @@ test.describe("lead at a glance (owner)", () => {
       const lines = await note.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
       expect(lines, "the note should be cut to two lines").toBeLessThanOrEqual(2);
       // one click shows everything, ready to edit
-      await req.getByRole("button", { name: "Show all" }).click();
+      await req.getByRole("button", { name: "Show more" }).click();
       for (const a of AREAS) await expect(req.getByText(a, { exact: true })).toBeVisible();
       await expect(req.getByRole("button", { name: "Edit Budget up to" })).toBeVisible();
-      await det.getByRole("button", { name: "Show all" }).click();
       await expect(det.getByRole("button", { name: "Edit Email" })).toBeVisible();
       await expect(det.getByText("referral")).toBeVisible();
       // and one click folds it back
@@ -93,13 +93,13 @@ test.describe("lead at a glance (owner)", () => {
     } finally { await remove(page, lead.id); }
   });
 
-  test("a value changed after Show all is saved and shows in the summary", async ({ page }) => {
+  test("a value changed after Show more is saved and shows in the summary", async ({ page }) => {
     const lead = await makeLead(page, { bhk: "2 BHK", intent: "rent", budget_max: 60000 });
     try {
       await openLead(page, lead.id);
-      const req = card(page, "lead-requirements");
+      const req = card(page, "lead-profile");
       await expect(req).toContainText("Up to ₹60,000");
-      await req.getByRole("button", { name: "Show all" }).click();
+      await req.getByRole("button", { name: "Show more" }).click();
       await req.getByRole("button", { name: "Edit Budget from" }).click();
       await req.locator("input[type=number]").fill("40000");
       await req.getByRole("button", { name: "Save" }).click();
@@ -109,31 +109,27 @@ test.describe("lead at a glance (owner)", () => {
     } finally { await remove(page, lead.id); }
   });
 
-  test("Visits, Lead summary and Flats that fit start closed, say what is inside, and open with one click", async ({ page }) => {
+  test("Visits starts closed and says what is inside; flats that fit are in the Matches tab", async ({ page }) => {
     const errors = watchErrors(page);
     const lead = await makeLead(page, { bhk: "2 BHK", intent: "buy", budget_max: 9000000 });
     try {
       await addVisits(page, lead.id, 1, 0);
       await openLead(page, lead.id);
-      for (const name of ["visits", "flats"]) {
-        const c = card(page, name); const head = c.locator("button[aria-expanded]");
-        await expect(c).toBeVisible();
-        await expect(head).toHaveAttribute("aria-expanded", "false");
-      }
+      await expect(card(page, "visits").locator("button[aria-expanded]")).toHaveAttribute("aria-expanded", "false");
       await expect(card(page, "visits")).toContainText(/Last: .* · Completed/i);
       await expect(card(page, "visits")).toContainText("(1)");
       await expect(card(page, "visits").locator("li")).toHaveCount(0);
       await card(page, "visits").locator("button[aria-expanded]").click();
       await expect(card(page, "visits").locator("li")).toHaveCount(1);
-      await card(page, "flats").locator("button[aria-expanded]").click();
-      await expect(card(page, "flats").locator("button[aria-expanded]")).toHaveAttribute("aria-expanded", "true");
+      await page.getByRole("tab", { name: /matches/i }).click();
       await expect(card(page, "flats")).toContainText(/Based on their budget|Nothing in your inventory|best 3/);
+      await page.getByRole("tab", { name: /activities/i }).click();
       // the buttons on a closed card still work
       await card(page, "visits").locator("button[aria-expanded]").click();
       await card(page, "visits").getByRole("button", { name: "New visit" }).click();
       await expect(page.getByRole("dialog").last()).toBeVisible();
       await page.keyboard.press("Escape");
-      // Do this next and Follow-ups are never hidden
+      // Notes & Follow-ups is never hidden
       await expect(card(page, "follow-ups")).toBeVisible();
       await expect(card(page, "follow-ups").getByRole("button", { name: "New follow-up" })).toBeVisible();
       expect(errors).toEqual([]);
@@ -144,14 +140,13 @@ test.describe("lead at a glance (owner)", () => {
     const a = await makeLead(page, { bhk: "2 BHK" }); const b = await makeLead(page, { bhk: "4 BHK" });
     try {
       await openLead(page, a.id);
-      await card(page, "lead-requirements").getByRole("button", { name: "Show all" }).click();
+      await card(page, "lead-profile").getByRole("button", { name: "Show more" }).click();
       await card(page, "visits").locator("button[aria-expanded]").click();
       await openLead(page, b.id);
-      await expect(card(page, "lead-requirements").getByRole("button", { name: "Show less" })).toBeVisible();
+      await expect(card(page, "lead-profile").getByRole("button", { name: "Show less" })).toBeVisible();
       await expect(card(page, "visits").locator("button[aria-expanded]")).toHaveAttribute("aria-expanded", "true");
-      await expect(card(page, "lead-details").getByRole("button", { name: /Show all|Add details/ })).toBeVisible();   // the others are untouched
       await page.reload();
-      await expect(card(page, "lead-requirements").getByRole("button", { name: "Show less" })).toBeVisible();
+      await expect(card(page, "lead-profile").getByRole("button", { name: "Show less" })).toBeVisible();
     } finally { await remove(page, a.id); await remove(page, b.id); }
   });
 
@@ -165,7 +160,7 @@ test.describe("lead at a glance (owner)", () => {
       const t0 = Date.now();
       await openLead(page, lead.id);
       const fu = card(page, "follow-ups"); const visits = card(page, "visits");
-      await expect(fu.locator("li")).toHaveCount(3);
+      await expect(fu.locator("[data-tasks] li")).toHaveCount(3);
       expect(Date.now() - t0, "a heavy lead took too long to show").toBeLessThan(8000);
       // the CRM may add its own first-call to-do to a new lead, so count what is really open
       const open = ((await api(page, "GET", `/api/v1/tasks?lead_id=${lead.id}&per_page=50`)).data as { status: string }[]).filter((t) => t.status !== "completed").length;
@@ -191,7 +186,7 @@ test.describe("lead at a glance (owner)", () => {
     expect(r.status).toBe(201);
     try {
       await openLead(page, r.data.id);
-      const req = card(page, "lead-requirements");
+      const req = card(page, "lead-profile");
       await expect(req).toContainText("Nothing noted yet");
       await expect(card(page, "visits")).toContainText("No visits scheduled");
       await expect(card(page, "visits")).toContainText("(0)");
@@ -210,9 +205,9 @@ test.describe("lead at a glance (owner)", () => {
       await expect(page).toHaveURL(/[?&]q=/);
       await page.getByRole("link", { name: new RegExp(lead.first) }).first().click();
       const panel = page.locator("[data-lead-panel]");
-      await expect(panel.locator('[data-card="lead-requirements"] [data-areas]')).toContainText("+5 more");
+      await expect(panel.locator('[data-card="lead-profile"] [data-areas]')).toContainText("+5 more");
       await expect(panel.locator('[data-card="visits"] button[aria-expanded]')).toHaveAttribute("aria-expanded", "false");
-      await panel.locator('[data-card="lead-requirements"]').getByRole("button", { name: "Show all" }).click();
+      await panel.locator('[data-card="lead-profile"]').getByRole("button", { name: "Show more" }).click();
       await expect(panel.getByText("Sohna Road", { exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(panel).toBeHidden();
@@ -253,7 +248,7 @@ test.describe("Do this next uses icons, not red dots (owner)", () => {
       const next = card(page, "next");
       await expect(next).toBeVisible();
       await expect(next.locator("[data-action-icon]").first()).toBeVisible();
-      await expect(next.getByText(/^(Now|Overdue|Today|Soon|Planned|On track)$/)).toBeVisible();   // the word still says how soon
+      await expect(next.getByText(/^Do this next · (Now|Overdue|Today|Soon|Planned|On track)$/i)).toBeVisible();   // the word still says how soon
       expect(await next.evaluate(alarming), "the card should not use red or amber").toBe(0);
       const border = await next.evaluate((el) => getComputedStyle(el).borderTopColor);
       expect(border).not.toMatch(/^rgba?\(2[0-9]{2}, [0-9]{1,2}, [0-9]{1,2}/);                    // not a red border
@@ -308,9 +303,10 @@ test.describe("lead at a glance (Hindi)", () => {
         await route.fulfill({ response: res, json });
       });
       await openLead(page, lead.id);
-      const req = card(page, "lead-requirements");
-      await expect(req.getByRole("heading")).toHaveText("ज़रूरतें");                       // Requirements
-      await expect(req.locator("[data-more]")).toContainText("सब दिखाएँ");            // Show all
+      const req = card(page, "lead-profile");
+      await expect(req.getByRole("heading")).toHaveText("लीड की जानकारी और ज़रूरतें");     // Lead Profile & Requirements
+      await expect(req.locator("[data-more]")).toContainText("और दिखाएँ");            // Show more
+      await expect(page.locator('[data-action="status"]')).toContainText("स्टेज");      // Stage: …
       await expect(req.locator("[data-areas]")).toContainText("+5 और");                // +5 more
       await expect(req.getByText("Baner, Pune")).toBeVisible();                        // what people typed is left alone
       fs.mkdirSync(OUT, { recursive: true });
@@ -328,11 +324,11 @@ test.describe("lead at a glance (sales rep)", () => {
     // not a lead another test just made (and may delete a moment later): the newest ones sit at the top of the list
     await page.locator("a[href^='/app/leads/']").filter({ hasNotText: /Glance|Panel|Look|Bare|Compare|Test/ }).first().click();
     const panel = page.locator("[data-lead-panel]");
-    await expect(panel.locator('[data-card="lead-details"]')).toBeVisible();
-    await expect(panel.locator('[data-card="lead-requirements"]')).toBeVisible();
+    await expect(panel.locator('[data-card="lead-profile"]')).toBeVisible();
     await expect(panel.locator('[data-card="visits"] button[aria-expanded]')).toHaveAttribute("aria-expanded", "false");
-    await panel.locator('[data-card="lead-details"] [data-more]').click();
-    await expect(panel.locator('[data-card="lead-details"]')).not.toContainText(/\b\d{10}\b/);   // opened up, the number is still masked
+    await expect(panel.locator("[data-band]")).not.toContainText(/\b\d{10}\b/);                 // the Call button shows the number masked
+    await panel.locator('[data-card="lead-profile"] [data-more]').click();
+    await expect(panel.locator('[data-card="lead-profile"]')).not.toContainText(/\b\d{10}\b/);   // opened up, the number is still masked
     expect(errors).toEqual([]);
   });
 });
@@ -377,8 +373,11 @@ for (const look of LOOKS) {
             expect(await card(page, "next").evaluate((el) => [el, ...Array.from(el.querySelectorAll("*"))].filter((n) => /(^|\s)(bg|border|text)-(danger|warning)/.test((n as HTMLElement).className?.toString?.() ?? "")).length), "Do this next should not be red or amber").toBe(0);
             await shot("");
             // open everything: still nothing runs off the side
-            for (const name of ["lead-details", "lead-requirements"]) await card(page, name).locator("[data-more]").click();
-            for (const name of ["visits", "flats"]) await card(page, name).locator("button[aria-expanded]").click();
+            await card(page, "lead-profile").locator("[data-more]").click();
+            await card(page, "visits").locator("button[aria-expanded]").click();
+            await page.locator('[data-action="lead-actions"]').click();                       // the Lead actions menu fits too
+            await expect(page.getByRole("menuitem", { name: "Edit all fields" })).toBeVisible();
+            await page.keyboard.press("Escape");
             await settled(page);
             await noSideScroll(page);
             await shot("-open");

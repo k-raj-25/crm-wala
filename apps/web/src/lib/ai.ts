@@ -12,9 +12,32 @@ export type AiProposal = {
   items?: { id: string; name: string; url?: string; hint?: string }[] | null; warning?: string | null; url?: string | null; open_result?: string; duplicates?: { id: string; name: string; type: string; url: string; match?: string }[];
   /** Set once someone approved, cancelled or undid the card, so a reopened chat doesn't ask again. */
   status?: "approved" | "cancelled" | "undone"; result_url?: string | null;
+  /** From a voice chat: true when saying "yes" may approve this card. Bigger or irreversible changes need a tap. */
+  voice_confirm?: boolean;
+  /** From a voice chat: saved straight away without asking (new entries and small edits). `auto_results` lets it be undone. */
+  auto?: boolean; auto_results?: Record<string, unknown>[];
+  /** Check-in / check-out: the company wants the device's location ("ask": if allowed, "require": must have it), read just before saving. */
+  needs_location?: "ask" | "require" | null;
+  /** A call through the company number: in browser-calling mode this page then connects the call. */
+  dial?: boolean;
+  /** The button shown after approving, e.g. "Open WhatsApp chat" when open_result is a lead page on its chat tab. */
+  open_label?: string;
 };
+/** What a voice answer puts on the screen besides its words. */
+export type AiViewColumn = { key: string; label: string; format?: "money" | "percent" | "date" | "datetime" | "label" };
+export type AiView =
+  | { type: "table"; title: string; columns: AiViewColumn[]; rows: (Record<string, unknown> & { url?: string | null })[]; total: number }
+  | { type: "detail"; title: string; entity?: string; url?: string | null; fields: { label: string; value: unknown; format?: AiViewColumn["format"] }[]; activity: { type?: string; title: string; when: string }[]; notes: string[] }
+  | { type: "stats"; title: string; items: { label: string; value: unknown; format?: AiViewColumn["format"] }[] };
+/** On any record the assistant created or changed (see services/ai_marks.py). */
+export type AiMark = { created: boolean; updated: boolean; at?: string; by?: string | null };
+export type AssistantMode = "voice" | "text";
+
+/** Lets the voice assistant press Approve or Cancel on a card that is on the screen, after the person says yes or no. */
+export type ProposalControl = { approve: () => Promise<true | string>; cancel: () => void; isOpen: () => boolean };
+export const proposalControls = new Map<string, ProposalControl>();
 export type AiChart = { type?: "bar" | "line" | "donut"; title?: string; data: Record<string, unknown>[]; x: string; series: { key: string; label: string }[]; format?: string | null };
-export type AiStatus = { mode: "workspace" | "platform" | "basic"; provider: string; provider_label: string; model: string | null; features: Record<string, boolean>; audio_files: boolean; photos: boolean; can_manage: boolean };
+export type AiStatus = { mode: "workspace" | "platform" | "basic"; provider: string; provider_label: string; model: string | null; features: Record<string, boolean>; audio_files: boolean; photos: boolean; can_manage: boolean; assistant_mode?: AssistantMode; natural_voice?: boolean; voices?: { id: string; label: string }[] };
 
 export function useAiStatus() {
   const { has, can } = useAccess();
@@ -33,7 +56,9 @@ function fill(v: unknown, values: Record<string, unknown>, results: Results): un
   if (typeof v === "string") {
     const m = v.match(PH);
     if (m) { const k = m[1]; if (k.startsWith("result.")) { const [, i, f] = k.split("."); return results[Number(i)]?.[f]; } return values[k]; }
-    return v.replace(/\{\{result\.(\d+)\.(\w+)\}\}/g, (_, i, f) => String(results[Number(i)]?.[f] ?? ""));
+    // inside a longer text: earlier results, and card values (a message the person may have edited); other {{...}} stay for the server
+    return v.replace(/\{\{result\.(\d+)\.(\w+)\}\}/g, (_, i, f) => String(results[Number(i)]?.[f] ?? ""))
+      .replace(/\{\{(\w+)\}\}/g, (all, k: string) => (k in values && values[k] != null ? String(values[k]) : all));
   }
   if (Array.isArray(v)) return v.map((x) => fill(x, values, results));
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x, values, results)]));
@@ -56,11 +81,29 @@ async function call(op: AiOp, body: unknown) {
   }
 }
 
+/** This device's location for a check-in, or null when the person says no / it isn't available (the server decides if that's allowed). */
+function deviceLocation(): Promise<{ lat: number; lng: number; accuracy: number } | null> {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.resolve(null);
+  return new Promise((resolve) => navigator.geolocation.getCurrentPosition(
+    (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy) }),
+    () => resolve(null), { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 }));
+}
+
 /** Runs the proposal's calls in order as the signed-in user. Later calls can use earlier results ({{result.0.id}}). */
 export async function runProposal(p: AiProposal, edits: Record<string, unknown> = {}) {
   const values: Record<string, unknown> = { ...Object.fromEntries(p.changes.map((c) => [c.key, c.to])), ...edits };
+  if (p.needs_location) {
+    const loc = await deviceLocation();
+    if (!loc && p.needs_location === "require") throw new Error("Your company needs your location to check in. Allow location for this site in the browser, then try again.");
+    values.location = loc ?? undefined;
+  }
   const results: Results = [];
   for (const op of p.ops) { const r = await call({ ...op, path: fill(op.path, values, results) as string }, fill(op.body, values, results)); results.push((r ?? {}) as Record<string, unknown>); }
+  if (p.dial && results[0]?.via === "browser" && typeof results[0].id === "string") {
+    const { dialInBrowser } = await import("@/components/calls/browser-phone");
+    try { await dialInBrowser(results[0].id); }
+    catch (e) { await api.post(`/api/v1/calling/calls/${results[0].id}/end`).catch(() => undefined); throw new Error(`Couldn't start the call here. ${(e as Error).message}`); }
+  }
   return results;
 }
 export async function runUndo(p: AiProposal, results: Results) {
@@ -68,12 +111,7 @@ export async function runUndo(p: AiProposal, results: Results) {
 }
 export const reportOutcome = (p: AiProposal, outcome: "approved" | "cancelled" | "undone" | "failed", error?: string, resultUrl?: string | null) => {
   if (outcome !== "failed") { p.status = outcome; if (resultUrl) p.result_url = resultUrl; } // keeps the card settled if it re-mounts
-  return api.post("/api/v1/ai/proposals/outcome", { kind: p.kind, title: p.title.slice(0, 300), outcome, calls: p.ops.length, error: error?.slice(0, 300), proposal_id: p.id, result_url: resultUrl ?? undefined }).catch(() => undefined);
-};
-
-export const waLink = (phone?: string | null, text?: string) => {
-  const d = (phone ?? "").replace(/\D/g, ""); const n = d.length === 10 ? "91" + d : d;
-  return `https://wa.me/${n}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+  return api.post("/api/v1/ai/proposals/outcome", { kind: p.kind, title: p.title.slice(0, 300), outcome, calls: p.ops.length, error: error?.slice(0, 300), proposal_id: p.id, result_url: resultUrl?.startsWith("/app/") ? resultUrl.slice(0, 300) : undefined }).catch(() => undefined);
 };
 
 export async function fileToImage(file: File): Promise<{ media_type: string; data: string }> {

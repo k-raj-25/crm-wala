@@ -23,7 +23,8 @@ def _fill(v, values, results):
                 _, i, field = key.split(".", 2)
                 return results[int(i)][field]
             return values[key]
-        return re.sub(r"\{\{result\.(\d+)\.(\w+)\}\}", lambda mm: str(results[int(mm.group(1))][mm.group(2)]), v)
+        v = re.sub(r"\{\{result\.(\d+)\.(\w+)\}\}", lambda mm: str(results[int(mm.group(1))][mm.group(2)]), v)
+        return re.sub(r"\{\{(\w+)\}\}", lambda mm: str(values[mm.group(1)]) if values.get(mm.group(1)) is not None else mm.group(0), v)
     if isinstance(v, dict):
         return {k: _fill(x, values, results) for k, x in v.items()}
     if isinstance(v, list):
@@ -36,7 +37,8 @@ def approve(cl, p, edits=None):
     values = {c["key"]: c["to"] for c in p["changes"]} | (edits or {})
     results = []
     for op in p["ops"]:
-        r = getattr(cl, op["method"].lower())(op["path"] + "?via=ai", json=_fill(op.get("body"), values, results)) if op["method"] != "DELETE" else cl.delete(op["path"] + "?via=ai")
+        path = _fill(op["path"], values, results) + "?via=ai"  # like the browser: later calls can use earlier results in their path
+        r = getattr(cl, op["method"].lower())(path, json=_fill(op.get("body"), values, results)) if op["method"] != "DELETE" else cl.delete(path)
         assert r.status_code in (200, 201, 204), (op, r.get_json())
         results.append((r.get_json() or {}).get("data") or {})
     return results
@@ -226,7 +228,7 @@ def test_my_day_search_automation_import_and_insights(client):
     lead = _lead(client, intent="buy", bhk="3 BHK", budget_max=14000000, location="Sector 62", next_follow_up_at=dt.datetime.now(dt.timezone.utc).isoformat())
     _lead(client, first_name="Rohan", phone="9822222222", bhk="2 BHK", budget_max=6000000)
     day = client.get("/api/v1/ai/my-day").get_json()["data"]
-    assert day["counts"]["follow_ups"] == 1 and day["sections"][1]["items"][0]["whatsapp"].startswith("https://wa.me/91")
+    assert day["counts"]["follow_ups"] == 1 and day["sections"][1]["items"][0]["whatsapp"] == f"/app/leads/{lead['id']}?tab=whatsapp"
     assert "follow-up" in client.post("/api/v1/ai/my-day/intro", json={}).get_json()["data"]["text"]
     team = client.get("/api/v1/ai/my-day", query_string={"team": "1"}).get_json()["data"]
     assert team["team"][0]["new_leads"] == 2
@@ -405,3 +407,29 @@ def test_unreadable_saved_key_is_not_silent_basic_mode(client, monkeypatch):
         db.session.commit()
     r = client.post("/api/v1/ai/chat", json={"message": "create a lead named Sahil"})
     assert r.status_code == 502 and r.get_json()["error"]["code"] == "ai_key_unreadable"
+
+
+def test_openai_reasoning_model_retries_with_reasoning_off(client, monkeypatch):
+    """gpt-6 models refuse function tools on Chat Completions while reasoning is on: turn it off and ask again, once."""
+    from app.services.ai import providers
+
+    providers._NO_REASONING.clear()
+    sent = []
+
+    def fake_post(url, headers=None, json=None, timeout=None, **kw):
+        sent.append(json or {})
+        if (json or {}).get("messages", [{}])[-1].get("content") == "Reply with OK.":
+            return FakeResponse(200, {"choices": [{"message": {"content": "OK"}}], "usage": {}})
+        if json.get("tools") and json.get("reasoning_effort") != "none":
+            return FakeResponse(400, {"error": {"message": "Function tools with reasoning_effort are not supported for gpt-6-luna in /v1/chat/completions. "
+                                                           "To use function tools, use /v1/responses or set reasoning_effort to 'none'."}})
+        return FakeResponse(200, {"choices": [{"message": {"content": "You have no tasks today."}}], "usage": {"prompt_tokens": 3, "completion_tokens": 3}})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    assert client.put("/api/v1/ai/settings", json={"provider": "openai", "api_key": "sk-good-key-9876", "smart_model": "gpt-6-luna"}).status_code == 200
+    r = client.post("/api/v1/ai/chat", json={"message": "what are my tasks today?"})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["data"]["answer"] == "You have no tasks today."
+    n = len(sent)
+    client.post("/api/v1/ai/chat", json={"message": "and tomorrow?"})
+    assert len(sent) == n + 1 and sent[-1]["reasoning_effort"] == "none"  # remembered: no failed first try again

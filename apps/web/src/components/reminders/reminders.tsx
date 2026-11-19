@@ -7,7 +7,7 @@ import * as React from "react";
 import { Button, cn, formatDate, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
-import { audio, tone, useUnlockAudio } from "@/lib/sound";
+import { tone, useUnlockAudio, wakeAudio } from "@/lib/sound";
 import { startNavigation } from "../shell/pending-nav";
 
 export type ReminderKind = "site_visit" | "meeting" | "follow_up" | "task" | "call";
@@ -35,8 +35,7 @@ const RECORD: Record<string, string> = { lead: "lead", contact: "client", compan
 export { useUnlockAudio };
 
 export function playReminderSound(name: ReminderSettings["sound_name"], volume: number) {
-  const ac = audio(); if (!ac) return;
-  void ac.resume().catch(() => {});
+  const ac = wakeAudio(); if (!ac) return;
   const out = ac.createGain(); out.gain.value = Math.max(0.05, Math.min(1, volume / 100)) * 0.22; out.connect(ac.destination);
   const t = ac.currentTime + 0.02;
   if (name === "bell") { // one soft bell strike with two quiet overtones

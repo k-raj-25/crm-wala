@@ -105,7 +105,7 @@ test.describe("many people at once", () => {
   });
 
   test("10 people signing in at once all get in", async ({ browser }) => {
-    const ctxs = await Promise.all(Array.from({ length: 10 }, () => browser.newContext()));
+    const ctxs = await Promise.all(Array.from({ length: 10 }, () => browser.newContext({ storageState: { cookies: [], origins: [] } })) /* signed out: a signed-in browser is sent away from /login */);
     const pages = await Promise.all(ctxs.map((c) => c.newPage()));
     await Promise.all(pages.map(async (p) => {
       await p.goto("/login");

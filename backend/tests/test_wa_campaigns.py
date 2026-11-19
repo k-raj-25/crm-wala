@@ -244,6 +244,12 @@ def test_audience_leaves_out_who_it_should_and_says_why(app, meta):
     p2 = owner.post("/api/v1/wa-campaigns/preview", json={"audience": {"consent": "allowed_or_recent"}, "category": "MARKETING"}).get_json()["data"]
     assert p2["count"] == 2 and "no_consent" not in p2["excluded"]
     assert abs(p2["cost"] - round(0.8631 * 1.18 * 2, 2)) < 0.01
+    # the owner can change the GST %: 0 shows the price before GST
+    assert owner.put("/api/v1/wa-campaigns/settings", json={"gst": 0}).status_code == 200
+    p0 = owner.post("/api/v1/wa-campaigns/preview", json={"audience": {"consent": "allowed_or_recent"}, "category": "MARKETING"}).get_json()["data"]
+    assert abs(p0["cost"] - round(0.8631 * 2, 2)) < 0.01
+    assert owner.put("/api/v1/wa-campaigns/settings", json={"gst": 99}).status_code in (400, 422)
+    owner.put("/api/v1/wa-campaigns/settings", json={"gst": 18})
     # filters: only the project
     p3 = owner.post("/api/v1/wa-campaigns/preview", json={"audience": {"consent": "allowed_or_recent", "project_ids": [pid]}}).get_json()["data"]
     assert p3["count"] == 1
@@ -497,3 +503,210 @@ def test_overlapping_runs_never_double_send(app, meta, monkeypatch):
         wa_campaigns.process(ws, budget=0.001)
         wa_campaigns.process(ws)
     assert len(meta.messages) == 60 and len({m["to"] for m in meta.messages}) == 60
+
+
+def test_utility_template_that_reads_like_marketing_is_warned_but_still_saves(app, meta):
+    owner, _ = signup(app)
+    _connect(owner)
+    promo = {"category": "UTILITY", "body": "Hi {{1}}, hurry! 10% off at {{2}} this week only.", "buttons": [{"type": "URL", "text": "See offers", "url": "https://acme.io/offers"}]}
+    r = owner.post("/api/v1/wa-campaigns/templates/check", json=promo)
+    assert r.status_code == 200
+    got = {w["id"] for w in r.get_json()["data"]["warnings"]}
+    assert {"offer", "urgency", "promo_button"} <= got
+    assert owner.post("/api/v1/wa-campaigns/templates/check", json={**promo, "category": "MARKETING"}).get_json()["data"]["warnings"] == []
+    saved = owner.post("/api/v1/wa-campaigns/templates", json={**_tpl(), **promo, "examples": ["Priya", "Ireo"]})
+    assert saved.status_code == 201, saved.get_json()  # a hint, never a block
+
+
+def test_read_receipt_counts_after_the_campaign_has_finished(app, meta):
+    """Kamal sent a campaign to his own phone and read it: the read receipt arrives after the campaign is done."""
+    owner, _ = signup(app)
+    _connect(owner)
+    _all_day(owner)
+    lead = _lead(owner, "Kamal", "+91 98000 00009")
+    _allow(owner, lead["id"])
+    c = _campaign(owner)
+    d = owner.post(f"/api/v1/wa-campaigns/campaigns/{c['id']}/launch", json={}).get_json()["data"]
+    assert d["status"] == "done" and d["counts"]["sent"] == 1 and d["counts"]["read"] == 0 and d["receipts_note"] is None
+    wamid = owner.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]["messages"][-1]["wa_message_id"]
+    # Meta can send "read" before "delivered" (or skip delivered); a late "delivered" mustn't undo it
+    _hook(owner, _status_hook(wamid, "read", "919800000009"))
+    _hook(owner, _status_hook(wamid, "delivered", "919800000009"))
+    d = owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}").get_json()["data"]
+    assert d["counts"]["delivered"] == 1 and d["counts"]["read"] == 1
+    listed = owner.get("/api/v1/wa-campaigns/campaigns").get_json()["data"]
+    assert listed[0]["counts"]["read"] == 1
+    read = owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}/recipients?view=read").get_json()
+    assert [x["name"] for x in read["data"]] == ["Kamal Test"] and read["data"][0]["read_at"]
+    with app.app_context(), bypass_scope():
+        assert db.session.query(WhatsAppMessage).filter_by(wa_message_id=wamid).one().status == "read"
+
+
+def test_campaign_warns_when_no_receipts_ever_come_back(app, meta):
+    owner, _ = signup(app)
+    _connect(owner)
+    _all_day(owner)
+    lead = _lead(owner, "Asha", "+91 98000 00008")
+    _allow(owner, lead["id"])
+    c = _campaign(owner)
+    owner.post(f"/api/v1/wa-campaigns/campaigns/{c['id']}/launch", json={})
+    with app.app_context(), bypass_scope():  # sent 20 minutes ago and Meta never called back
+        db.session.query(WhatsAppCampaignRecipient).filter_by(campaign_id=uuid.UUID(c["id"])).update(
+            {"sent_at": dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=20)})
+        db.session.commit()
+    d = owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}").get_json()["data"]
+    assert d["counts"]["delivered"] == 0 and "messages" in d["receipts_note"]
+    wamid = owner.get(f"/api/v1/whatsapp/conversation?lead_id={lead['id']}").get_json()["data"]["messages"][-1]["wa_message_id"]
+    _hook(owner, _status_hook(wamid, "delivered", "919800000008"))
+    assert owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}").get_json()["data"]["receipts_note"] is None
+
+
+# ---- uploaded lists + people ticked by hand ------------------------------------------------------------------------------
+
+def _upload(cl, cid, text, name="numbers.csv", dry=False, agreed=False):
+    data = {"file": (io.BytesIO(text.encode() if isinstance(text, str) else text), name)}
+    if agreed:
+        data["agreed"] = "1"
+    r = cl.post(f"/api/v1/wa-campaigns/campaigns/{cid}/upload" + ("?dry_run=1" if dry else ""), data=data, content_type="multipart/form-data")
+    return r
+
+
+def test_uploaded_list_is_checked_deduped_and_follows_consent(app, meta):
+    owner, _ = signup(app)
+    _connect(owner)
+    _all_day(owner)
+    asha = _lead(owner, "Asha", "+91 98000 00001")
+    _allow(owner, asha["id"])
+    farah = _lead(owner, "Farah", "+91 98000 00006")
+    _allow(owner, farah["id"], status="stopped")
+    c = _campaign(owner, params=("{{first_name}}", "our launch"), audience={"use_filters": False})
+    csv_text = ("Name,Mobile,Consent\n"
+                "Ravi Kumar,98111 00001,yes\n"
+                "Sita,+91-98111-00002,\n"
+                "Dup,9811100001,yes\n"       # same as Ravi
+                "Bad,12345,\n"               # too short
+                "Letters,call me,\n"         # not a number
+                "Asha again,98000 00001,\n"  # already a lead who allowed offers
+                "Farah,98000 00006,yes\n")   # asked to stop: always out
+    r = _upload(owner, c["id"], csv_text, dry=True)
+    assert r.status_code == 200, r.get_json()
+    d = r.get_json()["data"]
+    assert d["valid"] == 4 and d["repeats"] == 1 and d["invalid_count"] == 2 and d["columns"]["phone"] == "Mobile"
+    assert {x["reason"] for x in d["invalid"]} == {"Too short", "Has letters in it"}
+    assert any(x["in_crm"] == "Asha Test" for x in d["sample"])
+    # a dry run saves nothing
+    p = owner.post("/api/v1/wa-campaigns/preview", json={"audience": {"use_filters": False}, "campaign_id": c["id"]}).get_json()["data"]
+    assert p["count"] == 0 and p["uploaded"] == 0
+    assert _upload(owner, c["id"], csv_text).status_code == 200
+    got = owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}").get_json()["data"]["audience"]
+    assert got["upload"] == {"files": ["numbers.csv"], "agreed": False, "count": 4} and "people" not in got["upload"]
+    p = owner.post("/api/v1/wa-campaigns/preview", json={"audience": {"use_filters": False}, "campaign_id": c["id"]}).get_json()["data"]
+    # Ravi said yes in the file, Asha allowed in the CRM; Sita gave no consent; Farah stopped
+    assert p["count"] == 2 and p["count_new"] == 1 and p["excluded"]["stopped"] == 1 and p["excluded"]["no_consent"] == 1
+    # the same file again adds nothing
+    again = _upload(owner, c["id"], csv_text)
+    assert again.status_code == 400
+    # owner confirms everyone in the list agreed (page sends the summary back, numbers are kept)
+    owner.patch(f"/api/v1/wa-campaigns/campaigns/{c['id']}", json={"audience": {"use_filters": False, "upload": {"agreed": True}}})
+    p = owner.post("/api/v1/wa-campaigns/preview", json={"audience": {"use_filters": False, "upload": {"agreed": True}}, "campaign_id": c["id"]}).get_json()["data"]
+    assert p["count"] == 3 and p["uploaded"] == 4
+    r = owner.post(f"/api/v1/wa-campaigns/campaigns/{c['id']}/launch", json={})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["data"]["counts"]["sent"] == 3
+    assert sorted(m["to"] for m in meta.messages) == ["919800000001", "919811100001", "919811100002"]
+    # new numbers became clients tagged "campaign upload" with the consent on their timeline
+    clients = owner.get("/api/v1/contacts?per_page=50").get_json()["data"]
+    new = {x["first_name"]: x for x in clients}
+    assert set(new) == {"Ravi", "Sita"} and all("campaign upload" in x["tags"] for x in new.values())
+    assert new["Sita"]["wa_marketing"] == "allowed" and "you confirmed" in new["Sita"]["wa_marketing_source"]
+    assert owner.get(f"/api/v1/leads/{farah['id']}").get_json()["data"]["wa_marketing"] == "stopped"
+
+
+def test_excel_list_without_a_header_row(app, meta):
+    from openpyxl import Workbook
+
+    owner, _ = signup(app)
+    _connect(owner)
+    c = _campaign(owner)
+    wb = Workbook()
+    for n in ("9811100001", "9811100002", "9811100003"):
+        wb.active.append([n])
+    buf = io.BytesIO()
+    wb.save(buf)
+    d = _upload(owner, c["id"], buf.getvalue(), name="list.xlsx", dry=True).get_json()["data"]
+    assert d["valid"] == 3 and d["invalid_count"] == 0
+    assert _upload(owner, c["id"], "hello,world\nfoo,bar\n", dry=True).status_code == 400
+    assert _upload(owner, c["id"], "x", name="list.pdf", dry=True).status_code == 400
+
+
+def test_people_picked_by_hand_add_to_the_filters(app, meta):
+    owner, _ = signup(app)
+    _connect(owner)
+    pid, _ = _project(owner)
+    a = _lead(owner, "Asha", "+91 98000 00001", project_id=pid)
+    b = _lead(owner, "Bala", "+91 98000 00002")
+    c = _lead(owner, "Chetan", "+91 98000 00003", tags=["broker"])
+    _allow(owner, a["id"], b["id"], c["id"])
+    # search the CRM: names and masked numbers for anyone who can't see numbers
+    rows = owner.get("/api/v1/wa-campaigns/people?kind=leads&q=bal").get_json()
+    assert [x["name"] for x in rows["data"]] == ["Bala Test"] and rows["meta"]["total"] == 1
+    assert owner.get("/api/v1/wa-campaigns/people?kind=leads&consent=allowed&ids_only=1").get_json()["data"]["ids"].__len__() == 3
+    # filter on the project picks Asha; Bala is ticked by hand; Chetan ticked but tagged broker stays out
+    aud = {"project_ids": [pid], "picked_lead_ids": [b["id"], c["id"], a["id"]]}
+    p = owner.post("/api/v1/wa-campaigns/preview", json={"audience": aud}).get_json()["data"]
+    assert p["count"] == 2 and p["picked"] == 3 and p["excluded"] == {"tagged": 1}
+    # only the hand-picked people when filters are off
+    p = owner.post("/api/v1/wa-campaigns/preview", json={"audience": {"use_filters": False, "picked_lead_ids": [b["id"]]}}).get_json()["data"]
+    assert p["count"] == 1 and p["sample"] == ["Bala Test"]
+    p = owner.post("/api/v1/wa-campaigns/preview", json={"audience": {"use_filters": False}}).get_json()["data"]
+    assert p["count"] == 0
+
+
+def test_people_list_and_upload_are_owner_only(app, meta):
+    owner, _ = signup(app)
+    _connect(owner)
+    _lead(owner, "Asha", "+91 98000 00001")
+    c = _campaign(owner)
+    rows = owner.get("/api/v1/wa-campaigns/people?kind=leads").get_json()["data"]
+    assert rows[0]["phone"] == "+91 98000 00001"  # the owner sees numbers
+    rep = _member(app, owner, "sales_rep", "ravi@acme.io")
+    assert rep.get("/api/v1/wa-campaigns/people?kind=leads").status_code == 403
+    assert _upload(rep, c["id"], "Phone\n9811100001\n").status_code == 403
+
+
+def test_report_chart_reasons_and_cost_estimate(app, meta):
+    """The report groups why people didn't get it (with what to do), charts receipts over time and shows the likely bill."""
+    owner, _ = signup(app)
+    _connect(owner)
+    _all_day(owner)
+    leads = [_lead(owner, n, f"+91 98000 0001{k}") for k, n in enumerate(["Asha", "Bala", "Chetan", "Divya"], 1)]
+    _allow(owner, *[x["id"] for x in leads])
+    c = _campaign(owner)
+    owner.post(f"/api/v1/wa-campaigns/campaigns/{c['id']}/launch", json={})
+    wamid = {}
+    with app.app_context(), bypass_scope():
+        for m in db.session.query(WhatsAppMessage).filter(WhatsAppMessage.direction == "outbound"):
+            wamid[str(m.lead_id)] = m.wa_message_id
+    a, b, ch, dv = (wamid[x["id"]] for x in leads)
+    _hook(owner, _status_hook(a, "read", "919800000011"))
+    _hook(owner, _inbound("wamid.IN9", "919800000011", "Interested", "Asha"))
+    _hook(owner, _status_hook(b, "failed", "919800000012", {"code": 131026, "title": "Undeliverable"}))
+    _hook(owner, _status_hook(ch, "failed", "919800000013", {"code": 131026, "title": "Undeliverable"}))
+    _hook(owner, _status_hook(dv, "failed", "919800000014", {"code": 131050, "title": "User opted out"}))
+    d = owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}").get_json()["data"]
+    each = round(0.8631 * 1.18, 2)
+    assert d["spent"] == each and d["estimate"] == each and d["price_each"] == each  # only Asha was delivered; nobody waiting
+    i = owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}/insights").get_json()["data"]
+    assert [(r["status"], r["code"], r["count"]) for r in i["reasons"]] == [("failed", 131026, 2), ("opted_out", 131050, 1)]
+    assert "call them" in i["reasons"][0]["tip"] and "Stopped" in i["reasons"][1]["tip"]
+    assert i["timeline"]["unit"] == "hour" and len(i["timeline"]["points"]) == 1
+    pt = i["timeline"]["points"][0]
+    assert (pt["sent"], pt["delivered"], pt["read"], pt["replied"]) == (4, 1, 1, 1)
+    # the new table filters
+    names = lambda v: sorted(x["name"] for x in owner.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}/recipients?view={v}").get_json()["data"])
+    assert names("not_sent") == ["Bala Test", "Chetan Test"] and names("no_reply") == []
+    listed = owner.get("/api/v1/wa-campaigns/campaigns").get_json()["data"][0]["counts"]
+    assert (listed["failed"], listed["opted_out"], listed["skipped"]) == (2, 1, 0)
+    # owner-only like the rest of the report
+    rep = _member(app, owner, "sales_rep", "ravi@acme.io")
+    assert rep.get(f"/api/v1/wa-campaigns/campaigns/{c['id']}/insights").status_code == 403

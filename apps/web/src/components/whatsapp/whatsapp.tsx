@@ -1,17 +1,22 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CheckCheck, Download, FileText, Megaphone, MessageCircle, Send, Trash2, UploadCloud, XCircle } from "lucide-react";
+import { ArrowLeft, Building2, Check, CheckCheck, Download, EllipsisVertical, FileText, Megaphone, Mic, Monitor, Paperclip, Search, Send, SendHorizontal, Smile, Speech, Trash2, UploadCloud, X, XCircle } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { ApiError, Badge, Button, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Field, Input, NativeSelect, Skeleton, Textarea, cn, formatDate, timeAgo, useToast } from "@crm/ui";
+import { ApiError, Avatar, Badge, Button, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Field, Input, NativeSelect, Popover, PopoverContent, PopoverTrigger, Skeleton, Spinner, cn, dayLabel, formatDate, useToast, WhatsAppIcon, MetaIcon } from "@crm/ui";
 import { AsyncSelect } from "@/components/forms/fields";
+import { useDictation } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
+import { WaMedia, type WaMediaInfo } from "./media";
+import { DocConfirm, DocPicker, localFileProblem, useUploadToRecord, type DocChoice } from "./doc-share";
+import { RecordingBar, useVoiceRecorder, voiceSupported } from "./recorder";
 
-export type WaTemplate = { name: string; language: string; category: string | null; body: string; body_params: number; param_names: string[]; header: string | null; supported: boolean };
-export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null; campaign?: { id: string; name: string } | null };
+export type WaTemplate = { name: string; language: string; category: string | null; body: string; body_params: number; param_names: string[]; header: string | null; header_text?: string | null; footer?: string | null; supported: boolean; header_file?: HeaderFile | null };
+type HeaderFile = { id: string; filename: string; mime_type: string; missing?: boolean };
+export type WaMessage = { id: string; direction: "inbound" | "outbound"; status: "sent" | "delivered" | "read" | "failed" | "received"; kind: string; body: string | null; template_name: string | null; error: string | null; error_from_meta?: boolean; created_at: string; data: { filename?: string }; sender?: { id: string; name: string } | null; campaign?: { id: string; name: string } | null; media?: WaMediaInfo | null };
 export type Consent = { status: "allowed" | "stopped" | null; at: string | null; source: string | null };
-type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; messages: WaMessage[]; wa_marketing?: Consent };
+type Conversation = { phone: string | null; connected: boolean; window_open: boolean; practice?: boolean; doc_template?: boolean; messages: WaMessage[]; wa_marketing?: Consent };
 export type UnitDoc = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; scope: "unit" | "project"; created_at: string };
 
 export const DOC_KINDS: [string, string][] = [["brochure", "Brochure"], ["floor_plan", "Floor plan"], ["price_list", "Price list"], ["other", "Other"]];
@@ -27,25 +32,85 @@ export function useWaTemplates(enabled = true) {
 function Ticks({ m }: { m: WaMessage }) {
   if (m.direction === "inbound") return null;
   if (m.status === "failed") return <XCircle className="size-3.5 text-danger" aria-label="Failed" />;
-  if (m.status === "sent") return <Check className="size-3.5" aria-label="Sent" />;
-  return <CheckCheck className={cn("size-3.5", m.status === "read" && "text-info")} aria-label={m.status === "read" ? "Read" : "Delivered"} />;
+  if (m.status === "sent") return <Check className="size-4" aria-label="Sent" />;
+  return <CheckCheck className="size-4" style={m.status === "read" ? { color: "var(--wa-read)" } : undefined} aria-label={m.status === "read" ? "Read" : "Delivered"} />;
 }
 
-/** Template picker with one input per {{n}} placeholder and a live preview. */
-function TemplateComposer({ templates, defaults, onSend, busy }: { templates: WaTemplate[]; defaults: string[]; onSend: (t: WaTemplate, params: string[]) => void; busy: boolean }) {
-  const usable = templates.filter((t) => t.supported && (!t.header || t.header === "TEXT"));
+/** Why an approved template can't go to this person from the chat, or null when it can. Shown next to it, never hidden. */
+function blockedReason(t: WaTemplate, stopped: boolean): string | null {
+  if (!t.supported) return "needs link or header values the CRM can't fill yet";
+  if (stopped && t.category?.toUpperCase() === "MARKETING") return "they asked to stop offers";
+  return null;
+}
+const isMediaHeader = (t?: WaTemplate) => t?.header === "IMAGE" || t?.header === "DOCUMENT";
+const fitsHeader = (t: WaTemplate, mime: string) => (t.header === "IMAGE" ? mime === "image/jpeg" || mime === "image/png" : ["application/pdf", "image/jpeg", "image/png"].includes(mime));
+
+/** Template picker: every approved template, one input per {{n}} placeholder, a photo / PDF for templates that show one at the top, and a live preview. */
+function TemplateComposer({ templates, defaults, onSend, busy, entity, id, stopped }: { templates: WaTemplate[]; defaults: string[]; onSend: (t: WaTemplate, params: string[], fileId?: string) => Promise<unknown>; busy: boolean; entity: "lead" | "contact"; id: string; stopped: boolean }) {
+  const toast = useToast(); const qc = useQueryClient();
   const [key, setKey] = React.useState("");
-  const t = usable.find((x) => templateKey(x) === key);
+  const t = templates.find((x) => templateKey(x) === key && !blockedReason(x, stopped));
   const [params, setParams] = React.useState<string[]>([]);
-  React.useEffect(() => { if (t) setParams(Array.from({ length: t.body_params }, (_, i) => defaults[i] ?? "")); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!usable.length) return <p className="text-sm text-fg-muted">No approved text templates yet. Create one in WhatsApp Manager and it shows up here once Meta approves it.</p>;
+  const [fileId, setFileId] = React.useState("");
+  const [uploading, setUploading] = React.useState(false);
+  const picker = React.useRef<HTMLInputElement>(null);
+  const media = isMediaHeader(t);
+  // Files already on this record, for the photo / PDF at the top of the template.
+  // Each is marked if its saved copy is gone from the server's storage: WhatsApp can't be sent those, so they can't be picked.
+  const files = useQuery({ queryKey: ["wa-header-files", entity, id], enabled: media, queryFn: () => api.get<HeaderFile[]>("/api/v1/whatsapp/header-files", { [`${entity}_id`]: id }) });
+  const [lost, setLost] = React.useState<string | null>(null);
+  const choices = React.useMemo(() => {
+    if (!t || !media) return [];
+    const list = [...(t.header_file ? [t.header_file] : []), ...(files.data ?? []).filter((f) => f.id !== t.header_file?.id)];
+    return list.filter((f) => fitsHeader(t, f.mime_type));
+  }, [t, media, files.data]);
+  React.useEffect(() => {
+    if (t) setParams(Array.from({ length: t.body_params }, (_, i) => defaults[i] ?? ""));
+    setFileId(t?.header_file && !t.header_file.missing && fitsHeader(t, t.header_file.mime_type) ? t.header_file.id : "");
+    setLost(null);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const upload = async (f: File | undefined) => {
+    if (!f || !t) return;
+    if (!fitsHeader(t, f.type)) { toast.error("That file can't go at the top", t.header === "IMAGE" ? "This template shows a photo. Choose a JPG or PNG." : "Choose a PDF, JPG or PNG."); return; }
+    setUploading(true);
+    try {
+      const fd = new FormData(); fd.append("file", f); fd.append(`${entity}_id`, id);
+      const r = await api.upload<HeaderFile>("/api/v1/files", fd);
+      qc.invalidateQueries({ queryKey: ["wa-header-files", entity, id] }); qc.invalidateQueries({ queryKey: ["files", entity, id] }); setFileId(r.id); setLost(null);
+    } catch (e) { toast.error(`Couldn't upload ${f.name}`, errText(e)); } finally { setUploading(false); if (picker.current) picker.current.value = ""; }
+  };
+  if (!templates.length) return <p className="text-sm text-fg-muted">No approved templates yet. Write one under Campaigns › Templates, or in WhatsApp Manager, and it shows up here once Meta approves it.</p>;
+  const label = (x: WaTemplate) => `${x.name.replace(/_/g, " ")} (${x.language})${x.category ? ` · ${humanise(x.category.toLowerCase())}` : ""}`;
+  const submit = async () => {
+    if (!t) return;
+    const err = await onSend(t, params, media ? fileId : undefined);
+    // The file's saved copy was lost after the list loaded: say so right here, next to Upload, and stop offering it.
+    if (err instanceof ApiError && err.code === "file_missing") {
+      setLost(choices.find((f) => f.id === fileId)?.filename ?? "That file"); setFileId("");
+      qc.invalidateQueries({ queryKey: ["wa-header-files", entity, id] }); qc.invalidateQueries({ queryKey: ["wa-templates"] });
+    }
+  };
+  const picked = templates.find((x) => templateKey(x) === key);
+  const why = picked ? blockedReason(picked, stopped) : null;
   return (
     <div className="space-y-3">
-      <Field label="Template"><NativeSelect value={key} onChange={(e) => setKey(e.target.value)}><option value="">Choose an approved template…</option>{usable.map((x) => <option key={templateKey(x)} value={templateKey(x)}>{x.name.replace(/_/g, " ")} ({x.language})</option>)}</NativeSelect></Field>
+      <Field label="Template"><NativeSelect value={key} onChange={(e) => setKey(e.target.value)}><option value="">Choose an approved template…</option>{templates.map((x) => { const r = blockedReason(x, stopped); return <option key={templateKey(x)} value={templateKey(x)} disabled={!!r}>{`${label(x)}${r ? ` (${r})` : ""}`}</option>; })}</NativeSelect></Field>
+      {why && <p className="text-sm text-fg-muted">This template can&apos;t be sent here: {why}.</p>}
       {t && <>
+        {media && <Field label={t.header === "IMAGE" ? "Photo at the top" : "PDF at the top"}>
+          <div className="flex gap-2">
+            <NativeSelect className="min-w-0 flex-1" value={fileId} onChange={(e) => setFileId(e.target.value)}>
+              <option value="">{files.isLoading ? "Loading files…" : choices.length ? "Choose a file…" : "No files yet: upload one"}</option>
+              {choices.map((f) => <option key={f.id} value={f.id} disabled={!!f.missing}>{`${f.filename}${f.missing ? " (lost from storage: upload it again)" : f.id === t.header_file?.id ? " (approved with the template)" : ""}`}</option>)}
+            </NativeSelect>
+            <input ref={picker} type="file" hidden accept={t.header === "IMAGE" ? "image/jpeg,image/png" : "application/pdf,image/jpeg,image/png"} onChange={(e) => void upload(e.target.files?.[0])} />
+            <Button type="button" size="sm" variant="secondary" loading={uploading} onClick={() => picker.current?.click()}><UploadCloud /> Upload</Button>
+          </div>
+          {lost && <p role="alert" className="mt-1.5 text-xs text-danger">{lost}&apos;s saved copy is gone from the server, so it can&apos;t be sent. Press Upload to add the file again, or choose another.</p>}
+        </Field>}
         {params.map((p, i) => <Field key={i} label={/^\d+$/.test(t.param_names[i] ?? "") ? `Placeholder {{${t.param_names[i]}}}` : (t.param_names[i] ?? "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}><Input value={p} onChange={(e) => setParams(params.map((x, j) => (j === i ? e.target.value : x)))} maxLength={200} /></Field>)}
         <p translate="no" className="whitespace-pre-line rounded-lg bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted">{fill(t.body, t.param_names, params)}</p>
-        <div className="flex justify-end"><Button size="sm" loading={busy} disabled={params.some((p) => !p.trim())} onClick={() => onSend(t, params)}><Send /> Send template</Button></div>
+        <div className="flex justify-end"><Button size="sm" loading={busy} disabled={params.some((p) => !p.trim()) || (media && !fileId)} onClick={() => void submit()}><Send /> Send template</Button></div>
       </>}
     </div>
   );
@@ -75,60 +140,241 @@ export function ConsentRow({ entity, id, consent, canEdit }: { entity: "lead" | 
   );
 }
 
-/** WhatsApp conversation with a lead or contact: history, 24-hour window state, templates and free text. */
-export function WhatsAppTab({ entity, id, firstName }: { entity: "lead" | "contact"; id: string; firstName: string }) {
+const EMOJIS = ["😊", "🙏", "👍", "😀", "😂", "😍", "🤝", "👏", "🎉", "🙂", "😅", "🤔", "😇", "👌", "✅", "❤️", "🔥", "⭐", "🏠", "🏢", "🔑", "📍", "📞", "📅", "⏰", "📄", "💰", "🎊", "🌟", "🚗", "☀️", "🌙"];
+const waTime = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase();
+const dayKey = (iso: string) => new Date(iso).toDateString();
+const humanise = (name: string) => name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+const DICTATION_LANG: Record<string, string> = { hi: "hi-IN", pa: "pa-IN" };
+
+/** Who sent one of our messages: the company shares one number, so every sent bubble names its sender ("You" for your own). */
+function senderLabel(m: WaMessage, meId?: string) {
+  if (m.direction !== "outbound") return null;
+  if (m.campaign) return <>Campaign · <span translate="no">{m.campaign.name}</span></>;
+  if (!m.sender) return "Automation";
+  if (m.sender.id === meId) return "You";
+  return <span translate="no">{m.sender.name}</span>;
+}
+
+/** One chat bubble, drawn like WhatsApp: tail on the first of a run, clock time and ticks tucked in the bottom-right corner. */
+function Bubble({ m, first, label, template, from }: { m: WaMessage; first: boolean; label: React.ReactNode; template?: WaTemplate; from?: string }) {
+  const out = m.direction === "outbound";
+  const isTemplate = !!m.template_name;
+  const media = m.media;
+  // A sticker floats on the wallpaper with no bubble, like WhatsApp; a photo with no caption has the time over its corner.
+  const sticker = media?.type === "sticker" && media.status === "ready" && !m.body;
+  const overPicture = !!media && media.status === "ready" && (media.type === "image" || media.type === "sticker") && !m.body && !m.error;
+  // Room at the end of the last line for the time and ticks, which sit in the corner.
+  const spacer = <span className={cn("wa-meta-space", out && "wa-meta-space-out")} aria-hidden />;
+  return (
+    <div className={cn("flex flex-col", out ? "items-end" : "items-start", first ? "mt-3" : label ? "mt-1.5" : "mt-0.5")}>
+      {/* The sender's name sits just above each of our bubbles, small and quiet. */}
+      {label && <p className="wa-sender">{label}</p>}
+      <div className={cn("wa-bubble", out ? "wa-out" : "wa-in", first && !sticker && "wa-tail", media && "wa-has-media", sticker && "wa-sticker")}>
+        {media ? <WaMedia messageId={m.id} media={media} from={out ? undefined : from} />
+          : m.data?.filename && <p className="wa-doc"><FileText className="size-5 shrink-0" style={{ color: "var(--wa-meta)" }} /><span className="min-w-0 truncate">{m.data.filename}</span></p>}
+        {isTemplate && <p translate="no" className="mb-1 font-semibold">{template?.header_text || humanise(m.template_name!)}</p>}
+        {(m.body || (!isTemplate && !media)) && <p translate={m.body ? "no" : undefined} className={cn("whitespace-pre-wrap break-words", media && "mt-1")}>{m.body}{!isTemplate && spacer}</p>}
+        {media && !m.body && !isTemplate && !overPicture && <p className="h-3.5" aria-hidden />}
+        {isTemplate && <p translate="no" className="mt-1 text-[0.8125rem]" style={{ color: "var(--wa-meta)" }}>{template?.footer || "WhatsApp template"}{spacer}</p>}
+        {m.error && <p className="mt-1 flex items-start gap-1 text-xs text-danger">{m.error_from_meta && <MetaIcon className="mt-px size-3.5 shrink-0" title="This message is from Meta (WhatsApp), not the CRM" />}<span>{m.error}</span></p>}
+        <span className={cn("wa-meta", overPicture && "wa-meta-over")} title={formatDate(m.created_at, "datetime")}>{waTime(m.created_at)}<Ticks m={m} /></span>
+      </div>
+    </div>
+  );
+}
+
+/** WhatsApp conversation with a lead or contact, drawn like WhatsApp itself: header, doodle wallpaper, bubbles, composer. */
+export function WhatsAppTab({ entity, id, firstName, name, draft }: { entity: "lead" | "contact"; id: string; firstName: string; name?: string; /** a message to put in the box (n changes each time, so the same text can be sent again) */ draft?: { text: string; n: number } }) {
   const qc = useQueryClient(); const toast = useToast(); const { can, me } = useAccess();
   const conv = useQuery({ queryKey: ["wa-conversation", entity, id], refetchInterval: (q) => (q.state.status === "error" ? false : 3_000), retry: 1, queryFn: () => api.get<Conversation>("/api/v1/whatsapp/conversation", { [`${entity}_id`]: id }) });
   const c = conv.data;
   const templates = useWaTemplates(!!c?.connected);
-  const [text, setText] = React.useState(""); const [busy, setBusy] = React.useState(false); const [mode, setMode] = React.useState<"text" | "template">("text");
-  const end = React.useRef<HTMLDivElement>(null);
+  const [text, setText] = React.useState(""); const [busy, setBusy] = React.useState(false); const [mode, setMode] = React.useState<"text" | "template" | "doc">("text");
+  // Attach → Property document / From this device: the file waiting to be confirmed (null while picking from the list).
+  const [doc, setDoc] = React.useState<DocChoice | null>(null);
+  const devicePick = React.useRef<HTMLInputElement>(null);
+  const uploadToRecord = useUploadToRecord(entity, id);
+  const [search, setSearch] = React.useState<string | null>(null);
+  const scroller = React.useRef<HTMLDivElement>(null); const box = React.useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation((t) => setText((x) => (x ? `${x} ${t}` : t)));
+  const [canRecord, setCanRecord] = React.useState(false);
+  React.useEffect(() => setCanRecord(voiceSupported()), []);
+  React.useEffect(() => { if (!draft?.text) return; setText(draft.text); setMode("text"); setTimeout(() => { box.current?.focus(); const l = box.current?.value.length ?? 0; box.current?.setSelectionRange(l, l); }, 150); }, [draft?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sendVoiceRef = React.useRef<() => void>(() => undefined);
+  const voice = useVoiceRecorder(() => sendVoiceRef.current());
   const count = c?.messages.length;
-  React.useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [count]);
+  const toBottom = React.useCallback(() => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; }, []);
+  React.useEffect(() => { toBottom(); }, [count, toBottom]);
   // A new reply also lands on the Activity timeline, so refresh it when the chat grows.
   React.useEffect(() => { if (count !== undefined) qc.invalidateQueries({ queryKey: ["timeline"] }); }, [count, qc]);
+  // The message box grows with what you type, up to about six lines, like WhatsApp's.
+  React.useEffect(() => { const el = box.current; if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 144)}px`; } }, [text]);
   const send = async (body: Record<string, unknown>) => {
     setBusy(true);
-    try { await api.post("/api/v1/whatsapp/send", { [`${entity}_id`]: id, ...body }); setText(""); qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Sent on WhatsApp"); }
-    catch (e) { toast.error("Couldn't send", errText(e)); } finally { setBusy(false); }
+    // A sent template closes its panel, so the chat (and the message that just went) is visible again.
+    try { await api.post("/api/v1/whatsapp/send", { [`${entity}_id`]: id, ...body }); setText(""); if (body.template) setMode("text"); qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Sent on WhatsApp"); return null; }
+    catch (e) { toast.error("Couldn't send", errText(e)); return e; } finally { setBusy(false); }
   };
+  const openDocs = () => { setDoc(null); setMode("doc"); };
+  const closeDocs = () => { setDoc(null); setMode("text"); };
+  const pickFromDevice = (f: File | undefined) => {
+    if (devicePick.current) devicePick.current.value = "";
+    if (!f) return;
+    const problem = localFileProblem(f);
+    if (problem) { toast.error(`Can't send ${f.name}`, problem); return; }
+    setDoc({ local: f }); setMode("doc");
+  };
+  const sendDoc = async (caption: string) => {
+    if (!doc || busy) return;
+    setBusy(true);
+    try {
+      const fileId = doc.doc ? doc.doc.id : await uploadToRecord(doc.local);
+      const m = await api.post<WaMessage>("/api/v1/whatsapp/send", { [`${entity}_id`]: id, file_id: fileId, ...(doc.doc?.unit ? { unit_id: doc.doc.unit.id } : {}), caption: caption.trim() || undefined });
+      qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] });
+      toast.success("Sent on WhatsApp", m.kind === "template" ? `${firstName} hasn't written in 24 hours, so it went inside your brochure template.` : undefined);
+      closeDocs();
+    } catch (e) {
+      toast.error("Couldn't send", errText(e));
+      if (e instanceof ApiError && e.code === "file_missing") qc.invalidateQueries({ queryKey: ["wa-property-docs", entity, id] });
+    } finally { setBusy(false); }
+  };
+  const startVoice = async () => {
+    if (dictation.on) dictation.stop();
+    try { await voice.start(); }
+    catch { toast.error("Couldn't use the microphone", "Allow microphone access for this site in your browser, then try again."); }
+  };
+  const sendVoice = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const blob = await voice.finish();
+      if (!blob) { toast.error("Nothing was recorded", "Hold the phone closer and try again."); return; }
+      const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
+      const fd = new FormData(); fd.append(`${entity}_id`, id); fd.append("file", blob, `voice-note.${ext}`);
+      await api.upload("/api/v1/whatsapp/send-voice", fd);
+      qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Voice note sent");
+    } catch (e) { toast.error("Couldn't send the voice note", errText(e)); } finally { setBusy(false); }
+  };
+  sendVoiceRef.current = () => { void sendVoice(); };
   if (conv.isLoading) return <Skeleton className="h-60 w-full" />;
   // A failed request is not the same as "not connected": say what went wrong (a 404 here means the API is older than this screen).
   if (conv.isError) return <ErrorState compact title="Couldn't load WhatsApp" description={(conv.error as ApiError)?.status === 404 ? "The server doesn't have WhatsApp messaging yet. Restart the API and run database migrations, then try again." : errText(conv.error)} onRetry={() => conv.refetch()} />;
-  if (!c?.connected) return <EmptyState compact icon={<MessageCircle />} title="WhatsApp isn't connected" description="Connect your WhatsApp Business number to message clients from here." action={can("integrations.manage") ? <Button variant="secondary" size="sm" asChild><Link href="/app/integrations?connect=whatsapp">Connect WhatsApp</Link></Button> : undefined} />;
-  if (!c.phone) return <EmptyState compact icon={<MessageCircle />} title="No mobile number" description="Add a mobile number to this record to message them on WhatsApp." />;
-  const windowOpen = c.window_open; const tab = windowOpen ? mode : "template";
+  if (!c?.connected) return <EmptyState compact icon={<WhatsAppIcon />} title="WhatsApp isn't connected" description="Connect your WhatsApp Business number to message clients from here." action={can("integrations.manage") ? <Button variant="secondary" size="sm" asChild><Link href="/app/integrations?connect=whatsapp">Connect WhatsApp</Link></Button> : undefined} />;
+  if (!c.phone) return <EmptyState compact icon={<WhatsAppIcon />} title="No mobile number" description="Add a mobile number to this record to message them on WhatsApp." />;
+  const windowOpen = c.window_open; // Outside the 24-hour window only a template can go, so the composer is a "Send a template" bar that opens the panel.
+  const docsOk = windowOpen || !!c.doc_template; // after 24 hours a document can only go inside the brochure template
+  const tab = mode === "template" ? "template" : mode === "doc" && docsOk ? "doc" : windowOpen ? "text" : "closed"; const canSend = can("emails.create");
+  const q = search?.trim().toLowerCase() ?? "";
+  const shown = q ? c.messages.filter((m) => [m.body, m.data?.filename, m.template_name, m.media?.filename, m.media && (m.media.type === "audio" && m.media.voice ? "voice note" : m.media.type === "image" ? "photo" : m.media.type)].some((v) => v?.toLowerCase().includes(q))) : c.messages;
+  const tplByName = new Map((templates.data ?? []).map((t) => [t.name, t]));
+  const sendText = () => { if (text.trim() && !busy) send({ text }); };
+  const insert = (e: string) => {
+    const el = box.current; const at = el?.selectionStart ?? text.length; const to = el?.selectionEnd ?? text.length;
+    setText(text.slice(0, at) + e + text.slice(to));
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + e.length, at + e.length); });
+  };
+  const dictate = () => {
+    if (dictation.on) return dictation.stop();
+    const lang = typeof document !== "undefined" ? document.documentElement.lang : "en";
+    dictation.start(DICTATION_LANG[lang] ?? "en-IN");
+  };
+  const title = name || firstName;
   return (
-    <div className="space-y-4">
-      {c.practice && <p className="rounded-lg bg-warning-soft px-3 py-2 text-[0.8125rem] text-warning">Practice: messages stay in the CRM. Nobody receives them.</p>}
-      <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted"><span className="font-medium text-fg">{c.phone}</span><span className="ml-auto">{windowOpen ? "Replied in the last 24 hours: free messages allowed" : "Outside the 24-hour window: templates only"}</span></div>
+    <div className="space-y-3">
       {c.wa_marketing && <ConsentRow entity={entity} id={id} consent={c.wa_marketing} canEdit={can(entity === "lead" ? "leads.update" : "contacts.update")} />}
-      <div className="max-h-[420px] space-y-2 overflow-y-auto rounded-xl border border-border bg-bg-subtle p-3">
-        {!c.messages.length ? <p className="py-6 text-center text-sm text-fg-muted">No WhatsApp messages yet.</p> : c.messages.map((m) => (
-          <div key={m.id} className={cn("flex", m.direction === "outbound" ? "justify-end" : "justify-start")}>
-            {/* WhatsApp's own colours: green for ours, white (light) or dark grey (dark) for the client's. */}
-            <div className={cn("max-w-[85%] rounded-2xl px-3 py-2 text-sm shadow-xs", m.direction === "outbound" ? "rounded-br-sm bg-[#dcf8c6] text-[#111b21] dark:bg-[#005c4b] dark:text-[#e9edef]" : "rounded-bl-sm bg-white text-[#111b21] dark:bg-[#202c33] dark:text-[#e9edef]")}>
-              {m.direction === "outbound" && <p className="mb-0.5 text-xs font-semibold text-[#027eb5] dark:text-[#53bdeb]">{m.campaign ? <>Campaign · <span translate="no">{m.campaign.name}</span></> : !m.sender ? "Automation" : m.sender.id === me?.user.id ? "You" : m.sender.name}</p>}
-              {m.data?.filename && <p className="mb-1 flex items-center gap-1.5 font-medium"><FileText className="size-4 shrink-0" />{m.data.filename}</p>}
-              {m.template_name && <p className="mb-0.5 text-[0.6875rem] uppercase tracking-wide opacity-60">Template · {m.template_name.replace(/_/g, " ")}</p>}
-              {m.body && <p translate="no" className="whitespace-pre-line">{m.body}</p>}
-              {m.error && <p className="mt-1 text-xs text-danger">{m.error}</p>}
-              <p className="mt-1 flex items-center justify-end gap-1 text-[0.6875rem] opacity-60" title={formatDate(m.created_at, "datetime")}>{timeAgo(m.created_at)}<Ticks m={m} /></p>
+      <div className="wa-chat flex h-[min(40rem,75dvh)] flex-col overflow-hidden rounded-xl border border-border">
+        {/* Header: who you're talking to, like the top bar of a WhatsApp chat. */}
+        <div className="wa-bar flex h-14 shrink-0 items-center gap-3 px-3">
+          {search === null ? <>
+            <Avatar name={title} size={38} />
+            <div className="min-w-0 flex-1 leading-tight">
+              <p translate="no" className="truncate font-medium">{title}</p>
+              <p className="truncate text-xs" style={{ color: "var(--wa-meta)" }}><span translate="no">{c.phone}</span> · {windowOpen ? "free messages open" : "templates only"}</p>
             </div>
-          </div>
-        ))}
-        <div ref={end} />
-      </div>
-      {can("emails.create") && (
-        <div className="space-y-3 rounded-xl border border-border p-4">
-          {windowOpen && !c.practice && <div className="flex gap-1">{(["text", "template"] as const).map((k) => <button key={k} type="button" onClick={() => setMode(k)} aria-pressed={tab === k} className={cn("h-8 rounded-full border px-3 text-[0.8125rem] font-medium", tab === k ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{k === "text" ? "Message" : "Template"}</button>)}</div>}
-          {tab === "text" ? (
-            <div className="flex items-end gap-2"><Textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${firstName}…`} maxLength={4096} className="flex-1" /><Button loading={busy} disabled={!text.trim()} onClick={() => send({ text })} aria-label="Send"><Send /></Button></div>
-          ) : templates.isLoading ? <Skeleton className="h-10 w-full" /> : templates.isError ? <p className="text-sm text-danger">{errText(templates.error)}</p> : (
-            <TemplateComposer templates={templates.data ?? []} defaults={[firstName]} busy={busy} onSend={(t, params) => send({ template: { name: t.name, language: t.language, params } })} />
-          )}
+            <button type="button" className="wa-icon" aria-label="Search this chat" onClick={() => setSearch("")}><Search className="size-5" /></button>
+            <DropdownMenu><DropdownTrigger asChild><button type="button" className="wa-icon" aria-label="Chat menu"><EllipsisVertical className="size-5" /></button></DropdownTrigger><DropdownContent align="end">
+              <DropdownItem onSelect={() => setSearch("")}>Search</DropdownItem>
+              {canSend && (windowOpen || !c.practice) && <DropdownItem onSelect={() => setMode(tab === "template" ? "text" : "template")}>{tab === "template" ? (windowOpen ? "Type a message" : "Close template") : "Send a template"}</DropdownItem>}
+              {canSend && docsOk && <DropdownItem onSelect={openDocs}>Share a property document</DropdownItem>}
+              <DropdownItem onSelect={toBottom}>Go to latest</DropdownItem>
+            </DropdownContent></DropdownMenu>
+          </> : <>
+            <button type="button" className="wa-icon" aria-label="Close search" onClick={() => setSearch(null)}><ArrowLeft className="size-5" /></button>
+            <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setSearch(null)} placeholder="Search…" aria-label="Search this chat" className="wa-field h-9 min-w-0 flex-1 rounded-lg px-3 text-sm outline-none" />
+          </>}
         </div>
-      )}
+
+        {/* The chat itself on WhatsApp's doodle wallpaper. */}
+        <div ref={scroller} className="wa-wall min-h-0 flex-1 overflow-y-auto px-3 pb-3 sm:px-[6%]">
+          <p className="wa-notice wa-notice-info">Messages here go from your company&apos;s WhatsApp Business number.</p>
+          {c.practice && <p className="wa-notice">Practice: messages stay in the CRM. Nobody receives them.</p>}
+          {!c.messages.length ? <p className="wa-notice">No WhatsApp messages yet.</p> : !shown.length ? <p className="wa-notice">No messages match “{search}”.</p> : shown.map((m, i) => {
+            const prev = shown[i - 1]; const newDay = !prev || dayKey(prev.created_at) !== dayKey(m.created_at);
+            const who = (x: WaMessage) => (x.direction === "inbound" ? "them" : x.campaign ? `c:${x.campaign.id}` : `s:${x.sender?.id ?? ""}`);
+            const first = newDay || who(prev) !== who(m);
+            const label = senderLabel(m, me?.user.id);
+            return (
+              <React.Fragment key={m.id}>
+                {newDay && <p className="wa-day">{dayLabel(m.created_at)}</p>}
+                <Bubble m={m} first={first} label={label} template={m.template_name ? tplByName.get(m.template_name) : undefined} from={title} />
+              </React.Fragment>
+            );
+          })}
+          {!windowOpen && <p className="wa-notice">It&apos;s been over 24 hours since {firstName} last wrote, so WhatsApp only allows an approved template.</p>}
+        </div>
+
+        {/* Composer: attach, emoji, message box and mic or send, like WhatsApp's bottom bar. */}
+        {canSend && (
+          <div className="wa-bar shrink-0 px-2 py-2">
+            <input ref={devicePick} type="file" hidden accept="application/pdf,image/jpeg,image/png" onChange={(e) => pickFromDevice(e.target.files?.[0])} />
+            {tab === "template" ? (
+              <div className="wa-panel space-y-3 rounded-xl p-3">
+                <div className="flex items-center gap-2"><p className="flex-1 text-sm font-medium">Send a template</p><button type="button" className="wa-icon" aria-label="Close" title="Close" onClick={() => setMode("text")}><X className="size-4" /></button></div>
+                {templates.isLoading ? <Skeleton className="h-10 w-full" /> : templates.isError ? <p className="text-sm text-danger">{errText(templates.error)}</p> : (
+                  <TemplateComposer templates={templates.data ?? []} defaults={[firstName]} busy={busy} entity={entity} id={id} stopped={c.wa_marketing?.status === "stopped"} onSend={(t, params, fileId) => send({ template: { name: t.name, language: t.language, params }, ...(fileId ? { file_id: fileId } : {}) })} />
+                )}
+              </div>
+            ) : tab === "doc" ? (
+              <div className="wa-panel rounded-xl p-3">
+                {doc ? <DocConfirm key={doc.doc ? doc.doc.id : doc.local.name} choice={doc} firstName={firstName} windowOpen={windowOpen} busy={busy} onBack={doc.doc ? () => setDoc(null) : undefined} onClose={closeDocs} onSend={(cap) => void sendDoc(cap)} />
+                  : <DocPicker entity={entity} id={id} firstName={firstName} onPick={(d) => setDoc({ doc: d })} onClose={closeDocs} />}
+              </div>
+            ) : tab === "closed" ? (
+              <div className="flex items-center gap-2 px-1">
+                <p className="min-w-0 flex-1 text-xs" style={{ color: "var(--wa-meta)" }}>Only an approved template can go until {firstName} writes back.{text.trim() && " Your message is kept in the box and can go once they reply."}</p>
+                <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                  {c.doc_template && <Button size="sm" variant="secondary" onClick={openDocs}><Building2 /> Share a document</Button>}
+                  {!c.practice && <Button size="sm" onClick={() => setMode("template")}><FileText /> Send a template</Button>}
+                </div>
+              </div>
+            ) : voice.state === "recording" ? (
+              <RecordingBar seconds={voice.seconds} busy={busy} onCancel={voice.cancel} onSend={() => void sendVoice()} />
+            ) : (
+              <div className="flex items-end gap-1">
+                <DropdownMenu><DropdownTrigger asChild><button type="button" className="wa-icon mb-0.5" aria-label="Attach"><Paperclip className="size-5" /></button></DropdownTrigger><DropdownContent align="start">
+                  <DropdownItem icon={<Building2 />} onSelect={openDocs}><span className="block">Property document</span><span className="block text-xs text-fg-subtle">Brochure, price list, floor plan</span></DropdownItem>
+                  <DropdownItem icon={<Monitor />} onSelect={() => devicePick.current?.click()}><span className="block">From this device</span><span className="block text-xs text-fg-subtle">A PDF or photo on this phone or computer</span></DropdownItem>
+                  {!c.practice && <DropdownItem icon={<FileText />} onSelect={() => setMode("template")}><span className="block">Template</span><span className="block text-xs text-fg-subtle">An approved WhatsApp message</span></DropdownItem>}
+                </DropdownContent></DropdownMenu>
+                <div className="wa-field flex min-h-10 min-w-0 flex-1 items-end gap-1 rounded-3xl py-1 pl-1 pr-3">
+                  <Popover><PopoverTrigger asChild><button type="button" className="wa-icon" aria-label="Emoji"><Smile className="size-5" /></button></PopoverTrigger>
+                    <PopoverContent side="top" className="grid w-72 grid-cols-8 gap-1 p-2">{EMOJIS.map((e) => <button key={e} type="button" onClick={() => insert(e)} className="flex size-8 items-center justify-center rounded-md text-xl hover:bg-surface-hover" aria-label={`Insert ${e}`}>{e}</button>)}</PopoverContent>
+                  </Popover>
+                  <textarea ref={box} rows={1} value={text} onChange={(e) => setText(e.target.value)} maxLength={4096} placeholder="Message" aria-label={`Message ${firstName}`}
+                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendText(); } }}
+                    className="max-h-36 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-[0.9375rem] leading-5 outline-none placeholder:text-[var(--wa-meta)]" />
+                  {dictation.supported && <button type="button" onClick={dictate} aria-pressed={dictation.on} aria-label={dictation.on ? "Stop voice typing" : "Voice typing"} title={dictation.error ?? (dictation.on ? "Listening… press to stop" : "Speak and it types your message")} className={cn("wa-icon -mr-2", dictation.on && "wa-listening")}><Speech className="size-5" /></button>}
+                </div>
+                {!text.trim() && canRecord ? (
+                  <button type="button" onClick={() => void startVoice()} disabled={busy} aria-label="Record a voice note" title="Record a voice note" className="wa-send mb-0.5"><Mic className="size-5" /></button>
+                ) : (
+                  <button type="button" onClick={sendText} disabled={!text.trim() || busy} aria-label="Send" className="wa-send mb-0.5">{busy ? <Spinner className="size-4" /> : <SendHorizontal className="size-5" />}</button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -161,7 +407,7 @@ export function UnitDocuments({ unit, canEdit, defaultLead }: { unit: { id: stri
               <FileText className="size-5 shrink-0 text-fg-subtle" />
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{d.filename}</p><p className="text-xs text-fg-subtle">{DOC_KINDS.find((k) => k[0] === d.doc_kind)?.[1] ?? (d.doc_kind === "photo" ? "Society photo" : "Document")} · {d.scope === "unit" ? "this flat" : "whole project"}</p></div>
               <Button variant="ghost" size="icon-sm" aria-label={`Download ${d.filename}`} onClick={() => open(d)}><Download /></Button>
-              {wa && <Button variant="secondary" size="sm" onClick={() => setSending(sending?.id === d.id ? null : d)} style={{ color: WA_GREEN }}><MessageCircle /> Send</Button>}
+              {wa && <Button variant="secondary" size="sm" onClick={() => setSending(sending?.id === d.id ? null : d)} style={{ color: WA_GREEN }}><WhatsAppIcon /> Send</Button>}
               {canEdit && can("files.delete") && <Button variant="ghost" size="icon-sm" aria-label={`Delete ${d.filename}`} onClick={() => setDel(d)}><Trash2 /></Button>}
             </li>
           ))}

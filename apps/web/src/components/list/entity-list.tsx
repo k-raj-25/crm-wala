@@ -34,11 +34,11 @@ function useFilterOptions(def: Extract<FilterDef, { kind: "multi" }>) {
 
 /** Filters sit side by side in a wide, short panel. The panel is as wide as the number of filters needs
  *  (columns come from the panel's own width, so phones fall back to one scrolling column). */
-function filterPanelWidth(count: number) {
+export function filterPanelWidth(count: number) {
   return count >= 9 ? "w-[1040px]" : count >= 5 ? "w-[820px]" : count >= 2 ? "w-[560px]" : "w-[340px]";
 }
 
-function FilterField({ def, params, set, setMany }: { def: FilterDef; params: URLSearchParams; set: (k: string, v: string | null) => void; setMany: (p: Record<string, string | null>) => void }) {
+export function FilterField({ def, params, set, setMany }: { def: FilterDef; params: URLSearchParams; set: (k: string, v: string | null) => void; setMany: (p: Record<string, string | null>) => void }) {
   if (def.kind === "place") return <div className="@lg:col-span-2 @4xl:col-span-4 @4xl:[&_.grid]:grid-cols-4"><PlaceFields sel={placeFrom((k) => params.get(k))} onChange={(next) => setMany(Object.fromEntries(PLACE_PARAMS.map((k) => [k, next[k] ?? null])))} /></div>;
   if (def.kind === "multi") return <MultiFilter def={def} value={(params.get(def.param) ?? "").split(",").filter(Boolean)} onChange={(v) => set(def.param, v.length ? v.join(",") : null)} />;
   if (def.kind === "select") return <div><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label><NativeSelect value={params.get(def.param) ?? ""} onChange={(e) => set(def.param, e.target.value || null)}><option value="">Any</option>{def.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect></div>;
@@ -57,7 +57,7 @@ function MultiFilter({ def, value, onChange }: { def: Extract<FilterDef, { kind:
 
 /** `embedded`: render only the table area (view tabs + toolbar + table) inside another page, using that page's own search/owner/priority filters. */
 export type Embedded = { q?: string; owner_id?: string | null; priority?: string };
-function Wrap({ embedded, children }: { embedded: boolean; children: React.ReactNode }) { return embedded ? <>{children}</> : <PageContainer full>{children}</PageContainer>; }
+function Wrap({ embedded, children }: { embedded: boolean; children: React.ReactNode }) { return embedded ? <>{children}</> : <PageContainer>{children}</PageContainer>; }
 
 /** `actions`: extra buttons for the page header (e.g. "Capture with AI" on leads). */
 export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityConfig; heading?: string; embedded?: Embedded; actions?: React.ReactNode }) {
@@ -140,13 +140,13 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
   return (
     <Wrap embedded={!!embedded}>
       {embedded ? <div className="mb-4">{tabsEl}</div> : (
-      <PageHeader title={heading ?? cfg.title} description={meta ? `${meta.total.toLocaleString("en-IN")} ${meta.total === 1 ? cfg.singular : cfg.title.toLowerCase()}` : " "}
-        actions={<>
+      <PageHeader title={heading ?? cfg.title}
+        more={(actions || can("data.import") || can("data.export")) ? <>
           {actions}
           {can("data.import") && <Button variant="secondary" asChild><Link href={`/app/settings/data?import=${cfg.importAs}`}><FileUp /> Import</Link></Button>}
           {can("data.export") && <Button variant="secondary" onClick={doExport}><Download /> Export</Button>}
-          {can(`${cfg.key}.create`) && <Button onClick={() => ui.openCreate(cfg.createKind)}><Plus /> New {cfg.singular}</Button>}
-        </>}
+        </> : undefined}
+        actions={can(`${cfg.key}.create`) ? <Button onClick={() => ui.openCreate(cfg.createKind)}><Plus /> New {cfg.singular}</Button> : undefined}
         tabs={tabsEl} />
       )}
 

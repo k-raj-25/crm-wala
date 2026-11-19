@@ -18,8 +18,8 @@ export default function Page() {
   return (
     <>
       <PageHeader title="Plans & limits" description="Pricing, limits and features are data — changes apply immediately, no deploy needed." actions={can("finance") && <Button onClick={() => setEdit("new")}><Plus /> New plan</Button>} />
-      {q.isError ? <ErrorState kind="unavailable" onRetry={() => q.refetch()} /> : !q.data ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"><Skeleton className="h-72" /><Skeleton className="h-72" /><Skeleton className="h-72" /></div> : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {q.isError ? <ErrorState kind="unavailable" onRetry={() => q.refetch()} /> : !q.data ? <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]"><Skeleton className="h-72" /><Skeleton className="h-72" /><Skeleton className="h-72" /></div> : (
+        <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]">
           {q.data.plans.map((p) => (
             <Card key={p.key} className="flex flex-col p-5">
               <div className="flex items-start justify-between gap-3"><div><h3 className="text-lg font-semibold">{p.name}</h3><p className="text-sm text-fg-muted">{p.tagline}</p></div>

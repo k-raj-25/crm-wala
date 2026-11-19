@@ -62,8 +62,8 @@ def statuses():
 
 
 def calling():
-    f = Fig("ca", 1100, 330, "Calls go through the company number: the rep's phone rings first, then the client, so neither sees the other's number. Callbacks ring whoever handles the lead.")
-    for x, t in ((40, "Rep's phone"), (450, "Company number (Exotel)"), (860, "Client's phone")):
+    f = Fig("ca", 1100, 380, "Calls go through the company number (Exotel or Twilio, the owner picks): the rep's phone rings first, then the client, so neither sees the other's number. With Twilio the rep can talk in the CRM instead. Callbacks ring whoever handles the lead.")
+    for x, t in ((40, "Rep's phone or CRM tab"), (450, "Company number (Exotel / Twilio)"), (860, "Client's phone")):
         f.box(x, 10, 200, 40, t, [], "neutral", align="center")
         f.arrow([(x + 100, 50), (x + 100, 320)], head=False, cls="lane")
     f.text(10, 82, "CALLING OUT", "ch")
@@ -77,6 +77,8 @@ def calling():
     f.arrow([(548, 270), (142, 270)], "rings the lead's rep, else the fallback person", 344, 263)
     f.text(344, 300, "during a live call the rep can hand it to their manager", "s", "middle")
     f.text(344, 315, "(owner and admins can hand it to anyone)", "s", "middle")
+    f.text(10, 348, "TWILIO, TALK IN THE CRM", "ch")
+    f.text(10, 368, "Rep presses Call and talks with a headset or the computer's mic; callbacks ring in the open CRM tab (and their mobile, if saved). Hand-overs ring the colleague straight away.", "s")
     return f.render()
 
 
@@ -84,7 +86,7 @@ def whatsapp():
     f = Fig("wa", 1100, 300, "Sending on WhatsApp depends on the 24-hour window; replies come back through Meta to the lead's timeline.")
     f.box(10, 30, 180, 64, "Rep sends from", ["lead or client page"], "work", align="center")
     f.box(260, 30, 230, 64, "Did the client message", ["in the last 24 hours?"], "neutral", align="center")
-    f.box(570, 0, 260, 54, "Yes: anything", ["free text, photos, brochure, floor plan"], "sale")
+    f.box(570, 0, 260, 54, "Yes: anything", ["text, voice notes, photos, brochures"], "sale")
     f.box(570, 72, 260, 54, "No: approved template only", ["files go inside a 'media template'"], "warn")
     f.arrow([(190, 62), (258, 62)])
     f.arrow([(490, 50), (530, 50), (530, 27), (568, 27)], "yes", 518, 22)
@@ -93,8 +95,8 @@ def whatsapp():
     f.arrow([(830, 27), (865, 27), (865, 52), (898, 52)])
     f.arrow([(830, 99), (865, 99), (865, 72), (898, 72)], head=False)
     f.text(10, 170, "WHEN THE CLIENT REPLIES", "ch")
-    chain(f, [("Client replies", [], "neutral"), ("Meta sends it to the CRM", [], "neutral"),
-              ("Matched by phone", ["to a lead or client"], "work"), ("Shows in the chat", ["and on the timeline"], "work")], 10, 190, 200, 58, gap=40)
+    chain(f, [("Client replies", ["text, photo, video,", "sticker, voice note, file"], "neutral"), ("Meta sends it to the CRM", ["a file comes as an ID; the", "CRM fetches and keeps it"], "neutral"),
+              ("Matched by phone", ["to a lead or client"], "work"), ("Shows in the chat", ["photos open big; only people", "who see the lead see it"], "work")], 10, 190, 200, 58, gap=40)
     f.box(960, 190, 130, 58, "Unknown number", ["becomes a New lead"], "intake", align="center")
     f.arrow([(590, 248), (590, 272), (1025, 272), (1025, 250)], "no match", 860, 267)
     return f.render()
@@ -111,23 +113,24 @@ def email():
 
 
 def inventory():
-    f = Fig("iv", 1100, 340, "Projects hold towers, towers hold floors of flats; each flat moves between statuses, and holds and deals change them automatically.")
+    f = Fig("iv", 1100, 354, "Projects hold towers, towers hold floors of flats; each flat moves between statuses, and holds and deals change them automatically.")
     chain(f, [("Project / society", ["place, photos, RERA,", "amenities, own fields"], "stock"), ("Sizes and layouts", ["2 BHK 1,250 sq ft…", "with floor plans"], "stock"),
               ("Towers", ["floors can have", "different flat counts"], "stock"), ("Flats", ["001, 101, 1001…", "price, size, facing"], "stock")], 10, 10, 230, 70, gap=46)
     f.text(10, 104, "Projects, flats (Inventory page) and leads filter by country, state, city, region, locality, sector or project. Bulk upload takes the same columns.", "s")
-    f.text(10, 128, "FLAT STATUS", "ch")
-    f.box(10, 146, 170, 58, "Vacant", ["not listed yet"], "neutral", align="center")
-    f.box(230, 146, 170, 58, "For sale / For rent", ["listed"], "stock", align="center")
-    f.box(460, 146, 170, 58, "On hold", ["1 hour to 30 days", "default 48 hours"], "warn", align="center")
-    f.box(690, 146, 170, 58, "Booked", ["token paid"], "warn", align="center")
-    f.box(920, 146, 170, 58, "Sold / Rented", ["deal won"], "sale", align="center")
-    f.arrow([(180, 175), (228, 175)])
-    f.arrow([(400, 175), (458, 175)], "hold", 429, 167)
-    f.arrow([(630, 175), (688, 175)])
-    f.arrow([(860, 175), (918, 175)], "deal won", 889, 167, cls="a2")
-    f.arrow([(545, 204), (545, 250), (315, 250), (315, 206)], "hold runs out: back on sale (checked every 10 min)", 430, 270, cls="a2", dashed=True)
-    f.arrow([(775, 204), (775, 296), (300, 296), (300, 206)], "deal lost: flat freed", 540, 314, cls="a2", dashed=True)
-    f.box(920, 240, 170, 58, "Self occupied", ["lived in by owner"], "neutral", align="center")
+    f.text(10, 118, "Inventory's Filters add project stage and type, tower, unit type, facing, price, rent, area, floor, days in status and custom project fields.", "s")
+    f.text(10, 142, "FLAT STATUS", "ch")
+    f.box(10, 160, 170, 58, "Vacant", ["not listed yet"], "neutral", align="center")
+    f.box(230, 160, 170, 58, "For sale / For rent", ["listed"], "stock", align="center")
+    f.box(460, 160, 170, 58, "On hold", ["1 hour to 30 days", "default 48 hours"], "warn", align="center")
+    f.box(690, 160, 170, 58, "Booked", ["token paid"], "warn", align="center")
+    f.box(920, 160, 170, 58, "Sold / Rented", ["deal won"], "sale", align="center")
+    f.arrow([(180, 189), (228, 189)])
+    f.arrow([(400, 189), (458, 189)], "hold", 429, 181)
+    f.arrow([(630, 189), (688, 189)])
+    f.arrow([(860, 189), (918, 189)], "deal won", 889, 181, cls="a2")
+    f.arrow([(545, 218), (545, 264), (315, 264), (315, 220)], "hold runs out: back on sale (checked every 10 min)", 430, 284, cls="a2", dashed=True)
+    f.arrow([(775, 218), (775, 310), (300, 310), (300, 220)], "deal lost: flat freed", 540, 328, cls="a2", dashed=True)
+    f.box(920, 254, 170, 58, "Self occupied", ["lived in by owner"], "neutral", align="center")
     return f.render()
 
 
@@ -267,21 +270,33 @@ def automations():
 
 
 def ai():
-    f = Fig("ai", 1100, 230, "The AI assistant uses your own key or works in basic mode; anything it would change is shown as a card you approve.")
+    f = Fig("ai", 1100, 330, "The AI assistant uses your own key or works in basic mode. You talk to it (the default) or type. Voice shows results on the spot and saves new entries at once; important changes are asked first. Each time Voice opens is a new conversation, kept under History.")
     f.box(10, 10, 230, 58, "Your AI key", ["OpenAI, Anthropic, Gemini, OpenRouter"], "ai")
     f.box(10, 84, 230, 58, "Platform key", ["if you didn't add one"], "ai")
     f.box(10, 158, 230, 58, "Basic mode", ["rules only, no AI cost"], "neutral")
     f.arrow([(125, 68), (125, 82)], head=True)
     f.arrow([(125, 142), (125, 156)], head=True)
-    f.box(320, 70, 200, 76, "You ask", ["'move Ravi to Site Visit'", "'who needs a call today?'"], "work", align="center")
-    f.arrow([(240, 108), (318, 108)])
-    f.box(580, 10, 230, 58, "Answers and lists", ["reads leads, deals, flats, reports"], "ai")
-    f.box(580, 128, 230, 58, "Wants to change something", ["shows a card first"], "warn")
-    f.arrow([(520, 98), (550, 98), (550, 39), (578, 39)])
-    f.arrow([(520, 118), (550, 118), (550, 157), (578, 157)])
-    f.box(870, 128, 220, 58, "You approve", ["done; undo for 30 seconds"], "sale")
-    f.arrow([(810, 157), (868, 157)])
-    f.box(870, 10, 220, 58, "Also", ["My Day, email drafts, summaries"], "neutral")
+    f.box(300, 10, 230, 86, "You talk (Voice)", ["a sphere of dots listens in English,", "Hindi, Hinglish or Punjabi; a woman's", "voice answers; talk over it to cut in"], "work", align="center")
+    f.box(300, 130, 230, 76, "Or you type (Text)", ["a small chat; every change", "is a card you approve"], "work", align="center")
+    f.arrow([(240, 108), (270, 108), (270, 53), (298, 53)])
+    f.arrow([(270, 108), (270, 168), (298, 168)])
+    f.box(590, 10, 240, 58, "Asks for information", ["reads only what you may see"], "ai")
+    f.box(890, 10, 200, 58, "Shown right there", ["table, one record, numbers, chart"], "sale")
+    f.arrow([(530, 39), (588, 39)])
+    f.arrow([(830, 39), (888, 39)])
+    f.box(590, 92, 240, 58, "New entry or small edit", ["lead, client, deal, rent agreement, task,", "note, call, visit, leave or check-in"], "ai")
+    f.box(890, 92, 200, 58, "Saved at once", ["shown with Undo, marked AI"], "sale")
+    f.arrow([(530, 70), (560, 70), (560, 121), (588, 121)])
+    f.arrow([(830, 121), (888, 121)])
+    f.box(590, 174, 240, 58, "Important or unclear", ["flat hold or price, convert, deal won/lost,", "move a visit or leave, call, duplicates"], "warn")
+    f.box(890, 174, 200, 58, "Asks first", ["say yes or no, or use the card"], "warn")
+    f.arrow([(560, 121), (560, 203), (588, 203)])
+    f.arrow([(830, 203), (888, 203)])
+    f.box(590, 256, 240, 58, "Sends, deletes, many at once", ["WhatsApp, email, approving leave,", "or anything that can't be undone"], "warn")
+    f.box(890, 256, 200, 58, "Needs a tap on Approve", ["a spoken yes is not enough"], "warn")
+    f.arrow([(560, 203), (560, 285), (588, 285)])
+    f.arrow([(830, 285), (888, 285)])
+    f.box(10, 256, 520, 58, "Everything the AI creates or changes carries an AI mark", ["on leads, tasks and notes, and in the audit log, so people double-check it"], "neutral")
     return f.render()
 
 
@@ -362,18 +377,21 @@ def welcome():
 
 
 def campaigns():
-    f = Fig("cp", 1100, 300, "WhatsApp campaigns: the owner writes a template, Meta approves it, the owner picks who gets it, and the CRM sends it a little at a time within the daily limit and sending hours.")
+    f = Fig("cp", 1100, 354, "WhatsApp campaigns: the owner writes a template, Meta approves it, the owner picks who gets it, and the CRM sends it a little at a time within the daily limit and sending hours.")
     chain(f, [("Owner writes a template", ["in Campaigns, Templates;", "offer or update"], "owner"),
               ("Meta approves it", ["usually minutes;", "rejections say why"], "warn"),
-              ("Pick who gets it", ["filters + WhatsApp offers", "allowed (or recent enquiry)"], "intake"),
+              ("Pick who gets it", ["filters, people ticked by hand", "or an uploaded CSV / Excel list"], "intake"),
               ("Queued and sent", ["daily limit, sending hours,", "now or at a set time"], "work"),
               ("Report", ["sent, delivered, read,", "replied, failed"], "sale")], 10, 20, 196, 80, gap=27)
     f.box(10, 140, 330, 70, "Left out automatically", ["no phone, stopped offers, do-not-contact tags,", "had a campaign in the last few days, US numbers"], "neutral")
     f.box(390, 140, 330, 70, "Buyer replies", ["lands in the buyer's chat for their rep;", "STOP or Stop promotions marks them stopped"], "work")
     f.box(770, 140, 320, 70, "Pauses itself", ["WhatsApp disconnected, quality turns red,", "or 10 failures in a row; owner is told"], "lost")
     f.text(10, 246, "Only the owner can send campaigns. Each person on a lead or client has a WhatsApp offers setting: allowed, stopped, or not asked yet;", "s")
-    f.text(10, 264, "reps can change it, and a buyer who sends STOP is marked stopped on their own. The cost estimate uses Meta's India price plus 18% GST.", "s")
+    f.text(10, 264, "reps can change it, and a buyer who sends STOP is marked stopped on their own. The cost estimate uses Meta's India price plus GST (18%, changeable).", "s")
     f.text(10, 282, "The same number is never messaged twice in one campaign, and two sending runs can never pick the same person.", "s")
+    f.text(10, 300, "An Update template that reads like an offer, launch, greeting or push to book shows a warning that Meta may make it Marketing; it never blocks saving.", "s")
+    f.text(10, 336, "Uploaded lists are checked first (bad rows, repeats); new numbers need a yes in the file or the owner's confirmation, and become clients tagged campaign upload at launch.", "s")
+    f.text(10, 318, "The report keeps refreshing for 3 days as receipts arrive; Read counts only people with read receipts on, and no receipts after 10 minutes warns the webhook isn't set up.", "s")
     return f.render()
 
 

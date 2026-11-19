@@ -49,11 +49,16 @@ class Config:
     RATELIMIT_DEFAULT = os.environ.get("RATELIMIT_DEFAULT", "600 per minute")
 
     WEB_ORIGIN = os.environ.get("WEB_ORIGIN", "http://localhost:3000")
+    # Web push keys. Optional: without them the server makes its own pair on first use (services/push.py).
+    VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY")
+    VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY")
+    VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT")
     ADMIN_ORIGIN = os.environ.get("ADMIN_ORIGIN", "http://localhost:3001")
     API_ORIGIN = os.environ.get("API_ORIGIN", "http://localhost:5000")
 
     # WhatsApp (Meta Cloud API). Credentials are per workspace and stored encrypted on the integration, not here.
     WHATSAPP_GRAPH_VERSION = os.environ.get("WHATSAPP_GRAPH_VERSION", "v21.0")
+    WHATSAPP_MEDIA_MAX_MB = int(os.environ.get("WHATSAPP_MEDIA_MAX_MB", "25"))  # received files bigger than this stay on WhatsApp only
     WHATSAPP_DEFAULT_COUNTRY_CODE = os.environ.get("WHATSAPP_DEFAULT_COUNTRY_CODE", "91")  # for 10-digit numbers saved without one
 
     # Auth
@@ -96,7 +101,8 @@ class Config:
     RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 
     STORAGE_BACKEND = os.environ.get("STORAGE_BACKEND", "local")  # local | s3
-    STORAGE_LOCAL_DIR = os.environ.get("STORAGE_LOCAL_DIR", os.path.join(os.getcwd(), "uploads"))
+    # Always backend/uploads, whichever folder the API or worker was started from (cwd-based paths split files between folders).
+    STORAGE_LOCAL_DIR = os.environ.get("STORAGE_LOCAL_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads"))
     S3_BUCKET = os.environ.get("S3_BUCKET", "")
     S3_ENDPOINT_URL = os.environ.get("S3_ENDPOINT_URL") or None
     S3_REGION = os.environ.get("S3_REGION", "auto")

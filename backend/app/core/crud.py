@@ -123,7 +123,9 @@ class CrudResource:
             if self.owner_field:
                 d["owner"] = users.get(getattr(o, self.owner_field))
             out.append(d)
-        return privacy.mask_records(self.entity_type, out)
+        from app.services import ai_marks
+
+        return ai_marks.attach(self.entity_type, privacy.mask_records(self.entity_type, out))
 
     def serialize(self, obj) -> dict:
         return self.serialize_many([obj])[0]

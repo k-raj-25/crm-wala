@@ -75,14 +75,12 @@ export function SocietyComparePage({ openPicker }: { openPicker?: boolean }) {
   const attached = list.reduce((a, s, i) => a + photoIds(s, mediaOf(i)).length, 0);
 
   return (
-    <PageContainer wide>
+    <PageContainer>
       <PageHeader title="Compare societies" tabs={<CompareTabs value="societies" />}
-        description={list.length ? `${list.length} of ${MAX_SOCIETIES} societies, side by side. Pick the layouts and photos to send at the bottom.` : "Line societies up side by side and send your client one PDF with layouts and photos."}
-        actions={mounted && list.length > 0 && <>
+        more={mounted && list.length > 0 ? <>
           <Button variant="secondary" onClick={() => setPicker(true)} disabled={list.length >= MAX_SOCIETIES}><Plus /> Add societies</Button>
           <Button variant="secondary" onClick={download} loading={downloading}><Download /> PDF</Button>
-          <Button onClick={() => setShare(true)}><Share2 /> Share</Button>
-        </>} />
+        </> : undefined} actions={mounted && list.length > 0 ? <Button onClick={() => setShare(true)}><Share2 /> Share</Button> : undefined} />
 
       {!mounted ? <Skeleton className="h-96" />
         : !list.length ? (

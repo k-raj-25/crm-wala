@@ -126,6 +126,46 @@ test.describe("tables fill the page width", () => {
   });
 });
 
+/** Every other app page, and its loading placeholder, uses the whole width too: none stops at 1280 or 1600px. */
+const OTHER_PAGES = ["/app", "/app/tasks", "/app/calendar", "/app/inbox", "/app/activities", "/app/notifications", "/app/pipeline", "/app/rentals",
+  "/app/campaigns", "/app/campaigns/templates", "/app/automations", "/app/integrations", "/app/billing", "/app/help", "/app/training", "/app/ai", "/app/compare"];
+
+test.describe("every page fills the width", () => {
+  test("all other app pages use the whole width at 2560px, without scrolling sideways", async ({ page }) => {
+    await page.setViewportSize({ width: 2560, height: 1000 });
+    const capped: string[] = [];
+    for (const url of OTHER_PAGES) {
+      await page.goto(url); await settled(page);
+      const box = page.locator("[data-page-width]").first();
+      await expect(box, url).toBeVisible();
+      const m = await measure(page, "body");
+      if (m.width !== "full" || Math.abs(m.boxW - m.parentW) > 1) capped.push(`${url} (${Math.round(m.boxW)} of ${Math.round(m.parentW)}px)`);
+      await noSideScroll(page);
+      await page.screenshot({ path: path.join(OUT, "full-width", `${url.replace(/^\/app\/?/, "").replace(/\//g, "-") || "home"}.png`) });
+    }
+    expect(capped, "pages that still stop short of the screen edge").toEqual([]);
+  });
+
+  test("a lead, a client and a project page fill the width, and so do their loading placeholders", async ({ page }) => {
+    await page.setViewportSize({ width: 2560, height: 1000 });
+    for (const list of ["/app/leads", "/app/contacts", "/app/projects"]) {
+      await page.goto(list); await settled(page);
+      const href = await page.locator(`[data-page-width] a[href^='${list}/']`).first().getAttribute("href");
+      // hold the page's data back so its loading placeholder stays on screen long enough to measure
+      await page.route("**/api/v1/**", async (r) => { await new Promise((res) => setTimeout(res, 1500)); await r.continue().catch(() => {}); });
+      await page.goto(href!);
+      const ph = page.locator("[role=status][aria-busy] [data-page-width]").first();
+      if (await ph.isVisible().catch(() => false)) expect(await ph.evaluate((e) => Math.abs(e.getBoundingClientRect().width - e.parentElement!.parentElement!.getBoundingClientRect().width) <= 1), `${href}: placeholder capped`).toBe(true);
+      await page.unroute("**/api/v1/**");
+      await settled(page);
+      const m = await measure(page, "body");
+      expect(m.width, href!).toBe("full");
+      expect(Math.abs(m.boxW - m.parentW), `${href}: the page area is capped`).toBeLessThanOrEqual(1);
+      await noSideScroll(page);
+    }
+  });
+});
+
 test.describe("tables with odd data", () => {
   test("a very long name and location are cut short; the row does not grow and the page does not scroll sideways", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -138,7 +178,7 @@ test.describe("tables with odd data", () => {
       const row = page.locator("tbody tr").filter({ hasText: first });
       await expect(row).toHaveCount(1);
       expect((await row.boundingBox())!.height).toBeLessThanOrEqual(56);
-      const name = await row.locator('td[data-col="name"] > div').boundingBox();
+      const name = await row.locator('td[data-col="name"] div').first().boundingBox();
       expect(name!.width).toBeLessThanOrEqual(321);
       await nothingClipped(page);
       await noSideScroll(page);

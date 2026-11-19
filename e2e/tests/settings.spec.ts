@@ -46,7 +46,9 @@ test.describe("settings as a rep", () => {
     await page.goto("/app/settings/profile");
     await settled(page);
     await expect(page.locator("a[href='/app/settings/profile']").first()).toBeVisible();
-    for (const s of ["lead-assignment", "welcome", "ai", "audit", "tags", "workspace"]) await expect(page.locator(`a[href='/app/settings/${s}']`)).toHaveCount(0);
+    for (const s of ["lead-assignment", "welcome", "audit", "tags", "workspace"]) await expect(page.locator(`a[href='/app/settings/${s}']`)).toHaveCount(0);
+    // "AI assistant" stays: it holds each person's own choice of Voice or Text. The company AI key controls on it are owner-only.
+    await expect(page.locator("a[href='/app/settings/ai']").first()).toBeVisible();
   });
 });
 

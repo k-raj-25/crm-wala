@@ -20,7 +20,7 @@ export function AuthShell({ title, subtitle, children, footer, wide }: { title: 
             {footer && <div className="mt-6 text-center text-sm text-fg-muted">{footer}</div>}
           </motion.div>
         </div>
-        <p className="flex items-center justify-center gap-1.5 text-xs text-fg-subtle"><ShieldCheck className="size-3.5" /> Encrypted connection · Your data is isolated to your workspace</p>
+        <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-xs text-fg-subtle"><span className="inline-flex items-center gap-1.5"><ShieldCheck className="size-3.5" /> Encrypted connection · Your data is isolated to your workspace</span><span aria-hidden>·</span><Link href="/privacy" className="hover:text-fg hover:underline">Privacy Policy</Link></p>
       </div>
       <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#312e81] via-[#4338ca] to-[#6d28d9] p-12 lg:flex lg:flex-col lg:justify-center" aria-hidden>
         <div className="pointer-events-none absolute inset-0 opacity-40" style={{ background: "radial-gradient(600px 300px at 10% 0%, rgba(255,255,255,.35), transparent), radial-gradient(500px 300px at 100% 100%, rgba(167,139,250,.5), transparent)" }} />

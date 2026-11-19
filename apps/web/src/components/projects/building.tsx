@@ -1,4 +1,5 @@
 "use client";
+import { useAppearance } from "@/lib/queries";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import { Check, Minus, Plus } from "lucide-react";
 import * as React from "react";
@@ -47,7 +48,7 @@ function Bird({ top, delay, scale = 1 }: { top: string; delay: number; scale?: n
 /** Sky, sun/moon, clouds, birds and stars behind whatever you put in it. The content leans toward the pointer a little. */
 export function Sky({ children, className, tilt = true }: { children: React.ReactNode; className?: string; tilt?: boolean }) {
   const sky = useSky();
-  const reduce = useReducedMotion();
+  const reduce = useTowerStill();
   const px = useMotionValue(0), py = useMotionValue(0);
   const sx = useSpring(px, { stiffness: 60, damping: 16 }), sy = useSpring(py, { stiffness: 60, damping: 16 });
   const rotY = useTransform(sx, (v) => v * 4.5), rotX = useTransform(sy, (v) => v * -3);
@@ -73,6 +74,12 @@ export function Sky({ children, className, tilt = true }: { children: React.Reac
       <motion.div className="relative h-full" style={on ? { rotateY: rotY, rotateX: rotX, transformPerspective: 1200 } : undefined}>{children}</motion.div>
     </div>
   );
+}
+
+/** The tower holds still under the device's reduce-motion setting or Appearance → Less motion. Less motion affects nothing else. */
+function useTowerStill() {
+  const device = useReducedMotion();
+  return !!device || useAppearance()?.effective?.motion === "reduced";
 }
 
 /* ---- the tower ------------------------------------------------------------------------------------------------------ */
@@ -209,7 +216,7 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
   onAddFlat?: (floor: number) => void; adding?: number | null;
 }) {
   const dark = useSky() === "night"; // at night the empty flats go dark; lit ones glow
-  const reduce = useReducedMotion();
+  const reduce = useTowerStill();
   const wrap = React.useRef<HTMLDivElement>(null);
   const frame = React.useRef<HTMLDivElement>(null);
   const [hover, setHover] = React.useState<Hover>(null);

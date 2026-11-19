@@ -23,11 +23,11 @@ type Toaster = ReturnType<typeof useToast>;
 
 export function reducedMotion() {
   if (typeof window === "undefined") return true;
-  return document.documentElement.dataset.motion === "reduced" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /** Money rain, the cash-register sound and a card with the amount. Each part follows the person's switches; the rain is
-    left out under Less motion (the card and sound still come). */
+    left out only under the device's reduce-motion setting (the card and sound still come). */
 export function celebrate(m: Omit<Moment, "key">, prefs: MotivationPrefs = ON) {
   if (typeof window === "undefined" || !prefs.celebrate) return;
   if (!reducedMotion()) moneyRain();
@@ -47,7 +47,7 @@ export function useMotivationPrefs(): MotivationPrefs {
   return me?.workspace?.motivation ?? ON;
 }
 
-/** Counts the amount up from zero, quickly, once. Shows it straight away under Less motion. */
+/** Counts the amount up from zero, quickly, once. Shows it straight away under the device's reduce-motion setting. */
 function useCountUp(target: number, key: number) {
   const [v, setV] = React.useState(() => (reducedMotion() ? target : 0));
   React.useEffect(() => {

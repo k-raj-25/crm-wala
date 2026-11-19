@@ -1,18 +1,19 @@
 "use client";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { AtSign, CalendarClock, CheckCircle2, CheckSquare, FileText, Handshake, Mail, MessageCircle, MoveRight, Phone, PlusCircle, Repeat, Settings2, StickyNote, Trophy, UserCheck, XCircle } from "lucide-react";
+import { AtSign, CalendarClock, CheckCircle2, CheckSquare, FileText, Handshake, Mail, MoveRight, Phone, PlusCircle, Repeat, Settings2, StickyNote, Trophy, UserCheck, XCircle } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Button, EmptyState, SkeletonRows, cn, dayLabel, formatDate, timeAgo } from "@crm/ui";
+import { Avatar, Button, EmptyState, SkeletonRows, cn, dayLabel, formatDate, timeAgo, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
 import type { Activity } from "@/lib/types";
 
+const WaMono = ({ className }: { className?: string }) => <WhatsAppIcon mono className={className} />;
 const MAP: Record<string, [React.ElementType, string]> = {
   created: [PlusCircle, "bg-success-soft text-success"], updated: [Settings2, "bg-bg-subtle text-fg-muted"], stage_changed: [MoveRight, "bg-primary-soft text-primary"], status_changed: [Repeat, "bg-info-soft text-info"],
   note: [StickyNote, "bg-warning-soft text-warning"], email: [Mail, "bg-info-soft text-info"], call: [Phone, "bg-success-soft text-success"], meeting: [CalendarClock, "bg-primary-soft text-primary"],
   task: [CheckSquare, "bg-bg-subtle text-fg-muted"], task_completed: [CheckCircle2, "bg-success-soft text-success"], converted: [UserCheck, "bg-primary-soft text-primary"], file: [FileText, "bg-bg-subtle text-fg-muted"],
   assigned: [AtSign, "bg-info-soft text-info"], won: [Trophy, "bg-success-soft text-success"], lost: [XCircle, "bg-danger-soft text-danger"], system: [Settings2, "bg-bg-subtle text-fg-muted"],
-  whatsapp: [MessageCircle, "bg-success-soft text-success"],
+  whatsapp: [WaMono, "bg-success-soft text-success"],
 };
 export function ActivityIcon({ type, small }: { type: string; small?: boolean }) {
   const [I, tone] = MAP[type] ?? [Handshake, "bg-bg-subtle text-fg-muted"];
@@ -42,13 +43,47 @@ function Title({ a }: { a: Activity }) {
 }
 
 /** Day-grouped timeline on one continuous rail. With `entity` set it shows that record's history; without, the workspace feed. */
-export function Timeline({ entity, id, types, userId, showRelated }: { entity?: string; id?: string; types?: string; userId?: string; showRelated?: boolean }) {
-  const q = useInfiniteQuery({
+/** The activity of a record (or the workspace), 25 at a time. The full log and the lead's activity cards share it. */
+export function useTimeline(entity?: string, id?: string, types?: string, userId?: string) {
+  return useInfiniteQuery({
     queryKey: ["timeline", entity, id, types, userId],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => api.page<Activity>("/api/v1/timeline", { entity, id, types, user_id: userId, before: pageParam, limit: 25 }),
     getNextPageParam: (last) => (last.meta.has_more ? (last.meta.next_before as string) : undefined),
   });
+}
+
+/** "Today, 5:37 pm" / "Yesterday, 9:10 am" / "3 Nov, 4:00 pm". */
+const whenLabel = (at: string) => { const d = dayLabel(at); return `${/\d/.test(d) ? new Date(at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : d}, ${formatDate(at, "time")}`; };
+
+/** The latest few activities as cards side by side (the lead page's "Cards" view); the full log is one click away. */
+export function ActivityCards({ entity, id, max = 6, onAll }: { entity: string; id: string; max?: number; onAll?: () => void }) {
+  const q = useTimeline(entity, id);
+  const items = (q.data?.pages.flatMap((p) => p.data) ?? []).slice(0, max);
+  if (q.isLoading) return <SkeletonRows rows={2} />;
+  if (!items.length) return <EmptyState compact icon={<CalendarClock />} title="No activity yet" description="Emails, WhatsApp messages, calls, notes and stage changes will show here." />;
+  const more = (q.data?.pages[0]?.data.length ?? 0) > max || q.hasNextPage;
+  return (
+    <div>
+      <ol className="grid grid-cols-1 gap-3 @lg/acts:grid-cols-2 @3xl/acts:grid-cols-3" data-activity-cards>
+        {items.map((a) => (
+          <li key={a.id} className={cn("flex min-w-0 gap-3 rounded-xl border p-3.5 shadow-xs", a.type === "won" ? "border-success/30 bg-success-soft" : a.type === "lost" ? "border-danger/25 bg-danger-soft" : "border-border bg-surface")}>
+            <ActivityIcon type={a.type} />
+            <div className="min-w-0 flex-1">
+              <p className="line-clamp-2 break-words text-sm font-semibold leading-snug" title={a.title}>{a.title}</p>
+              {a.body && <p translate="no" className="mt-1 line-clamp-2 whitespace-pre-line text-[0.8125rem] text-fg-muted">{a.body}</p>}
+              <p className="mt-1 truncate text-xs text-fg-subtle"><time dateTime={a.occurred_at} title={formatDate(a.occurred_at, "datetime")}>{whenLabel(a.occurred_at)}</time> · {a.user?.name ?? "System"}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {more && onAll && <button type="button" onClick={onAll} data-more className="mt-3 text-xs font-medium text-primary hover:underline">See the full log</button>}
+    </div>
+  );
+}
+
+export function Timeline({ entity, id, types, userId, showRelated }: { entity?: string; id?: string; types?: string; userId?: string; showRelated?: boolean }) {
+  const q = useTimeline(entity, id, types, userId);
   const items = q.data?.pages.flatMap((p) => p.data) ?? [];
   if (q.isLoading) return <SkeletonRows rows={5} />;
   if (!items.length) return <EmptyState compact icon={<CalendarClock />} title="No activity yet" description="Emails, WhatsApp messages, calls, notes and stage changes will build a timeline here." />;

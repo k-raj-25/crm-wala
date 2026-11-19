@@ -1,5 +1,6 @@
 "use client";
-import { CheckCircle2, Download, MonitorSmartphone, MoreVertical, PlusSquare, RefreshCw, Share, ShieldCheck, Smartphone, WifiOff } from "lucide-react";
+import { CheckCircle2, Copy, Download, MonitorSmartphone, MoreVertical, PlusSquare, RefreshCw, Share, ShieldCheck, Smartphone, WifiOff } from "lucide-react";
+import QRCode from "qrcode";
 import * as React from "react";
 import { Badge, Button, cn, useToast } from "@crm/ui";
 import { SettingsSection } from "@/components/settings/ui";
@@ -70,7 +71,8 @@ export function InstallAppSettings() {
     const r = await checkForUpdate();
     setChecking(false);
     if (r === "latest") toast.success("You have the latest version");
-    else if (r === "unavailable") toast.toast({ tone: "info", title: "Couldn't check right now", description: "Make sure you're online and try again." });
+    else if (r === "dev") toast.toast({ tone: "info", title: "This is the development copy", description: "It picks up code changes by itself, so there are no updates to check for here." });
+    else if (r === "offline") toast.toast({ tone: "info", title: "Couldn't check right now", description: "Make sure you're online and try again." });
   };
   return (
     <div className="space-y-6">
@@ -99,6 +101,7 @@ export function InstallAppSettings() {
           </div>
         )}
       </SettingsSection>
+      {plat === "desktop" && <PhoneQr />}
       <SettingsSection title="How the app keeps your data safe">
         <ul className="space-y-3 text-sm text-fg-muted">
           <li className="flex gap-3"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" /><span>Leads, clients, phone numbers and photos are never stored on the phone. They load fresh from the server each time, so everyone always sees the latest.</span></li>
@@ -127,5 +130,36 @@ function OtherDevices({ current }: { current: Platform }) {
       <div className="mt-2 flex flex-wrap gap-2">{others.map((p) => <Button key={p} size="sm" variant={open === p ? "primary" : "secondary"} onClick={() => setOpen(open === p ? null : p)}><MonitorSmartphone /> {name[p]}</Button>)}</div>
       {open && <ol className="mt-3 space-y-2">{STEPS[open].map((s, i) => <li key={i} className={cn("flex items-start gap-3 text-sm")}><span className="grid size-6 shrink-0 place-items-center rounded-full bg-bg-subtle text-xs font-semibold">{i + 1}</span><span className="mt-0.5 flex-1 text-fg-muted">{s.text}</span></li>)}</ol>}
     </div>
+  );
+}
+
+/** Desktop only: a QR code that opens the CRM on a phone, made in the browser so nothing leaves the app. */
+function PhoneQr() {
+  const toast = useToast();
+  const [link, setLink] = React.useState(""); const [png, setPng] = React.useState("");
+  React.useEffect(() => {
+    const url = `${window.location.origin}/app`; setLink(url);
+    QRCode.toDataURL(url, { margin: 2, width: 640, errorCorrectionLevel: "M" }).then(setPng).catch(() => setPng(""));
+  }, []);
+  const copy = async () => { try { await navigator.clipboard.writeText(link); toast.success("Link copied"); } catch { toast.toast({ tone: "info", title: "Couldn't copy", description: link }); } };
+  return (
+    <SettingsSection title="Install on your phone" description="Scan this with your phone's camera to open the CRM there, then add it to the home screen.">
+      <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
+        <div className="shrink-0 rounded-xl border border-border bg-white p-2">
+          {png ? <img src={png} alt="QR code that opens CRM Wala on a phone" width={176} height={176} className="size-44" /> : <div className="size-44" />}
+        </div>
+        <div className="min-w-0 flex-1 space-y-4">
+          <ol className="space-y-2 text-sm text-fg-muted">
+            <li><span className="font-medium text-fg">1.</span> Point your phone's camera at the code and tap the link.</li>
+            <li><span className="font-medium text-fg">2.</span> Android Chrome: tap the menu (⋮), then Install app. iPhone Safari: tap Share, then Add to Home Screen.</li>
+          </ol>
+          <p className="break-all text-xs text-fg-subtle" translate="no">{link}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" onClick={copy} disabled={!link}><Copy /> Copy link</Button>
+            <Button variant="secondary" size="sm" disabled={!png} onClick={() => { const a = document.createElement("a"); a.href = png; a.download = "crm-wala-install-qr.png"; a.click(); }}><Download /> Download QR (PNG)</Button>
+          </div>
+        </div>
+      </div>
+    </SettingsSection>
   );
 }

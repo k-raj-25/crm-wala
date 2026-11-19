@@ -1,7 +1,7 @@
 "use client";
-import { Flame, MessageCircle, RotateCcw, Sparkles } from "lucide-react";
+import { Flame, RotateCcw, Sparkles } from "lucide-react";
 import * as React from "react";
-import { Badge, Button, Dialog, DialogContent, DialogFooter, Input, Textarea } from "@crm/ui";
+import { Badge, Button, Dialog, DialogContent, DialogFooter, Input, Textarea, WhatsAppIcon } from "@crm/ui";
 import { type AiProposal, useAiFeature } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { ProposalList } from "./proposal-card";
@@ -11,7 +11,7 @@ type Out = { summary: string; reply: string; language?: string; hot: boolean; si
 const GOALS = ["Book a site visit", "Share price list", "Negotiate"];
 
 /** Paste-based WhatsApp helper: reads the chat, sums it up, drafts a reply and suggests updates to the lead. */
-export function LeadWhatsApp({ leadId, phone }: { leadId: string; phone?: string | null }) {
+export function LeadWhatsApp({ leadId, phone, iconOnly }: { leadId: string; phone?: string | null; /** a square icon button (the lead page header) */ iconOnly?: boolean }) {
   const on = useAiFeature("whatsapp");
   const [open, setOpen] = React.useState(false); const [chat, setChat] = React.useState(""); const [goal, setGoal] = React.useState("");
   const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState<string | null>(null); const [out, setOut] = React.useState<Out | null>(null); const [reply, setReply] = React.useState("");
@@ -25,7 +25,8 @@ export function LeadWhatsApp({ leadId, phone }: { leadId: string; phone?: string
   };
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)}><MessageCircle /> <span className="hidden sm:inline">WhatsApp helper</span></Button>
+      {iconOnly ? <Button variant="secondary" size="icon" className="max-sm:!size-10" onClick={() => setOpen(true)} aria-label="WhatsApp helper" title="WhatsApp helper: sum up a chat and draft your reply"><Sparkles /></Button>
+        : <Button variant="secondary" onClick={() => setOpen(true)}><WhatsAppIcon /> <span className="hidden sm:inline">WhatsApp helper</span></Button>}
       <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
         <DialogContent size="lg" title={<span className="flex items-center gap-2"><Sparkles className="size-4 text-primary" /> WhatsApp helper</span>} description="Paste the chat (or just the last few messages). I'll sum it up and draft your reply.">
           {out ? (
@@ -35,7 +36,7 @@ export function LeadWhatsApp({ leadId, phone }: { leadId: string; phone?: string
                 <p className="whitespace-pre-wrap text-[0.8125rem]">{out.summary}</p>
                 {out.hot && out.signals?.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{out.signals.map((s) => <Badge key={s} tone="warning">{s}</Badge>)}</div>}
               </div>
-              <WaMessage value={reply} onChange={setReply} phone={out.phone ?? phone} label="Suggested reply" rows={5} />
+              <WaMessage value={reply} onChange={setReply} leadId={leadId} label="Suggested reply" rows={5} onOpen={close} />
               {out.proposals?.length > 0 && <div className="space-y-2"><p className="text-xs font-medium text-fg-muted">Update the lead</p><ProposalList items={out.proposals} compact /></div>}
               <DialogFooter><Button variant="secondary" onClick={reset}><RotateCcw /> Start over</Button><Button variant="ghost" onClick={close}>Close</Button></DialogFooter>
             </div>

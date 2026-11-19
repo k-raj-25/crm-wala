@@ -3,12 +3,17 @@
 Only the owner runs campaigns (permission `campaigns.manage`, which no other role has by default).
 
 Who gets it
-- The owner filters leads and/or clients (status, source, project, areas, budget, tags, rep, how recent). People are
+- The owner filters leads and/or clients (status, source, project, areas, budget, tags, rep, how recent), and/or ticks
+  people by hand from the CRM, and/or uploads a CSV / Excel list of numbers; all three add up. People are
   left out, with a count per reason, when they have no usable mobile number, asked to stop WhatsApp offers, carry a
   do-not-contact tag, have a +1 (US / Canada) number (Meta blocks marketing to US numbers), already got a campaign in
   the last few days, or share a number with someone already in the list (one message per number).
 - Consent: per campaign the owner picks "only people who allowed WhatsApp offers" or "also people who enquired in the
   last N days" (lead added, or wrote to us on WhatsApp). The preview shows how many each choice reaches.
+- Uploaded numbers: a number already in the CRM counts as that lead / client (their consent and tags apply). A new
+  number only counts as "allowed" when its row says so (a Consent column) or the owner confirms everyone in the file
+  agreed. At launch each new number that gets the message is saved as a client tagged "campaign upload" (so replies,
+  STOP and the chat work as for anyone else), and the consent the owner confirmed is recorded on their timeline.
 - At launch the list is frozen into `whatsapp_campaign_recipients`, so editing leads later doesn't change who gets it.
   A person who asks to stop after launch is still skipped when their turn comes.
 
@@ -190,8 +195,69 @@ def clean_audience(a: dict, cfg: dict) -> dict:
         "recent_days": max(1, min(int(a.get("recent_days") or 90), 365)),
         "exclude_tags": [str(x).lower().strip()[:60] for x in (a["exclude_tags"] if a.get("exclude_tags") is not None else cfg["exclude_tags"]) if str(x).strip()][:50],
         "skip_us": a.get("skip_us", True) is not False,
+        "use_filters": a.get("use_filters", True) is not False,
+        "picked_lead_ids": _ids(a.get("picked_lead_ids"), MAX_PICKED),
+        "picked_contact_ids": _ids(a.get("picked_contact_ids"), MAX_PICKED),
+        "upload": clean_upload(a.get("upload")),
     }
     return out
+
+
+MAX_PICKED = 5000        # people ticked by hand, per kind
+MAX_UPLOADED = 10000     # numbers from uploaded files, per campaign
+UPLOAD_TAG = "campaign upload"
+YES = {"yes", "y", "allowed", "allow", "true", "1", "opted in", "opt in", "optin", "agreed", "consent", "haan", "ha"}
+NO = {"no", "n", "false", "0", "stopped", "stop", "opted out", "opt out", "optout", "unsubscribed", "nahi"}
+
+
+def merge_audience(new: dict, old: dict | None) -> dict:
+    """The page sends the uploaded list back as a summary ({files, agreed, count}, no people): keep the saved numbers."""
+    new = dict(new or {})
+    u = new.get("upload")
+    saved = (old or {}).get("upload") or {}
+    if isinstance(u, dict) and "people" not in u:
+        new["upload"] = {**saved, "agreed": bool(u.get("agreed"))}
+    elif "upload" not in new:
+        new["upload"] = saved
+    return new
+
+
+def audience_view(a: dict) -> dict:
+    """The audience as the page gets it: the uploaded numbers as a count, not thousands of rows."""
+    a = dict(a or {})
+    u = a.get("upload") or {}
+    a["upload"] = {"files": u.get("files") or [], "agreed": bool(u.get("agreed")), "count": len(u.get("people") or [])}
+    a.setdefault("use_filters", True)
+    a.setdefault("picked_lead_ids", [])
+    a.setdefault("picked_contact_ids", [])
+    return a
+
+
+def _ids(v, cap: int) -> list[str]:
+    seen: dict[str, None] = {}
+    for x in v or []:
+        seen[str(uuid.UUID(str(x)))] = None
+        if len(seen) >= cap:
+            break
+    return list(seen)
+
+
+def clean_upload(u) -> dict:
+    """{files: [names], agreed: owner confirmed everyone agreed, people: [{phone, name, consent}]}; one entry per number."""
+    u = u if isinstance(u, dict) else {}
+    people: dict[str, dict] = {}
+    for p in u.get("people") or []:
+        if not isinstance(p, dict):
+            continue
+        phone = re.sub(r"\D", "", str(p.get("phone") or ""))
+        if not (8 <= len(phone) <= 15) or phone in people:
+            continue
+        consent = p.get("consent") if p.get("consent") in ("allowed", "no") else None
+        people[phone] = {"phone": phone, "name": str(p.get("name") or "").strip()[:200], "consent": consent}
+        if len(people) >= MAX_UPLOADED:
+            break
+    files = [str(f)[:120] for f in (u.get("files") or [])][:20]
+    return {"files": files if people else [], "agreed": bool(u.get("agreed")) and bool(people), "people": list(people.values())}
 
 
 def _lead_query(ws_id, a: dict, since: dt.datetime | None):
@@ -256,10 +322,22 @@ def build(ws: Workspace, audience: dict) -> dict:
     since = now - dt.timedelta(days=a["created_days"]) if a["created_days"] else None
     recent_cut = now - dt.timedelta(days=a["recent_days"])
     rows: list[tuple[str, tuple]] = []
-    if a["entity"] in ("contacts", "both"):
-        rows += [("contact", r) for r in _contact_query(ws.id, a, since)]
-    if a["entity"] in ("leads", "both"):
-        rows += [("lead", r) for r in _lead_query(ws.id, a, since)]
+    if a["use_filters"]:
+        if a["entity"] in ("contacts", "both"):
+            rows += [("contact", r) for r in _contact_query(ws.id, a, since)]
+        if a["entity"] in ("leads", "both"):
+            rows += [("lead", r) for r in _lead_query(ws.id, a, since)]
+    rows += _picked_rows(ws.id, a)
+    # The same record found by a filter and ticked by hand (or in the file) is one person, not a "same number".
+    seen_ids: set = set()
+    deduped = []
+    for etype, r in rows:
+        if (etype, r[0]) not in seen_ids:
+            seen_ids.add((etype, r[0]))
+            deduped.append((etype, r))
+    rows = deduped
+    up_rows, grants = _upload_rows(ws.id, a["upload"], seen_ids)
+    rows += up_rows
 
     # Anyone with this number who asked to stop counts for the whole number, whichever record it's on.
     stopped = set()
@@ -280,7 +358,10 @@ def build(ws: Workspace, audience: dict) -> dict:
     rank = {"allowed": 2, "recent": 1, None: 0}
     for etype, r in rows:
         rid, first, last, raw_phone, tags, consent, created = r
-        phone = normalize_phone(raw_phone)
+        phone = normalize_phone(raw_phone) if etype != "upload" else raw_phone
+        grant = (etype, rid) in grants and consent is None
+        if grant:
+            consent = "allowed"
         if not phone:
             out_reasons["no_phone"] += 1
             continue
@@ -298,7 +379,7 @@ def build(ws: Workspace, audience: dict) -> dict:
             continue
         level = "allowed" if consent == "allowed" else ("recent" if (created and created >= recent_cut) or phone in wrote_recently else None)
         cand = {"lead_id": rid if etype == "lead" else None, "contact_id": rid if etype == "contact" else None,
-                "name": f"{first} {last or ''}".strip()[:200], "phone": phone, "level": level}
+                "name": f"{first} {last or ''}".strip()[:200], "phone": phone, "level": level, "grant": grant, "new": etype == "upload"}
         cur = best.get(phone)
         if cur is None:
             best[phone] = cand
@@ -315,7 +396,69 @@ def build(ws: Workspace, audience: dict) -> dict:
     if left_out_consent:
         reasons["no_consent"] = left_out_consent
     return {"audience": a, "matched": len(rows), "recipients": chosen, "count_allowed": len(allowed), "count_allowed_or_recent": len(allowed) + len(recent),
-            "excluded": reasons}
+            "excluded": reasons, "count_new": sum(1 for c in chosen if c["new"])}
+
+
+def _picked_rows(ws_id, a: dict) -> list[tuple[str, tuple]]:
+    """People the owner ticked by hand. They still go through every rule below (consent, stop, tags, +1, recent campaign)."""
+    out: list[tuple[str, tuple]] = []
+    for etype, model, ids in (("lead", Lead, a["picked_lead_ids"]), ("contact", Contact, a["picked_contact_ids"])):
+        if not ids:
+            continue
+        q = db.session.query(model.id, model.first_name, model.last_name, model.phone, model.tags, model.wa_marketing, model.created_at) \
+            .filter(model.workspace_id == ws_id, model.deleted_at.is_(None), model.id.in_(ids))
+        if model is Lead:
+            q = q.filter(Lead.converted_at.is_(None))
+        out += [(etype, r) for r in q]
+    return out
+
+
+def _last10(col):
+    return func.right(func.regexp_replace(func.coalesce(col, ""), r"\D", "", "g"), 10)
+
+
+def match_numbers(ws_id, phones: list[str]) -> dict[str, tuple[str, tuple]]:
+    """Uploaded number -> the CRM lead / client with that number (clients first, as WhatsApp matching does)."""
+    by10: dict[str, list[str]] = {}
+    for p in phones:
+        by10.setdefault(p[-10:], []).append(p)
+    found: dict[str, tuple[str, tuple]] = {}
+    keys = list(by10)
+    for etype, model in (("contact", Contact), ("lead", Lead)):
+        for k in range(0, len(keys), 1000):
+            q = db.session.query(model.id, model.first_name, model.last_name, model.phone, model.tags, model.wa_marketing, model.created_at) \
+                .filter(model.workspace_id == ws_id, model.deleted_at.is_(None), _last10(model.phone).in_(keys[k:k + 1000]))
+            if model is Lead:
+                q = q.filter(Lead.converted_at.is_(None))
+            for r in q.order_by(model.created_at.desc()):
+                d = re.sub(r"\D", "", r[3] or "")[-10:]
+                for p in by10.get(d, []):
+                    found.setdefault(p, (etype, r))
+    return found
+
+
+def _upload_rows(ws_id, up: dict, seen_ids: set) -> tuple[list[tuple[str, tuple]], set]:
+    """Rows for the uploaded numbers, plus which CRM records the file says agreed (applied at launch)."""
+    people = up.get("people") or []
+    if not people:
+        return [], set()
+    found = match_numbers(ws_id, [p["phone"] for p in people])
+    rows: list[tuple[str, tuple]] = []
+    grants: set = set()
+    for p in people:
+        says_yes = p.get("consent") == "allowed" or (up.get("agreed") and p.get("consent") != "no")
+        hit = found.get(p["phone"])
+        if hit:
+            etype, r = hit
+            if says_yes:
+                grants.add((etype, r[0]))
+            if (etype, r[0]) not in seen_ids:
+                seen_ids.add((etype, r[0]))
+                rows.append(hit)
+            continue
+        first, _, last = (p.get("name") or "").partition(" ")
+        rows.append(("upload", (p["phone"], first, last or None, p["phone"], [], "allowed" if says_yes else None, None)))
+    return rows, grants
 
 
 def preview(ws: Workspace, audience: dict, category: str | None = None) -> dict:
@@ -323,8 +466,9 @@ def preview(ws: Workspace, audience: dict, category: str | None = None) -> dict:
     b = build(ws, audience)
     n = len(b["recipients"])
     each = price(cfg, category)
-    return {"audience": b["audience"], "matched": b["matched"], "count": n, "count_allowed": b["count_allowed"],
-            "count_allowed_or_recent": b["count_allowed_or_recent"], "excluded": b["excluded"],
+    return {"audience": audience_view(b["audience"]), "matched": b["matched"], "count": n, "count_allowed": b["count_allowed"],
+            "count_allowed_or_recent": b["count_allowed_or_recent"], "excluded": b["excluded"], "count_new": b["count_new"],
+            "picked": len(b["audience"]["picked_lead_ids"]) + len(b["audience"]["picked_contact_ids"]), "uploaded": len(b["audience"]["upload"]["people"]),
             "sample": [c["name"] for c in b["recipients"][:6]], "cost": float(round(each * n, 2)), "price_each": float(round(each, 4)),
             "days": max(1, math.ceil(n / max(int(cfg["daily_limit"]), 1))) if n else 0}
 
@@ -351,7 +495,9 @@ def context(etype: str, entity, ws: Workspace) -> dict[str, str]:
     rep = db.session.get(User, entity.owner_id) if entity.owner_id else None
     rep_name = (rep.name if rep else "") or ws.name
     area = (entity.locations[0] if etype == "lead" and entity.locations else (entity.location or "").split(";")[0])
-    ctx = {"first_name": entity.first_name or "", "name": entity.name or "", "project": project, "area": area or "", "rep_name": rep_name, "company": ws.name}
+    # A client saved from an uploaded list without a name is named by their number: greet them with "there" instead.
+    named = lambda v: v if re.search(r"[^\W\d_]", v or "") else ""  # noqa: E731
+    ctx = {"first_name": named(entity.first_name), "name": named(entity.name), "project": project, "area": area or "", "rep_name": rep_name, "company": ws.name}
     return {k: (v.strip() or FALLBACKS.get(k, "")) for k, v in ctx.items()}
 
 
@@ -432,6 +578,7 @@ def launch(c: WhatsAppCampaign, ws: Workspace, user: User, when: dt.datetime | N
     if not people:
         raise ApiError(422, "empty_audience", "Nobody in this audience can get the message. Widen the filters or the consent choice.")
     header_media(i, c)
+    _save_uploaded(ws, user, b["audience"], people)
     c.audience = b["audience"]
     for k in range(0, len(people), INSERT_CHUNK):
         rows = [{"id": uuid.uuid4(), "workspace_id": ws.id, "campaign_id": c.id, "lead_id": p["lead_id"], "contact_id": p["contact_id"],
@@ -442,6 +589,27 @@ def launch(c: WhatsAppCampaign, ws: Workspace, user: User, when: dt.datetime | N
     c.started_at = None if when else utcnow()
     c.launched_by, c.paused_reason = user.id, None
     return c.total
+
+
+def _save_uploaded(ws: Workspace, user: User, a: dict, people: list[dict]) -> None:
+    """New numbers from an uploaded file become clients, and consent the file gave is written on each person's record."""
+    files = ", ".join(a["upload"]["files"])[:60] or "an uploaded list"
+    source = f"Campaign list {files}" + (": you confirmed they agreed" if a["upload"]["agreed"] else "")
+    for p in people:
+        if p.get("new"):
+            first, _, last = (p["name"] or "").partition(" ")
+            ct = Contact(workspace_id=ws.id, first_name=(first or f"+{p['phone']}")[:100], last_name=last[:100] if last else None,
+                         phone=f"+{p['phone']}", owner_id=user.id, tags=[UPLOAD_TAG])
+            db.session.add(ct)
+            db.session.flush()
+            p["contact_id"] = ct.id
+            p["name"] = p["name"] or f"+{p['phone']}"
+            set_consent(ct, "allowed", source, user_id=user.id)
+        elif p.get("grant"):
+            model, eid = (Lead, p["lead_id"]) if p["lead_id"] else (Contact, p["contact_id"])
+            entity = db.session.get(model, eid)
+            if entity is not None and entity.wa_marketing is None:
+                set_consent(entity, "allowed", source, user_id=user.id)
 
 
 def kick(workspace_id) -> None:
@@ -635,7 +803,7 @@ def _send_one(r: WhatsAppCampaignRecipient, c: WhatsAppCampaign, ws: Workspace, 
         db.session.rollback()
         r = db.session.get(WhatsAppCampaignRecipient, r.id)
         c = db.session.get(WhatsAppCampaign, c.id)
-        if e.code in ("whatsapp_reconnect", "whatsapp_not_connected"):
+        if e.code in ("whatsapp_reconnect", "whatsapp_not_connected", *whatsapp.ACCOUNT_BLOCKED_CODES):
             pause(c, e.message, notify=True)
             db.session.commit()
             return "pause"
@@ -736,10 +904,101 @@ def counts_many(ids: list) -> dict:
     if not ids:
         return {}
     rows = db.session.query(R.campaign_id, func.count(R.id), func.count(R.sent_at), func.count(R.delivered_at), func.count(R.read_at), func.count(R.replied_at),
-                            func.count().filter(R.status.in_(("failed", "opted_out", "skipped"))), func.count().filter(R.status.in_(("queued", "sending")))) \
+                            func.count().filter(R.status.in_(("failed", "opted_out", "skipped"))), func.count().filter(R.status.in_(("queued", "sending"))),
+                            func.count().filter(R.status == "failed"), func.count().filter(R.status == "opted_out"), func.count().filter(R.status == "skipped")) \
         .filter(R.campaign_id.in_(ids)).group_by(R.campaign_id).all()
-    keys = ("total", "sent", "delivered", "read", "replied", "not_sent", "waiting")
+    keys = ("total", "sent", "delivered", "read", "replied", "not_sent", "waiting", "failed", "opted_out", "skipped")
     return {cid: dict(zip(keys, (int(x or 0) for x in rest))) for cid, *rest in rows}
+
+
+# What the owner can do about each reason a message didn't go out (or stopped offers), by Meta error code first.
+TIPS = {
+    131049: "Nothing to fix. WhatsApp caps how many offers one person gets from all businesses. Try them again in a few days; you weren't charged.",
+    131050: "They're marked Stopped and won't get campaigns again. You can still chat with them normally when they message you.",
+    131026: "Check the number with the buyer or call them: it may not be on WhatsApp, or their app needs updating.",
+    131047: "Send them an approved template from their WhatsApp tab to restart the chat.",
+    131051: "Use a template without a video header or unusual buttons for these people.",
+    131053: "Upload the header photo or PDF again (JPG or PNG, or a PDF), then copy the campaign for those people.",
+    130472: "Nothing to fix: Meta is running a test on your number and held these back. Not charged.",
+    131021: "Remove your own business number from the list.",
+}
+TIP_WORDS = [  # (words in the reason, tip) when Meta sent no code we know
+    ("cancelled before", "You cancelled the campaign before their turn. Copy it to reach them later."),
+    ("deleted from the crm", "They were deleted from the CRM, so the message was held back."),
+    ("asked to stop", "They asked to stop offers before their turn, so they were left out."),
+    ("interrupted while sending", "Open their WhatsApp tab to see whether it arrived before sending to them again."),
+    ("reconnect", "Reconnect WhatsApp in Integrations, then resume or copy the campaign."),
+    ("not approved", "Check the template in Campaigns, Templates. Meta may have paused or rejected it."),
+    ("recipient", "Check the number is a WhatsApp number in the right country format."),
+]
+STATUS_TIP = {
+    "failed": "Open one of these people to see their chat. If many fail the same way, check Integrations, WhatsApp.",
+    "skipped": "These were never sent and not charged.",
+    "opted_out": "They won't get campaigns again. Their WhatsApp offers setting now shows Stopped.",
+}
+
+
+def _tip(status: str, code: int | None, detail: str | None) -> str:
+    if code in TIPS:
+        return TIPS[code]
+    low = (detail or "").lower()
+    for words, tip in TIP_WORDS:
+        if words in low:
+            return tip
+    return STATUS_TIP.get(status, STATUS_TIP["failed"])
+
+
+def detail_from_meta(status: str, code: int | None) -> bool:
+    """True when a failed recipient's reason is Meta's own text. A code the CRM has its own wording for (ERRORS) isn't."""
+    return status == "failed" and code is not None and code not in ERRORS
+
+
+def reasons(c: WhatsAppCampaign) -> list[dict]:
+    """People who didn't get the message (or stopped offers) grouped by reason, biggest first, each with what to do."""
+    R = WhatsAppCampaignRecipient
+    rows = db.session.query(R.status, R.error_code, R.detail, func.count()).filter(
+        R.campaign_id == c.id, R.status.in_(("failed", "skipped", "opted_out"))).group_by(R.status, R.error_code, R.detail).all()
+    groups: dict[tuple, dict] = {}
+    for status, code, detail, n in rows:
+        label = ERRORS.get(code) if code in ERRORS else (detail or ("Replied STOP or tapped Stop promotions" if status == "opted_out" else "No reason given by WhatsApp"))
+        key = (status, code if code in ERRORS else None, label)
+        g = groups.setdefault(key, {"status": status, "code": key[1], "reason": label, "count": 0, "tip": _tip(status, code, detail),
+                                                     "from_meta": detail_from_meta(status, code)})
+        g["count"] += int(n)
+    return sorted(groups.values(), key=lambda g: (-g["count"], g["reason"]))
+
+
+def timeline(c: WhatsAppCampaign, tz: str | None) -> dict:
+    """Sent, delivered, read and replied counted per hour (or per day once a campaign spans more than two days), in the workspace's time zone."""
+    import zoneinfo
+
+    R = WhatsAppCampaignRecipient
+    try:
+        zone = zoneinfo.ZoneInfo(tz or "Asia/Kolkata")
+    except Exception:  # noqa: BLE001 - a bad zone name falls back to India
+        zone = zoneinfo.ZoneInfo("Asia/Kolkata")
+    cols = {"sent": R.sent_at, "delivered": R.delivered_at, "read": R.read_at, "replied": R.replied_at}
+    first, last = db.session.query(func.min(R.sent_at), func.greatest(func.max(R.sent_at), func.max(R.delivered_at), func.max(R.read_at), func.max(R.replied_at))) \
+        .filter(R.campaign_id == c.id).one()
+    if first is None:
+        return {"unit": "hour", "points": []}
+    unit = "day" if (last or first) - first > dt.timedelta(hours=48) else "hour"
+    out: dict[str, dict] = {}
+    for key, col in cols.items():
+        b = func.date_trunc(unit, func.timezone(str(zone), col))
+        for at, n in db.session.query(b, func.count()).filter(R.campaign_id == c.id, col.isnot(None)).group_by(b).all():
+            out.setdefault(at.isoformat(), {"at": at.isoformat(), "sent": 0, "delivered": 0, "read": 0, "replied": 0})[key] = int(n)
+    # fill the gaps so the chart doesn't jump across empty hours (capped so a long campaign stays light)
+    step = dt.timedelta(days=1) if unit == "day" else dt.timedelta(hours=1)
+    keys = sorted(out)
+    if keys:
+        cur, end, filled = dt.datetime.fromisoformat(keys[0]), dt.datetime.fromisoformat(keys[-1]), []
+        while cur <= end and len(filled) < 240:
+            k = cur.isoformat()
+            filled.append(out.get(k, {"at": k, "sent": 0, "delivered": 0, "read": 0, "replied": 0}))
+            cur += step
+        return {"unit": unit, "points": filled}
+    return {"unit": unit, "points": []}
 
 
 def next_send_note(ws: Workspace, c: WhatsAppCampaign) -> str | None:
@@ -754,14 +1013,38 @@ def next_send_note(ws: Workspace, c: WhatsAppCampaign) -> str | None:
     return None
 
 
+RECEIPTS_GRACE = dt.timedelta(minutes=10)
+
+
+def receipts_note(c: WhatsAppCampaign, n: dict) -> str | None:
+    """Sent but no receipt has come back at all after a while: Meta isn't reaching our webhook, so Delivered and Read stay at 0."""
+    if not n.get("sent") or n.get("delivered") or n.get("failed") or n.get("opted_out"):
+        return None
+    R = WhatsAppCampaignRecipient
+    first = db.session.query(func.min(R.sent_at)).filter(R.campaign_id == c.id).scalar()
+    if first is None or first > utcnow() - RECEIPTS_GRACE:
+        return None
+    return ("WhatsApp hasn't sent back a single delivery or read receipt for this campaign, so Delivered and Read stay at 0 even if people got it. "
+            "In your Meta app, open WhatsApp › Configuration and check the webhook URL is this CRM's (Integrations › WhatsApp › Manage) "
+            "and that the “messages” field is subscribed.")
+
+
 def serialize(c: WhatsAppCampaign, ws: Workspace, n: dict | None = None, *, full: bool = False) -> dict:
     cfg = settings_for(ws)
     d = c.to_dict()
     d.pop("header_media", None)
+    d["audience"] = audience_view(c.audience)
     n = n if n is not None else (counts(c) if full else None)
     d["counts"] = n
     if n is not None:
         delivered = n.get("delivered", 0)
-        d["spent"] = float(round(price(cfg, (c.template or {}).get("category")) * delivered, 2))
+        each = price(cfg, (c.template or {}).get("category"))
+        d["spent"] = float(round(each * delivered, 2))
+        # the likely final bill: delivered so far, plus sent and not yet confirmed, plus everyone still waiting their turn
+        out_now = n.get("failed", 0) + n.get("opted_out", 0) if "failed" in n else n.get("not_sent", 0)
+        likely = delivered + n.get("waiting", 0) + max(n.get("sent", 0) - delivered - out_now, 0)
+        d["estimate"] = float(round(each * likely, 2))
+        d["price_each"] = float(round(each, 2))
     d["note"] = next_send_note(ws, c) if full else None
+    d["receipts_note"] = receipts_note(c, n) if full and n is not None else None
     return d

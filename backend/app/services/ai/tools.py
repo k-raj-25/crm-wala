@@ -266,8 +266,46 @@ def list_site_visits(view: str = "upcoming", mine: bool = False, limit: int = 15
         q = q.filter(Meeting.starts_at >= now)
     rows = q.order_by(Meeting.starts_at).limit(limit).all()
     names = {p.id: p.name for p in db.session.query(Project).filter(Project.id.in_({m.project_id for m in rows if m.project_id}))} if rows else {}
-    return {"visits": [{"title": m.title, "starts_at": m.starts_at.isoformat(), "status": m.status, "project": names.get(m.project_id), "location": m.location,
+    return {"visits": [{"id": str(m.id), "title": m.title, "starts_at": m.starts_at.isoformat(), "status": m.status, "project": names.get(m.project_id), "location": m.location,
                         "lead_url": f"/app/leads/{m.lead_id}" if m.lead_id else None, "url": f"/app/leads/{m.lead_id}" if m.lead_id else "/app/calendar"} for m in rows]}
+
+
+def list_calls(days: int = 7, mine: bool = False, outcome: str | None = None, limit: int = 10) -> dict:
+    """Recent phone calls, only for leads this person may see. The numbers themselves are never returned."""
+    if not _can("meetings.read"):
+        return {"error": "You don't have permission to view calls."}
+    from app.models import Call
+
+    since = utcnow() - dt.timedelta(days=max(1, min(int(days or 7), 90)))
+    when = func.coalesce(Call.occurred_at, Call.created_at)
+    q = lead_visibility.apply_to_lead_id(db.session.query(Call).filter(Call.workspace_id == g.workspace.id, Call.deleted_at.is_(None), when >= since), Call.lead_id)
+    if mine:
+        q = q.filter(Call.user_id == g.user.id)
+    if outcome:
+        q = q.filter(Call.outcome == outcome)
+    total = q.count()
+    rows = q.order_by(when.desc()).limit(min(int(limit or 10), 25)).all()
+    leads = {l.id: l.name for l in db.session.query(Lead).filter(Lead.id.in_({c.lead_id for c in rows if c.lead_id}))} if rows else {}
+    users = {u.id: u.name for u in db.session.query(User).filter(User.id.in_({c.user_id for c in rows if c.user_id}))} if rows else {}
+    return {"total": total, "days": days, "calls": [{"id": str(c.id), "lead": leads.get(c.lead_id), "by": users.get(c.user_id), "direction": c.direction, "status": c.status, "outcome": c.outcome,
+                                                     "when": (c.occurred_at or c.created_at).isoformat(), "minutes": round(c.duration_seconds / 60, 1) if c.duration_seconds else None,
+                                                     "notes": (c.notes or "")[:200] or None, "url": f"/app/leads/{c.lead_id}" if c.lead_id else None} for c in rows]}
+
+
+def recent_activity(days: int = 1, mine: bool = False, limit: int = 15) -> dict:
+    """What happened lately across the CRM (the same timeline the Activity page shows), narrowed to leads this person may see."""
+    if not _can("activities.read"):
+        return {"error": "You don't have permission to view activity."}
+    from app.models import Activity
+
+    since = utcnow() - dt.timedelta(days=max(1, min(int(days or 1), 30)))
+    q = lead_visibility.apply_to_lead_id(db.session.query(Activity).filter(Activity.workspace_id == g.workspace.id, Activity.occurred_at >= since), Activity.lead_id)
+    if mine:
+        q = q.filter(Activity.user_id == g.user.id)
+    rows = q.order_by(Activity.occurred_at.desc()).limit(min(int(limit or 15), 30)).all()
+    users = {u.id: u.name for u in db.session.query(User).filter(User.id.in_({a.user_id for a in rows if a.user_id}))} if rows else {}
+    link = lambda a: f"/app/leads/{a.lead_id}" if a.lead_id else f"/app/deals/{a.deal_id}" if a.deal_id else f"/app/contacts/{a.contact_id}" if a.contact_id else None  # noqa: E731
+    return {"days": days, "events": [{"type": a.type, "title": a.title, "by": users.get(a.user_id), "when": a.occurred_at.isoformat(), "url": link(a)} for a in rows]}
 
 
 def run_report(report: str, days: int = 90) -> dict:
@@ -296,6 +334,77 @@ def list_team() -> dict:
     return {"members": [{"id": str(i), "name": n} for i, n in rows], "you": g.user.name}
 
 
+def my_attendance() -> dict:
+    """The user's own attendance today, this month's totals, leave left this year and their recent leave requests."""
+    from app.models import LeaveRequest
+    from app.services import attendance as att
+
+    cfg = att.settings_for(g.workspace)
+    if not cfg["enabled"]:
+        return {"error": "Attendance is turned off for this company."}
+    t = att.today(g.workspace)
+    start, end = att.month_bounds(None, g.workspace)
+    month = att.person_month(g.workspace, g.member, start, min(end, t))
+    rows = db.session.query(LeaveRequest).filter(LeaveRequest.workspace_id == g.workspace.id, LeaveRequest.user_id == g.user.id) \
+        .order_by(LeaveRequest.start_date.desc()).limit(10).all()
+    leave = att.leave_rows(rows, None, g.user.id)
+    return {"today": att.today_for(g.workspace, g.member), "month": month.get("summary"), "office_hours": f"{cfg['start_time']} to {cfg['end_time']}",
+            "balances": att.balances(g.workspace, g.user.id, t.year),
+            "leave": [{**{k: r[k] for k in ("id", "label", "start_date", "end_date", "half_day", "days", "status", "reason", "decision_note")}, "url": "/app/attendance"} for r in leave]}
+
+
+def team_attendance(date: str | None = None) -> dict:
+    """Managers and the owner: who is in, late, absent or on leave on a day, and leave requests waiting for them."""
+    from app.models import LeaveRequest
+    from app.services import attendance as att
+
+    if not att.settings_for(g.workspace)["enabled"]:
+        return {"error": "Attendance is turned off for this company."}
+    scope = att.scope_for(g.member, g.permissions)
+    if scope is not None and not scope:
+        return {"error": "Only managers and the owner can see the team's attendance."}
+    try:
+        d = dt.date.fromisoformat(date) if date else att.today(g.workspace)
+    except ValueError:
+        d = att.today(g.workspace)
+    day = att.team_day(g.workspace, scope, d)
+    q = db.session.query(LeaveRequest).filter(LeaveRequest.workspace_id == g.workspace.id, LeaveRequest.status == "pending", LeaveRequest.user_id != g.user.id)
+    if scope is not None:
+        q = q.filter(LeaveRequest.user_id.in_(scope))
+    pending = att.leave_rows(q.order_by(LeaveRequest.start_date).limit(20).all(), scope, g.user.id)
+    return {"date": day["date"], "counts": day["counts"], "holiday": day["holiday"],
+            "people": [{"name": p["name"], "status": p["status"], "late": p["late"], "check_in_at": p["check_in_at"], "check_out_at": p["check_out_at"],
+                        "mode": p["mode"], "url": "/app/attendance"} for p in day["people"]],
+            "pending_leave": [{**{k: r[k] for k in ("id", "user_name", "label", "start_date", "end_date", "half_day", "days", "reason")}, "url": "/app/attendance"} for r in pending]}
+
+
+def list_rentals(view: str = "expiring", search: str | None = None, limit: int = 15) -> dict:
+    """Rent agreements: expiring soon (default), all, renewed or not_renewing; only the ones this person may see."""
+    if not _can("units.read"):
+        return {"error": "You don't have permission to view rent agreements."}
+    from app.models import RentalAgreement
+    from app.services import rentals as svc
+
+    on = svc.today(g.workspace)
+    cfg = svc.settings_for(g.workspace)
+    window = on + dt.timedelta(days=max(cfg["days"] + [cfg["escalate_days"], 30]))
+    q = svc.visible(db.session.query(RentalAgreement).filter(RentalAgreement.workspace_id == g.workspace.id, RentalAgreement.deleted_at.is_(None)),
+                    svc.scope(g.member, g.permissions), g.user.id)
+    if search:
+        like = f"%{search.strip()[:80]}%"
+        q = q.filter(RentalAgreement.tenant_name.ilike(like) | RentalAgreement.property_label.ilike(like) | RentalAgreement.landlord_name.ilike(like))
+    if view == "expiring":
+        q = q.filter(RentalAgreement.renewal_status == "pending", RentalAgreement.end_date <= window).order_by(RentalAgreement.end_date)
+    elif view in ("renewed", "not_renewing"):
+        q = q.filter(RentalAgreement.renewal_status == view).order_by(RentalAgreement.end_date.desc())
+    else:
+        q = q.order_by(RentalAgreement.end_date)
+    total = q.count()
+    rows = svc.rows(q.limit(min(int(limit or 15), 40)).all(), g.workspace)
+    keep = ("id", "tenant_name", "property_label", "monthly_rent", "deposit", "start_date", "end_date", "days_left", "renewal_status", "owner_name")
+    return {"total": total, "view": view, "rentals": [{**{k: r.get(k) for k in keep}, "url": "/app/rentals"} for r in rows]}
+
+
 def help_topics(query: str) -> dict:
     from app.services.ai import help as help_kb
 
@@ -303,20 +412,83 @@ def help_topics(query: str) -> dict:
 
 
 READ_SPECS += [
+    {"name": "list_rentals", "description": "Rent agreements: view expiring (ending soon and not decided, the default), all, renewed or not_renewing; optional search by tenant or flat.",
+     "input_schema": {"type": "object", "properties": {"view": {"type": "string", "enum": ["expiring", "all", "renewed", "not_renewing"]}, "search": {"type": "string"}}}},
+    {"name": "list_whatsapp_templates", "description": "Approved WhatsApp templates (name, language, text, placeholders, can_send). Use before propose_send_whatsapp_template.",
+     "input_schema": {"type": "object", "properties": {}}},
+    {"name": "list_campaigns", "description": "Owner only: WhatsApp campaigns with status and results (people, sent, delivered, read, replied, not sent). view: active, drafts, finished or all.",
+     "input_schema": {"type": "object", "properties": {"view": {"type": "string", "enum": ["active", "drafts", "finished", "all"]}}}},
+    {"name": "list_automations", "description": "Automations: name, on/off, when they run, their steps and how often they ran.", "input_schema": {"type": "object", "properties": {}}},
+    {"name": "find_duplicates", "description": "Possible duplicate leads or clients (same email, phone, or name and company), with record ids for merging.",
+     "input_schema": {"type": "object", "properties": {"entity": {"type": "string", "enum": ["lead", "contact"]}}}},
+    {"name": "get_settings", "description": "Current settings in one area (company areas, or the user's own: my_profile, my_look, my_language, my_celebrations, my_notifications). Shows the keys propose_update_settings takes.",
+     "input_schema": {"type": "object", "properties": {"area": {"type": "string", "enum": ["attendance", "reminders", "lead_assignment", "welcome", "first_call", "lead_visibility", "motivation", "rentals", "campaigns", "company", "company_look", "company_language", "my_profile", "my_look", "my_language", "my_celebrations", "my_notifications"]}}, "required": ["area"]}},
+    {"name": "my_attendance", "description": "The user's own attendance: today's check-in/out, this month, leave left this year (balances) and their leave requests.",
+     "input_schema": {"type": "object", "properties": {}}},
+    {"name": "team_attendance", "description": "Managers/owner: who is in, late, absent or on leave on a day (default today) and leave requests waiting for their approval.",
+     "input_schema": {"type": "object", "properties": {"date": {"type": "string", "description": "YYYY-MM-DD"}}}},
     {"name": "find_flats", "description": "Find flats (units) in inventory. Default: only available ones (vacant / for sale / for rent).",
      "input_schema": {"type": "object", "properties": {"project": {"type": "string"}, "bhk": {"type": "string"}, "status": {"type": "string"}, "max_price": {"type": "number"},
                                                        "min_price": {"type": "number"}, "for_rent": {"type": "boolean"}, "facing": {"type": "string"}, "limit": {"type": "integer"}}}},
     {"name": "list_projects", "description": "Projects with how many flats are available, sold, on hold.", "input_schema": {"type": "object", "properties": {}}},
     {"name": "list_site_visits", "description": "Site visits: today, upcoming, or past_7_days.",
      "input_schema": {"type": "object", "properties": {"view": {"type": "string", "enum": ["today", "upcoming", "past_7_days"]}, "mine": {"type": "boolean"}}}},
+    {"name": "list_calls", "description": "Recent phone calls (who was called, by whom, outcome, notes) in the last N days.",
+     "input_schema": {"type": "object", "properties": {"days": {"type": "integer"}, "mine": {"type": "boolean"}, "limit": {"type": "integer"},
+                                                       "outcome": {"type": "string", "enum": ["connected", "no_answer", "follow_up_required", "interested", "not_interested"]}}}},
+    {"name": "recent_activity", "description": "What happened lately in the CRM (new leads, status changes, notes, calls, visits, wins) in the last N days.",
+     "input_schema": {"type": "object", "properties": {"days": {"type": "integer"}, "mine": {"type": "boolean"}, "limit": {"type": "integer"}}}},
     {"name": "run_report", "description": "Run a report and get its numbers (a chart is shown to the user automatically). Use 'leads' or 'conversion' for questions about lead sources.",
      "input_schema": {"type": "object", "properties": {"report": {"type": "string", "enum": list(reporting.REPORT_TYPES)}, "days": {"type": "integer"}}, "required": ["report"]}},
     {"name": "list_team", "description": "Active teammates (for assigning work).", "input_schema": {"type": "object", "properties": {}}},
     {"name": "help_topics", "description": "How-to articles about using CRM Wala (where things are, how to do something).",
      "input_schema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
 ]
+TOOLS.update({"my_attendance": my_attendance, "team_attendance": team_attendance, "list_rentals": list_rentals})
+
+
+def list_whatsapp_templates() -> dict:
+    from app.services.ai import share_actions
+
+    return share_actions.list_whatsapp_templates()
+
+
+TOOLS["list_whatsapp_templates"] = list_whatsapp_templates
+
+
+def get_settings(area: str) -> dict:
+    from app.services.ai import settings_actions
+
+    return settings_actions.settings_view(area)
+
+
+TOOLS["get_settings"] = get_settings
+
+
+def list_campaigns(view: str | None = None) -> dict:
+    from app.services.ai import campaign_actions
+
+    return campaign_actions.list_campaigns(view)
+
+
+TOOLS["list_campaigns"] = list_campaigns
+
+
+def list_automations() -> dict:
+    from app.services.ai import admin_actions
+
+    return admin_actions.list_automations()
+
+
+def find_duplicates(entity: str = "lead") -> dict:
+    from app.services.ai import admin_actions
+
+    return admin_actions.find_duplicates(entity)
+
+
+TOOLS.update({"list_automations": list_automations, "find_duplicates": find_duplicates})
 TOOLS.update({"find_flats": find_flats, "list_projects": list_projects, "list_site_visits": list_site_visits, "run_report": run_report, "list_team": list_team,
-              "help_topics": help_topics})
+              "help_topics": help_topics, "list_calls": list_calls, "recent_activity": recent_activity})
 TOOL_SPECS = READ_SPECS  # kept for callers that only need read tools
 
 
@@ -338,6 +510,10 @@ def run_tool(name: str, args: dict) -> dict:
         return {"error": f"Unknown tool {name}"}
     allowed = {k: v for k, v in (args or {}).items() if k in fn.__code__.co_varnames[:fn.__code__.co_argcount]}
     try:
-        return fn(**allowed)
+        out = fn(**allowed)
     except TypeError:
         return {"error": "Invalid arguments"}
+    from app.services.ai import views
+
+    views.collect(name, out)  # the same result, shaped for the screen (voice shows it as a table, a record or numbers)
+    return out

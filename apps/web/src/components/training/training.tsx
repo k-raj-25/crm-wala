@@ -125,13 +125,13 @@ function Overview({ lib, me }: { lib: Tutorial[]; me: MyTraining }) {
   const autoOpen = !inside && me.required && me.pending && me.mode === "gate" && me.practice.on;
   return (
     <PageContainer>
-      <PageHeader title="Training" description={inside ? "You're in your training workspace. Everything here is practice data." : me.required ? "Short tutorials on the basics, and practice tasks to try for real." : "Short tutorials on the basics. Take any you like, in any order."}
-        actions={<>
+      <PageHeader title="Training"
+        more={<>
           <Button variant="secondary" onClick={() => startTour("/app/training")}><PlayCircle /> Take the tour</Button>
           {inside && !(me.required && me.pending && me.mode === "gate") && <LeaveButton />}
           {owner && !inside && <Button variant="secondary" asChild><Link href="/app/settings/training"><Settings2 /> Team training</Link></Button>}
         </>} />
-      <div className="max-w-3xl space-y-6">
+      <div className="space-y-6">
         {finished && <Celebration d={me} />}
         {!finished && gamified && (
           <GameCard d={me}>
@@ -222,7 +222,7 @@ function TutorialView({ t, lib, me }: { t: Tutorial; lib: Tutorial[]; me: MyTrai
   return (
     <PageContainer>
       <Link href="/app/training" className="mb-4 inline-flex items-center gap-1 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ChevronLeft className="size-4" />All training</Link>
-      <PageHeader title={t.title} description={<>{pos >= 0 ? `Tutorial ${pos + 1} of ${me.assigned.length} · ` : ""}about {t.minutes} minute{t.minutes === 1 ? "" : "s"}{done && !result ? " · done" : ""}</>} />
+      <PageHeader title={t.title} description={<>about {t.minutes} minute{t.minutes === 1 ? "" : "s"}{done && !result ? " · done" : ""}</>} />
       <div className="max-w-3xl">
         <ol className="mb-6 flex items-center gap-2" aria-label="Parts">
           {parts.map((p, i) => {

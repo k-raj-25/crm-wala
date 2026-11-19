@@ -45,14 +45,19 @@ test.describe("lead panel (owner)", () => {
       await expect(panel.locator("h1").filter({ hasText: lead.full })).toBeVisible();
       // the list is still there under the panel, with the search the rep typed
       await expect(page.getByPlaceholder(SEARCH)).toHaveValue(lead.first);
-      // everything a rep needs in one view: key facts, details, activity, follow-ups, visits and the action rail
-      for (const caption of ["Mobile", "Status", "Source", "Assigned to", "Next follow-up"]) await expect(panel.locator(`[data-chip="${caption}"]`)).toBeVisible();
-      await expect(panel.getByText("Lead details")).toBeVisible();
-      await expect(panel.getByText("Requirements", { exact: true })).toBeVisible();
-      await expect(panel.getByRole("tab", { name: /activity/i })).toBeVisible();
+      // everything a rep needs in one view: the bar (where you are, Lead actions, Stage), the header with the facts and big buttons,
+      // the tabs, the profile, notes & follow-ups and visits
+      await expect(panel.getByRole("button", { name: "Back to the list" })).toContainText("Leads"); await expect(panel.locator("h1")).toContainText(lead.full);
+      await expect(panel.locator('[data-action="lead-actions"]')).toBeVisible();
+      await expect(panel.locator('[data-action="status"]')).toContainText(/^Stage: /);
+      for (const k of ["wants", "source", "follow-up", "owner"]) await expect(panel.locator(`[data-meta="${k}"]`)).toBeVisible();
+      await expect(panel.locator('[data-chip="score"]')).toBeVisible();
+      await expect(panel.getByText("Lead Profile & Requirements")).toBeVisible();
+      await expect(panel.locator('[data-row="mobile"]')).toBeVisible();
+      await expect(panel.getByRole("tab", { name: /activities/i })).toHaveAttribute("aria-selected", "true");
       await expect(panel.locator('[data-card="follow-ups"]')).toBeVisible();
       await expect(panel.locator('[data-card="visits"]')).toBeVisible();
-      await expect(panel.locator('[data-rail="side"]').getByText("Edit")).toBeVisible();
+      await expect(panel.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit all" })).toBeVisible();
       expect(errors).toEqual([]);
     } finally { await remove(page, lead.id); }
   });
@@ -164,10 +169,12 @@ test.describe("lead panel (owner)", () => {
       await expect(page.getByPlaceholder(SEARCH)).toHaveValue(lead.first);                // search kept: the list never reloaded
       await page.getByRole("link", { name: new RegExp(lead.first) }).first().click();
       await expect(page.locator(PANEL)).toBeVisible();
-      await page.locator('[data-rail="side"]').getByRole("button", { name: "Close" }).click();
+      await settled(page);                                                                // let the panel finish opening before closing it, as a person would
+      await page.getByRole("button", { name: "Back to the list" }).click();
       await expect(page.locator(PANEL)).toBeHidden();
       await page.getByRole("link", { name: new RegExp(lead.first) }).first().click();
       await expect(page.locator(PANEL)).toBeVisible();
+      await settled(page);
       await page.goBack();
       await expect(page.locator(PANEL)).toBeHidden();
       await expect(page.getByPlaceholder(SEARCH)).toHaveValue(lead.first);
@@ -212,12 +219,12 @@ test.describe("lead panel (owner)", () => {
     try {
       await openFromList(page, lead.first);
       const panel = page.locator(PANEL);
-      await panel.getByRole("button", { name: /^Status/ }).click();
+      await panel.getByRole("button", { name: /^Stage/ }).click();
       await page.getByRole("menuitem", { name: /contacted/i }).first().click();
       await expect.poll(async () => (await api(page, "GET", `/api/v1/leads/${lead.id}`)).data.status).toBe("contacted");
-      await expect(panel.locator('[data-chip="Status"]')).toContainText(/contacted/i);
-      // a follow-up created here appears in the Follow-ups card straight away
-      await panel.getByRole("button", { name: "New follow-up" }).click();
+      await expect(panel.locator('[data-action="status"]')).toContainText(/contacted/i);
+      // a follow-up created here appears in the Notes & Follow-ups card straight away
+      await panel.locator('[data-card="follow-ups"]').getByRole("button", { name: "New follow-up" }).click();
       const dlg = page.getByRole("dialog").filter({ hasText: /new task|follow/i }).last();
       await expect(dlg).toBeVisible();
       await dlg.locator("input").first().fill("Call back about the 3 BHK");
@@ -231,7 +238,7 @@ test.describe("lead panel (owner)", () => {
     const lead = await makeLead(page);
     try {
       await openFromList(page, lead.first);
-      await page.locator('[data-rail="side"]').getByRole("button", { name: "Edit" }).click();
+      await page.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit all" }).click();
       const drawer = page.getByRole("dialog").filter({ hasText: /Edit lead/ });
       await expect(drawer).toBeVisible();
       await expect(drawer.getByRole("tab", { name: "Basic details" })).toHaveAttribute("aria-selected", "true");
@@ -255,7 +262,7 @@ test.describe("lead panel (owner)", () => {
     const lead = await makeLead(page);
     try {
       await openFromList(page, lead.first);
-      await page.locator('[data-rail="side"]').getByRole("button", { name: "Edit" }).click();
+      await page.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit all" }).click();
       const drawer = page.getByRole("dialog").filter({ hasText: /Edit lead/ });
       await drawer.getByLabel("First name").fill("");
       await drawer.getByRole("tab", { name: "Requirements" }).click();
@@ -288,7 +295,7 @@ test.describe("lead panel (owner)", () => {
     const link = page.locator("a[href^='/app/leads/']").nth(3);
     const t0 = Date.now();
     await link.click();
-    await expect(page.locator(PANEL).locator('[data-chip="Mobile"]')).toBeVisible();
+    await expect(page.locator(PANEL).locator('[data-row="mobile"]')).toBeVisible();
     expect(Date.now() - t0, "the panel took too long to show").toBeLessThan(5000);
     await page.keyboard.press("Escape");
     await expect(page.getByText(/26–50 of/)).toBeVisible();                          // still on page 2, as the rep left it
@@ -296,7 +303,7 @@ test.describe("lead panel (owner)", () => {
     const errors = watchErrors(page);
     for (let i = 0; i < 5; i++) {
       await page.locator("a[href^='/app/leads/']").nth(i).click();
-      await expect(page.locator(PANEL).locator('[data-chip="Mobile"]')).toBeVisible();
+      await expect(page.locator(PANEL).locator('[data-row="mobile"]')).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.locator(PANEL)).toBeHidden();
     }
@@ -312,10 +319,11 @@ test.describe("lead panel (sales rep)", () => {
     await settled(page);
     await page.locator("a[href^='/app/leads/']").first().click();
     const panel = page.locator(PANEL);
-    await expect(panel.locator('[data-chip="Mobile"]')).toBeVisible();
+    await expect(panel.locator('[data-row="mobile"]')).toBeVisible();
     await expect(panel.locator('[data-card="follow-ups"]')).toBeVisible();
-    await expect(panel.locator('[data-rail="side"]')).toBeVisible();
-    await expect(panel.locator('[data-chip="Mobile"]')).not.toContainText(/\b\d{10}\b/);      // hidden or masked, never the raw number
+    await expect(panel.locator("[data-band-actions]")).toBeVisible();
+    await expect(panel.locator('[data-row="mobile"]')).not.toContainText(/\b\d{10}\b/);      // hidden or masked, never the raw number
+    await expect(panel.locator("[data-band]")).not.toContainText(/\b\d{10}\b/);
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
     expect(errors).toEqual([]);
@@ -341,7 +349,7 @@ for (const look of ["glass", "simple"] as const) {
           await page.evaluate((l) => document.documentElement.setAttribute("data-look", l), look);
           await page.locator("a[href^='/app/leads/']").first().click();
           const panel = page.locator(PANEL);
-          await expect(panel.locator('[data-chip="Mobile"]')).toBeVisible();
+          await expect(panel.locator('[data-row="mobile"]')).toBeVisible();
           await page.evaluate((l) => document.documentElement.setAttribute("data-look", l), look);   // the app may have re-applied the person's own look while loading
           await page.waitForTimeout(500);
           await expect(page.locator("html")).toHaveAttribute("data-look", look);
@@ -352,8 +360,8 @@ for (const look of ["glass", "simple"] as const) {
           const file = path.join(OUT, `${look}-${theme}-${screen}.png`);
           await page.screenshot({ path: file });
           await testInfo.attach(`${look}-${theme}-${screen}`, { path: file, contentType: "image/png" });
-          // the key actions are reachable on every screen: on a phone in the row under the name, on a computer in the rail
-          await expect(panel.locator(screen === "phone" ? '[data-rail="row"]' : '[data-rail="side"]').getByText("Edit")).toBeVisible();
+          // the key actions are reachable on every screen, in the header
+          await expect(panel.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit all" })).toBeVisible();
           if (screen === "phone") await panel.getByRole("button", { name: "Back to the list" }).click(); else await page.keyboard.press("Escape");
           await expect(panel).toBeHidden();
           expect(errors).toEqual([]);

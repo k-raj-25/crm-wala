@@ -1,6 +1,8 @@
 "use client";
+import { AiMarkBadge } from "@/components/ai/ai-mark";
+import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, CheckCircle2, Download, FileText, Mail, Paperclip, Phone, Pin, Plus, Trash2, UploadCloud } from "lucide-react";
+import { Calendar, CheckCircle2, Download, FileText, Mail, Paperclip, Phone, Pin, Play, Plus, Trash2, UploadCloud } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, Button, Card, ColorChip, ConfirmDialog, EmptyState, Input, SkeletonRows, Textarea, cn, formatDate, formatMoney, timeAgo, useModKey, useToast } from "@crm/ui";
@@ -33,6 +35,7 @@ export function NotesTab({ scope }: { scope: Scope }) {
             <div className="mb-2 flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-[0.8125rem]"><Avatar name={n.author?.name} size={22} /><span className="font-medium">{n.author?.name ?? "Unknown"}</span><span className="text-fg-subtle">· {timeAgo(n.created_at)}</span>{n.pinned && <Pin className="size-3.5 text-warning" />}</span>
               <span className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">{can("notes.update") && <Button variant="ghost" size="icon-xs" aria-label={n.pinned ? "Unpin" : "Pin"} onClick={() => pin.mutate(n)}><Pin /></Button>}{can("notes.delete") && <Button variant="ghost" size="icon-xs" aria-label="Delete note" onClick={() => setDel(n.id)}><Trash2 /></Button>}</span></div>
             <p translate="no" className="whitespace-pre-line text-sm leading-relaxed">{n.body}</p>
+            <AiMarkBadge ai={(n as { ai?: AiMark }).ai} compact className="mt-1" />
           </li>))}</ul>)}
       <ConfirmDialog open={!!del} onOpenChange={(o) => !o && setDel(null)} title="Delete this note?" description="This can't be undone." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/api/v1/notes/${del}`); qc.invalidateQueries({ queryKey: ["notes"] }); toast.success("Note deleted"); }} />
     </div>
@@ -44,7 +47,7 @@ export function TaskRow({ t, onToggle }: { t: Task; onToggle: (t: Task) => void 
   return (
     <li className="group flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-surface-hover">
       <button onClick={() => onToggle(t)} aria-label={done ? "Mark as to do" : "Mark complete"} aria-pressed={done} className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition-all", done ? "border-success bg-success text-white" : "border-border-strong hover:border-primary")}>{done && <CheckCircle2 className="size-5 -m-0.5 fill-success text-white" />}</button>
-      <div className="min-w-0 flex-1"><p className={cn("truncate text-sm", done && "text-fg-subtle line-through")}>{t.title}</p><p className="flex items-center gap-2 text-xs text-fg-subtle">{t.due_at && <span className={cn(overdue && "font-medium text-danger")}>{formatDate(t.due_at, "datetime")}</span>}{t.kind === "follow_up" && <Badge tone="info">Follow-up</Badge>}</p></div>
+      <div className="min-w-0 flex-1"><p className={cn("truncate text-sm", done && "text-fg-subtle line-through")}>{t.title}</p><p className="flex items-center gap-2 text-xs text-fg-subtle">{t.due_at && <span className={cn(overdue && "font-medium text-danger")}>{formatDate(t.due_at, "datetime")}</span>}{t.kind === "follow_up" && <Badge tone="info">Follow-up</Badge>}<AiMarkBadge ai={(t as { ai?: AiMark }).ai} compact /></p></div>
       {t.priority !== "medium" && <Badge tone={t.priority === "urgent" ? "danger" : t.priority === "high" ? "warning" : "neutral"}>{label(t.priority)}</Badge>}
       {t.assignee && <Avatar name={t.assignee.name} size={22} />}
     </li>
@@ -86,6 +89,27 @@ export function EmailsTab({ scope, defaults }: { scope: Scope; defaults: Record<
   );
 }
 
+/** Plays a call's recording. The server fetches it from the calling provider when asked (its links expire), so nothing is stored. */
+function RecordingPlayer({ callId }: { callId: string }) {
+  const [src, setSrc] = React.useState<string | null>(null); const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState<string | null>(null);
+  React.useEffect(() => () => { if (src) URL.revokeObjectURL(src); }, [src]);
+  const load = async () => {
+    setBusy(true); setErr(null);
+    try {
+      const r = await api.raw("GET", `/api/v1/calls/${callId}/recording`);
+      if (!r.ok) { const j = await r.json().catch(() => null); setErr(j?.error?.message ?? "Couldn't load the recording."); return; }
+      setSrc(URL.createObjectURL(await r.blob()));
+    } catch { setErr("Couldn't load the recording."); } finally { setBusy(false); }
+  };
+  if (src) return <audio className="mt-2 h-9 w-full max-w-sm" controls autoPlay src={src} aria-label="Call recording" />;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <Button variant="secondary" size="xs" onClick={load} loading={busy}><Play /> Play recording</Button>
+      {err && <span className="text-xs text-danger">{err}</span>}
+    </div>
+  );
+}
+
 export function CallsTab({ scope }: { scope: Scope }) {
   const q = useList<Call>("calls", "/api/v1/calls", scope, { sort: "-created_at" }); const ui = useUI(); const { can } = useAccess();
   const out = (o: string | null) => CALL_OUTCOMES.find(([k]) => k === o)?.[1];
@@ -96,7 +120,7 @@ export function CallsTab({ scope }: { scope: Scope }) {
         <ul className="divide-y divide-border rounded-xl border border-border bg-surface">{q.data.data.map((c) => (
           <li key={c.id} className="flex gap-3 px-4 py-3.5"><span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-success-soft text-success"><Phone className="size-4" /></span>
             <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-2 text-sm font-medium">{label(c.direction)} call{c.status === "scheduled" ? <Badge tone="warning">Scheduled {formatDate(c.scheduled_at, "datetime")}</Badge> : c.outcome && <ColorChip color={c.outcome === "not_interested" ? "#ef4444" : c.outcome === "no_answer" ? "#94a3b8" : "#10b981"}>{out(c.outcome)}</ColorChip>}</p>
-              {c.notes && <p className="mt-1 text-[0.8125rem] text-fg-muted">{c.notes}</p>}<p className="mt-1 text-xs text-fg-subtle">{c.owner?.name} · {formatDate(c.occurred_at ?? c.scheduled_at, "datetime")}{c.duration_seconds ? ` · ${Math.round(c.duration_seconds / 60)} min` : ""}</p></div></li>))}</ul>)}
+              {c.notes && <p className="mt-1 text-[0.8125rem] text-fg-muted">{c.notes}</p>}<p className="mt-1 text-xs text-fg-subtle">{c.owner?.name} · {formatDate(c.occurred_at ?? c.scheduled_at, "datetime")}{c.duration_seconds ? ` · ${Math.round(c.duration_seconds / 60)} min` : ""}</p>{c.has_recording && <RecordingPlayer callId={c.id} />}</div></li>))}</ul>)}
     </div>
   );
 }

@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import uuid
 
-from flask import Blueprint, g, request
+from flask import Blueprint, Response, g, request
 from pydantic import Field
 
 from app.core.auth import protect
@@ -15,7 +15,8 @@ from app.services import lead_visibility
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.services import analytics, audit, privacy
-from app.services.ai import assistant, features, insights, settings as ai_settings, tools
+from app.services import ai_marks  # noqa: F401  (registers the hook that remembers what Mona changed)
+from app.services.ai import assistant, features, insights, settings as ai_settings, speech, tools
 from app.services.features import plan_limits
 from app.services.usage import current_usage
 
@@ -47,6 +48,8 @@ class ChatIn(Schema):
     message: str = Field(min_length=1, max_length=4000)
     conversation_id: uuid.UUID | None = None
     page: PageIn | None = None
+    voice: bool = False  # spoken to the voice assistant: the answer is worded for reading aloud
+    voice_lang: str | None = Field(default=None, pattern="^(auto|en-IN|hi-IN|hi-Latn|pa-IN)$")  # "auto": Mona works out the language from what was said
 
 
 @bp.post("/chat")
@@ -66,21 +69,64 @@ def chat():
     history = [{"role": m["role"], "content": m["content"]} for m in conv.messages] + [{"role": "user", "content": d.message}]
     page = d.page.model_dump() if d.page else None
     g.ai_page = page
-    res, proposals = assistant.ask(history, page)
+    lang = d.voice_lang if d.voice else None
+    if d.voice and lang in (None, "auto"):  # Mona answers in the language they spoke: decided here from their words, so it never drifts to English
+        lang = assistant.LANG_PROMPT[assistant.spoken_lang(d.message)]
+    res, proposals = assistant.ask(history, page, voice=d.voice, lang=lang)
+    if d.voice and speech.has_urdu_script(res.text):  # Mona never writes Urdu: one more try, told in so many words, in Hindi (Devanagari)
+        retry = [*history, {"role": "assistant", "content": res.text}, {"role": "user", "content": "That was in Urdu script. Please answer again, in Hindi written in Devanagari (or in English letters if I spoke Hinglish), never in Urdu."}]
+        res, proposals = assistant.ask(retry, page, voice=d.voice, lang="hi-IN")
+    say = None
+    if d.voice:  # Hinglish answers carry a Devanagari copy for the Hindi voice; it is read aloud, never shown or kept
+        res.text, say = assistant.split_say(res.text)
     now = utcnow().isoformat()
+    spoken = {"voice": True} if d.voice else {}
+    views = _views() if d.voice else []
     # Proposals are kept with the message; /proposals/outcome stamps their status so a reopened conversation shows what already ran.
-    conv.messages = [*conv.messages, {"role": "user", "content": d.message, "at": now},
-                     {"role": "assistant", "content": res.text, "sources": res.sources, "charts": res.charts, "proposals": proposals, "at": now}][-60:]
+    conv.messages = [*conv.messages, {"role": "user", "content": d.message, "at": now, **spoken},
+                     {"role": "assistant", "content": res.text, "sources": res.sources, "charts": res.charts, "proposals": proposals, "at": now,
+                      **spoken, **({"views": views} if views else {})}][-60:]
     analytics.track("ai_chat")
     db.session.commit()
-    return ok({"conversation_id": str(conv.id), "answer": res.text, "sources": res.sources, "charts": res.charts, "proposals": proposals, "usage": _usage()})
+    return ok({"conversation_id": str(conv.id), "answer": res.text, "sources": res.sources, "charts": res.charts, "proposals": proposals, "usage": _usage(),
+               **({"speech": _speech(res.text, proposals, bool(res.charts), say), "views": views, "lang": assistant.detect_lang(res.text, say)} if d.voice else {})})
+
+
+def _speech(text: str, proposals: list[dict], charts: bool = False, say: str | None = None) -> str:
+    """What is read aloud. Basic mode words its replies for the screen ("press Approve"); when a spoken yes is enough, ask for that instead."""
+    if say:
+        return assistant.speakable(say)
+    if _views() or charts:
+        # the list or table is on the screen, so only the headline is spoken (basic mode writes the whole list into its answer)
+        import re
+
+        head = re.split(r"\n\s*(?:[-*•]|\d+[.)]|\|)", text or "", maxsplit=1)[0].strip()
+        text = head or text
+    s = assistant.speakable(text).rstrip(":").strip()
+    screen = ("Check the card below and press Approve to save it.", "Review it below and press Approve.")
+    if proposals and all(p.get("auto") for p in proposals):
+        s = s.replace("I've prepared", "I've added")
+        for t in screen:
+            s = s.replace(t, "It's on your screen.")
+    elif any(p.get("voice_confirm") for p in proposals):
+        for t in screen:
+            s = s.replace(t, "Shall I go ahead?")
+    return s
+
+
+def _views() -> list[dict]:
+    from app.services.ai import views
+
+    return views.collected()
 
 
 @bp.get("/conversations")
 @protect(**CHAT)
 def conversations():
     rows = db.session.query(AiConversation).filter_by(workspace_id=g.workspace.id, user_id=g.user.id).order_by(AiConversation.updated_at.desc()).limit(30).all()
-    return ok([{"id": str(c.id), "title": c.title, "updated_at": c.updated_at.isoformat()} for c in rows])
+    # voice sessions are kept too, so their transcript can be read again in History
+    return ok([{"id": str(c.id), "title": c.title, "updated_at": c.updated_at.isoformat(),
+                "voice": any(m.get("voice") for m in (c.messages or [])[:2])} for c in rows])
 
 
 @bp.get("/conversations/<uuid:cid>")
@@ -211,7 +257,30 @@ def ai_status():
     spec = ai_settings.PROVIDERS.get(cfg.provider, {})
     return ok({"mode": cfg.source, "provider": cfg.provider, "provider_label": spec.get("label", "Basic (no AI key)"), "model": cfg.smart_model or None,
                "features": {k: cfg.enabled(k) for k in ai_settings.FEATURE_KEYS}, "audio_files": bool(spec.get("audio")), "photos": cfg.provider != "mock",
-               "can_manage": tools._can("settings.manage")})
+               "can_manage": tools._can("settings.manage"), "assistant_mode": _assistant_mode(),
+               "natural_voice": speech.available()})
+
+
+ASSISTANT_MODES = ("voice", "text")
+
+
+def _assistant_mode() -> str:
+    """How the assistant opens for this person: talking (the default) or typing. Their own pick, kept on their profile."""
+    v = (g.user.preferences or {}).get("assistant_mode")
+    return v if v in ASSISTANT_MODES else "voice"
+
+
+class PreferencesIn(Schema):
+    assistant_mode: str = Field(pattern="^(voice|text)$")
+
+
+@bp.put("/preferences")
+@protect("ai.use", feature="ai_assistant")
+def put_preferences():
+    g.user.preferences = {**(g.user.preferences or {}), "assistant_mode": parse(PreferencesIn).assistant_mode}
+    db.session.commit()
+    return ok({"assistant_mode": _assistant_mode(),
+               "natural_voice": speech.available()})
 
 
 @bp.get("/settings")
@@ -335,6 +404,20 @@ def capture():
     return ok(features.capture(d.text, [i.model_dump() for i in d.images], d.source))
 
 
+@bp.post("/hear")
+@protect("ai.use", feature="ai_assistant")
+@limiter.limit("60 per minute")
+def hear():
+    """What was said to Mona, in whatever language (English, Hindi or Hinglish): her own ears, so nobody has to pick a language."""
+    f = request.files.get("file")
+    if f is None:
+        raise bad_request("Attach the recording.", "no_file")
+    data = f.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise ApiError(413, "payload_too_large", "That recording is too long.")
+    return ok({"text": speech.hear(data, f.filename or "speech.webm", f.mimetype or "audio/webm")})
+
+
 @bp.post("/transcribe")
 @protect("ai.use", feature="ai_assistant")
 @limiter.limit("20 per minute")
@@ -346,6 +429,20 @@ def transcribe():
     if len(data) > 24 * 1024 * 1024:
         raise ApiError(413, "payload_too_large", "Audio files up to 24 MB are supported.")
     return ok({"text": features.transcribe(data, f.filename or "voice.webm", f.mimetype or "audio/webm")})
+
+
+class SpeakIn(Schema):
+    text: str = Field(min_length=1, max_length=2000)
+    voice: str | None = Field(default=None, max_length=20)
+
+
+@bp.post("/speak")
+@protect("ai.use", feature="ai_assistant")
+@limiter.limit("120 per minute")
+def speak():
+    """One sentence of the voice assistant's answer as WAV (quickest to start), in a natural voice (needs an OpenAI key)."""
+    d = parse(SpeakIn, request.get_json(silent=True) or {})
+    return Response(speech.synthesize(d.text), mimetype="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 class VisitLogIn(Schema):

@@ -1,8 +1,8 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronDown, ExternalLink, FileText, ImageIcon, Phone, Reply, Search } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, FileText, ImageIcon, Info, Phone, Reply, Search } from "lucide-react";
 import * as React from "react";
-import { Badge, Checkbox, Input, Popover, PopoverContent, PopoverTrigger, cn } from "@crm/ui";
+import { Badge, Checkbox, Input, Popover, PopoverContent, PopoverTrigger, Tooltip, cn, formatDate } from "@crm/ui";
 import { api } from "@/lib/api";
 
 export type Health = { quality: "GREEN" | "YELLOW" | "RED" | null; limit_tier: string | null };
@@ -26,16 +26,24 @@ export type Templates = { crm: CrmTemplate[]; approved: ApprovedTemplate[]; erro
 export type Audience = {
   entity: "leads" | "contacts" | "both"; statuses: string[]; sources: string[]; project_ids: string[]; areas: string[]; tags: string[]; owner_ids: string[]; intents: string[]; bhks: string[];
   budget_min: number | null; budget_max: number | null; created_days: number | null; consent: "allowed" | "allowed_or_recent"; recent_days: number; exclude_tags: string[]; skip_us: boolean;
+  /** Off: only people ticked by hand or uploaded get it. */
+  use_filters: boolean; picked_lead_ids: string[]; picked_contact_ids: string[];
+  /** Uploaded numbers stay on the server; the page sees a count. Send `people: []` to remove the list. */
+  upload: { files: string[]; agreed: boolean; count: number; people?: [] };
 };
 export type Counts = { total: number; sent: number; delivered: number; read: number; replied: number; failed?: number; opted_out?: number; skipped?: number; not_sent?: number; waiting: number };
+/** Why people didn't get it, grouped, with what the owner can do about it. */
+export type Reason = { status: "failed" | "skipped" | "opted_out"; code: number | null;  from_meta?: boolean; reason: string; count: number; tip: string };
+export type Insights = { timeline: { unit: "hour" | "day"; points: { at: string; sent: number; delivered: number; read: number; replied: number }[] }; reasons: Reason[] };
 export type CampaignStatus = "draft" | "scheduled" | "sending" | "paused" | "done" | "cancelled";
 export type Campaign = {
-  id: string; name: string; status: CampaignStatus; template: (Omit<ApprovedTemplate, "supported" | "crm_template_id" | "header_file">) | null; params: string[];
+  ai?: { created: boolean; updated: boolean; at?: string; by?: string } | null; id: string; name: string; status: CampaignStatus; template: (Omit<ApprovedTemplate, "supported" | "crm_template_id" | "header_file">) | null; params: string[];
   header_file_id: string | null; header_file?: FileRef; audience: Audience; scheduled_at: string | null; started_at: string | null; finished_at: string | null; paused_reason: string | null;
-  total: number; counts: Counts | null; spent?: number; note: string | null; created_at: string; launched_by_name?: string | null;
+  total: number; counts: Counts | null; spent?: number; estimate?: number; price_each?: number; note: string | null; receipts_note?: string | null; created_at: string; launched_by_name?: string | null;
 };
 export type Preview = {
   count: number; matched: number; count_allowed: number; count_allowed_or_recent: number; excluded: Record<string, number>; sample: string[]; cost: number; price_each: number; days: number;
+  count_new: number; picked: number; uploaded: number;
 };
 
 export const OVERVIEW_KEY = ["wa-campaigns", "overview"];
@@ -43,8 +51,13 @@ export const useOverview = () => useQuery({ queryKey: OVERVIEW_KEY, queryFn: () 
 export const useCampaignTemplates = () => useQuery({ queryKey: ["wa-campaigns", "templates"], queryFn: () => api.get<Templates>("/api/v1/wa-campaigns/templates"), retry: false });
 
 export const STATUS: Record<CampaignStatus, { label: string; tone: "neutral" | "success" | "warning" | "danger" | "info" | "primary" }> = {
-  draft: { label: "Draft", tone: "neutral" }, scheduled: { label: "Scheduled", tone: "info" }, sending: { label: "Sending", tone: "primary" },
-  paused: { label: "Paused", tone: "warning" }, done: { label: "Sent", tone: "success" }, cancelled: { label: "Cancelled", tone: "neutral" },
+  draft: { label: "Draft", tone: "neutral" }, scheduled: { label: "Scheduled", tone: "info" }, sending: { label: "Running", tone: "primary" },
+  paused: { label: "Paused", tone: "warning" }, done: { label: "Finished", tone: "success" }, cancelled: { label: "Cancelled", tone: "neutral" },
+};
+/** One plain line under each status, for the list and the report. */
+export const STATUS_HINT: Record<CampaignStatus, string> = {
+  draft: "Not sent yet", scheduled: "Waiting for its start time", sending: "Messages are going out", paused: "Stopped for now, nothing is going out",
+  done: "Everyone has had their turn", cancelled: "Stopped for good",
 };
 export const TEMPLATE_STATUS: Record<string, { label: string; tone: "neutral" | "success" | "warning" | "danger" | "info" }> = {
   draft: { label: "Draft", tone: "neutral" }, pending: { label: "In review at Meta", tone: "info" }, in_appeal: { label: "Appealed", tone: "info" },
@@ -73,12 +86,14 @@ export const SAMPLE: Record<string, string> = { first_name: "Priya", name: "Priy
 export const withSamples = (text: string, sample = SAMPLE) => text.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => sample[k] ?? m);
 
 /** A WhatsApp-style bubble: header (photo, PDF or a bold line), the message, a grey footer and the buttons under it. */
-export function PhonePreview({ header, headerText, headerFile, body, footer, buttons, className }: {
+export function PhonePreview({ header, headerText, headerFile, body, footer, buttons, className, fill }: {
   header: string | null; headerText?: string | null; headerFile?: string | null; body: string; footer?: string | null; buttons?: { type: string; text: string }[]; className?: string;
+  /** Let the bubble use the whole preview width (template cards), instead of a phone-like 320px. */
+  fill?: boolean;
 }) {
   return (
     <div className={cn("rounded-2xl bg-[#efeae2] p-3 dark:bg-[#0b141a]", className)} aria-label="Message preview">
-      <div className="max-w-[320px]">
+      <div className={fill ? "w-full" : "max-w-[320px]"}>
         <div className="overflow-hidden rounded-xl rounded-tl-sm bg-white text-[#111b21] shadow-xs dark:bg-[#202c33] dark:text-[#e9edef]">
           {header === "IMAGE" && <div className="flex aspect-[1.9] items-center justify-center bg-[#d1d7db] text-[#54656f] dark:bg-[#2a3942] dark:text-[#8696a0]"><ImageIcon className="size-8" /><span className="sr-only">Photo</span></div>}
           {header === "VIDEO" && <div className="flex aspect-[1.9] items-center justify-center bg-[#d1d7db] text-xs text-[#54656f] dark:bg-[#2a3942]">Video</div>}
@@ -135,13 +150,45 @@ export function MultiPick({ label, options, value, onChange, empty = "Any" }: {
 
 export function StatusBadge({ status }: { status: CampaignStatus }) {
   const s = STATUS[status];
-  return <Badge tone={s.tone} dot={status === "sending"}>{s.label}</Badge>;
+  return <Badge tone={s.tone} dot={status === "sending"} title={STATUS_HINT[status]}>{s.label}</Badge>;
 }
 
-export function Stat({ label, value, sub, tone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "success" | "danger" | "warning" }) {
+/** "When" in words for a campaign: goes out / started / finished / created. */
+export function whenLine(c: Pick<Campaign, "status" | "scheduled_at" | "finished_at" | "started_at" | "created_at">) {
+  return c.status === "scheduled" && c.scheduled_at ? `Goes out ${formatDate(c.scheduled_at, "datetime")}` : c.finished_at ? `Finished ${formatDate(c.finished_at, "datetime")}`
+    : c.started_at ? `Started ${formatDate(c.started_at, "datetime")}` : `Created ${formatDate(c.created_at)}`;
+}
+
+/** The colours of each step, same everywhere: one blue ramp for how far the message got, green for replies. */
+export const STEP_COLOR = { sent: "var(--seq-5)", delivered: "var(--seq-4)", read: "var(--seq-3)", replied: "var(--success)", failed: "var(--danger)", opted_out: "var(--warning)" } as const;
+
+/** A thin bar of how far a campaign's messages got: replied, read, delivered, sent, stopped offers, couldn't be delivered, skipped; the empty rest is waiting.
+ *  People who replied STOP count as stopped, not replied, so each person sits in one piece (close enough for a glance; the numbers say the exact counts). */
+export function JourneyBar({ n, className }: { n: Counts; className?: string }) {
+  const total = n.total || 1;
+  const failed = n.failed ?? n.not_sent ?? 0, stopped = n.opted_out ?? 0, skipped = n.skipped ?? 0;
+  const parts = [
+    { k: "replied", v: Math.max(n.replied - stopped, 0), c: STEP_COLOR.replied, l: "Replied" },
+    { k: "read", v: Math.max(n.read - n.replied, 0), c: STEP_COLOR.read, l: "Read" },
+    { k: "delivered", v: Math.max(n.delivered - n.read - stopped, 0), c: STEP_COLOR.delivered, l: "Delivered" },
+    { k: "sent", v: Math.max(n.sent - n.delivered - failed, 0), c: STEP_COLOR.sent, l: "Sent, not yet delivered" },
+    { k: "opted_out", v: stopped, c: STEP_COLOR.opted_out, l: "Stopped offers" },
+    { k: "failed", v: failed, c: STEP_COLOR.failed, l: "Couldn't be delivered" },
+    { k: "skipped", v: skipped, c: "var(--border-strong)", l: "Skipped" },
+  ];
+  return (
+    <div className={cn("flex h-2 w-full gap-px overflow-hidden rounded-full bg-bg-subtle", className)} role="img"
+      aria-label={parts.filter((p) => p.v > 0).map((p) => `${p.l} ${p.v}`).join(", ") || "Nothing sent yet"}>
+      {parts.map((p) => p.v > 0 && <span key={p.k} className="h-full" style={{ width: `${(p.v / total) * 100}%`, background: p.c }} />)}
+    </div>
+  );
+}
+
+export function Stat({ label, value, sub, tone, hint }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "success" | "danger" | "warning"; hint?: string }) {
   return (
     <div className="min-w-0 rounded-xl border border-border px-4 py-3">
-      <p className="truncate text-xs text-fg-muted">{label}</p>
+      <p className="flex items-center gap-1 truncate text-xs text-fg-muted">{label}
+        {hint && <Tooltip content={hint}><button type="button" aria-label={hint} className="text-fg-subtle hover:text-fg-muted"><Info className="size-3.5" /></button></Tooltip>}</p>
       <p className={cn("mt-0.5 text-xl font-semibold tabular", tone === "success" && "text-success", tone === "danger" && "text-danger", tone === "warning" && "text-warning")}>{value}</p>
       {sub && <p className="text-xs text-fg-subtle">{sub}</p>}
     </div>

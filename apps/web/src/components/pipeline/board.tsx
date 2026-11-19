@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import { CalendarDays, Flame, GripVertical, LayoutGrid, List, Plus, Search, Settings2, Trophy } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Input, NativeSelect, Segmented, Select, Skeleton, Tooltip, cn, formatMoney, formatMoneyCompact, useDebounce, useLocalStorage, useToast } from "@crm/ui";
+import { Avatar, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Input, NativeSelect, Segmented, Select, Skeleton, Tooltip, cn, formatMoney, formatMoneyCompact, useDebounce, useLocalStorage, useMediaQuery, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { celebrateDeal, useMotivationPrefs } from "@/components/motivation/celebration";
 import { useAccess, useInvalidate, keys, usePipelines } from "@/lib/queries";
@@ -36,7 +36,7 @@ function DealCard({ deal, overlay }: { deal: Deal; overlay?: boolean }) {
   const overdue = deal.status === "open" && deal.expected_close_date && new Date(deal.expected_close_date + "T23:59:59") < new Date();
   return (
     <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} {...attributes} {...listeners}
-      className={cn("group touch-manipulation cursor-grab rounded-xl border border-border bg-surface p-3.5 shadow-xs transition-shadow active:cursor-grabbing", isDragging && !overlay && "opacity-30", overlay && "rotate-2 cursor-grabbing shadow-lg ring-2 ring-primary/40", !isDragging && "hover:border-border-strong hover:shadow-md")}>
+      className={cn("group touch-manipulation cursor-grab rounded-xl border border-border bg-board-card p-3.5 shadow-xs transition-shadow active:cursor-grabbing", isDragging && !overlay && "opacity-30", overlay && "rotate-2 cursor-grabbing shadow-lg ring-2 ring-primary/40", !isDragging && "hover:border-border-strong hover:shadow-md")}>
       <div className="flex items-start justify-between gap-2">
         <Link href={`/app/deals/${deal.id}`} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} className="line-clamp-2 text-[0.84375rem] font-semibold leading-snug hover:text-primary">{deal.name}</Link>
         <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", PRIO_DOT[deal.priority])} title={`${deal.priority} priority`} />
@@ -55,7 +55,7 @@ function ColumnView({ col, ids, deals, onAdd, canCreate }: { col: Column; ids: s
   const { setNodeRef, isOver } = useDroppable({ id: `col:${col.stage.id}`, data: { type: "column", stageId: col.stage.id } });
   const tone = col.stage.kind === "won" ? "text-success" : col.stage.kind === "lost" ? "text-danger" : "text-fg";
   return (
-    <section ref={setNodeRef} aria-label={col.stage.name} className="flex w-[256px] shrink-0 snap-start flex-col rounded-2xl bg-bg-subtle/70 sm:w-[260px]">
+    <section ref={setNodeRef} aria-label={col.stage.name} className="flex w-[256px] shrink-0 snap-start flex-col rounded-2xl bg-board-col sm:w-[260px]">
       <header className="flex items-center justify-between gap-2 px-4 pb-2 pt-3.5">
         <div className="min-w-0"><h2 className="flex items-center gap-2 text-[0.8125rem] font-semibold"><span className="size-2.5 rounded-full" style={{ background: col.stage.color ?? "var(--fg-subtle)" }} /><span className={cn("truncate", tone)}>{col.stage.name}</span><span className="rounded-full bg-surface px-1.5 text-xs font-medium text-fg-muted">{deals.length}{col.has_more ? "+" : ""}</span></h2>
           <p className="tabular mt-0.5 text-xs text-fg-muted"><Tooltip content={`${formatMoney(col.weighted_value)} weighted`}><span>{formatMoneyCompact(col.total_value)}</span></Tooltip></p></div>
@@ -73,7 +73,9 @@ export function PipelineBoard() {
   const qc = useQueryClient(); const toast = useToast(); const ui = useUI(); const { can } = useAccess(); const inv = useInvalidate(); const cheer = useMotivationPrefs();
   const pipelines = usePipelines();
   const sp = useSearchParams();
-  const [mode, setMode] = useLocalStorage<"board" | "list">("pipeline-mode", "board"); // remembered between visits
+  const [saved, setMode] = useLocalStorage<"board" | "list">("pipeline-mode", "board"); // remembered between visits
+  const phone = useMediaQuery("(max-width: 767px)");
+  const mode = phone ? "list" : saved; // phones never get the Board; the saved choice stays for bigger screens
   React.useEffect(() => { if (sp.get("mode") === "list") setMode("list"); }, [sp, setMode]); // old /app/deals links land on the table
   const [pid, setPid] = useLocalStorage<string | null>("pipeline-id", null);
   const [search, setSearch] = React.useState(""); const dsearch = useDebounce(search, 250); const [owner, setOwner] = React.useState<string | null>(null); const [priority, setPriority] = React.useState("");
@@ -120,15 +122,13 @@ export function PipelineBoard() {
     persist(deal.id, to, position);
   };
 
-  const totals = board.data?.columns.filter((c) => c.stage.kind === "open").reduce((a, c) => ({ v: a.v + c.total_value, w: a.w + c.weighted_value, n: a.n + c.count }), { v: 0, w: 0, n: 0 });
-  const cur = current?.currency ?? "INR";
   return (
-    <PageContainer wide className="!pb-4">
-      <PageHeader title="Pipeline" description={totals ? `${totals.n} open deals · ${formatMoneyCompact(totals.v, cur)} total · ${formatMoneyCompact(totals.w, cur)} weighted` : " "}
+    <PageContainer className="!pb-4">
+      <PageHeader title="Pipeline"
+        more={can("pipelines.update") ? <Button variant="secondary" asChild><Link href="/app/settings/pipelines"><Settings2 /> Stages</Link></Button> : undefined}
         actions={<>
-          <Segmented value={mode} onChange={setMode} options={[{ value: "board", label: "Board", icon: <LayoutGrid /> }, { value: "list", label: "List", icon: <List /> }]} />
+          {!phone && <Segmented value={mode} onChange={setMode} options={[{ value: "board", label: "Board", icon: <LayoutGrid /> }, { value: "list", label: "List", icon: <List /> }]} />}
           {(pipelines.data?.length ?? 0) > 1 && <div className="w-48"><Select value={current?.id} onValueChange={setPid} options={pipelines.data!.map((p) => ({ value: p.id, label: p.name }))} /></div>}
-          {can("pipelines.update") && <Button variant="secondary" asChild><Link href="/app/settings/pipelines"><Settings2 /> Stages</Link></Button>}
           {can("deals.create") && <Button onClick={() => ui.openCreate("deal", { stage_id: current?.stages.find((s) => s.kind === "open")?.id })}><Plus /> New deal</Button>}
         </>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -138,7 +138,7 @@ export function PipelineBoard() {
       </div>
       {mode === "list" ? <EntityList cfg={DEALS} embedded={{ q: dsearch, owner_id: owner, priority }} />
         : board.isError ? <ErrorState kind="unavailable" onRetry={() => board.refetch()} />
-        : board.isLoading || !board.data ? <div className="flex gap-4 overflow-hidden">{[0, 1, 2, 3].map((i) => <div key={i} className="w-[256px] shrink-0 space-y-3 rounded-2xl bg-bg-subtle/70 p-3"><Skeleton className="h-6 w-28" />{[0, 1].map((j) => <Skeleton key={j} className="h-28" />)}</div>)}</div>
+        : board.isLoading || !board.data ? <div className="flex gap-4 overflow-hidden">{[0, 1, 2, 3].map((i) => <div key={i} className="w-[256px] shrink-0 space-y-3 rounded-2xl bg-board-col p-3"><Skeleton className="h-6 w-28" />{[0, 1].map((j) => <Skeleton key={j} className="h-28" />)}</div>)}</div>
         : board.data.columns.every((c) => c.count === 0) && !dsearch && !owner && !priority ? <EmptyState icon={<Trophy />} title="No deals yet" description="Create your first deal and start tracking your sales pipeline." action={can("deals.create") ? <Button onClick={() => ui.openCreate("deal")}><Plus /> Create Deal</Button> : undefined} />
         : (
           <DndContext sensors={sensors} collisionDetection={collide} autoScroll={{ acceleration: 2, interval: 14, threshold: { x: 0.035, y: 0.15 } }} onDragStart={onStart} onDragOver={onOver} onDragEnd={onEnd} onDragCancel={() => { setActive(null); qc.invalidateQueries({ queryKey: ["board"] }); }}>
