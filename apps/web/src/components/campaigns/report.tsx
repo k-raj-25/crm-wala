@@ -12,7 +12,7 @@ import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
 import { CampaignCreator } from "./creator";
 import {
-  JourneyBar, PhonePreview, STEP_COLOR, StatusBadge, fillBody, nf, pct, rupees, tplLabel, useOverview, whenLine, withSamples, type Campaign, type Counts, type Insights, type Reason,
+  JourneyBar, PhonePreview, STEP_COLOR, StatusBadge, fillBody, nf, pct, rupees, tplLabel, useOverview, whenLine, withSamples, type Campaign, type Counts, type FlowReport, type Insights, type Reason,
 } from "./shared";
 
 type Recipient = {
@@ -112,6 +112,8 @@ function CampaignReport({ c }: { c: Campaign }) {
         </div>
       </div>
 
+      {ins.data?.flow && <FlowCard f={ins.data.flow} />}
+
       <ReasonsCard reasons={ins.data?.reasons} sent={n.sent} onShow={show} />
 
       <div ref={tableRef} className="scroll-mt-4"><Recipients c={c} n={n} view={view} setView={setView} /></div>
@@ -121,6 +123,27 @@ function CampaignReport({ c }: { c: Campaign }) {
       <ConfirmDialog open={confirm === "delete"} onOpenChange={(o) => !o && setConfirm(null)} title="Delete this campaign?" confirmLabel="Delete"
         description="Its report goes away. Messages stay in each buyer's WhatsApp chat." onConfirm={async () => { await api.delete(`/api/v1/wa-campaigns/campaigns/${c.id}`); qc.invalidateQueries({ queryKey: ["wa-campaigns"] }); router.push("/app/campaigns"); }} />
     </PageContainer>
+  );
+}
+
+function FlowCard({ f }: { f: FlowReport }) {
+  return (
+    <Card className="mb-5" data-testid="campaign-flow">
+      <CardHeader title={`Reply flow: ${f.flow.name ?? ""}`} description={`${nf(f.answered)} of ${nf(f.sent)} people tapped an answer. ${nf(f.handed_over)} chats were handed to a rep.`} />
+      <div className="space-y-4 px-5 pb-5">
+        {f.steps.map((s) => (
+          <div key={s.id}>
+            <p className="flex items-baseline justify-between gap-2 text-sm font-medium"><span className="truncate">{s.opening ? "Opening message" : s.name}</span><span className="tabular text-xs font-normal text-fg-muted">{nf(s.reached)} {s.reached === 1 ? "person" : "people"}</span></p>
+            {s.options.length > 0 && <ul className="mt-1.5 space-y-1.5">
+              {s.options.map((o) => (
+                <li key={o.id} className="text-xs">
+                  <div className="flex justify-between gap-2"><span className="truncate">{o.label}</span><span className="tabular text-fg-muted">{nf(o.taps)} tapped{s.reached ? ` · ${pct(o.taps, s.reached)}%` : ""}</span></div>
+                  <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-bg-subtle"><div className="h-full rounded-full bg-primary" style={{ width: `${pct(o.taps, s.reached)}%` }} /></div>
+                </li>))}
+            </ul>}
+          </div>))}
+      </div>
+    </Card>
   );
 }
 
