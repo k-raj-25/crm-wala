@@ -220,11 +220,10 @@ export function LeadView(p: LeadViewProps) {
               <AiMarkBadge ai={(lead as { ai?: AiMark }).ai} />
             </div>
             <div className="mt-2.5 grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm text-fg-muted @2xl:flex @2xl:flex-wrap @2xl:items-center @2xl:gap-x-5 @2xl:gap-y-2 [&_svg]:text-fg-subtle" data-strip="meta">
-              <Meta k="wants" icon={<Home />} cls="col-span-2"><span className="font-medium text-fg">{wants || "Requirement not noted yet"}</span></Meta>
+              {wants && <Meta k="wants" icon={<Home />} cls="col-span-2"><span className="font-medium text-fg">{wants}</span></Meta>}
               {areas.length > 0 && <Meta k="areas" icon={<MapPin />}><span className="font-medium text-fg" title={areas.join(", ")}>{areas[0]}{areas.length > 1 ? ` +${areas.length - 1}` : ""}</span></Meta>}
-              <Meta k="source" icon={<Link2 />}>Source: <span className="font-medium text-fg">{lead.source ? label(lead.source) : "—"}</span></Meta>
-              {waInfo.last && <Meta k="last-message" icon={<WhatsAppIcon />} tone={waInfo.waiting ? "text-danger" : undefined} cls="col-span-2">Last msg: <span className="font-medium">{timeAgo(waInfo.last.created_at)}{waInfo.waiting > 0 && <span> (awaiting reply)</span>}</span></Meta>}
-              <Meta k="follow-up" icon={<Calendar />} tone={late ? "text-danger" : undefined} cls="col-span-2">Follow-up: <span className={cn("font-medium", late ? "text-danger" : "text-fg")}>{lead.next_follow_up_at ? <>{formatDate(lead.next_follow_up_at, "datetime")}{late && <span> (overdue)</span>}</> : "Not set"}</span></Meta>
+              {lead.source && <Meta k="source" icon={<Link2 />}>Source: <span className="font-medium text-fg">{label(lead.source)}</span></Meta>}
+              {lead.next_follow_up_at && <Meta k="follow-up" icon={<Calendar />} tone={late ? "text-danger" : undefined} cls="col-span-2">Follow-up: <span className={cn("font-medium", late ? "text-danger" : "text-fg")}><>{formatDate(lead.next_follow_up_at, "datetime")}{late && <span> (overdue)</span>}</></span></Meta>}
               <span className="col-span-2 inline-flex min-w-0 items-center gap-1.5" data-meta="owner"><User className="size-4 shrink-0" />Owner:{canEdit ? <MemberSelect size="sm" value={lead.owner_id} onChange={(v) => save({ owner_id: v })} /> : <span className="font-medium text-fg">{lead.owner?.name ?? "Unassigned"}</span>}</span>
             </div>
           </div>
