@@ -34,10 +34,15 @@ export type Audience = {
 export type Counts = { total: number; sent: number; delivered: number; read: number; replied: number; failed?: number; opted_out?: number; skipped?: number; not_sent?: number; waiting: number };
 /** Why people didn't get it, grouped, with what the owner can do about it. */
 export type Reason = { status: "failed" | "skipped" | "opted_out"; code: number | null;  from_meta?: boolean; reason: string; count: number; tip: string };
-export type Insights = { timeline: { unit: "hour" | "day"; points: { at: string; sent: number; delivered: number; read: number; replied: number }[] }; reasons: Reason[] };
+export type FlowReport = {
+  flow: { id: string | null; name: string | null }; sent: number; answered: number; handed_over: number; finished: number; waiting: number; followups_sent: number;
+  steps: { id: string; name: string; opening: boolean; reached: number; followups_sent: number; options: { id: string; label: string; next: string | null; taps: number }[] }[];
+};
+export type Insights = { timeline: { unit: "hour" | "day"; points: { at: string; sent: number; delivered: number; read: number; replied: number }[] }; reasons: Reason[]; flow: FlowReport | null };
 export type CampaignStatus = "draft" | "scheduled" | "sending" | "paused" | "done" | "cancelled";
 export type Campaign = {
   ai?: { created: boolean; updated: boolean; at?: string; by?: string } | null; id: string; name: string; status: CampaignStatus; template: (Omit<ApprovedTemplate, "supported" | "crm_template_id" | "header_file">) | null; params: string[];
+  flow_id?: string | null; flow_name?: string | null; flow?: boolean;
   header_file_id: string | null; header_file?: FileRef; audience: Audience; scheduled_at: string | null; started_at: string | null; finished_at: string | null; paused_reason: string | null;
   total: number; counts: Counts | null; spent?: number; estimate?: number; price_each?: number; note: string | null; receipts_note?: string | null; created_at: string; launched_by_name?: string | null;
 };

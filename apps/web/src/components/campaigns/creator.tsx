@@ -15,6 +15,7 @@ import {
   type ApprovedTemplate, type Audience, type Campaign, type Preview,
 } from "./shared";
 import { AddedSummary, ListUpload, PeoplePicker } from "./recipients-extra";
+import { useFlows } from "./flows";
 import { TemplateEditor } from "./templates";
 
 type Options = {
@@ -35,7 +36,7 @@ function Step({ n, title, description, children, done }: { n: number; title: str
 
 export function CampaignCreator({ c }: { c: Campaign }) {
   const qc = useQueryClient(); const toast = useToast(); const router = useRouter();
-  const ov = useOverview(); const tpls = useCampaignTemplates();
+  const ov = useOverview(); const tpls = useCampaignTemplates(); const flows = useFlows();
   const opts = useQuery({ queryKey: ["wa-campaigns", "options"], queryFn: () => api.get<Options>("/api/v1/wa-campaigns/audience-options"), staleTime: 60_000 });
   const key = ["wa-campaigns", "one", c.id];
   const [name, setName] = React.useState(c.name);
@@ -99,7 +100,11 @@ export function CampaignCreator({ c }: { c: Campaign }) {
   const o = ov.data; const p = preview.data; const s = o?.settings; const op = opts.data; const gstPct = Number(s?.gst ?? 18);
   const values = params.map((x) => withSamples(x));
   const body = t ? fillBody(t.body, t.param_names, values) : "";
-  const ready = !!t && params.filter((x) => x.trim()).length >= (t?.body_params ?? 0) && (!(t?.header === "IMAGE" || t?.header === "DOCUMENT") || !!c.header_file_id) && (p?.count ?? 0) > 0 && (when === "now" || !!at);
+  const flow = flows.data?.find((f) => f.id === c.flow_id);
+  const replyButtons = (t?.buttons ?? []).filter((b) => b.type === "QUICK_REPLY").map((b) => b.text.trim().toLowerCase());
+  const missingAnswers = flow ? flow.steps[0].options.filter((o) => !replyButtons.includes(o.label.trim().toLowerCase())).map((o) => o.label) : [];
+  const flowOk = !c.flow_id || (!!flow && !!flow.steps[0]?.options.length && !missingAnswers.length);
+  const ready = flowOk && !!t && params.filter((x) => x.trim()).length >= (t?.body_params ?? 0) && (!(t?.header === "IMAGE" || t?.header === "DOCUMENT") || !!c.header_file_id) && (p?.count ?? 0) > 0 && (when === "now" || !!at);
   const later = when === "later" && at ? new Date(at) : null;
   const filled = !!t && params.filter((x) => x.trim()).length >= (t?.body_params ?? 0) && (!(t?.header === "IMAGE" || t?.header === "DOCUMENT") || !!c.header_file_id);
   const steps = [
@@ -208,6 +213,18 @@ export function CampaignCreator({ c }: { c: Campaign }) {
                       onChange={(e) => setParams(params.map((x, j) => (j === i ? e.target.value : x)))} aria-label={`Blank ${n}`} />
                   </Field>))}
               </div>}
+              {t && <Field label="Reply flow (optional)" hint="Choose a flow to answer people automatically when they tap one of the template's reply buttons.">
+                <div className="space-y-2">
+                  <NativeSelect value={c.flow_id ?? ""} onChange={(e) => patch(e.target.value ? { flow_id: e.target.value } : { clear_flow: true })} aria-label="Reply flow">
+                    <option value="">No flow: people just reply</option>
+                    {(flows.data ?? []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  </NativeSelect>
+                  {flow && !flow.steps[0]?.options.length && <p className="rounded-lg bg-warning-soft/60 px-3 py-2 text-xs text-warning">The first step of this flow has no answers yet. <Link className="underline" href={`/app/campaigns/flows/${flow.id}`}>Open the flow</Link></p>}
+                  {flow && !!missingAnswers.length && <p className="rounded-lg bg-warning-soft/60 px-3 py-2 text-xs text-warning" data-testid="flow-mismatch">
+                    This template has no reply button called {missingAnswers.map((m) => `“${m}”`).join(" or ")}. Add it to the template (copy it, add the button, send it for approval) or rename the answer in <Link className="underline" href={`/app/campaigns/flows/${flow.id}`}>the flow</Link>. Template buttons now: {replyButtons.length ? replyButtons.join(", ") : "none"}.</p>}
+                  {flow && flowOk && <p className="rounded-lg bg-success-soft/50 px-3 py-2 text-xs text-fg-muted">Matched: {flow.steps[0].options.map((o) => o.label).join(", ")}. <Link className="text-primary hover:underline" href={`/app/campaigns/flows/${flow.id}`}>Edit the flow</Link></p>}
+                </div>
+              </Field>}
               {(t?.header === "IMAGE" || t?.header === "DOCUMENT") && <Field label={t.header === "IMAGE" ? "Photo at the top" : "PDF at the top"} hint="Sent to WhatsApp once and reused for everyone.">
                 <div className="flex flex-wrap items-center gap-2">
                   {c.header_file && <span className="flex min-w-0 items-center gap-1.5 rounded-lg bg-bg-subtle px-2.5 py-1.5 text-xs"><FileText className="size-3.5" /><span className="truncate">{c.header_file.filename}</span></span>}
@@ -238,7 +255,7 @@ export function CampaignCreator({ c }: { c: Campaign }) {
                 <p className="text-sm">{p ? <><b className="tabular">{nf(p.count)}</b> {p.count === 1 ? "person" : "people"} · about <b>{rupees(p.cost)}</b> incl. {gstPct}% GST</> : "…"}{later ? ` · ${formatDate(later.toISOString(), "datetime")}` : ""}</p>
                 <Button disabled={!ready} onClick={() => setConfirm(true)}><Rocket /> {when === "later" ? "Schedule campaign" : "Launch campaign"}</Button>
               </div>
-              {!ready && <p className="text-xs text-fg-muted">{!t ? "Choose a template first." : (p?.count ?? 0) === 0 ? "Nobody can get it yet: widen the filters, add people, or change the consent choice." : when === "later" && !at ? "Pick the date and time." : "Fill every blank and add the header file."}</p>}
+              {!ready && <p className="text-xs text-fg-muted">{!t ? "Choose a template first." : !flowOk ? "The reply flow and the template's buttons don't match yet (see What it says)." : (p?.count ?? 0) === 0 ? "Nobody can get it yet: widen the filters, add people, or change the consent choice." : when === "later" && !at ? "Pick the date and time." : "Fill every blank and add the header file."}</p>}
             </div>
           </Step>
         </div>

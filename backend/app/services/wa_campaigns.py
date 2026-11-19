@@ -528,6 +528,14 @@ def check_ready(c: WhatsAppCampaign) -> None:
             bad("params", f"Write {{{{{single[0]}}}}} with two braces on each side, or it's sent as plain text.")
     if t.get("header") in ("IMAGE", "DOCUMENT") and not c.header_file_id:
         bad("header_file_id", "This template shows a photo or PDF at the top. Choose the file to send.")
+    if c.flow_id and c.status == "draft":
+        from app.models import WhatsAppFlow
+        from app.services import wa_flows
+
+        f = db.session.get(WhatsAppFlow, c.flow_id)
+        if f is None or not f.steps:
+            bad("flow_id", "The chosen flow was deleted. Choose another one.")
+        wa_flows.opening_buttons(f.steps, t)
 
 
 def _live_template(i: Integration, t: dict) -> dict:
@@ -567,8 +575,13 @@ def launch(c: WhatsAppCampaign, ws: Workspace, user: User, when: dt.datetime | N
     check_ready(c)
     i = whatsapp.connection(ws.id)
     live = _live_template(i, c.template)
-    c.template = {**c.template, **{k: live[k] for k in ("category", "body", "header", "body_params", "param_names")}}
+    c.template = {**c.template, **{k: live[k] for k in ("category", "body", "header", "body_params", "param_names", "buttons")}}
     check_ready(c)
+    if c.flow_id:
+        from app.models import WhatsAppFlow
+        from app.services import wa_flows
+
+        c.flow = wa_flows.snapshot(db.session.get(WhatsAppFlow, c.flow_id))
     if when is not None and when <= utcnow() + dt.timedelta(minutes=1):
         when = None
     if when is not None and when > utcnow() + dt.timedelta(days=60):
@@ -653,6 +666,9 @@ def process_all() -> dict:
     out: Counter = Counter()
     for wid in wids:
         out.update(process(wid))
+    from app.services import wa_flows
+
+    out.update({f"followup_{k}": v for k, v in wa_flows.process_followups().items()})  # flow reminders go out even when no campaign is sending
     return dict(out)
 
 
@@ -796,6 +812,10 @@ def _send_one(r: WhatsAppCampaignRecipient, c: WhatsAppCampaign, ws: Workspace, 
     ctx = context(etype, entity, ws)
     t = c.template or {}
     params = [fill(p, ctx).strip()[:1000] or "-" for p in (c.params or [])][: int(t.get("body_params") or 0)]
+    if c.flow:
+        from app.services import wa_flows
+
+        t = {**t, "button_payloads": wa_flows.opening_payloads(c, r)}
     try:
         m = whatsapp.send(i, etype, entity, template={**t, "params": params}, automated=True, header_media=media, campaign_id=c.id,
                           activity_title=f"Campaign “{c.name}” sent on WhatsApp", activity_data={"campaign_id": str(c.id)})
@@ -1033,6 +1053,13 @@ def serialize(c: WhatsAppCampaign, ws: Workspace, n: dict | None = None, *, full
     cfg = settings_for(ws)
     d = c.to_dict()
     d.pop("header_media", None)
+    d["flow_name"] = (c.flow or {}).get("name") if c.flow else None
+    if c.flow_id and not d["flow_name"]:
+        from app.models import WhatsAppFlow
+
+        f = db.session.get(WhatsAppFlow, c.flow_id)
+        d["flow_name"] = f.name if f else None
+    d["flow"] = bool(c.flow)  # the copy taken at launch; the page asks /flow-report for the numbers
     d["audience"] = audience_view(c.audience)
     n = n if n is not None else (counts(c) if full else None)
     d["counts"] = n

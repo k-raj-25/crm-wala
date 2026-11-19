@@ -339,10 +339,12 @@ def recipient_phone(entity) -> str:
 def send(i: Integration, entity_type: str, entity, *, text: str | None = None, template: dict | None = None,
          file: FileAsset | None = None, caption: str | None = None, unit: Unit | None = None, automated: bool = False,
          activity_title: str | None = None, header_media: tuple[str, dict] | None = None, campaign_id=None,
-         activity_data: dict | None = None) -> WhatsAppMessage:
+         activity_data: dict | None = None, interactive: dict | None = None) -> WhatsAppMessage:
     """Send one message to a lead or contact and log it on their timeline. Exactly one of text / template / file.
     `automated` sends with no user (the chat shows "Automation") and leaves the record's last-contacted time alone.
-    `header_media` is a template header already uploaded to Meta (campaigns upload their brochure once, not per person)."""
+    `header_media` is a template header already uploaded to Meta (campaigns upload their brochure once, not per person).
+    `interactive` is a message with tap-to-answer buttons or a list (WhatsApp flows): {"body", "options": [{id, label}]}. Only inside the 24-hour window.
+    A template may carry `button_payloads` ({button index: text}) so a tap on its quick-reply buttons comes back with our own id."""
     from app.services import sandbox
 
     ws_id = entity.workspace_id
@@ -363,6 +365,8 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
             comps.append({"type": "header", "parameters": [{"type": kind_, kind_: media}]})
         if params:
             comps.append({"type": "body", "parameters": _body_parameters(names, params)})
+        for idx, pl in sorted((template.get("button_payloads") or {}).items(), key=lambda kv: int(kv[0])):
+            comps.append({"type": "button", "sub_type": "quick_reply", "index": str(idx), "parameters": [{"type": "payload", "payload": pl}]})
         payload = {"to": phone, "type": "template", "template": {"name": template["name"], "language": {"code": template["language"]}, **({"components": comps} if comps else {})}}
         kind, body = "template", _render(template.get("body") or "", names, params) or None
         data["params"] = params
@@ -389,6 +393,17 @@ def send(i: Integration, entity_type: str, entity, *, text: str | None = None, t
         if caption:
             media["caption"] = caption[:1000]
         payload, kind, body = {"to": phone, "type": kind_, kind_: media}, "document", caption
+    elif interactive:
+        if not practice and not window_open(ws_id, phone):
+            raise ApiError(409, "whatsapp_window_closed", f"{entity.name} hasn't messaged you in the last 24 hours, so WhatsApp only allows approved templates.")
+        opts = interactive["options"]
+        body_text = interactive["body"][:1024]
+        if len(opts) <= 3:
+            ia = {"type": "button", "body": {"text": body_text}, "action": {"buttons": [{"type": "reply", "reply": {"id": o["id"], "title": o["label"][:20]}} for o in opts]}}
+        else:
+            ia = {"type": "list", "body": {"text": body_text}, "action": {"button": "Choose", "sections": [{"title": "Options", "rows": [{"id": o["id"], "title": o["label"][:24]} for o in opts]}]}}
+        payload, kind, body = {"to": phone, "type": "interactive", "interactive": ia}, "text", body_text
+        data["options"] = [o["label"] for o in opts]
     elif text:
         if not practice and not window_open(ws_id, phone):
             raise ApiError(409, "whatsapp_window_closed", f"{entity.name} hasn't messaged you in the last 24 hours, so WhatsApp only allows approved templates. "
@@ -581,6 +596,10 @@ def _receive(i: Integration, m: dict, profile_name: str | None) -> bool:
     from app.services import wa_campaigns
 
     wa_campaigns.on_inbound(ws_id, phone, text, etype, entity, button=m.get("type") in ("button", "interactive"))
+    from app.services import wa_flows
+
+    if wa_flows.on_inbound(i, m, phone, etype, entity, text):
+        return True  # a flow answered it: the rep isn't alerted for every tap (the flow tells them itself when it matters)
     from app.services import notifications
 
     if created_lead:

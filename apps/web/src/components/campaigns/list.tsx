@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, Megaphone, PencilLine, Plus, Search, Settings2, ShieldCheck } from "lucide-react";
+import { FileText, GitBranch, Megaphone, PencilLine, Plus, Search, Settings2, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -66,6 +66,7 @@ export function CampaignsPage() {
         more={o?.connected ? <>
           <Button variant="ghost" onClick={() => setSettings(true)}><Settings2 /> Settings</Button>
           <Button variant="secondary" asChild><Link href="/app/campaigns/templates"><FileText /> Templates</Link></Button>
+          <Button variant="secondary" asChild><Link href="/app/campaigns/flows"><GitBranch /> Reply flows</Link></Button>
         </> : undefined}
         actions={o?.connected ? <Button onClick={create} loading={creating}><Plus /> New campaign</Button> : undefined} />
       {ov.isError ? <ErrorState onRetry={() => ov.refetch()} description={(ov.error as Error).message} /> : !o ? <Skeleton className="h-72 rounded-2xl" /> : !o.connected ? (

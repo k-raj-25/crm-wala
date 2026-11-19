@@ -16,7 +16,7 @@ from app.core.permissions import has_permission
 from app.core.responses import created, ok
 from app.extensions import db, limiter
 from app.models import (
-    Contact, FileAsset, Lead, Project, Tag, User, WhatsAppCampaign, WhatsAppCampaignRecipient, WhatsAppTemplate, WorkspaceMember,
+    Contact, FileAsset, Lead, Project, Tag, User, WhatsAppCampaign, WhatsAppFlow, WhatsAppCampaignRecipient, WhatsAppTemplate, WorkspaceMember,
 )
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
@@ -583,6 +583,8 @@ class CampaignPatch(Schema):
     clear_header_file: bool | None = None
     audience: dict | None = None
     scheduled_at: dt.datetime | None = None
+    flow_id: uuid.UUID | None = None
+    clear_flow: bool | None = None
 
 
 @bp.patch("/campaigns/<uuid:cid>")
@@ -614,6 +616,12 @@ def update_campaign(cid):
         unknown = sorted({v for v in svc.placeholder_names(p) if v not in svc.PLACEHOLDERS})
         if unknown:
             raise ApiError(422, "validation_error", f"Unknown field {{{{{unknown[0]}}}}}. Use the field buttons to insert one.", {"params": "Unknown field"})
+    if d.clear_flow:
+        c.flow_id = None
+    if d.flow_id:
+        if db.session.query(WhatsAppFlow.id).filter_by(id=d.flow_id, workspace_id=g.workspace.id).first() is None:
+            raise not_found("Flow")
+        c.flow_id = d.flow_id
     if d.clear_header_file:
         c.header_file_id, c.header_media = None, None
     if d.header_file_id:
@@ -731,7 +739,7 @@ def cancel(cid):
 def copy(cid):
     _feature()
     c = _campaign(cid)
-    n = WhatsAppCampaign(workspace_id=g.workspace.id, name=f"{c.name} (copy)"[:120], status="draft", created_by=g.user.id, template=c.template,
+    n = WhatsAppCampaign(workspace_id=g.workspace.id, name=f"{c.name} (copy)"[:120], status="draft", created_by=g.user.id, template=c.template, flow_id=c.flow_id,
                          params=list(c.params or []), header_file_id=c.header_file_id, audience=dict(c.audience or {}))
     db.session.add(n)
     db.session.commit()
@@ -757,7 +765,9 @@ def insights(cid):
     """The report's chart (how sent, delivered, read and replied grew over time) and why people didn't get it, with what to do."""
     _feature()
     c = _campaign(cid)
-    return ok({"timeline": svc.timeline(c, g.workspace.timezone), "reasons": svc.reasons(c)})
+    from app.services import wa_flows
+
+    return ok({"timeline": svc.timeline(c, g.workspace.timezone), "reasons": svc.reasons(c), "flow": wa_flows.report(c)})
 
 
 VIEWS = {

@@ -759,6 +759,36 @@ class WhatsAppTemplate(Base, UUIDPk, Timestamps, Tenant, Serializable):
     submitted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class WhatsAppFlow(Base, UUIDPk, Timestamps, Tenant, Serializable):
+    """A chat the owner designs once: a message with tap-to-answer options, and what each answer leads to (another message with
+    options, a hand-over to a rep, a tag...). Run by attaching it to a campaign. See services/wa_flows.py."""
+
+    __tablename__ = "whatsapp_flows"
+
+    name: Mapped[str] = mapped_column(String(120))
+    steps: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # [{id, name, text, options:[{id,label,next}], actions:[{type,...}]}]; the first is the opening message
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class WhatsAppFlowRun(Base, UUIDPk, Timestamps, Tenant, Serializable):
+    """One person's trip through a campaign's flow. Created when they first tap an answer (people who never answer have no row)."""
+
+    __tablename__ = "whatsapp_flow_runs"
+
+    campaign_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("whatsapp_campaigns.id", ondelete="CASCADE"), index=True)
+    recipient_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("whatsapp_campaign_recipients.id", ondelete="CASCADE"), unique=True)
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"))
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"))
+    phone: Mapped[str] = mapped_column(String(20))
+    step_id: Mapped[str] = mapped_column(String(20))  # the step they were last sent
+    status: Mapped[str] = mapped_column(String(12), default="waiting", server_default="waiting")  # waiting|done|handed_over
+    strikes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # typed words that matched no option
+    last_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    path: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # [{step, option, label, to, at}]
+    followup_due: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), index=True)  # when to nudge them if they still haven't tapped
+    followup_sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class WhatsAppCampaign(Base, UUIDPk, Timestamps, Tenant, Serializable):
     """One bulk WhatsApp message: an approved template sent to a filtered group of leads and clients, now or later.
     The audience is frozen into recipient rows at launch; see services/wa_campaigns.py."""
@@ -771,6 +801,8 @@ class WhatsAppCampaign(Base, UUIDPk, Timestamps, Tenant, Serializable):
     params: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # per variable: text with {{placeholders}}
     header_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("files.id", ondelete="SET NULL"))
     header_media: Mapped[dict | None] = mapped_column(JSONB)  # Meta media id uploaded once per campaign: {kind, part, uploaded_at}
+    flow_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("whatsapp_flows.id", ondelete="SET NULL"))  # reply-button flow that runs after the first message
+    flow: Mapped[dict | None] = mapped_column(JSONB)  # copy of the flow's steps taken at launch, so later edits don't change a running campaign
     audience: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
     scheduled_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     started_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
