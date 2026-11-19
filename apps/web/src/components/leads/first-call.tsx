@@ -68,17 +68,17 @@ export function FirstCallBanner({ fc, call }: { fc?: FirstCall | null; call: Rea
   const pct = Math.max(0, Math.min(1, s.left / fc.limit));
   return (
     <Card className={cn("overflow-hidden", s.late ? "border-danger/40" : "border-danger/25")}>
-      <div className="flex items-center gap-3 p-4">
-        <span className="relative grid size-14 shrink-0 place-items-center">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
+        <span className="relative grid size-9 shrink-0 place-items-center">
           <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90"><circle cx="18" cy="18" r="16" fill="none" strokeWidth="3" className="stroke-border" />
             {!s.late && !s.waiting && <circle cx="18" cy="18" r="16" fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-danger transition-[stroke-dasharray] duration-1000" strokeDasharray={`${pct * 100.5} 100.5`} />}</svg>
-          {s.late ? <PhoneMissed className="size-5 text-danger" /> : <span className="tabular text-[0.8125rem] font-semibold">{s.waiting ? <Timer className="size-5 text-fg-muted" /> : clock(s.left)}</span>}
+          {s.late ? <PhoneMissed className="size-4 text-danger" /> : <span className="tabular text-[0.6875rem] font-semibold">{s.waiting ? <Timer className="size-4 text-fg-muted" /> : clock(s.left)}</span>}
         </span>
-        <div className="min-w-0 flex-1">
-          <p className={cn("text-sm font-semibold", s.late && "text-danger")}>{s.late ? `First call late by ${dur(-s.left)}` : s.waiting ? "Fresh lead, came in after hours" : "Fresh lead: call now"}</p>
-          <p className="mt-0.5 text-[0.78125rem] text-fg-muted">{s.late ? "Your manager has been told. Call now, it still helps." : s.waiting ? `The ${dur(fc.limit)} clock starts at ${formatDate(fc.started_at, "datetime")}.` : `Call within ${dur(fc.limit)} of it coming in. Fast calls win clients.`}</p>
-          <div className="mt-2">{call}</div>
+        <div className="min-w-0 flex-1 basis-56">
+          <p className={cn("text-sm font-semibold leading-tight", s.late && "text-danger")}>{s.late ? `First call late by ${dur(-s.left)}` : s.waiting ? "Fresh lead, came in after hours" : "Fresh lead: call now"}</p>
+          <p className="text-xs text-fg-muted">{s.late ? "Your manager has been told. Call now, it still helps." : s.waiting ? `The ${dur(fc.limit)} clock starts at ${formatDate(fc.started_at, "datetime")}.` : `Call within ${dur(fc.limit)} of it coming in. Fast calls win clients.`}</p>
         </div>
+        <div className="shrink-0">{call}</div>
       </div>
     </Card>
   );

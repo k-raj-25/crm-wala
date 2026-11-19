@@ -70,7 +70,7 @@ export type NextActionHandlers = {
 /** On a lead: the one thing to do next, why, and a button that does it. */
 export function NextActionCard({ leadId, version, h }: { leadId: string; version: string; h: NextActionHandlers }) {
   const q = useQuery({ queryKey: ["next-action", leadId, version], queryFn: () => api.get<NextAction | null>(`/api/v1/leads/${leadId}/next-action`), refetchInterval: 60_000 });
-  if (q.isLoading) return <Skeleton className="h-28" />;
+  if (q.isLoading) return <Skeleton className="h-20" />;
   const a = q.data;
   if (!a) return null;
   const t = TONE[a.urgency]; const { key: iconKey, Icon } = actionIcon(a);
@@ -85,19 +85,18 @@ export function NextActionCard({ leadId, version, h }: { leadId: string; version
     : null;
   return (
     <Card data-tour="lead-next" data-card="next" className="@container/next overflow-hidden border-success/30 bg-success-soft/60">
-      <div className="flex flex-col gap-4 p-4 @xl/next:flex-row @xl/next:items-start">
+      <div className="flex flex-col gap-2.5 px-3 py-2.5 @xl/next:flex-row @xl/next:items-center">
         <div className="flex min-w-0 flex-1 gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-go text-white" data-action-icon={iconKey}><Icon className="size-[1.125rem]" /></span>
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-go text-white" data-action-icon={iconKey}><Icon className="size-4" /></span>
           <div className="min-w-0">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="inline-flex items-center gap-1.5 rounded-md bg-success-soft px-2 py-0.5 text-[0.6875rem] font-bold uppercase tracking-wider text-success"><Zap className="size-3" />{`Do this next · ${t.label}`}</span>
             </p>
-            <p className="mt-1.5 text-base font-semibold leading-snug">{a.title}</p>
-            <p className="mt-1 text-[0.8125rem] text-fg-muted">{a.reason}</p>
-            <p className="mt-2 text-[0.6875rem] text-fg-subtle">Picked by fixed rules from calls, WhatsApp, visits, to-dos and follow-ups.</p>
+            <p className="mt-1 text-[0.9375rem] font-semibold leading-snug">{a.title}</p>
+            <p className="text-[0.8125rem] text-fg-muted" title="Picked by fixed rules from calls, WhatsApp, visits, to-dos and follow-ups.">{a.reason}</p>
           </div>
         </div>
-        <div className="flex flex-col gap-2 @xl/next:w-60 @xl/next:shrink-0 [&_button]:w-full [&_a]:w-full" data-next-actions>
+        <div className="flex flex-col gap-2 @xl/next:shrink-0 @xl/next:items-end [&_button]:w-full @xl/next:[&_button]:w-auto" data-next-actions>
           {main}
           {a.unit_id && a.project_id && <Button variant="secondary" asChild><Link href={`/app/projects/${a.project_id}?unit=${a.unit_id}`}><Building2 /> See the flat</Link></Button>}
           {(plan || a.cta === "follow_up") && <div className="flex flex-wrap items-center gap-1.5 [&_button]:!w-auto">
