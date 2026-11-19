@@ -213,12 +213,36 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
   const sendVoiceRef = React.useRef<() => void>(() => undefined);
   const voice = useVoiceRecorder(() => sendVoiceRef.current());
   const count = c?.messages.length;
-  const toBottom = React.useCallback(() => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; }, []);
-  React.useEffect(() => { toBottom(); }, [count, toBottom]);
-  // Coming back to a chat that was hidden: catch up at once, and land on the newest message.
+  const content = React.useRef<HTMLDivElement>(null);
+  // "Stuck" = the rep is at the newest message (or opened the chat), so the chat follows whatever is added. Scrolling up to read
+  // history un-sticks it, so a reply arriving meanwhile never yanks them back down; scrolling to the end sticks it again.
+  const stuck = React.useRef(true);
+  // The position we last scrolled to ourselves: the browser reports that scroll a frame late, by when a photo may already have grown
+  // the chat, and that late report must not be mistaken for the rep scrolling up.
+  const pinned = React.useRef(-1);
+  const pin = React.useCallback((el: HTMLElement) => { el.scrollTop = el.scrollHeight; pinned.current = el.scrollTop; }, []);
+  const toBottom = React.useCallback(() => { const el = scroller.current; if (el) { stuck.current = true; pin(el); } }, [pin]);
+  const chatShown = !!(c?.connected && c.phone);
+  React.useEffect(() => {
+    const el = scroller.current; const inner = content.current; if (!el || !inner) return;
+    const onScroll = () => { if (Math.abs(el.scrollTop - pinned.current) < 1.5) return; stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; };
+    // Photos are fetched after the chat first paints (a small spinner, then the picture), so the chat keeps growing after the first
+    // scroll to the bottom. Watching its size, rather than a one-off scroll, keeps the newest message in view as each photo lands,
+    // as the composer grows, and when the window is resized or the phone keyboard opens.
+    const follow = () => { if (stuck.current && el.clientHeight > 0) pin(el); };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(follow) : null;
+    ro?.observe(inner); ro?.observe(el);
+    follow();
+    return () => { el.removeEventListener("scroll", onScroll); ro?.disconnect(); };
+  }, [chatShown, pin]);
+  // A different chat starts at its newest message; a changed message count (new message, or one you just sent) follows if stuck.
+  React.useEffect(() => { stuck.current = true; }, [entity, id]);
+  React.useEffect(() => { if (stuck.current) toBottom(); }, [count, toBottom]);
+  // Coming back to a chat that was hidden (popup tab, or the page's tab): catch up at once, and land on the newest message.
   const wasActive = React.useRef(active);
   React.useEffect(() => {
-    if (active && !wasActive.current) { void qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); requestAnimationFrame(toBottom); }
+    if (active && !wasActive.current) { void qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); stuck.current = true; requestAnimationFrame(toBottom); }
     wasActive.current = active;
   }, [active, qc, entity, id, toBottom]);
   // A new reply also lands on the Activity timeline, so refresh it when the chat grows.
@@ -226,7 +250,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
   // The message box grows with what you type, up to about six lines, like WhatsApp's.
   React.useEffect(() => { const el = box.current; if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 144)}px`; } }, [text]);
   const send = async (body: Record<string, unknown>) => {
-    setBusy(true);
+    setBusy(true); stuck.current = true;
     // A sent template closes its panel, so the chat (and the message that just went) is visible again.
     try { await api.post("/api/v1/whatsapp/send", { [`${entity}_id`]: id, ...body }); setText(""); if (body.template) setMode("text"); qc.invalidateQueries({ queryKey: ["wa-conversation", entity, id] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Sent on WhatsApp"); return null; }
     catch (e) { toast.error("Couldn't send", errText(e)); return e; } finally { setBusy(false); }
@@ -242,7 +266,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
   };
   const sendDoc = async (caption: string) => {
     if (!doc || busy) return;
-    setBusy(true);
+    setBusy(true); stuck.current = true;
     try {
       const fileId = doc.doc ? doc.doc.id : await uploadToRecord(doc.local);
       const m = await api.post<WaMessage>("/api/v1/whatsapp/send", { [`${entity}_id`]: id, file_id: fileId, ...(doc.doc?.unit ? { unit_id: doc.doc.unit.id } : {}), caption: caption.trim() || undefined });
@@ -261,7 +285,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
   };
   const sendVoice = async () => {
     if (busy) return;
-    setBusy(true);
+    setBusy(true); stuck.current = true;
     try {
       const blob = await voice.finish();
       if (!blob) { toast.error("Nothing was recorded", "Hold the phone closer and try again."); return; }
@@ -327,6 +351,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
 
         {/* The chat itself on WhatsApp's doodle wallpaper. */}
         <div ref={scroller} className="wa-wall min-h-0 flex-1 overflow-y-auto px-3 pb-3 sm:px-[6%]">
+          <div ref={content}>
           <p className="wa-notice wa-notice-info">Messages here go from your company&apos;s WhatsApp Business number.</p>
           {c.practice && <p className="wa-notice">Practice: messages stay in the CRM. Nobody receives them.</p>}
           {!c.messages.length ? <p className="wa-notice">No WhatsApp messages yet.</p> : !shown.length ? <p className="wa-notice">No messages match “{search}”.</p> : shown.map((m, i) => {
@@ -342,6 +367,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
             );
           })}
           {!windowOpen && <p className="wa-notice">It&apos;s been over 24 hours since {firstName} last wrote, so WhatsApp only allows an approved template.</p>}
+          </div>
         </div>
 
         {/* Composer: attach, emoji, message box and mic or send, like WhatsApp's bottom bar. */}
