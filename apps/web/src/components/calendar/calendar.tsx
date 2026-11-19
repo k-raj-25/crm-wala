@@ -56,7 +56,7 @@ function TimeGrid({ days, events, onEvent, onSlot }: { days: Date[]; events: Cal
           {days.map((d) => {
             const evs = layout(events.filter((e) => isSameDay(new Date(e.start), d)));
             return (
-              <div key={d.toISOString()} className="relative border-l border-border" onClick={(ev) => { const r = (ev.currentTarget as HTMLElement).getBoundingClientRect(); const mins = Math.floor(((ev.clientY - r.top) / HOUR) * 60 / 30) * 30; const dt = new Date(d); dt.setHours(0, mins, 0, 0); onSlot(dt); }}>
+              <div key={d.toISOString()} className="relative cursor-pointer border-l border-border" onClick={(ev) => { const r = (ev.currentTarget as HTMLElement).getBoundingClientRect(); const mins = Math.floor(((ev.clientY - r.top) / HOUR) * 60 / 30) * 30; const dt = new Date(d); dt.setHours(0, mins, 0, 0); onSlot(dt); }}>
                 {Array.from({ length: 24 }).map((_, h) => <div key={h} className="border-b border-border/60" style={{ height: HOUR }} />)}
                 {isToday(d) && <div className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-danger" style={{ top: (now.getHours() + now.getMinutes() / 60) * HOUR }}><span className="absolute -left-1 -top-[5px] size-2 rounded-full bg-danger" /></div>}
                 {evs.map((e) => {
