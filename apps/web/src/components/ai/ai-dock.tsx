@@ -6,7 +6,9 @@ import { usePathname } from "next/navigation";
 import * as React from "react";
 import { Badge, Button, Kbd, cn, useHotkey, useModKey } from "@crm/ui";
 import { MODE_LABEL, useAiFeature, useAiStatus } from "@/lib/ai";
+import { useMe } from "@/lib/queries";
 import { Composer, Messages, pageContext, useAiChat } from "./chat";
+import { useFabPosition } from "./fab-position";
 import { ModeSwitch, VoiceOverlay, onOpenVoiceAssistant, useAssistantMode, useVoice } from "./voice";
 
 export function ModeBadge({ className }: { className?: string }) {
@@ -36,6 +38,7 @@ export function AiDock() {
   useHotkey("mod+j", (e) => { if (!on || (onAiPage && !isVoice)) return; e.preventDefault(); setOpen((o) => !o); }, [on, onAiPage, isVoice]);
   React.useEffect(() => { if (!open || isVoice) return; const f = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false); window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [open, isVoice]);
   React.useEffect(() => { if (onAiPage && !isVoice) setOpen(false); }, [onAiPage, isVoice]);
+  const fab = useFabPosition(useMe().data?.user?.id, path, () => setOpen((o) => !o));
   if (hidden) return null;
   const send = (m: string) => chat.send(m, pageContext(path));
   const panel = open && !isVoice;
@@ -68,10 +71,10 @@ export function AiDock() {
           </motion.section>
         )}
       </AnimatePresence>
-      {!(open && isVoice) && !onAiPage && <button onClick={() => setOpen((o) => !o)} aria-label={open ? "Close assistant" : "Open assistant (Ctrl+J)"} aria-expanded={open} title={`Assistant (${mod} J)`}
-        className={cn("group fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex size-12 items-center justify-center rounded-full shadow-lg transition-all hover:scale-105 md:bottom-6 md:right-6", open ? "bg-surface text-fg ring-1 ring-border" : "bg-primary text-primary-fg")}>
+      {!(open && isVoice) && !onAiPage && <button {...fab.handlers} style={fab.style} aria-label={open ? "Close assistant" : "Open assistant (Ctrl+J). Press and hold to move it."} aria-expanded={open} title={`Assistant (${mod} J) · press and hold to move`}
+        className={cn("group fixed z-40 flex size-12 cursor-pointer touch-none select-none items-center justify-center rounded-full shadow-lg transition-[top,left,right,transform,box-shadow] duration-200 [-webkit-touch-callout:none] hover:scale-105", fab.dragging && "scale-110 cursor-grabbing shadow-xl ring-4 ring-primary/30", open ? "bg-surface text-fg ring-1 ring-border" : "bg-primary text-primary-fg")}>
         {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
-        <span className="pointer-events-none absolute right-full mr-2 hidden items-center gap-1 whitespace-nowrap rounded-md bg-surface px-2 py-1 text-xs text-fg-muted opacity-0 shadow-sm ring-1 ring-border transition-opacity group-hover:opacity-100 md:flex">Assistant <Kbd>{mod}</Kbd><Kbd>J</Kbd></span>
+        <span className={cn("pointer-events-none absolute hidden items-center gap-1 whitespace-nowrap rounded-md bg-surface px-2 py-1 text-xs text-fg-muted opacity-0 shadow-sm ring-1 ring-border transition-opacity group-hover:opacity-100 md:flex", fab.side === "left" ? "left-full ml-2" : "right-full mr-2", fab.dragging && "!hidden")}>Assistant <Kbd>{mod}</Kbd><Kbd>J</Kbd></span>
       </button>}
     </>
   );

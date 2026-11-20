@@ -418,7 +418,7 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
         </div>
       )}
 
-      <div className="border-t border-border p-2 sm:p-3">
+      <div data-fab-avoid className="border-t border-border p-2 sm:p-3">
         {(replyTo || editing) && (
           <div className="mb-2 flex items-center gap-2 rounded-lg border-l-2 border-primary bg-bg-subtle px-3 py-1.5 text-xs">
             <span className="min-w-0 flex-1"><span className="block font-semibold text-primary">{editing ? "Editing your message" : `Replying to ${replyTo!.mine ? "yourself" : replyTo!.sender?.name ?? "message"}`}</span>
