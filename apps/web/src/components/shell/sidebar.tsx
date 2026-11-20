@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { signOut } from "@/lib/session";
 import { usePwa } from "@/lib/pwa";
 import { NAV, NAV_GROUPS, type NavGroup, groupOf, navActive, navKey } from "@/lib/nav";
+import { useChatPulse } from "@/lib/team-chat";
 import { useAccess, useMe, useSetTheme } from "@/lib/queries";
 import { NotificationsPopover } from "./notifications";
 import { usePendingPath } from "./pending-nav";
@@ -108,9 +109,10 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   const current = usePathname(); const pathname = usePendingPath() ?? current;
   const items = useNavItems();
   const { data: me } = useMe();
-  const { can } = useAccess();
+  const { can, restricted } = useAccess();
   const tasks = useQuery({ queryKey: ["tasks-summary-badge"], enabled: can("tasks.read"), queryFn: () => api.get<{ today: number; overdue: number }>("/api/v1/tasks/summary", { mine: "true" }), refetchInterval: 60_000 });
-  const badge = (href: string) => (href === "/app/tasks" ? (tasks.data?.overdue ?? 0) + (tasks.data?.today ?? 0) : 0);
+  const chat = useChatPulse(!!me?.user && !restricted);
+  const badge = (href: string) => (href === "/app/tasks" ? (tasks.data?.overdue ?? 0) + (tasks.data?.today ?? 0) : href === "/app/chat" ? chat.data?.unread_total ?? 0 : 0);
   const active = (href: string) => navActive(href, pathname);
   const renderItem = (n: (typeof items)[number]) => {
     const a = active(n.href);

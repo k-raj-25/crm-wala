@@ -2,7 +2,7 @@
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, CheckCircle2, Download, FileText, Mail, Paperclip, Phone, Pin, Play, Plus, Trash2, UploadCloud } from "lucide-react";
+import { Calendar, CheckCircle2, Mic, Download, FileText, Mail, Paperclip, Phone, Pin, Play, Plus, Trash2, UploadCloud } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, Button, Card, ColorChip, ConfirmDialog, EmptyState, Input, SkeletonRows, Textarea, cn, formatDate, formatMoney, timeAgo, useModKey, useToast } from "@crm/ui";
@@ -11,6 +11,7 @@ import { CALL_OUTCOMES, label } from "@/lib/constants";
 import { useAccess } from "@/lib/queries";
 import type { Call, Contact, Deal, EmailMsg, Meeting, Note, Task } from "@/lib/types";
 import { useUI } from "../shell/ui-context";
+import { CallAiNotes, MeetingRecorder, MeetingRecording } from "./ai-recording";
 
 export type Scope = { entity: "lead" | "contact" | "company" | "deal"; id: string; label?: string };
 const fk = (s: Scope) => ({ [`${s.entity}_id`]: s.id });
@@ -120,7 +121,7 @@ export function CallsTab({ scope }: { scope: Scope }) {
         <ul className="divide-y divide-border rounded-xl border border-border bg-surface">{q.data.data.map((c) => (
           <li key={c.id} className="flex gap-3 px-4 py-3.5"><span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-success-soft text-success"><Phone className="size-4" /></span>
             <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-2 text-sm font-medium">{label(c.direction)} call{c.status === "scheduled" ? <Badge tone="warning">Scheduled {formatDate(c.scheduled_at, "datetime")}</Badge> : c.outcome && <ColorChip color={c.outcome === "not_interested" ? "#ef4444" : c.outcome === "no_answer" ? "#94a3b8" : "#10b981"}>{out(c.outcome)}</ColorChip>}</p>
-              {c.notes && <p className="mt-1 text-[0.8125rem] text-fg-muted">{c.notes}</p>}<p className="mt-1 text-xs text-fg-subtle">{c.owner?.name} · {formatDate(c.occurred_at ?? c.scheduled_at, "datetime")}{c.duration_seconds ? ` · ${Math.round(c.duration_seconds / 60)} min` : ""}</p>{c.has_recording && <RecordingPlayer callId={c.id} />}</div></li>))}</ul>)}
+              {c.notes && <p className="mt-1 text-[0.8125rem] text-fg-muted">{c.notes}</p>}<p className="mt-1 text-xs text-fg-subtle">{c.owner?.name} · {formatDate(c.occurred_at ?? c.scheduled_at, "datetime")}{c.duration_seconds ? ` · ${Math.round(c.duration_seconds / 60)} min` : ""}</p>{c.has_recording && <RecordingPlayer callId={c.id} />}{c.has_recording && <CallAiNotes callId={c.id} initial={c.data?.ai} taskDefaults={fk(scope)} />}</div></li>))}</ul>)}
     </div>
   );
 }
@@ -130,6 +131,8 @@ export function MeetingsTab({ scope }: { scope: Scope }) {
   const done = useMutation({ mutationFn: (m: Meeting) => api.patch(`/api/v1/meetings/${m.id}`, { status: "completed" }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["meetings"] }); qc.invalidateQueries({ queryKey: ["timeline"] }); } });
   const sum = useMutation({ mutationFn: (m: Meeting) => api.post<{ summary: string }>("/api/v1/ai/meeting-summary", { meeting_id: m.id }), onError: (e) => toast.error("Couldn't summarize", (e as Error).message) });
   const [summaries, setSummaries] = React.useState<Record<string, string>>({});
+  const [recording, setRecording] = React.useState<Meeting | null>(null);
+  const reload = () => { void qc.invalidateQueries({ queryKey: ["meetings"] }); void qc.invalidateQueries({ queryKey: ["files"] }); void qc.invalidateQueries({ queryKey: ["timeline"] }); };
   return (
     <div className="space-y-4">
       {can("meetings.create") && <Button variant="secondary" size="sm" onClick={() => ui.openCreate("meeting", fk(scope))}><Calendar /> Schedule meeting</Button>}
@@ -137,8 +140,10 @@ export function MeetingsTab({ scope }: { scope: Scope }) {
         <ul className="divide-y divide-border rounded-xl border border-border bg-surface">{q.data.data.map((m) => (
           <li key={m.id} className="px-4 py-3.5"><div className="flex items-start gap-3"><span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary"><Calendar className="size-4" /></span>
             <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-2 text-sm font-medium">{m.title}<Badge tone={m.status === "completed" ? "success" : m.status === "canceled" ? "neutral" : "primary"}>{label(m.status)}</Badge></p><p className="mt-0.5 text-xs text-fg-muted">{formatDate(m.starts_at, "datetime")} – {formatDate(m.ends_at, "time")}{m.meeting_url && <> · <a className="text-primary hover:underline" href={m.meeting_url} target="_blank" rel="noreferrer">Join link</a></>}</p>
-              {(summaries[m.id] ?? m.summary) && <p className="mt-2 whitespace-pre-line rounded-lg bg-bg-subtle p-3 text-[0.8125rem] text-fg-muted">{summaries[m.id] ?? m.summary}</p>}</div>
-            <div className="flex shrink-0 gap-1">{m.status === "scheduled" && can("meetings.update") && <Button variant="ghost" size="xs" onClick={() => done.mutate(m)}>Mark done</Button>}{has("ai_assistant") && m.summary && <Button variant="ghost" size="xs" loading={sum.isPending} onClick={async () => { const r = await sum.mutateAsync(m); setSummaries((s) => ({ ...s, [m.id]: r.summary })); }}>Summarize</Button>}</div></div></li>))}</ul>)}
+              {(summaries[m.id] ?? m.summary) && !(m.ai?.status === "done" && !summaries[m.id]) && <p className="mt-2 whitespace-pre-line rounded-lg bg-bg-subtle p-3 text-[0.8125rem] text-fg-muted">{summaries[m.id] ?? m.summary}</p>}
+              <MeetingRecording meetingId={m.id} fileId={m.recording_file_id ?? null} ai={m.ai ?? null} taskDefaults={fk(scope)} onChanged={reload} /></div>
+            <div className="flex shrink-0 gap-1">{can("meetings.update") && m.status !== "canceled" && <Button variant="ghost" size="xs" onClick={() => setRecording(m)} aria-label="Record this meeting"><Mic /> {m.recording_file_id ? "Record again" : "Record"}</Button>}{m.status === "scheduled" && can("meetings.update") && <Button variant="ghost" size="xs" onClick={() => done.mutate(m)}>Mark done</Button>}{has("ai_assistant") && m.summary && <Button variant="ghost" size="xs" loading={sum.isPending} onClick={async () => { const r = await sum.mutateAsync(m); setSummaries((s) => ({ ...s, [m.id]: r.summary })); }}>Summarize</Button>}</div></div></li>))}</ul>)}
+      {recording && <MeetingRecorder meetingId={recording.id} title={recording.title} open={!!recording} onOpenChange={(o) => !o && setRecording(null)} onSaved={reload} />}
     </div>
   );
 }

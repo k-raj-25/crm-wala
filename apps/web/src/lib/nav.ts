@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Bot, Building2, CalendarDays, CheckSquare, Clock, DoorOpen, FileClock, Home, Inbox, Kanban, Landmark, Megaphone, Plug, Settings, UserRound, Users, Workflow } from "lucide-react";
+import { Activity, BarChart3, Bot, Building2, CalendarDays, CheckSquare, Clock, DoorOpen, FileClock, Home, Inbox, Kanban, Landmark, Megaphone, MessagesSquare, Plug, Settings, UserRound, Users, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export type NavGroup = "work" | "sales" | "properties" | "insights" | "tools";
@@ -15,6 +15,7 @@ export const NAV_GROUPS: { key: NavGroup; label: string }[] = [
 export const NAV: NavItem[] = [
   { href: "/app", label: "Home", icon: Home, chord: "h" },
   { href: "/app/tasks", label: "Daily Plan", icon: CheckSquare, perm: "tasks.read", chord: "t", group: "work" },
+  { href: "/app/chat", label: "Team chat", icon: MessagesSquare, chord: "x", group: "work" },
   { href: "/app/inbox", label: "Inbox", icon: Inbox, perm: "emails.read", chord: "i", group: "work" },
   { href: "/app/calendar", label: "Calendar", icon: CalendarDays, perm: "meetings.read", chord: "k", group: "work" },
   { href: "/app/attendance", label: "Attendance", icon: Clock, chord: "e", group: "work" },

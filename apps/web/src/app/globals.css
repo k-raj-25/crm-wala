@@ -256,6 +256,12 @@ html:not(.dark) body:has(.noir) {
 }
 /* Recording a voice note: a pulsing red dot beside the timer. */
 .wa-rec-dot { width: 0.625rem; height: 0.625rem; flex-shrink: 0; border-radius: 9999px; background: #ea0038; animation: wa-listen 1.2s ease-in-out infinite; }
+/* Team chat reuses the WhatsApp voice player and recording bar, in the CRM's own colours (every theme). */
+.tc-chat { --wa-text: var(--fg); --wa-meta: var(--fg-muted); --wa-green: var(--primary); --wa-field: var(--surface); --wa-doc: var(--bg-subtle); }
+.tc-chat .wa-voice-mine, .dark .tc-chat .wa-voice-mine { --vp-on: var(--primary); --vp-off: color-mix(in srgb, var(--fg-muted) 40%, transparent); }
+.tc-chat .wa-field { border: 1px solid var(--border); }
+.tc-chat .wa-send, .tc-chat .wa-voice-btn { color: var(--primary-fg); cursor: pointer; }
+.tc-chat .wa-icon { cursor: pointer; }
 
 /* Bottom sheets and dialogs: dragging down must never trigger the browser's pull-to-refresh. */
 html[data-sheet-open],

@@ -175,6 +175,9 @@ class LeadResource(CrudResource):
             if lead.owner_id:
                 notifications.notify(g.workspace.id, [lead.owner_id], "task_assigned", f"Lead assigned: {lead.name}",
                                      f"{g.user.name} assigned you this lead.", f"/app/leads/{lead.id}", exclude_user_id=g.user.id)
+            from app.services import team_chat
+
+            team_chat.on_lead_reassigned(g.workspace.id, lead, before["owner_id"], g.user)  # a hand-over chat between old and new owner
         rescore(lead)
 
 

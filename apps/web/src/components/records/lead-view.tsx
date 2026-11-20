@@ -7,6 +7,7 @@ import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, Button, Card, CardBody, CardHeader, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
+import { TeamChatButton } from "@/components/chat/share";
 import { useDictation } from "@/lib/ai";
 import { INTENTS, SOURCES, label } from "@/lib/constants";
 import { BHK_OPTIONS } from "@/lib/realestate";
@@ -242,6 +243,7 @@ export function LeadView(p: LeadViewProps) {
             {waOn && <Button variant="secondary" className="max-sm:!size-10 max-sm:!px-0" onClick={() => goTab("whatsapp")} data-action="reply-whatsapp"><WhatsAppIcon /> <span className="hidden sm:inline">WhatsApp</span></Button>}
             {callBig}
             {waOn && <WaCallButton entity="lead" id={id} name={name} className="max-sm:!size-10" />}
+            <TeamChatButton record={{ type: "lead", id, name }} iconOnly />
             {p.voice}
             {p.waHelper}
             <DropdownMenu><DropdownTrigger asChild><Button variant="secondary" size="icon" className="max-sm:!size-10" data-action="lead-actions" aria-label="Lead actions" title="Lead actions"><MoreHorizontal /></Button></DropdownTrigger>

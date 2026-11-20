@@ -9,6 +9,7 @@ import { ApiError, Badge, BarsChart, Button, Card, ConfirmDialog, DonutChart, Dr
 import { ListingWriter } from "@/components/ai/listing-writer";
 import { SocietyCompareButton } from "@/components/compare/society-compare";
 import { ShareSocietyButton } from "@/components/society/share-society";
+import { TeamChatButton } from "@/components/chat/share";
 import { PageContainer } from "@/components/shell/page";
 import { useAiFeature } from "@/lib/ai";
 import { api } from "@/lib/api";
@@ -134,12 +135,13 @@ export function ProjectView() {
           {p && <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.9375rem] text-fg-muted"><span className="inline-flex items-center gap-1"><MapPin className="size-4" />{where(p) || "No address yet"}</span>{p.developer && <span>by {p.developer}</span>}<span>{PROJECT_KINDS.find((k) => k[0] === p.kind)?.[1]}</span></p>}
           </div>
         </div>
-        {p && !canEdit && <div className="flex items-center gap-2"><Button variant="secondary" onClick={() => setDialog("info")}><Info /> Details</Button><ShareSocietyButton p={p} /><SocietyCompareButton p={p} />{writer && <Button variant="secondary" onClick={() => setWriting(true)}><Wand2 /> Write listing</Button>}</div>}
+        {p && !canEdit && <div className="flex items-center gap-2"><Button variant="secondary" onClick={() => setDialog("info")}><Info /> Details</Button><ShareSocietyButton p={p} /><SocietyCompareButton p={p} /><TeamChatButton record={{ type: "project", id: p.id, name: p.name }} iconOnly />{writer && <Button variant="secondary" onClick={() => setWriting(true)}><Wand2 /> Write listing</Button>}</div>}
         {canEdit && p && (
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="secondary" onClick={() => setDialog("info")}><Info /> Details</Button>
             <ShareSocietyButton p={p} />
             <SocietyCompareButton p={p} />
+            <TeamChatButton record={{ type: "project", id: p.id, name: p.name }} iconOnly />
             {writer && <Button variant="secondary" aria-label="Write listing" onClick={() => setWriting(true)}><Wand2 /> <span className="hidden sm:inline">Write listing</span></Button>}
             {towerId && <Button variant="secondary" onClick={() => setDialog("unit")}><Plus /> Add flat</Button>}
             <Button onClick={() => setDialog("tower")}><Building2 /> Add tower</Button>

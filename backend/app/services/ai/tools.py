@@ -503,6 +503,18 @@ from app.services.ai.lookups import SPEC as _LOOKUP_SPEC  # noqa: E402  (lookups
 READ_SPECS.append(_LOOKUP_SPEC)
 TOOLS.update({"find_flats": find_flats, "list_projects": list_projects, "list_site_visits": list_site_visits, "run_report": run_report, "list_team": list_team,
               "help_topics": help_topics, "list_calls": list_calls, "recent_activity": recent_activity})
+
+
+def read_team_chat(chat_with: str | None = None, unread_only: bool = False, limit: int = 20) -> dict:
+    from app.services.ai import chat_actions
+
+    return chat_actions.read_team_chat(chat_with, unread_only, limit)
+
+
+TOOLS["read_team_chat"] = read_team_chat
+from app.services.ai.chat_actions import SPEC_READ as _CHAT_SPEC  # noqa: E402
+
+READ_SPECS.append(_CHAT_SPEC)
 TOOL_SPECS = READ_SPECS  # kept for callers that only need read tools
 
 
