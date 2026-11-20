@@ -23,14 +23,27 @@ type Meta = { has_more?: boolean; typing?: string[]; reads?: Record<string, stri
 const sortMsgs = (a: ChatMessage, b: ChatMessage) => a.created_at.localeCompare(b.created_at);
 let tmpSeq = 0;
 
+/** What each chat had on screen, kept while the CRM stays open, so going back to a chat (another tab in the Chats window, or
+    another chat on the Chats page) shows it at once, where you left it, and only asks the server for what changed since. */
+type Kept = { rows: ChatMessage[]; meta: Meta; cursor: string | null; hasMore: boolean; scroll: number | null };
+const kept = new Map<string, Kept>();
+const KEEP_CHATS = 12;
+function keep(id: string, k: Kept) {
+  kept.delete(id); kept.set(id, k); // newest last
+  while (kept.size > KEEP_CHATS) kept.delete(kept.keys().next().value!);
+}
+
 /** Messages of one chat, kept fresh: every 2.5 s (8 s with the tab hidden) it asks only for what changed since the last ask. */
 function useThread(id: string, around: string | null) {
-  const [rows, setRows] = React.useState<ChatMessage[]>([]);
-  const [meta, setMeta] = React.useState<Meta>({});
-  const [state, setState] = React.useState<"loading" | "ready" | "error">("loading");
+  // Opening a chat to a particular message always loads around that message; otherwise a chat seen before starts from what was kept.
+  const [start] = React.useState(() => (around ? undefined : kept.get(id)));
+  const [rows, setRows] = React.useState<ChatMessage[]>(start?.rows ?? []);
+  const [meta, setMeta] = React.useState<Meta>(start?.meta ?? {});
+  const [state, setState] = React.useState<"loading" | "ready" | "error">(start ? "ready" : "loading");
   const [older, setOlder] = React.useState(false);
-  const cursor = React.useRef<string | null>(null);
-  const hasMore = React.useRef(false);
+  const cursor = React.useRef<string | null>(start?.cursor ?? null);
+  const hasMore = React.useRef(start?.hasMore ?? false);
+  const scroll = React.useRef<number | null>(null);
   const qc = useQueryClient();
 
   const merge = React.useCallback((incoming: ChatMessage[], replaceAll = false) => {
@@ -52,7 +65,17 @@ function useThread(id: string, around: string | null) {
     } catch { setState("error"); }
   }, [id, merge, qc]);
 
-  React.useEffect(() => { setRows([]); setMeta({}); cursor.current = null; void load(around); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    const k = around ? undefined : kept.get(id);
+    // shown from what was kept: just catch up (this also marks it read), and refresh the unread counts
+    if (k && k.cursor) { void pollRef.current().then(() => qc.invalidateQueries({ queryKey: chatKeys.pulse })); return; }
+    setRows([]); setMeta({}); cursor.current = null; void load(around);
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // keep what's on screen (sent messages only, not ones still on their way) for the next visit
+  React.useEffect(() => {
+    if (state !== "ready" || !cursor.current) return;
+    keep(id, { rows: rows.filter((m) => !m.pending && !m.failed), meta, cursor: cursor.current, hasMore: hasMore.current, scroll: scroll.current });
+  }, [id, rows, meta, state]);
 
   const poll = React.useCallback(async () => {
     if (!cursor.current) return;
@@ -65,6 +88,7 @@ function useThread(id: string, around: string | null) {
       setMeta((old) => ({ ...m, has_more: old.has_more }));
     } catch { /* the next ask tries again */ }
   }, [id, merge, qc]);
+  const pollRef = React.useRef(poll); pollRef.current = poll;
 
   React.useEffect(() => {
     if (state !== "ready") return;
@@ -89,7 +113,9 @@ function useThread(id: string, around: string | null) {
     } catch { return false; } finally { setOlder(false); }
   }, [older, rows, id, merge]);
 
-  return { rows, setRows, merge, meta, state, load, poll, loadOlder, older, hasMore: hasMore.current };
+  /** Where the chat was scrolled to last time (null: at the newest message), and a way to note where it is now. */
+  const saveScroll = React.useCallback((top: number | null) => { scroll.current = top; const k = kept.get(id); if (k) k.scroll = top; }, [id]);
+  return { rows, setRows, merge, meta, state, load, poll, loadOlder, older, hasMore: hasMore.current, keptScroll: start?.scroll ?? null, saveScroll };
 }
 
 /** @name suggestions while typing: the people in this chat, plus "everyone" in groups. */
@@ -150,6 +176,8 @@ export function ChatThread({ id, onBack, onInfo, focusMessage, popup }: { id: st
     if (firstLoad.current) {
       firstLoad.current = false;
       if (highlight) { requestAnimationFrame(() => jumpTo(highlight)); return; }
+      // back to a chat you had scrolled up in: same place as before
+      if (t.keptScroll != null && scroller.current) { scroller.current.scrollTop = t.keptScroll; atBottom.current = false; return; }
       toBottom(); return;
     }
     const last = t.rows[t.rows.length - 1];
@@ -160,6 +188,7 @@ export function ChatThread({ id, onBack, onInfo, focusMessage, popup }: { id: st
   const onScroll = async () => {
     const el = scroller.current; if (!el) return;
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    t.saveScroll(atBottom.current ? null : el.scrollTop); // to come back to the same place
     if (atBottom.current) setShowDown(false);
     if (el.scrollTop < 120 && t.hasMore && !t.older) {
       const h = el.scrollHeight;
