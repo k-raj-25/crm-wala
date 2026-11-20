@@ -51,7 +51,7 @@ ufw allow 3478/tcp
 ufw allow 3478/udp
 ufw allow 5349/tcp
 ufw allow 5349/udp
-ufw allow 49160:49359/udp
+ufw allow 49160:49659/udp
 ufw --force enable
 systemctl enable --now fail2ban
 

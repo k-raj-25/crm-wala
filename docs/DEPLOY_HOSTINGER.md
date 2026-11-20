@@ -73,7 +73,7 @@ bash deploy/hostinger/setup-server.sh
 Installs updates, Docker, nginx, certbot and coturn; adds 2 GB of swap; turns on the firewall (SSH, 80, 443 and the
 TURN ports only) and fail2ban; sets the time zone to India; creates `/srv/crmwala` for uploads and backups.
 If you use Hostinger's own firewall (hPanel > VPS > Security > Firewall), open the same ports there: 22, 80, 443,
-3478 TCP+UDP, 5349 TCP+UDP and 49160-49359 UDP.
+3478 TCP+UDP, 5349 TCP+UDP and 49160-49659 UDP.
 
 ### 4. Create the settings file
 ```bash

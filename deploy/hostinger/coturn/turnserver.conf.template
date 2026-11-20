@@ -17,12 +17,13 @@ use-auth-secret
 static-auth-secret=${CHAT_TURN_SECRET}
 fingerprint
 
-# Relay ports (opened in ufw by setup-server.sh). 200 ports is plenty for a few calls of up to 8 people.
+# Relay ports (opened in ufw by setup-server.sh). One port per relay allocation; 500 covers several busy calls.
 min-port=49160
-max-port=49359
+max-port=49659
 # Keep one busy call from eating the single CPU / the bandwidth (max-bps is bytes a second per relay, ~4 Mbit/s).
-user-quota=12
-total-quota=60
+# A browser asks for one relay per TURN address (3) for each person it talks to: 7 others x 3 = 21 in an 8-person call.
+user-quota=30
+total-quota=400
 max-bps=500000
 
 cert=/etc/coturn/certs/fullchain.pem
