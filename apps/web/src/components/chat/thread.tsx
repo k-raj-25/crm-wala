@@ -96,7 +96,8 @@ function mentionQuery(text: string, caret: number) {
   return m ? { q: m[2].toLowerCase(), start: caret - m[2].length - 1 } : null;
 }
 
-export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; onBack?: () => void; onInfo: () => void; focusMessage?: string | null }) {
+/** `popup`: shown in the floating Chats window, where the back arrow (to the list) is needed at every screen size. */
+export function ChatThread({ id, onBack, onInfo, focusMessage, popup }: { id: string; onBack?: () => void; onInfo: () => void; focusMessage?: string | null; popup?: boolean }) {
   const me = useMe().data?.user?.id ?? "";
   const { can } = useAccess();
   const detail = useChatDetail(id); const d = detail.data;
@@ -358,7 +359,7 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
   return (
     <div className="tc-chat flex h-full min-h-0 flex-col" onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void onFiles(e.dataTransfer.files); } }}>
       <header className="flex items-center gap-2 border-b border-border px-2 py-2 sm:px-4">
-        {onBack && <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label="Back to chats" className="md:hidden"><ArrowLeft /></Button>}
+        {onBack && <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label="Back to chats" className={popup ? undefined : "md:hidden"}><ArrowLeft /></Button>}
         <button type="button" onClick={onInfo} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg p-1 text-left hover:bg-surface-hover">
           {other ? <PersonAvatar person={other} size={38} presence={other.presence} />
             : <span className="grid size-[38px] shrink-0 place-items-center rounded-full bg-primary-soft text-primary">{d?.kind === "record" ? <Building2 className="size-4" /> : <AtSign className="size-4" />}</span>}
@@ -374,11 +375,11 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
                 <Tooltip content="Voice call"><Button variant="ghost" size="icon-sm" aria-label="Voice call" onClick={() => void call("audio")} disabled={!!inThisCall}><Phone /></Button></Tooltip>
                 <Tooltip content="Video call"><Button variant="ghost" size="icon-sm" aria-label="Video call" onClick={() => void call("video")} disabled={!!inThisCall}><Video /></Button></Tooltip>
               </>}
-          {d?.can_call_to_cabin && other && <Tooltip content="Call to cabin"><Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label="Call to cabin" onClick={() => setCabinOpen(true)}><DoorOpen /></Button></Tooltip>}
-          <Tooltip content="Search this chat"><Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label="Search this chat" onClick={() => setSearchOpen(true)}><Search /></Button></Tooltip>
-          {config?.ai && <Tooltip content="Catch me up (AI)"><Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label="Catch me up" onClick={() => void runCatchUp()}><Sparkles /></Button></Tooltip>}
+          {d?.can_call_to_cabin && other && <Tooltip content="Call to cabin"><Button variant="ghost" size="icon-sm" className={popup ? "hidden" : "max-sm:hidden"} aria-label="Call to cabin" onClick={() => setCabinOpen(true)}><DoorOpen /></Button></Tooltip>}
+          <Tooltip content="Search this chat"><Button variant="ghost" size="icon-sm" className={popup ? "hidden" : "max-sm:hidden"} aria-label="Search this chat" onClick={() => setSearchOpen(true)}><Search /></Button></Tooltip>
+          {config?.ai && <Tooltip content="Catch me up (AI)"><Button variant="ghost" size="icon-sm" className={popup ? "hidden" : "max-sm:hidden"} aria-label="Catch me up" onClick={() => void runCatchUp()}><Sparkles /></Button></Tooltip>}
           <DropdownMenu>
-            <DropdownTrigger asChild><Button variant="ghost" size="icon-sm" className="sm:hidden" aria-label="More"><MoreVertical /></Button></DropdownTrigger>
+            <DropdownTrigger asChild><Button variant="ghost" size="icon-sm" className={popup ? undefined : "sm:hidden"} aria-label="More"><MoreVertical /></Button></DropdownTrigger>
             <DropdownContent align="end" className="w-56">
               {d?.can_call_to_cabin && other && <DropdownItem icon={<DoorOpen />} onSelect={() => setTimeout(() => setCabinOpen(true), 0)}>Call to cabin</DropdownItem>}
               <DropdownItem icon={<Search />} onSelect={() => setTimeout(() => setSearchOpen(true), 0)}>Search this chat</DropdownItem>
@@ -386,7 +387,7 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
               <DropdownItem icon={<Info />} onSelect={onInfo}>Chat details</DropdownItem>
             </DropdownContent>
           </DropdownMenu>
-          <Tooltip content="Chat details"><Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label="Chat details" onClick={onInfo}><Info /></Button></Tooltip>
+          <Tooltip content="Chat details"><Button variant="ghost" size="icon-sm" className={popup ? "hidden" : "max-sm:hidden"} aria-label="Chat details" onClick={onInfo}><Info /></Button></Tooltip>
         </div>
       </header>
 

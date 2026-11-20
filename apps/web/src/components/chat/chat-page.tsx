@@ -16,7 +16,7 @@ import { ChatThread, SearchDialog } from "./thread";
 
 type Tab = "all" | "unread" | "groups" | "calls";
 
-function ChatRow({ c, active, onOpen }: { c: ChatSummary; active: boolean; onOpen: () => void }) {
+export function ChatRow({ c, active, onOpen }: { c: ChatSummary; active: boolean; onOpen: () => void }) {
   const icon = c.kind === "record" ? <Building2 className="size-4" /> : <Users className="size-4" />;
   return (
     <li>
@@ -72,7 +72,7 @@ function CallsList() {
 }
 
 /** The people who are at work right now, so starting a chat is one tap. */
-function OnlineStrip({ onOpen }: { onOpen: (userId: string) => void }) {
+export function OnlineStrip({ onOpen }: { onOpen: (userId: string) => void }) {
   const people = useChatPeople();
   const here = (people.data ?? []).filter((p) => p.presence && ["online", "busy", "screen_sharing"].includes(p.presence.state)).slice(0, 14);
   if (!here.length) return null;
