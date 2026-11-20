@@ -126,8 +126,10 @@ export function WaPopup() {
   return (
     <>
       {buttons}
+      {/* On a phone the window is a full-screen sheet over the bottom menu (z-40) and the round buttons (z-45), but under dialogs (z-50),
+          so a dialog opened from inside a chat (Call to cabin, chat details, delete…) shows in front of it. */}
       <section role="dialog" aria-label="Chats" style={{ display: minimized ? "none" : undefined }}
-        className="glass-pop fixed inset-0 z-[55] flex animate-fade-in flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] md:inset-auto md:bottom-6 md:right-[5.5rem] md:z-[45] md:h-[min(42rem,calc(100dvh-7rem))] md:w-[26rem] md:rounded-2xl md:border md:border-border md:p-0 md:shadow-lg">
+        className="glass-pop fixed inset-0 z-[48] flex animate-fade-in flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] md:inset-auto md:bottom-6 md:right-[5.5rem] md:z-[45] md:h-[min(42rem,calc(100dvh-7rem))] md:w-[26rem] md:rounded-2xl md:border md:border-border md:p-0 md:shadow-lg">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border pl-2 pr-2">
           {waOk && teamOk && chats.length > 0 ? (
             <div role="tablist" aria-label="Team or WhatsApp" className="inline-flex min-w-0 items-center gap-0.5 rounded-full bg-bg-subtle p-0.5">
