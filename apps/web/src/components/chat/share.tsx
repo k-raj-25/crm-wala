@@ -11,7 +11,7 @@ export type RecordRef = { type: ChatCard["type"]; id: string; name: string };
 
 /** Send a lead, client, deal, project or flat to a colleague or a chat, as a card they can open (no phone numbers in it). */
 export function ShareToChatDialog({ open, onOpenChange, record, body: initial }: { open: boolean; onOpenChange: (o: boolean) => void; record?: RecordRef | null; body?: string }) {
-  const people = useChatPeople(open); const chats = useChatList(); const toast = useToast(); const router = useRouter();
+  const people = useChatPeople(open); const chats = useChatList(); const toast = useToast();
   const [q, setQ] = React.useState(""); const [to, setTo] = React.useState<{ kind: "user" | "chat"; id: string; name: string } | null>(null);
   const [body, setBody] = React.useState(initial ?? ""); const [busy, setBusy] = React.useState(false);
   React.useEffect(() => { if (open) { setQ(""); setTo(null); setBody(initial ?? ""); } }, [open, initial]);
@@ -22,14 +22,12 @@ export function ShareToChatDialog({ open, onOpenChange, record, body: initial }:
     if (!to) return;
     setBusy(true);
     try {
-      const r = await api.post<{ conversation_id: string }>("/api/v1/chat/send", { [to.kind === "user" ? "user_id" : "conversation_id"]: to.id, body: body.trim() || undefined,
+      await api.post("/api/v1/chat/send", { [to.kind === "user" ? "user_id" : "conversation_id"]: to.id, body: body.trim() || undefined,
         card: record ? { type: record.type, id: record.id } : undefined });
-      toast.success("Sent", `${record ? record.name : "Message"} sent to ${to.name}.`, );
+      toast.success("Sent", `${record ? record.name : "Message"} sent to ${to.name}.`);
       onOpenChange(false);
-      void r;
     } catch (e) { toast.error("Couldn't send", (e as Error).message); } finally { setBusy(false); }
   };
-  void router;
   const row = (key: string, active: boolean, onClick: () => void, children: React.ReactNode) => (
     <li key={key}><button type="button" onClick={onClick} aria-pressed={active}
       className={cn("flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-surface-hover", active && "bg-primary-soft text-primary")}>{children}</button></li>

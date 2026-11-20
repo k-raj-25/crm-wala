@@ -91,6 +91,15 @@ function ChatPageInner() {
   const list = useChatList(); const detail = useChatDetail(id);
   const [tab, setTab] = React.useState<Tab>("all"); const [q, setQ] = React.useState("");
   const [newOpen, setNewOpen] = React.useState(false); const [info, setInfo] = React.useState(false); const [searchAll, setSearchAll] = React.useState(false);
+  // The chat fills the screen below the top bar (and any banner above it), so only the messages scroll.
+  const frame = React.useRef<HTMLDivElement>(null); const [top, setTop] = React.useState(128);
+  React.useLayoutEffect(() => {
+    const measure = () => { const el = frame.current; if (el) setTop(Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY))); };
+    measure();
+    const ro = new ResizeObserver(measure); ro.observe(document.body);
+    window.addEventListener("resize", measure);
+    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
+  }, []);
 
   React.useEffect(() => { setOpenChat(id); return () => setOpenChat(null); }, [id]);
   React.useEffect(() => { setInfo(false); }, [id]);
@@ -104,7 +113,7 @@ function ChatPageInner() {
 
   return (
     <div className="px-3 pb-3 pt-4 sm:px-8 sm:pb-6 sm:pt-6">
-      <div className="glass flex h-[calc(100dvh-12.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[26rem] overflow-hidden rounded-2xl border border-border bg-surface shadow-sm md:h-[calc(100dvh-7.5rem-env(safe-area-inset-top))]">
+      <div ref={frame} style={{ "--chat-top": `${top}px` } as React.CSSProperties} className="glass flex h-[calc(100dvh-var(--chat-top)-7rem-env(safe-area-inset-bottom))] min-h-[26rem] overflow-hidden rounded-2xl border border-border bg-surface shadow-sm md:h-[calc(100dvh-var(--chat-top)-1.5rem)]">
         <aside className={cn("flex w-full min-w-0 flex-col border-r border-border md:w-[340px] md:shrink-0 lg:w-[360px]", id && "hidden md:flex")}>
           <div className="flex items-center gap-2 px-3 pb-2 pt-3">
             <h1 className="flex-1 text-lg font-semibold tracking-tight">Team chat</h1>

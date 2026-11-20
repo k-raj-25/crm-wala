@@ -33,6 +33,9 @@ let config: ChatConfig | null = null;
 let peers = new Map<string, Peer>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let seq = 0;
+/** Messages already handled. Each ask looks a little further back than the newest one seen, because two messages saved at
+ *  the same moment can become visible out of order; this set makes sure none is handled twice. */
+let seen = new Set<number>();
 let stopped = true;
 let camTrack: MediaStreamTrack | null = null;
 let screenTrack: MediaStreamTrack | null = null;
@@ -148,9 +151,9 @@ async function tick() {
   const s = state;
   try {
     const r = await api.get<{ signals: { seq: number; from: string; kind: string; payload: Record<string, unknown> }[]; call: CallView }>(
-      `/api/v1/chat/calls/${s.call.id}/signals`, { after: seq, muted: s.muted ? "1" : "0", video: s.camera ? "1" : "0", screen: s.screen ? "1" : "0" });
+      `/api/v1/chat/calls/${s.call.id}/signals`, { after: Math.max(0, seq - 50), muted: s.muted ? "1" : "0", video: s.camera ? "1" : "0", screen: s.screen ? "1" : "0" });
     if (stopped || !state) return;
-    for (const sig of r.signals) { seq = Math.max(seq, sig.seq); await onSignal(sig as never); }
+    for (const sig of r.signals) { if (seen.has(sig.seq)) continue; seen.add(sig.seq); seq = Math.max(seq, sig.seq); await onSignal(sig as never); }
     const c = r.call;
     const others = c.participants.filter((p) => p.id !== me && p.state === "joined");
     let phase = state.phase;
@@ -166,7 +169,7 @@ async function tick() {
 }
 
 function begin(call: CallView, title: string, local: MediaStream, phase: LiveCall["phase"]) {
-  stopped = false; seq = 0; peers = new Map();
+  stopped = false; seq = 0; seen = new Set(); peers = new Map();
   camTrack = local.getVideoTracks()[0] ?? null;
   set({ call, title, phase, note: null, muted: false, camera: !!camTrack, screen: false, recording: false, recordingSince: null, minimized: false, local,
         remote: {}, since: Date.now(), uploading: false });

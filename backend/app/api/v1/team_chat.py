@@ -24,7 +24,15 @@ from app.services import audit, call_insights, lead_visibility, privacy, storage
 
 bp = Blueprint("team_chat", __name__, url_prefix="/api/v1/chat")
 # Client numbers typed into a chat are masked for people who may not see them (phone privacy).
-bp.after_request(privacy.mask_response)
+# Connection data for calls is left as it is: browser session descriptions are full of number runs that look like phone
+# numbers, and masking them breaks the call for anyone who may not see client numbers. They never hold a client's number.
+_UNMASKED = {"team_chat.signals", "team_chat.config"}
+
+
+@bp.after_request
+def _mask(resp):
+    return resp if request.endpoint in _UNMASKED else privacy.mask_response(resp)
+
 
 
 def _uuid(v, what="id") -> uuid.UUID:

@@ -908,5 +908,21 @@
 "Keep WhatsApp chats open in a pop-up window": "WhatsApp चैट को पॉप-अप विंडो में खुला रखें",
 "Pop a chat out so it stays on top of every page, and switch between several chats without leaving what you're doing.": "चैट को बाहर निकालें ताकि वह हर पेज के ऊपर रहे, और जो कर रहे हैं उसे छोड़े बिना कई चैट के बीच बदलें।",
 "WhatsApp Automation: reply automatically when buyers tap an answer": "WhatsApp Automation: जब खरीदार कोई जवाब टैप करें तो अपने आप जवाब दें",
-"Draw a chat where people tap an answer and get the next message on their own, then run it inside a campaign. Only the owner can do this.": "ऐसी चैट बनाइए जिसमें लोग कोई जवाब टैप करें और अगला मैसेज अपने आप पाएँ, फिर उसे कैंपेन में चलाइए। यह सिर्फ़ ओनर कर सकते हैं।"
+"Draw a chat where people tap an answer and get the next message on their own, then run it inside a campaign. Only the owner can do this.": "ऐसी चैट बनाइए जिसमें लोग कोई जवाब टैप करें और अगला मैसेज अपने आप पाएँ, फिर उसे कैंपेन में चलाइए। यह सिर्फ़ ओनर कर सकते हैं।",
+"Chat with your team": "अपनी टीम से चैट करें",
+"Team chat (in the Work section of the menu) is the CRM's own messenger for colleagues: one-on-one chats and groups.": "टीम चैट (मेन्यू के Work सेक्शन में) CRM का अपना मैसेंजर है: सहकर्मियों से आमने-सामने चैट और ग्रुप।",
+"Send files, voice notes, leads and flats in team chat": "टीम चैट में फ़ाइल, वॉइस नोट, लीड और फ़्लैट भेजें",
+"Share photos, documents and voice notes, or send a lead, client, deal, project or flat as a card a colleague can open.": "फ़ोटो, दस्तावेज़ और वॉइस नोट भेजें, या लीड, क्लाइंट, डील, प्रोजेक्ट या फ़्लैट को ऐसे कार्ड की तरह भेजें जिसे सहकर्मी खोल सके।",
+"Call a colleague or the whole group": "किसी सहकर्मी या पूरे ग्रुप को कॉल करें",
+"Voice and video calls between colleagues, right in the browser, for one person or up to 8 people in a group.": "सहकर्मियों के बीच वॉइस और वीडियो कॉल, सीधे ब्राउज़र में, एक व्यक्ति से या ग्रुप में 8 लोगों तक।",
+"Discuss a lead, client, deal or project with the team": "लीड, क्लाइंट, डील या प्रोजेक्ट पर टीम से बात करें",
+"The Team chat button on a lead, client, deal or project opens one team discussion about it, or sends it to a colleague.": "लीड, क्लाइंट, डील या प्रोजेक्ट पर Team chat बटन उसकी एक टीम चर्चा खोलता है, या उसे किसी सहकर्मी को भेजता है।",
+"AI in team chat": "टीम चैट में AI",
+"AI can catch you up on a busy chat, suggest replies, and write notes from recorded calls.": "AI आपको व्यस्त चैट का सार बता सकता है, जवाब सुझा सकता है, और रिकॉर्ड की गई कॉल से नोट्स लिख सकता है।",
+"AI notes from a client call": "क्लाइंट कॉल से AI नोट्स",
+"For a call recorded through the company number, AI listens to the recording and writes the summary, to-dos and next step.": "कंपनी नंबर से रिकॉर्ड हुई कॉल के लिए, AI रिकॉर्डिंग सुनकर सार, टू-डू और अगला कदम लिखता है।",
+"Record a meeting or site visit and get AI notes": "मीटिंग या साइट विज़िट रिकॉर्ड करें और AI नोट्स पाएँ",
+"Record a meeting or site visit on your phone from the lead's Meetings tab; AI turns it into notes.": "लीड के Meetings टैब से अपने फ़ोन पर मीटिंग या साइट विज़िट रिकॉर्ड करें; AI उसे नोट्स में बदल देता है।",
+"Team chat": "टीम चैट",
+"Chatting and calling colleagues inside the CRM.": "CRM के अंदर सहकर्मियों से चैट और कॉल।"
 }

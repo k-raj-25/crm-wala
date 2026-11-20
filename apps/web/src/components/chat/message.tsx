@@ -21,7 +21,7 @@ function RichText({ text, mine }: { text: string; mine: boolean }) {
 
 export function RecordCardView({ card }: { card: ChatCard }) {
   const inner = (
-    <span className="block w-[min(18rem,70vw)] rounded-xl border border-border bg-surface p-3 text-left text-fg transition-colors hover:border-primary/40">
+    <span className="block w-72 max-w-full rounded-xl border border-border bg-surface p-3 text-left text-fg transition-colors hover:border-primary/40">
       <span className="block text-[0.6875rem] font-semibold uppercase tracking-wider text-primary">{card.label}</span>
       <span className="mt-0.5 block truncate text-sm font-semibold">{card.title}</span>
       {card.subtitle && <span className="block truncate text-xs text-fg-muted">{card.subtitle}</span>}
@@ -60,9 +60,9 @@ function CallLine({ m, onJoin, onCallBack }: { m: ChatMessage; onJoin?: (callId:
   const st = m.data.status; const video = m.data.media === "video";
   const Icon = st === "missed" ? PhoneMissed : video ? Video : st === "live" || st === "ringing" ? PhoneIncoming : Phone;
   return (
-    <div className="flex items-center gap-3">
-      <span className={cn("grid size-9 place-items-center rounded-full", st === "missed" ? "bg-danger-soft text-danger" : "bg-success-soft text-success")}><Icon className="size-4" /></span>
-      <span className="min-w-0"><span className="block text-sm font-medium">{m.body}</span><span className="block text-xs text-fg-muted">{time(m.created_at)}</span></span>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-full", st === "missed" ? "bg-danger-soft text-danger" : "bg-success-soft text-success")}><Icon className="size-4" /></span>
+      <span className="min-w-[7.5rem] flex-1"><span className="block text-sm font-medium">{m.body}</span><span className="block text-xs text-fg-muted">{time(m.created_at)}</span></span>
       {(st === "live" || st === "ringing") && onJoin && m.data.call_id && <Button size="xs" variant="go" onClick={() => onJoin(m.data.call_id!)}>Join</Button>}
       {(st === "missed" || st === "ended") && onCallBack && <Button size="xs" variant="secondary" onClick={() => onCallBack(video ? "video" : "audio")}>Call back</Button>}
     </div>
@@ -84,11 +84,11 @@ export function MessageRow({ m, first, last, actions, highlight }: { m: ChatMess
   const editable = mine && !m.deleted && ["text", "card", "file"].includes(m.kind) && Date.now() - Date.parse(m.created_at) < 24 * 3600_000;
   const bubble = cn("relative max-w-[min(34rem,82%)] rounded-2xl px-3 py-2 text-[0.9375rem] leading-snug",
     mine ? "bg-primary-soft text-fg" : "border border-border bg-surface text-fg", mine ? (first ? "rounded-tr-md" : "") : (first ? "rounded-tl-md" : ""),
-    m.kind === "ai" && "w-[min(34rem,90%)] max-w-none border-primary/25", highlight && "ring-2 ring-primary/60", m.failed && "opacity-70");
+    m.kind === "ai" && "w-[min(34rem,90%)] max-w-none border-primary/25", m.card && !m.body && "p-1.5", m.kind === "call" && "min-w-[min(16rem,100%)]", highlight && "ring-2 ring-primary/60", m.failed && "opacity-70");
   const menu = !m.deleted && !m.pending && (
     <div className={cn("flex shrink-0 items-start gap-0.5 self-center opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100", mine ? "order-first" : "")}>
       <DropdownMenu>
-        <DropdownTrigger asChild><button type="button" aria-label="React" className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-subtle hover:bg-surface-hover hover:text-fg"><SmilePlus className="size-4" /></button></DropdownTrigger>
+        <DropdownTrigger asChild><button type="button" aria-label="React" className="hidden size-7 md:grid cursor-pointer place-items-center rounded-full text-fg-subtle hover:bg-surface-hover hover:text-fg"><SmilePlus className="size-4" /></button></DropdownTrigger>
         <DropdownContent align={mine ? "end" : "start"} className="flex w-auto gap-0.5 p-1">
           {QUICK_REACTIONS.map((e) => <DropdownItem key={e} className="justify-center px-2 text-lg" onSelect={() => actions.onReact(m, e)}>{e}</DropdownItem>)}
         </DropdownContent>
@@ -96,6 +96,7 @@ export function MessageRow({ m, first, last, actions, highlight }: { m: ChatMess
       <DropdownMenu>
         <DropdownTrigger asChild><button type="button" aria-label="Message options" className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-subtle hover:bg-surface-hover hover:text-fg"><MoreHorizontal className="size-4" /></button></DropdownTrigger>
         <DropdownContent align={mine ? "end" : "start"} className="w-56">
+          <div className="flex justify-between gap-0.5 px-1 pb-1 md:hidden">{QUICK_REACTIONS.map((e) => <DropdownItem key={e} className="justify-center px-1.5 text-lg" onSelect={() => actions.onReact(m, e)}>{e}</DropdownItem>)}</div>
           <DropdownItem icon={<Reply />} onSelect={() => actions.onReply(m)}>Reply</DropdownItem>
           {m.body && <DropdownItem icon={<Copy />} onSelect={() => void navigator.clipboard?.writeText(m.body ?? "")}>Copy text</DropdownItem>}
           {editable && <DropdownItem icon={<Pencil />} onSelect={() => actions.onEdit(m)}>Edit</DropdownItem>}
@@ -127,7 +128,7 @@ export function MessageRow({ m, first, last, actions, highlight }: { m: ChatMess
               </>}
             </>}
             {m.kind !== "call" && (
-              <span className="mt-0.5 flex items-center justify-end gap-1 text-[0.6875rem] text-fg-subtle">
+              <span className={cn("mt-0.5 flex items-center justify-end gap-1 text-[0.6875rem] text-fg-subtle", m.card && !m.body && "px-1.5")}>
                 {m.pinned && <Pin className="size-3" aria-label="Pinned" />}{m.edited && <span>edited</span>}<span>{time(m.created_at)}</span>
                 {m.pending && <Spinner className="size-3" />}
                 {m.failed && actions.onRetry && <button type="button" className="cursor-pointer font-medium text-danger underline" onClick={() => actions.onRetry!(m)}>Not sent · retry</button>}

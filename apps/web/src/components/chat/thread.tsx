@@ -1,6 +1,6 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, AtSign, BellOff, Building2, CheckSquare, Info, Loader2, Mic, Paperclip, Phone, Pin, Search, SendHorizontal, Sparkles, Video, Wand2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, AtSign, BellOff, Building2, CheckSquare, Info, Loader2, Mic, MoreVertical, Paperclip, Phone, Pin, Search, SendHorizontal, Sparkles, Video, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Button, ConfirmDialog, Dialog, DialogContent, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, Input, Spinner, Tooltip, cn, formatDate, useDebounce, useToast } from "@crm/ui";
@@ -123,6 +123,7 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
   const box = React.useRef<HTMLTextAreaElement>(null);
   const fileInput = React.useRef<HTMLInputElement>(null);
   const typingAt = React.useRef(0);
+  const caretTo = React.useRef<number | null>(null);
   const coarse = React.useMemo(() => typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches, []);
 
   // ---- scrolling -------------------------------------------------------------------------------------------------------
@@ -262,7 +263,7 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
     const next = `${before}@${s.name} ${after}`;
     setText(next); setMq(null);
     if (s.id !== "all") setMentions((m) => new Map(m).set(s.id, s.name));
-    requestAnimationFrame(() => { const p = before.length + s.name.length + 2; box.current?.focus(); box.current?.setSelectionRange(p, p); });
+    caretTo.current = before.length + s.name.length + 2;
   };
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (suggestions.length) {
@@ -279,7 +280,11 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
     }
     if (e.key === "Enter" && !e.shiftKey && !coarse && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
   };
-  React.useLayoutEffect(() => { const el = box.current; if (!el) return; el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 180)}px`; }, [text]);
+  React.useLayoutEffect(() => {
+    const el = box.current; if (!el) return;
+    el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+    if (caretTo.current !== null) { const p = caretTo.current; caretTo.current = null; el.focus(); el.setSelectionRange(p, p); }
+  }, [text]);
 
   // ---- message actions ---------------------------------------------------------------------------------------------------
   const react = async (m: ChatMessage, emoji: string) => {
@@ -332,6 +337,8 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
 
   // ---- render ----------------------------------------------------------------------------------------------------------
   const activeCall = t.meta.active_call ?? d?.active_call ?? null;
+  const ringingMe = activeCall?.status === "ringing" && (activeCall.participants.find((p) => p.id === me)?.state ?? "invited") === "invited" ? activeCall.id : null;
+  React.useEffect(() => { if (ringingMe) void qc.invalidateQueries({ queryKey: chatKeys.pulse }); }, [ringingMe, qc]);
   const inThisCall = live && live.phase !== "ended" && live.call.conversation_id === id;
   const other = d?.kind === "direct" ? d.members.find((m) => m.id !== me) : null;
   const sub = d ? (other ? presenceLine(other.presence) || other.job_role || "" : `${d.members.length} people${d.kind === "record" ? " · team discussion" : ""}`) : "";
@@ -358,9 +365,17 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
                 <Tooltip content="Voice call"><Button variant="ghost" size="icon-sm" aria-label="Voice call" onClick={() => void call("audio")} disabled={!!inThisCall}><Phone /></Button></Tooltip>
                 <Tooltip content="Video call"><Button variant="ghost" size="icon-sm" aria-label="Video call" onClick={() => void call("video")} disabled={!!inThisCall}><Video /></Button></Tooltip>
               </>}
-          <Tooltip content="Search this chat"><Button variant="ghost" size="icon-sm" aria-label="Search this chat" onClick={() => setSearchOpen(true)}><Search /></Button></Tooltip>
-          {config?.ai && <Tooltip content="Catch me up (AI)"><Button variant="ghost" size="icon-sm" aria-label="Catch me up" onClick={() => void runCatchUp()}><Sparkles /></Button></Tooltip>}
-          <Tooltip content="Chat details"><Button variant="ghost" size="icon-sm" aria-label="Chat details" onClick={onInfo}><Info /></Button></Tooltip>
+          <Tooltip content="Search this chat"><Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label="Search this chat" onClick={() => setSearchOpen(true)}><Search /></Button></Tooltip>
+          {config?.ai && <Tooltip content="Catch me up (AI)"><Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label="Catch me up" onClick={() => void runCatchUp()}><Sparkles /></Button></Tooltip>}
+          <DropdownMenu>
+            <DropdownTrigger asChild><Button variant="ghost" size="icon-sm" className="sm:hidden" aria-label="More"><MoreVertical /></Button></DropdownTrigger>
+            <DropdownContent align="end" className="w-56">
+              <DropdownItem icon={<Search />} onSelect={() => setTimeout(() => setSearchOpen(true), 0)}>Search this chat</DropdownItem>
+              {config?.ai && <DropdownItem icon={<Sparkles />} onSelect={() => void runCatchUp()}>Catch me up (AI)</DropdownItem>}
+              <DropdownItem icon={<Info />} onSelect={onInfo}>Chat details</DropdownItem>
+            </DropdownContent>
+          </DropdownMenu>
+          <Tooltip content="Chat details"><Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label="Chat details" onClick={onInfo}><Info /></Button></Tooltip>
         </div>
       </header>
 

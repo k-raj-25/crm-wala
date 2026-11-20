@@ -167,6 +167,8 @@ def test_call_rings_connects_passes_signals_and_ends(app, pushed):
     assert any(p["type"] == "team_call" for uid, p in pushed if uid == _user_id(rep))
     ringing = rep.get("/api/v1/chat/pulse").get_json()["data"]["ringing"]
     assert [c["id"] for c in ringing] == [call["id"]]
+    owner_name = owner.get("/api/v1/auth/me").get_json()["data"]["user"]["name"]
+    assert ringing[0]["conversation_title"] == ringing[0]["caller_name"] == owner_name  # a one-on-one call shows who is calling
     assert mgr.get(f"/api/v1/chat/calls/{call['id']}").status_code == 404
 
     j = rep.post(f"/api/v1/chat/calls/{call['id']}/join").get_json()["data"]
@@ -174,6 +176,12 @@ def test_call_rings_connects_passes_signals_and_ends(app, pushed):
     assert owner.post(f"/api/v1/chat/calls/{call['id']}/signal", json={"to": _user_id(rep), "kind": "offer", "payload": {"sdp": "v=0"}}).status_code == 204
     got = rep.get(f"/api/v1/chat/calls/{call['id']}/signals", query_string={"after": 0, "muted": "1"}).get_json()["data"]
     assert got["signals"][0]["kind"] == "offer" and got["signals"][0]["from"] == _user_id(owner)
+    # the rep may not see client numbers, but call connection data reaches them untouched (masking it broke the call)
+    sdp = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111 63 9 0 8 13 110 126\r\na=candidate:1467250027 1 udp 2122260223 192.168.1.20 46243 typ host\r\n"
+    assert owner.post(f"/api/v1/chat/calls/{call['id']}/signal", json={"to": _user_id(rep), "kind": "offer", "payload": {"sdp": sdp}}).status_code == 204
+    again = rep.get(f"/api/v1/chat/calls/{call['id']}/signals", query_string={"after": got["signals"][0]["seq"]}).get_json()["data"]["signals"]
+    assert again[0]["payload"]["sdp"] == sdp
+    got = {**got, "signals": again}
     assert rep.get(f"/api/v1/chat/calls/{call['id']}/signals", query_string={"after": got["signals"][0]["seq"]}).get_json()["data"]["signals"] == []
     assert next(p for p in got["call"]["participants"] if p["id"] == _user_id(rep))["muted"] is True
     # recording shows for everyone
