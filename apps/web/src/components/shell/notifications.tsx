@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { useNotifications } from "@/lib/queries";
 import type { NotificationItem } from "@/lib/types";
 import { WA_CHAT_EVENT, waChatFromLink } from "@/lib/wa-chat";
-import { useWaPopup } from "@/lib/wa-popup";
+import { useOpenTeamChat, useWaPopup } from "@/lib/wa-popup";
 import { navigate } from "./pending-nav";
 
 const ICONS: Record<string, React.ElementType> = { new_lead: UserPlus, task_assigned: CheckSquare, deal_update: Handshake, mention: AtSign, meeting_reminder: CalendarClock, automation: Workflow, payment_issue: AlertCircle, trial_ending: Sparkles, system: Settings2 };
@@ -32,7 +32,7 @@ export function NotificationRow({ n, onOpen }: { n: NotificationItem; onOpen: (n
 }
 
 export function useOpenNotification() {
-  const qc = useQueryClient(); const router = useRouter(); const pop = useWaPopup();
+  const qc = useQueryClient(); const router = useRouter(); const pop = useWaPopup(); const openTeam = useOpenTeamChat();
   return async (n: NotificationItem) => {
     if (!n.read_at) { api.post(`/api/v1/notifications/${n.id}/read`).then(() => qc.invalidateQueries({ queryKey: ["notifications"] })).catch(() => {}); }
     // a WhatsApp alert opens that chat in the floating WhatsApp window, over whatever page you're on (its ⤢ button opens the lead).
@@ -43,6 +43,9 @@ export function useOpenNotification() {
       else pop.open({ ...chat, name: n.type === "whatsapp_reply" ? alertTitle(n).replace(/^New WhatsApp lead: /, "") : "" });
       return;
     }
+    // a team chat alert (a message or an @mention) opens that chat in the floating window too; on the Chats pages the page moves to it
+    const team = n.link?.match(/^\/app\/chat\/([^/?#]+)/);
+    if (team) { openTeam(team[1]); return; }
     // a WhatsApp alert opens the lead on its WhatsApp chat, so you can type the reply straight away (older alerts were saved without that)
     if (n.link) navigate(router, n.type === "whatsapp_reply" && !n.link.includes("tab=") ? `${n.link}${n.link.includes("?") ? "&" : "?"}tab=whatsapp` : n.link);
   };

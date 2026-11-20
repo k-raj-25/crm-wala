@@ -1,12 +1,12 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import { MessagesSquare } from "lucide-react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import * as React from "react";
 import { useToast } from "@crm/ui";
 import { useAccess, useMe } from "@/lib/queries";
-import { chatKeys, chatLink, onChatPush, useChatPulse, useChatPushBridge, type CallView } from "@/lib/team-chat";
+import { useOpenTeamChat, useWaPopup, windowOpen } from "@/lib/wa-popup";
+import { chatKeys, onChatPush, useChatPulse, useChatPushBridge, type CallView } from "@/lib/team-chat";
 import * as engine from "./call-engine";
 import { CallWindow, IncomingCallCard, useLiveCall } from "./call-ui";
 import { CabinPopup } from "./cabin";
@@ -20,8 +20,10 @@ export function ChatAgent() {
   const { restricted } = useAccess();
   const me = useMe().data?.user?.id;
   const pulse = useChatPulse(!!me && !restricted);
-  const toast = useToast(); const router = useRouter(); const pathname = usePathname(); const qc = useQueryClient();
+  const toast = useToast(); const pathname = usePathname(); const qc = useQueryClient();
   const live = useLiveCall();
+  const pop = useWaPopup(); const popRef = React.useRef(pop); popRef.current = pop;
+  const openTeam = useOpenTeamChat(); const openTeamRef = React.useRef(openTeam); openTeamRef.current = openTeam;
   const [dismissed, setDismissed] = React.useState<Set<string>>(new Set());
   useChatPushBridge();
 
@@ -40,18 +42,18 @@ export function ChatAgent() {
   React.useEffect(() => {
     if (!fresh?.length) return;
     // Busy, or sharing the screen: only @mentions pop up (a colleague's message shouldn't appear in front of everyone)
-    const show = fresh.filter((m) => !(openChat === m.conversation_id && document.visibilityState === "visible") && (!quiet || m.mentions_me));
+    const show = fresh.filter((m) => !((openChat === m.conversation_id || popRef.current?.visibleTeamChat() === m.conversation_id) && document.visibilityState === "visible") && (!quiet || m.mentions_me));
     if (show.length > 2) {
-      toast.toast({ tone: "info", icon: <MessagesSquare className="size-5" />, title: `${show.length} new chat messages`, action: { label: "Open chat", onClick: () => router.push("/app/chat") }, duration: 7000 });
+      toast.toast({ tone: "info", icon: <MessagesSquare className="size-5" />, title: `${show.length} new chat messages`, action: { label: "Open chat", onClick: () => openTeamRef.current(null) }, duration: 7000 });
     } else {
       for (const m of show.slice(0, 2).reverse()) {
         toast.toast({ tone: "info", icon: <MessagesSquare className="size-5" />, title: `${m.sender?.name ?? "Team chat"}${m.conversation_title ? ` · ${m.conversation_title}` : ""}${m.mentions_me ? " mentioned you" : ""}`,
                       description: (m.deleted ? "Message deleted" : m.kind === "voice" ? "🎤 Voice note" : m.body ?? m.card?.title ?? m.attachments[0]?.name ?? "").slice(0, 140),
-                      action: { label: "Reply", onClick: () => router.push(chatLink(m.conversation_id)) }, duration: 7000 });
+                      action: { label: "Reply", onClick: () => openTeamRef.current(m.conversation_id, m.conversation_title ?? "") }, duration: 7000 });
       }
     }
     void qc.invalidateQueries({ queryKey: chatKeys.list });
-  }, [fresh, toast, router, qc]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fresh, toast, qc]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opening the app from a call alert (?call=) answers nothing by itself, but brings the ringing card up at once.
   React.useEffect(() => { if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("call")) void pulse.refetch(); }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -70,15 +72,21 @@ export function ChatAgent() {
   );
 }
 
-/** The chat button in the phone top bar, with the unread count. */
+/** The chat button in the top bar, with the unread count (team and WhatsApp together). It opens the floating Chats window over
+    the page you're on; on the Chats page itself it just stays there. */
 export function ChatTopButton() {
   const { restricted } = useAccess(); const me = useMe().data?.user?.id;
-  const n = useChatPulse(!!me && !restricted).data?.unread_total ?? 0;
+  const pop = useWaPopup(); const openTeam = useOpenTeamChat(); const pathname = usePathname();
+  const team = useChatPulse(!!me && !restricted).data?.unread_total ?? 0;
+  const n = team + (pop?.state.chats.reduce((k, c) => k + c.unread, 0) ?? 0);
   if (restricted) return null;
+  const shown = !!pop && windowOpen(pop.state) && !pop.state.minimized;
   return (
-    <Link href="/app/chat" aria-label={n ? `Chats, ${n} unread` : "Chats"} className="relative grid size-9 cursor-pointer place-items-center rounded-full text-fg-muted hover:bg-surface-hover hover:text-fg">
+    <button type="button" aria-label={n ? `Chats, ${n} unread` : "Chats"} aria-expanded={shown} aria-current={pathname.startsWith("/app/chat") ? "page" : undefined}
+      onClick={() => { if (shown) pop!.setMinimized(true); else if (pop && windowOpen(pop.state)) pop.setMinimized(false); else openTeam(null); }}
+      className="relative grid size-9 cursor-pointer place-items-center rounded-full text-fg-muted hover:bg-surface-hover hover:text-fg">
       <MessagesSquare className="size-[18px]" />
       {n > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[0.625rem] font-semibold leading-4 text-primary-fg">{n > 99 ? "99+" : n}</span>}
-    </Link>
+    </button>
   );
 }
