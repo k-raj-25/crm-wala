@@ -26,7 +26,7 @@ from app.core.errors import ApiError, bad_request, forbidden, not_found
 from app.core.permissions import has_permission
 from app.extensions import db
 from app.models import (
-    AttendanceDay, Call, ChatCall, ChatConversation, ChatMember, ChatMessage, ChatSignal, Contact, Deal, LeaveRequest, Lead, Project,
+    AttendanceDay, Call, ChatCall, ChatConversation, ChatMember, ChatMessage, ChatReceipt, ChatSignal, Contact, Deal, LeaveRequest, Lead, Project,
     Role, Unit, User, Workspace, WorkspaceMember,
 )
 from app.models.base import utcnow
@@ -84,9 +84,93 @@ def touch_seen(member: WorkspaceMember | None) -> None:
         member.last_seen_at = now
 
 
+STATUSES = ("auto", "busy", "away", "offline")  # what a person can pick; "auto" lets the CRM work it out
+AWAY_SECONDS = 15 * 60  # gone quiet for longer than this (and not checked in) shows as offline
+
+
+def manual_status(prefs: dict | None, now: dt.datetime | None = None) -> dict | None:
+    """The status a person picked themselves ({status, until}), or None when it's automatic or the time ran out."""
+    v = (prefs or {}).get("chat_status") or None
+    if not isinstance(v, dict) or v.get("status") not in ("busy", "away", "offline"):
+        return None
+    until = v.get("until")
+    if until:
+        try:
+            if dt.datetime.fromisoformat(until) <= (now or _now()):
+                return None
+        except (TypeError, ValueError):
+            return None
+    return {"status": v["status"], "until": until}
+
+
+def set_status(user: User, status: str, minutes: int | None = None) -> dict | None:
+    if status not in STATUSES:
+        raise bad_request("Pick Automatic, Busy, Away or Appear offline.", "bad_status")
+    prefs = dict(user.preferences or {})
+    if status == "auto":
+        prefs.pop("chat_status", None)
+    else:
+        until = _now() + dt.timedelta(minutes=max(5, min(int(minutes), 7 * 24 * 60))) if minutes else None
+        prefs["chat_status"] = {"status": status, "until": _iso(until)}
+    user.preferences = prefs
+    return manual_status(prefs)
+
+
+def note_idle(user_id, idle: bool) -> None:
+    """The browser says whether the person has touched the CRM lately. Kept for 90 s, so a closed tab doesn't stay idle."""
+    from app.core import cache
+
+    cache.set_json(f"chat-idle:{user_id}", 1 if idle else 0, ttl=90)
+
+
+def _idle(ids: Iterable) -> set[str]:
+    from app.core import cache
+
+    ids = [str(i) for i in ids]
+    c = cache.client()
+    if not c or not ids:
+        return set()
+    try:
+        vals = c.mget([f"chat-idle:{i}" for i in ids])
+    except Exception:  # noqa: BLE001  (no Redis: nobody shows as idle)
+        return set()
+    return {i for i, v in zip(ids, vals) if v in (b"1", "1")}
+
+
+def _call_flags(ws_id, now: dt.datetime) -> tuple[set[str], set[str]]:
+    """Who is in a team call right now, and who of them is sharing their screen."""
+    on_call, sharing = set(), set()
+    for c in db.session.query(ChatCall).filter(ChatCall.workspace_id == ws_id, ChatCall.status == "live"):
+        for uid, p in (c.participants or {}).items():
+            if p.get("state") == "joined" and _fresh(p, now):
+                on_call.add(uid)
+                if p.get("screen"):
+                    sharing.add(uid)
+    return on_call, sharing
+
+
+def quiet_ids(ws_id, ids: Iterable) -> set[uuid.UUID]:
+    """People who shouldn't get chat pop-ups now: they set themselves Busy, or they're sharing their screen
+    (so a colleague's message never pops up in front of everyone). @mentions and calls still reach them."""
+    ids = {i for i in ids if i}
+    if not ids:
+        return set()
+    now = _now()
+    out = {u for u, prefs in db.session.query(User.id, User.preferences).filter(User.id.in_(ids))
+           if (manual_status(prefs, now) or {}).get("status") == "busy"}
+    _, sharing = _call_flags(ws_id, now)
+    return out | {u for u in ids if str(u) in sharing}
+
+
 def presence(ws: Workspace, user_ids: Iterable) -> dict[str, dict]:
-    """Each person's status for the chat: on a call, on leave, online, at work (checked in), or away, with a short label.
-    Built from what the CRM already knows: team calls, client calls through the company number, approved leave and attendance."""
+    """Each person's status in the chat: online, busy, screen sharing, away or offline, with a short label.
+
+    Built from what the CRM already knows, plus what the person picked:
+    - "Appear offline" always shows offline. Sharing a screen in a team call shows screen sharing.
+    - On a team call or a client call through the company number, or set to Busy, shows busy.
+    - Approved leave today shows offline ("On leave today").
+    - Not in the CRM in the last 2 minutes: away if seen in the last 15 minutes or checked in for the day, else offline.
+    - In the CRM but set to Away, or not touched it for a while (the browser says so), shows away. Otherwise online."""
     from app.services import attendance
 
     ids = {u for u in user_ids if u}
@@ -96,37 +180,47 @@ def presence(ws: Workspace, user_ids: Iterable) -> dict[str, dict]:
     today = attendance.today(ws, now)
     seen = dict(db.session.query(WorkspaceMember.user_id, WorkspaceMember.last_seen_at).filter(
         WorkspaceMember.workspace_id == ws.id, WorkspaceMember.user_id.in_(ids)).all())
+    prefs = dict(db.session.query(User.id, User.preferences).filter(User.id.in_(ids)).all())
     leave = {r[0] for r in db.session.query(LeaveRequest.user_id).filter(
         LeaveRequest.workspace_id == ws.id, LeaveRequest.user_id.in_(ids), LeaveRequest.status == "approved",
         LeaveRequest.start_date <= today, LeaveRequest.end_date >= today)}
     days = {r.user_id: r for r in db.session.query(AttendanceDay).filter(AttendanceDay.workspace_id == ws.id, AttendanceDay.user_id.in_(ids),
                                                                          AttendanceDay.day == today)}
-    on_call: set = set()
-    for c in db.session.query(ChatCall).filter(ChatCall.workspace_id == ws.id, ChatCall.status == "live"):
-        for uid, p in (c.participants or {}).items():
-            if p.get("state") == "joined" and _fresh(p, now):
-                on_call.add(uid)
+    on_call, sharing = _call_flags(ws.id, now)
     client_calls = {r[0] for r in db.session.query(Call.user_id).filter(
         Call.workspace_id == ws.id, Call.user_id.in_(ids), Call.status == "in_progress", Call.deleted_at.is_(None),
         Call.updated_at > now - dt.timedelta(hours=2))}
+    idle = _idle(ids)
     out = {}
     for uid in ids:
         s = str(uid)
         day = days.get(uid)
         at_work = bool(day and day.check_in_at and not day.check_out_at)
+        where = {"field": " · in the field", "remote": " · working remotely"}.get(day.mode if at_work and day else "", "")
         last = seen.get(uid)
-        online = bool(last and now - last < dt.timedelta(seconds=ONLINE_SECONDS))
-        if s in on_call or uid in client_calls:
-            st, label = "on_call", "On a call"
+        here = bool(last and now - last < dt.timedelta(seconds=ONLINE_SECONDS))
+        mine = manual_status(prefs.get(uid), now)
+        pick = mine["status"] if mine else None
+        if pick == "offline":
+            st, label = "offline", "Offline"
+        elif s in sharing:
+            st, label = "screen_sharing", "Sharing their screen"
+        elif s in on_call or uid in client_calls:
+            st, label = "busy", "Busy · on a call"
+        elif pick == "busy":
+            st, label = "busy", "Busy"
         elif uid in leave:
-            st, label = "on_leave", "On leave today"
-        elif online:
-            st, label = "online", {"field": "Online · in the field", "remote": "Online · working remotely"}.get(day.mode if at_work and day else "", "Online")
-        elif at_work:
-            st, label = "at_work", {"field": "Checked in · in the field", "remote": "Checked in · remote"}.get(day.mode, "Checked in")
-        else:
+            st, label = "offline", "On leave today"
+        elif not here:
+            if at_work or (last and now - last < dt.timedelta(seconds=AWAY_SECONDS)):
+                st, label = "away", "Away · checked in" if at_work else "Away"
+            else:
+                st, label = "offline", "Offline"
+        elif pick == "away" or s in idle:
             st, label = "away", "Away"
-        out[s] = {"state": st, "label": label, "last_seen_at": _iso(last)}
+        else:
+            st, label = "online", "Online" + where
+        out[s] = {"state": st, "label": label, "last_seen_at": _iso(last), "until": mine["until"] if mine and st == pick else None}
     return out
 
 
@@ -167,6 +261,56 @@ def _add_member(conv: ChatConversation, user_id, role: str = "member") -> ChatMe
     elif m.left_at:
         m.left_at, m.last_read_at = None, _now()
     return m
+
+
+def mark_read(conv: ChatConversation, member: ChatMember) -> None:
+    """The person is looking at the chat: note when they read each message they hadn't read yet (for its sender's
+    "Message info"), then move their read marker. Reading also means their CRM has the messages (delivered)."""
+    from sqlalchemy.dialects.postgresql import insert
+
+    now = _now()
+    since = member.last_read_at or member.created_at or now
+    newly = (db.session.query(ChatMessage.id).filter(ChatMessage.conversation_id == conv.id, ChatMessage.created_at > since,
+                                                     ChatMessage.created_at <= now, ChatMessage.sender_id.isnot(None),
+                                                     ChatMessage.sender_id != member.user_id, ChatMessage.kind != "system",
+                                                     ChatMessage.deleted_at.is_(None))
+             .order_by(ChatMessage.created_at.desc()).limit(500).all())
+    if newly:
+        db.session.execute(insert(ChatReceipt).values([{"workspace_id": conv.workspace_id, "message_id": r[0], "user_id": member.user_id,
+                                                        "read_at": now} for r in newly]).on_conflict_do_nothing())
+    member.last_read_at = now
+    if not member.delivered_at or member.delivered_at < now:
+        member.delivered_at = now
+
+
+def mark_delivered(ws_id, user_id) -> None:
+    """Their CRM has fetched their chats: every chat with something newer than what it last got is now delivered."""
+    from sqlalchemy import update
+
+    db.session.execute(update(ChatMember).where(
+        ChatMember.conversation_id == ChatConversation.id, ChatMember.user_id == user_id, ChatMember.workspace_id == ws_id,
+        ChatMember.left_at.is_(None), ChatConversation.last_message_at.isnot(None),
+        or_(ChatMember.delivered_at.is_(None), ChatMember.delivered_at < ChatConversation.last_message_at),
+    ).values(delivered_at=_now()).execution_options(synchronize_session=False))
+
+
+def receipts(m: ChatMessage, conv: ChatConversation) -> dict:
+    """Who has read, who has only received, and who hasn't got the sender's message yet (for "Message info")."""
+    members = [x for x in active_members(conv.id) if x.user_id != m.sender_id and (x.created_at or m.created_at) <= m.created_at + dt.timedelta(seconds=1)]
+    got = dict(db.session.query(ChatReceipt.user_id, ChatReceipt.read_at).filter(ChatReceipt.message_id == m.id).all())
+    pmap = users([x.user_id for x in members])
+    read, delivered, waiting = [], [], []
+    for x in members:
+        who = pmap.get(x.user_id) or {"id": str(x.user_id), "name": "Someone"}
+        at = got.get(x.user_id) or (x.last_read_at if x.last_read_at and x.last_read_at >= m.created_at else None)
+        if at:
+            read.append({**who, "at": _iso(at)})
+        elif x.delivered_at and x.delivered_at >= m.created_at:
+            delivered.append({**who, "at": _iso(x.delivered_at)})
+        else:
+            waiting.append(who)
+    read.sort(key=lambda r: r["at"] or "")
+    return {"read": read, "delivered": delivered, "waiting": waiting, "sent_at": _iso(m.created_at)}
 
 
 def get_or_create_direct(ws: Workspace, me: User, other_id) -> ChatConversation:
@@ -363,6 +507,7 @@ def conversation_view(ws: Workspace, conv: ChatConversation, me_member: ChatMemb
         "pinned": message_views(pinned, me_member.user_id),
         "active_call": call_view(call, me_member.user_id) if call else None,
         "max_call": MAX_CALL,
+        "can_call_to_cabin": conv.kind == "direct" and any(m.user_id != me_member.user_id and can_call_to_cabin(ws, me_member.user_id, m.user_id) for m in members),
     }
 
 
@@ -452,6 +597,8 @@ def _preview(m: ChatMessage) -> str:
         return "🎤 Voice note"
     if m.kind == "file" and m.attachments:
         a = m.attachments[0]
+        if a.get("recording"):
+            return "🎥 Call recording" + (f" ({_clock(int(a['seconds']))})" if a.get("seconds") else "")
         icon = "📷" if str(a.get("mime", "")).startswith("image/") else "🎞️" if str(a.get("mime", "")).startswith("video/") else "📎"
         return f"{icon} {m.body or a.get('name') or 'File'}"
     if m.kind == "card" and m.card:
@@ -522,8 +669,9 @@ def _alert(conv: ChatConversation, m: ChatMessage, sender: User | None) -> None:
                              {"conversation_id": str(conv.id), "message_id": str(m.id)})
     prefs = {wm.user_id: wm for wm in db.session.query(WorkspaceMember).filter(WorkspaceMember.workspace_id == conv.workspace_id,
                                                                                 WorkspaceMember.user_id.in_([x.user_id for x in members]))}
+    quiet = quiet_ids(conv.workspace_id, [x.user_id for x in members])  # Busy, or sharing their screen
     for x in members:
-        if str(x.user_id) in mentioned or _muted(x, now):
+        if str(x.user_id) in mentioned or _muted(x, now) or x.user_id in quiet:
             continue
         if not notifications.prefs_for(prefs.get(x.user_id), "team_chat").get("in_app", True):
             continue
@@ -550,7 +698,7 @@ def message_views(rows: list[ChatMessage], me_id) -> list[dict]:
             "id": str(r.id), "conversation_id": str(r.conversation_id), "kind": r.kind,
             "sender": pmap.get(r.sender_id) if r.sender_id else None, "mine": r.sender_id == me_id,
             "body": None if deleted else r.body,
-            "attachments": [] if deleted else [{**a, "url": attachment_url(a["file_id"])} for a in (r.attachments or []) if a.get("file_id")],
+            "attachments": [] if deleted else [{**a, "url": attachment_url(a["file_id"])} for a in (r.attachments or []) if a.get("file_id") and not a.get("hidden")],
             "card": None if deleted else r.card,
             "reply_to": {"id": str(rep.id), "sender": (pmap.get(rep.sender_id) or {}).get("name"), "preview": _preview(rep)[:140]} if rep else None,
             "mentions": r.mentions or [], "mentions_me": me in (r.mentions or []),
@@ -595,6 +743,7 @@ def live_meta(conv: ChatConversation, me_id) -> dict:
     if call:
         expire(call)
     return {"typing": [v["name"] for v in names.values()], "reads": {str(m.user_id): _iso(m.last_read_at) for m in members},
+            "delivered": {str(m.user_id): _iso(max(filter(None, (m.delivered_at, m.last_read_at)), default=None)) for m in members},
             "active_call": call_view(call, me_id) if call and call.status in ("ringing", "live") else None, "server_time": _iso(now)}
 
 
@@ -756,7 +905,7 @@ def call_view(call: ChatCall | None, me_id) -> dict | None:
         if st == "joined" and not _fresh(p, now):
             st = "dropped"
         parts.append({**pmap.get(uuid.UUID(u), {"id": u, "name": "Someone"}), "state": st, "muted": bool(p.get("muted")), "video": bool(p.get("video")),
-                      "screen": bool(p.get("screen"))})
+                      "screen": bool(p.get("screen")), "hand": p.get("hand") if st == "joined" else None})
     duration = int(((call.ended_at or now) - call.answered_at).total_seconds()) if call.answered_at else 0
     return {"id": str(call.id), "conversation_id": str(call.conversation_id), "media": call.media, "status": call.status,
             "started_by": str(call.started_by) if call.started_by else None, "started_at": _iso(call.created_at), "answered_at": _iso(call.answered_at),
@@ -853,7 +1002,7 @@ def leave(call: ChatCall, me: User) -> None:
     _maybe_end(call)
 
 
-def heartbeat(call: ChatCall, me_id, *, muted=None, video=None, screen=None) -> None:
+def heartbeat(call: ChatCall, me_id, *, muted=None, video=None, screen=None, hand=None) -> None:
     parts = _participants(call)
     p = parts.get(str(me_id))
     if p is None or p.get("state") != "joined":
@@ -864,6 +1013,9 @@ def heartbeat(call: ChatCall, me_id, *, muted=None, video=None, screen=None) -> 
         if v is not None and bool(v) != bool(p.get(k)):
             p[k] = bool(v)
             changed = True
+    if hand is not None and bool(hand) != bool(p.get("hand")):  # raised hand: kept with the time, so hands are taken in turn
+        p["hand"] = now.isoformat() if hand else None
+        changed = True
     try:
         old = dt.datetime.fromisoformat(p.get("seen"))
     except (TypeError, ValueError):
@@ -1012,10 +1164,23 @@ def call_history(ws_id, me_id, limit: int = 50) -> list[dict]:
     return out
 
 
+def call_recordings(call: ChatCall) -> list[dict]:
+    """Every recording saved from this call (someone may record twice), oldest first, with who saved it."""
+    rows = (db.session.query(ChatMessage).filter(ChatMessage.conversation_id == call.conversation_id, ChatMessage.deleted_at.is_(None),
+                                                 ChatMessage.data["call_id"].astext == str(call.id), ChatMessage.data["recording"].astext == "true")
+            .order_by(ChatMessage.created_at).all())
+    pmap = users({r.sender_id for r in rows})
+    return [{**a, "url": attachment_url(a["file_id"]), "message_id": str(r.id), "by": (pmap.get(r.sender_id) or {}).get("name"), "at": _iso(r.created_at)}
+            for r in rows for a in (r.attachments or []) if a.get("recording") and not a.get("hidden")]
+
+
 # ---- "since you were away" -----------------------------------------------------------------------------------------------
 
-def pulse(ws: Workspace, me: User, member: WorkspaceMember | None, since: dt.datetime | None) -> dict:
+def pulse(ws: Workspace, me: User, member: WorkspaceMember | None, since: dt.datetime | None, idle: bool | None = None) -> dict:
     touch_seen(member)
+    if idle is not None:
+        note_idle(me.id, idle)
+    mark_delivered(ws.id, me.id)
     unread = unread_counts(me.id)
     rows = db.session.query(ChatMember).filter(ChatMember.user_id == me.id, ChatMember.workspace_id == ws.id, ChatMember.left_at.is_(None)).all()
     now = _now()
@@ -1049,4 +1214,63 @@ def pulse(ws: Workspace, me: User, member: WorkspaceMember | None, since: dt.dat
             v["caller_name"] = caller
             ring_views.append(v)
     return {"unread_total": total, "unread": {str(k): v for k, v in unread.items()}, "fresh": fresh,
-            "ringing": ring_views, "live_call": call_view(live, me.id) if live else None, "server_time": _iso(now)}
+            "ringing": ring_views, "live_call": call_view(live, me.id) if live else None, "server_time": _iso(now),
+            "me_status": manual_status(me.preferences, now), "quiet": me.id in quiet_ids(ws.id, [me.id]), "cabin": cabin_calls_for(ws.id, me.id)}
+
+
+# ---- call to cabin ---------------------------------------------------------------------------------------------------------
+# A manager or the owner asks a colleague to come over. The colleague gets a pop-up (like a reminder, with a sound) on any
+# page, and a push on their phone; their answer goes back into the chat between the two of them.
+
+CABIN_MINUTES = 30  # an unanswered call to the cabin pops up for this long
+CABIN_ANSWERS = {"coming": "On my way 🚶", "soon": "Coming in 5 minutes ⏳", "busy": "Busy right now, I'll come as soon as I'm free 🙏"}
+
+
+def can_call_to_cabin(ws: Workspace, by_id, user_id) -> bool:
+    """The owner and admins can call anyone; a manager can call the people who report to them (or rank below them)."""
+    from app.services import reminders
+
+    if by_id == user_id:
+        return False
+    member = db.session.query(WorkspaceMember).filter_by(workspace_id=ws.id, user_id=by_id, status="active").one_or_none()
+    if member is None:
+        return False
+    perms = set(member.role.permissions or [])
+    scope = reminders.visible_users(member, perms)
+    return scope is None or user_id in scope
+
+
+def call_to_cabin(ws: Workspace, by: User, user_id, note: str | None = None) -> ChatMessage:
+    (uid,) = _check_people(ws.id, [user_id]) or {None}
+    if not can_call_to_cabin(ws, by.id, uid):
+        raise forbidden("Only the owner and managers can call someone to their cabin, and a manager only their own team.", "not_allowed")
+    note = (note or "").strip()[:200] or None
+    conv = get_or_create_direct(ws, by, uid)
+    m = post_message(conv, by, body="🚪 Please come to my cabin" + (f"\n{note}" if note else ""),
+                     data={"cabin": {"to": str(uid), "status": "waiting", "note": note}}, notify=False)
+    push.queue(uid, {"id": None, "tag": f"cabin-{m.id}", "type": "cabin", "title": f"{by.name} is calling you to their cabin", "body": note or "Tap to answer",
+                     "link": f"/app/chat/{conv.id}", "workspace_id": str(ws.id), "conversation_id": str(conv.id), "require_interaction": True})
+    return m
+
+
+def cabin_calls_for(ws_id, me_id) -> list[dict]:
+    """Calls to the cabin waiting for this person's answer (newest first)."""
+    since = _now() - dt.timedelta(minutes=CABIN_MINUTES)
+    rows = (db.session.query(ChatMessage).join(ChatMember, and_(ChatMember.conversation_id == ChatMessage.conversation_id, ChatMember.user_id == me_id))
+            .filter(ChatMessage.workspace_id == ws_id, ChatMessage.created_at > since, ChatMessage.deleted_at.is_(None), ChatMember.left_at.is_(None),
+                    ChatMessage.data["cabin"]["to"].astext == str(me_id), ChatMessage.data["cabin"]["status"].astext == "waiting")
+            .order_by(ChatMessage.created_at.desc()).limit(5).all())
+    pmap = users({r.sender_id for r in rows})
+    return [{"id": str(r.id), "conversation_id": str(r.conversation_id), "from": pmap.get(r.sender_id), "note": (r.data or {}).get("cabin", {}).get("note"),
+             "at": _iso(r.created_at)} for r in rows]
+
+
+def answer_cabin(m: ChatMessage, conv: ChatConversation, me: User, answer: str) -> ChatMessage:
+    cabin = dict((m.data or {}).get("cabin") or {})
+    if cabin.get("to") != str(me.id):
+        raise forbidden("This call to the cabin was for someone else.")
+    if answer not in CABIN_ANSWERS:
+        raise bad_request("Answer with coming, soon or busy.")
+    cabin.update(status=answer, answered_at=_iso(_now()))
+    m.data = {**(m.data or {}), "cabin": cabin}
+    return post_message(conv, me, body=CABIN_ANSWERS[answer], reply_to_id=m.id, data={"cabin_answer": answer})

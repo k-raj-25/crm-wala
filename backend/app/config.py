@@ -110,6 +110,7 @@ class Config:
     S3_SECRET_ACCESS_KEY = os.environ.get("S3_SECRET_ACCESS_KEY", "")
     MAX_UPLOAD_MB = _int("MAX_UPLOAD_MB", 25)
     MAX_CONTENT_LENGTH = MAX_UPLOAD_MB * 1024 * 1024
+    CHAT_RECORDING_MAX_MB = _int("CHAT_RECORDING_MAX_MB", 300)  # team call recordings (video of the call window) can be large
     ALLOWED_UPLOAD_MIME = {
         "application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain", "text/csv",
         "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

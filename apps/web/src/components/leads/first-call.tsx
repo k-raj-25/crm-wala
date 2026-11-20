@@ -110,7 +110,7 @@ export function CallNowPopup() {
   const more = live.length - 1;
   return (
     // bottom centre: the top right is where toasts sit
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4 sm:bottom-6">
+    <div data-first-call className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4 sm:bottom-6">
     <div role="status" aria-live="polite" className="anim-dialog glass-pop pointer-events-auto w-full max-w-sm rounded-2xl border border-danger/30 p-3.5 shadow-lg">
       <div className="flex items-center gap-3">
         <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", s.late ? "bg-danger text-white" : "animate-pulse bg-danger-soft text-danger")}>{s.late ? <PhoneMissed className="size-4" /> : <PhoneCall className="size-4" />}</span>

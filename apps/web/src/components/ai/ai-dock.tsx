@@ -72,7 +72,7 @@ export function AiDock() {
         )}
       </AnimatePresence>
       {!(open && isVoice) && !onAiPage && <button {...fab.handlers} style={fab.style} aria-label={open ? "Close assistant" : "Open assistant (Ctrl+J). Press and hold to move it."} aria-expanded={open} title={`Assistant (${mod} J) · press and hold to move`}
-        className={cn("group fixed z-40 flex size-12 cursor-pointer touch-none select-none items-center justify-center rounded-full shadow-lg transition-[top,left,right,transform,box-shadow] duration-200 [-webkit-touch-callout:none] hover:scale-105", fab.dragging && "scale-110 cursor-grabbing shadow-xl ring-4 ring-primary/30", open ? "bg-surface text-fg ring-1 ring-border" : "bg-primary text-primary-fg")}>
+        className={cn("group fixed z-[42] flex size-12 cursor-pointer touch-none select-none items-center justify-center rounded-full shadow-lg transition-[top,left,right,transform,box-shadow] duration-200 [-webkit-touch-callout:none] hover:scale-105", fab.dragging && "scale-110 cursor-grabbing shadow-xl ring-4 ring-primary/30", open ? "bg-surface text-fg ring-1 ring-border" : "bg-primary text-primary-fg")}>
         {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
         <span className={cn("pointer-events-none absolute hidden items-center gap-1 whitespace-nowrap rounded-md bg-surface px-2 py-1 text-xs text-fg-muted opacity-0 shadow-sm ring-1 ring-border transition-opacity group-hover:opacity-100 md:flex", fab.side === "left" ? "left-full ml-2" : "right-full mr-2", fab.dragging && "!hidden")}>Assistant <Kbd>{mod}</Kbd><Kbd>J</Kbd></span>
       </button>}

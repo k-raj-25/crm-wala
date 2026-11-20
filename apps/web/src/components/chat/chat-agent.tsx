@@ -9,6 +9,7 @@ import { useAccess, useMe } from "@/lib/queries";
 import { chatKeys, chatLink, onChatPush, useChatPulse, useChatPushBridge, type CallView } from "@/lib/team-chat";
 import * as engine from "./call-engine";
 import { CallWindow, IncomingCallCard, useLiveCall } from "./call-ui";
+import { CabinPopup } from "./cabin";
 
 /** The id of the chat open on screen right now (set by the chat page), so its messages don't also pop up as toasts. */
 let openChat: string | null = null;
@@ -33,12 +34,13 @@ export function ChatAgent() {
     });
   }, [qc]);
   // a call push: ask straight away instead of waiting for the next check
-  React.useEffect(() => onChatPush((a) => { if (a.type === "team_call") void pulse.refetch(); }), [pulse]);
+  React.useEffect(() => onChatPush((a) => { if (a.type === "team_call" || a.type === "cabin") void pulse.refetch(); }), [pulse]);
 
-  const fresh = pulse.data?.fresh;
+  const fresh = pulse.data?.fresh; const quiet = !!pulse.data?.quiet || (live?.screen ?? false);
   React.useEffect(() => {
     if (!fresh?.length) return;
-    const show = fresh.filter((m) => !(openChat === m.conversation_id && document.visibilityState === "visible"));
+    // Busy, or sharing the screen: only @mentions pop up (a colleague's message shouldn't appear in front of everyone)
+    const show = fresh.filter((m) => !(openChat === m.conversation_id && document.visibilityState === "visible") && (!quiet || m.mentions_me));
     if (show.length > 2) {
       toast.toast({ tone: "info", icon: <MessagesSquare className="size-5" />, title: `${show.length} new chat messages`, action: { label: "Open chat", onClick: () => router.push("/app/chat") }, duration: 7000 });
     } else {
@@ -49,7 +51,7 @@ export function ChatAgent() {
       }
     }
     void qc.invalidateQueries({ queryKey: chatKeys.list });
-  }, [fresh, toast, router, qc]);
+  }, [fresh, toast, router, qc]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opening the app from a call alert (?call=) answers nothing by itself, but brings the ringing card up at once.
   React.useEffect(() => { if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("call")) void pulse.refetch(); }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -58,6 +60,7 @@ export function ChatAgent() {
   return (
     <>
       <CallWindow />
+      {!!pulse.data?.cabin?.length && <CabinPopup calls={pulse.data.cabin} onAnswered={() => { void pulse.refetch(); void qc.invalidateQueries({ queryKey: chatKeys.list }); }} />}
       {ringing.length > 0 && (
         <div className="pointer-events-none fixed inset-x-3 top-[calc(5rem+env(safe-area-inset-top))] z-[75] flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:items-end">
           {ringing.slice(0, 3).map((c) => <IncomingCallCard key={c.id} call={c} title={c.conversation_title ?? ""} onDone={() => { setDismissed((d) => new Set(d).add(c.id)); void pulse.refetch(); }} />)}

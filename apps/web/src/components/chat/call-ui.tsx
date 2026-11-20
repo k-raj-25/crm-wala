@@ -1,5 +1,5 @@
 "use client";
-import { Circle, Maximize2, Mic, MicOff, Minimize2, MonitorUp, Phone, PhoneOff, Video, VideoOff, X } from "lucide-react";
+import { Circle, Hand, Maximize2, Mic, MicOff, Minimize2, MonitorUp, Phone, PhoneOff, Video, VideoOff, X } from "lucide-react";
 import * as React from "react";
 import { Avatar, Button, Spinner, Tooltip, cn, useToast } from "@crm/ui";
 import { clock, type CallView } from "@/lib/team-chat";
@@ -30,22 +30,52 @@ export function useRingtone(on: boolean, kind: "incoming" | "outgoing") {
   }, [on, kind]);
 }
 
-function MediaTile({ stream, name, avatar, muted, self, screen, speaking }: { stream: MediaStream | null; name: string; avatar?: string | null; muted?: boolean; self?: boolean; screen?: boolean; speaking?: boolean }) {
-  const v = React.useRef<HTMLVideoElement>(null);
+/** Plays everyone else's sound. Kept outside the tiles, so the call is still heard with the window made small. */
+function CallAudio({ remote }: { remote: Record<string, MediaStream> }) {
+  return <>{Object.entries(remote).map(([uid, stream]) => <RemoteSound key={uid} stream={stream} />)}</>;
+}
+function RemoteSound({ stream }: { stream: MediaStream }) {
   const a = React.useRef<HTMLAudioElement>(null);
+  const tracks = stream.getAudioTracks().map((t) => t.id).join(",");
+  React.useEffect(() => {
+    const el = a.current; if (!el) return;
+    const sound = new MediaStream(stream.getAudioTracks());
+    el.srcObject = sound; void el.play().catch(() => undefined);
+  }, [tracks]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <audio ref={a} autoPlay className="hidden" />;
+}
+
+function MediaTile({ stream, name, avatar, muted, self, screen, speaking, hand }: { stream: MediaStream | null; name: string; avatar?: string | null; muted?: boolean; self?: boolean; screen?: boolean; speaking?: boolean; hand?: number | null }) {
+  const v = React.useRef<HTMLVideoElement>(null);
   const hasVideo = !!stream?.getVideoTracks().some((t) => t.readyState === "live" && t.enabled && !t.muted);
   React.useEffect(() => { if (v.current && v.current.srcObject !== stream) v.current.srcObject = stream; }, [stream, hasVideo]);
-  React.useEffect(() => { if (!self && a.current && a.current.srcObject !== stream) { a.current.srcObject = stream; void a.current.play().catch(() => undefined); } }, [stream, self]);
   return (
-    <div className={cn("relative flex min-h-0 items-center justify-center overflow-hidden rounded-2xl bg-[#0f1424] text-white", speaking && "ring-2 ring-success")}>
-      {/* sound plays from a separate element, so it keeps playing with the camera off */}
-      {!self && <audio ref={a} autoPlay />}
+    <div className={cn("relative flex min-h-0 items-center justify-center overflow-hidden rounded-2xl bg-[#0f1424] text-white ring-2 ring-transparent transition-shadow duration-200", speaking && "ring-success shadow-[0_0_0_4px_rgba(34,197,94,0.25)]")}>
       <video ref={v} autoPlay playsInline muted className={cn("size-full", screen ? "object-contain" : "object-cover", self && !screen && "-scale-x-100", !hasVideo && "hidden")} />
-      {!hasVideo && <div className="flex flex-col items-center gap-2 p-4"><Avatar name={name} src={avatar} size={72} /><span className="text-sm font-medium opacity-90">{name}</span></div>}
+      {!hasVideo && (
+        <div className="flex flex-col items-center gap-2 p-4">
+          <span className="relative">
+            {/* a soft ripple around the person while their voice comes through */}
+            {speaking && <><span className="absolute -inset-2 animate-ping rounded-full bg-success/30 [animation-duration:1.4s] motion-reduce:animate-none" aria-hidden /><span className="absolute -inset-1 rounded-full ring-2 ring-success" aria-hidden /></>}
+            <Avatar name={name} src={avatar} size={72} className="relative" />
+          </span>
+          <span className="text-sm font-medium opacity-90">{name}</span>
+        </div>
+      )}
+      {hand != null && <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-warning px-2 py-0.5 text-xs font-semibold text-black" aria-label={`${self ? "You" : name} raised a hand`}><Hand className="size-3.5" />{hand > 0 ? hand : ""}</span>}
       <span className="absolute bottom-2 left-2 inline-flex max-w-[80%] items-center gap-1 truncate rounded-full bg-black/55 px-2 py-0.5 text-xs">
-        {muted && <MicOff className="size-3 shrink-0" />}<span className="truncate">{self ? "You" : name}</span>
+        {muted ? <MicOff className="size-3 shrink-0" /> : speaking ? <SpeakingBars /> : null}<span className="truncate">{self ? "You" : name}</span>
       </span>
     </div>
+  );
+}
+
+/** Three small bars that bounce while the person is talking. */
+function SpeakingBars() {
+  return (
+    <span className="inline-flex h-3 items-end gap-[2px]" aria-label="Talking">
+      {[0, 150, 300].map((d) => <span key={d} className="w-[3px] animate-[tc-bars_0.9s_ease-in-out_infinite] rounded-full bg-success motion-reduce:animate-none" style={{ animationDelay: `${d}ms`, height: "100%" }} />)}
+    </span>
   );
 }
 
@@ -64,6 +94,15 @@ export function CallWindow() {
   const s = useLiveCall(); const toast = useToast();
   useTick(!!s && s.phase !== "ended");
   useRingtone(s?.phase === "outgoing", "outgoing");
+  const small = !!s && s.minimized;
+  // On a phone the small call sits in a slim bar at the very top (like WhatsApp), and the page moves down to make room.
+  React.useEffect(() => {
+    const root = document.documentElement;
+    const phone = window.matchMedia("(max-width: 767px)").matches;
+    root.style.setProperty("--call-bar", small && phone ? "calc(2.75rem + env(safe-area-inset-top))" : "0px");
+    root.toggleAttribute("data-call-bar", small && phone);
+    return () => { root.style.setProperty("--call-bar", "0px"); root.removeAttribute("data-call-bar"); };
+  }, [small]);
   if (!s) return null;
   const others = engine.othersIn(s.call);
   const joined = others.filter((p) => p.state === "joined");
@@ -72,30 +111,44 @@ export function CallWindow() {
   const run = (f: () => Promise<unknown> | void) => async () => { try { await f(); } catch (e) { toast.error("Couldn't do that", (e as Error).message); } };
   const recBy = s.call.recording?.by;
 
+  const talking = joined.filter((p) => s.speaking[p.id]).map((p) => p.name.split(" ")[0]);
+  const hands = [...joined.filter((p) => p.hand).sort((a, b) => (a.hand ?? "").localeCompare(b.hand ?? ""))];
+  const handNo = (uid: string) => { const i = hands.findIndex((p) => p.id === uid); return i < 0 ? null : hands.length > 1 ? i + 1 : 0; };
+
   if (s.minimized) {
+    const line = talking.length ? `${talking.join(", ")} talking` : hands.length ? `✋ ${hands.map((p) => p.name.split(" ")[0]).join(", ")}` : status;
+    // a slim bar along the top: never covers the message box or the Send button
     return (
-      <div className="fixed inset-x-3 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[70] flex justify-end sm:inset-x-auto sm:right-6 md:bottom-6">
-        <div className="glass-pop flex w-full max-w-sm items-center gap-3 rounded-2xl border border-border p-3 shadow-lg sm:w-80" role="status" aria-live="polite">
-          <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-success-soft text-success"><Phone className="size-5" /></span>
-          <button type="button" className="min-w-0 flex-1 cursor-pointer text-left" onClick={() => engine.setMinimized(false)}>
-            <p className="truncate font-semibold">{s.title}</p>
-            <p className="truncate text-[0.8125rem] text-fg-muted">{(s.recording || recBy) && <span className="mr-1 text-danger">● Rec</span>}{status}</p>
-          </button>
-          {s.phase !== "ended" && <><Button size="icon-sm" variant="secondary" aria-label={s.muted ? "Unmute" : "Mute"} onClick={() => engine.toggleMute()}>{s.muted ? <MicOff /> : <Mic />}</Button>
-            <Button size="icon-sm" variant="danger" aria-label="Hang up" onClick={run(engine.hangUp)}><PhoneOff /></Button></>}
-          <Button size="icon-sm" variant="ghost" aria-label="Open call" onClick={() => engine.setMinimized(false)}><Maximize2 /></Button>
+      <>
+        <CallAudio remote={s.remote} />
+        <div className="fixed inset-x-0 top-0 z-[70] flex justify-center md:inset-x-auto md:left-1/2 md:top-[calc(0.75rem+env(safe-area-inset-top))] md:-translate-x-1/2" role="status" aria-live="polite">
+          <div className="flex h-[var(--call-bar,2.75rem)] min-h-11 w-full items-center gap-2 bg-success px-3 pt-[env(safe-area-inset-top)] text-white shadow-md md:h-14 md:w-auto md:min-w-[22rem] md:rounded-full md:pt-0 md:pl-2 md:pr-2">
+            <button type="button" className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left" onClick={() => engine.setMinimized(false)} aria-label="Back to the call">
+              <span className={cn("relative grid size-8 shrink-0 place-items-center rounded-full bg-white/20", talking.length && "ring-2 ring-white/80")}><Phone className="size-4" /></span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block truncate text-sm font-semibold">{s.title}</span>
+                <span className="block truncate text-xs opacity-90">{(s.recording || recBy) && <span className="mr-1">● Rec</span>}{line}{line !== status ? ` · ${status}` : ""}</span>
+              </span>
+            </button>
+            {s.phase !== "ended" && <>
+              <button type="button" aria-label={s.muted ? "Unmute" : "Mute"} onClick={() => engine.toggleMute()} className={cn("grid size-8 shrink-0 cursor-pointer place-items-center rounded-full [&_svg]:size-4", s.muted ? "bg-white text-success" : "bg-white/20")}>{s.muted ? <MicOff /> : <Mic />}</button>
+              <button type="button" aria-label="Hang up" onClick={run(engine.hangUp)} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-danger [&_svg]:size-4"><PhoneOff /></button>
+            </>}
+            <button type="button" aria-label="Open call" onClick={() => engine.setMinimized(false)} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-white/20 [&_svg]:size-4"><Maximize2 /></button>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
   const tiles = [
-    { key: "me", stream: s.local, name: "You", self: true, muted: s.muted, screen: s.screen, avatar: null as string | null },
-    ...joined.map((p) => ({ key: p.id, stream: s.remote[p.id] ?? null, name: p.name, self: false, muted: p.muted, screen: p.screen, avatar: p.avatar_url })),
+    { key: "me", stream: s.local, name: "You", self: true, muted: s.muted, screen: s.screen, avatar: null as string | null, speaking: !!s.speaking[engine.myId()], hand: s.hand ? 0 : null },
+    ...joined.map((p) => ({ key: p.id, stream: s.remote[p.id] ?? null, name: p.name, self: false, muted: p.muted, screen: p.screen, avatar: p.avatar_url, speaking: !!s.speaking[p.id], hand: handNo(p.id) })),
   ];
   const cols = tiles.length <= 1 ? "grid-cols-1" : tiles.length <= 2 ? "grid-cols-1 sm:grid-cols-2" : tiles.length <= 4 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3";
   return (
     <div className="fixed inset-0 z-[70] flex items-stretch justify-center bg-black/55 p-0 sm:p-6" role="dialog" aria-label={`Call with ${s.title}`}>
+      <CallAudio remote={s.remote} />
       <div className="flex w-full max-w-5xl flex-col overflow-hidden bg-[#161c30] text-white shadow-2xl sm:rounded-3xl">
         <div className="flex items-center gap-3 px-4 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pt-3">
           <div className="min-w-0 flex-1">
@@ -104,6 +157,7 @@ export function CallWindow() {
               {status}
               {(s.recording || recBy) && <span className="inline-flex items-center gap-1 rounded-full bg-danger px-2 py-0.5 text-[0.6875rem] font-semibold text-white"><Circle className="size-2 fill-current" />Recording{recBy && !s.recording ? ` · ${recBy}` : ""}</span>}
               {s.uploading && <span className="inline-flex items-center gap-1"><Spinner className="size-3" /> Saving recording…</span>}
+              {hands.length > 0 && <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full bg-warning px-2 py-0.5 text-[0.6875rem] font-semibold text-black"><Hand className="size-3" />{hands.map((p) => p.name.split(" ")[0]).join(", ")}</span>}
             </p>
           </div>
           {s.phase === "ended"
@@ -121,15 +175,16 @@ export function CallWindow() {
               ? <div className="col-span-full flex flex-col items-center justify-center gap-3 text-center"><PhoneOff className="size-10 text-white/60" /><p className="text-lg font-medium">{s.note}</p>
                   {s.call.duration_seconds > 0 && <p className="text-sm text-white/60">Talked for {clock(s.call.duration_seconds)}</p>}
                   {s.uploading && <p className="text-sm text-white/60">Saving the recording to the chat…</p>}</div>
-              : tiles.map((t) => <MediaTile key={t.key} stream={t.stream} name={t.name} avatar={t.avatar} self={t.self} muted={t.muted} screen={t.screen} />)}
+              : tiles.map((t) => <MediaTile key={t.key} stream={t.stream} name={t.name} avatar={t.avatar} self={t.self} muted={t.muted} screen={t.screen} speaking={t.speaking} hand={t.hand} />)}
         </div>
         {s.phase !== "ended" && (
           <div className="flex flex-wrap items-center justify-center gap-3 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2">
             <Control label={s.muted ? "Unmute" : "Mute"} on={s.muted} onClick={() => engine.toggleMute()}>{s.muted ? <MicOff /> : <Mic />}</Control>
             <Control label={s.camera ? "Turn camera off" : "Turn camera on"} on={s.camera} onClick={run(engine.toggleCamera)}>{s.camera ? <Video /> : <VideoOff />}</Control>
             {engine.canShareScreen() && <span className="hidden sm:inline-flex"><Control label={s.screen ? "Stop sharing your screen" : "Share your screen"} on={s.screen} onClick={run(engine.toggleScreen)}><MonitorUp /></Control></span>}
-            {engine.canRecord() && <Control label={s.recording ? "Stop recording (saves it to the chat)" : recBy ? `${recBy} is recording` : "Record the call (everyone sees it)"} on={s.recording} disabled={s.phase !== "live" || (!!recBy && !s.recording)}
+            {engine.canRecord() && <Control label={s.recording ? "Stop recording (saves it to the chat)" : recBy ? `${recBy} is recording` : "Record the call window (everyone sees it)"} on={s.recording} disabled={s.phase !== "live" || (!!recBy && !s.recording)}
               onClick={run(s.recording ? engine.stopRecording : engine.startRecording)}><Circle className={cn(s.recording && "fill-danger text-danger")} /></Control>}
+            {joined.length > 0 && <Control label={s.hand ? "Lower your hand" : "Raise your hand"} on={s.hand} onClick={() => engine.toggleHand()}><Hand /></Control>}
             <Control label="Hang up" danger onClick={run(engine.hangUp)}><PhoneOff /></Control>
           </div>
         )}
