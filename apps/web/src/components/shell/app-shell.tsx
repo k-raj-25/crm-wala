@@ -13,13 +13,13 @@ import { OfflineBanner } from "@/components/pwa/pwa";
 import { MOBILE_PRIMARY, NAV, NAV_GROUPS, navKey } from "@/lib/nav";
 import { useAccess, useAppearance, useMe } from "@/lib/queries";
 import { ComposeEmail } from "../forms/compose-email";
-import { AiDock } from "../ai/ai-dock";
+import { AiDock, MonaButton } from "../ai/ai-dock";
 import { CommandPalette } from "./command-palette";
 import { QuickCreateDrawer, QuickCreateMenu } from "./quick-create";
 import { CompareTray } from "@/components/compare/compare-tray";
 import { LiveCalls } from "@/components/calls/calling";
 import { WaCallCard } from "@/components/whatsapp/wa-call";
-import { ChatAgent, ChatTopButton } from "@/components/chat/chat-agent";
+import { ChatAgent } from "@/components/chat/chat-agent";
 import { WaPopup } from "@/components/whatsapp/popup";
 import { WaPopupProvider } from "@/lib/wa-popup";
 import { ReminderPopups } from "@/components/reminders/reminders";
@@ -160,7 +160,7 @@ function Topbar() {
       <button data-tour="search" onClick={() => ui.openCommand()} className="group flex h-9 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-full border border-transparent bg-bg-subtle px-3.5 text-sm text-fg-subtle transition-colors hover:border-border-strong" aria-label="Search or run a command">
         <Search className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate text-left"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search or jump to…</span></span><span className="hidden gap-1 sm:flex"><Kbd>{mod}</Kbd><Kbd>K</Kbd></span>
       </button>
-      <div className="ml-auto flex items-center gap-2">{!practice && <AttendanceChip />}<ChatTopButton /><div className="md:hidden"><NotificationsPopover collapsed mobile /></div><QuickCreateMenu /></div>
+      <div className="ml-auto flex items-center gap-2">{!practice && <AttendanceChip />}<MonaButton /><div className="md:hidden"><NotificationsPopover collapsed mobile /></div><QuickCreateMenu /></div>
     </header>
   );
 }

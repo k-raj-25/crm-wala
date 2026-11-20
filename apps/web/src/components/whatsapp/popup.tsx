@@ -63,11 +63,24 @@ function SideButton({ on, onClick, icon, label, unread }: { on: boolean; onClick
   );
 }
 
+/** A round floating button: an icon, and a red count only when something is unread. */
+function FloatButton({ label, unread, on, onClick, children }: { label: string; unread: number; on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} aria-expanded={on} aria-label={`${label}${unread ? `, ${unread} new` : ""}`} title={label}
+      className={cn("glass-pop relative grid size-12 animate-fade-in cursor-pointer place-items-center rounded-full border border-border shadow-lg outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-primary", on && "ring-2 ring-[var(--toggle)]")}>
+      {children}
+      {unread > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-danger px-1 text-center text-[0.6875rem] font-bold leading-5 text-white shadow-sm ring-2 ring-[var(--bg)]">{unread > 99 ? "99+" : unread}</span>}
+    </button>
+  );
+}
+
 /** The floating Chats window, with a Team | WhatsApp switch at the top. Team holds the chats with colleagues (a list of all
     of them, and the ones you open as tabs); WhatsApp holds the customer chats you popped out. Either way, open chats sit as
     tabs across the top and the one you pick fills the window below. A computer shows it bottom-right (beside the AI button)
-    and a phone as a full-screen sheet. Fold it away with the minus button: it becomes a small pill that counts new messages
-    from both sides together, and every chat stays open and keeps what you'd typed. */
+    and a phone as a full-screen sheet.
+    Two round buttons float bottom-right: Chats (always there for anyone who can chat) and WhatsApp (only while WhatsApp
+    chats are popped out). Each shows a red count only when something is unread, and opens or folds its side of the window.
+    Folding (the minus button) keeps every chat open with what you'd typed. */
 export function WaPopup() {
   const pop = useWaPopup(); const router = useRouter(); const { has, restricted } = useAccess(); const pathname = usePathname();
   const team = useTeamUnread();
@@ -87,34 +100,43 @@ export function WaPopup() {
   const active = state?.active; const teamActive = state?.teamActive;
   React.useEffect(() => { if (expanded && mode === "wa" && active) document.getElementById(`wa-tab-${active}`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [expanded, mode, active, state?.chats.length]);
   React.useEffect(() => { if (expanded && mode === "team" && teamActive) document.getElementById(`team-tab-${teamActive}`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [expanded, mode, teamActive, state?.teams.length]);
-  if (!pop || !state || !open || !mode) return null;
+  if (!pop || !state) return null;
   const { chats, teams, minimized } = state;
   const waUnread = chats.reduce((n, c) => n + c.unread, 0);
-  const unread = (teamOk ? team.total : 0) + waUnread;
+  const showWaButton = waOk && chats.length > 0;
+  const showChatsButton = teamOk && !onChatsPage; // on the Chats page the page itself is the chat
+  const teamShowing = expanded && mode === "team"; const waShowing = expanded && mode === "wa";
+  const pressChats = () => {
+    if (teamShowing) { pop.setMinimized(true); return; }
+    if (teams.length || state.home) { pop.setMode("team"); pop.setMinimized(false); } else pop.openTeam();
+  };
+  const pressWa = () => { if (waShowing) pop.setMinimized(true); else { pop.setMode("wa"); pop.setMinimized(false); } };
+  const buttons = (showChatsButton || showWaButton) && (
+    <div data-float-chats className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-3 z-[45] flex flex-col items-center gap-3 md:bottom-6 md:right-6">
+      {showWaButton && <FloatButton label="WhatsApp chats" unread={waUnread} on={waShowing} onClick={pressWa}><WhatsAppIcon className="size-6" /></FloatButton>}
+      {showChatsButton && <FloatButton label="Team chats" unread={team.total} on={teamShowing} onClick={pressChats}><MessagesSquare className="size-[22px] text-[var(--toggle)]" /></FloatButton>}
+    </div>
+  );
+  if (!open || !mode) return buttons || null;
   const openRecord = (c: PopupChat) => { navigate(router, recordHref(c)); if (isPhone()) pop.setMinimized(true); };
   const lead = chats.find((c) => popupKey(c) === active) ?? chats[0];
   const showTeamChat = mode === "team" && !minimized && teamActive && teams.some((t) => t.id === teamActive) ? teamActive : null;
-  const pillName = mode === "wa" && chats.length === 1 ? <UsualName chat={chats[0]} /> : mode === "wa" ? `${chats.length} chats` : "Chats";
   const title = waOk && teamOk ? "Chats" : mode === "wa" ? "WhatsApp" : "Team chats";
 
   return (
     <>
-      {minimized && (
-        <button type="button" onClick={() => pop.setMinimized(false)} aria-label={`Open chats${unread ? `, ${unread} new` : ""}`}
-          className="glass-pop fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] left-3 z-[45] flex h-12 max-w-[calc(100vw-6.5rem)] animate-fade-in items-center gap-2.5 rounded-full border border-border pl-3.5 pr-4 shadow-lg transition-transform hover:scale-[1.02] md:bottom-6 md:left-auto md:right-[5.5rem]">
-          <span className="relative shrink-0">{mode === "wa" ? <WhatsAppIcon className="size-6" /> : <MessagesSquare className="size-6 text-primary" />}{unread > 0 && <span className="absolute -right-2 -top-2 min-w-4 rounded-full bg-danger px-1 text-center text-[0.625rem] font-bold leading-4 text-white">{unread > 9 ? "9+" : unread}</span>}</span>
-          <span translate="no" className="min-w-0 truncate text-sm font-medium">{pillName}</span>
-        </button>
-      )}
+      {buttons}
+      {/* On a phone the window is a full-screen sheet over the bottom menu (z-40) and the round buttons (z-45), but under dialogs (z-50),
+          so a dialog opened from inside a chat (Call to cabin, chat details, delete…) shows in front of it. */}
       <section role="dialog" aria-label="Chats" style={{ display: minimized ? "none" : undefined }}
-        className="glass-pop fixed inset-0 z-[55] flex animate-fade-in flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] md:inset-auto md:bottom-6 md:right-[5.5rem] md:z-[45] md:h-[min(42rem,calc(100dvh-7rem))] md:w-[26rem] md:rounded-2xl md:border md:border-border md:p-0 md:shadow-lg">
+        className="glass-pop fixed inset-0 z-[48] flex animate-fade-in flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] md:inset-auto md:bottom-6 md:right-[5.5rem] md:z-[45] md:h-[min(42rem,calc(100dvh-7rem))] md:w-[26rem] md:rounded-2xl md:border md:border-border md:p-0 md:shadow-lg">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border pl-2 pr-2">
-          {waOk && teamOk ? (
+          {waOk && teamOk && chats.length > 0 ? (
             <div role="tablist" aria-label="Team or WhatsApp" className="inline-flex min-w-0 items-center gap-0.5 rounded-full bg-bg-subtle p-0.5">
               <SideButton on={mode === "team"} onClick={() => pop.setMode("team")} icon={<MessagesSquare />} label="Team" unread={team.total} />
               <SideButton on={mode === "wa"} onClick={() => pop.setMode("wa")} icon={<WhatsAppIcon className="!size-4" />} label="WhatsApp" unread={waUnread} />
             </div>
-          ) : <h2 className="flex min-w-0 items-center gap-2 pl-1.5 text-sm font-semibold">{mode === "wa" ? <WhatsAppIcon className="size-5 shrink-0" /> : <MessagesSquare className="size-5 shrink-0 text-primary" />}<span className="truncate">{title}</span></h2>}
+          ) : <h2 className="flex min-w-0 items-center gap-2 pl-1.5 text-sm font-semibold">{mode === "wa" ? <WhatsAppIcon className="size-5 shrink-0" /> : <MessagesSquare className="size-5 shrink-0 text-primary" />}<span className="truncate">{mode === "team" ? "Team chats" : title}</span></h2>}
           <span className="flex-1" />
           <Button variant="ghost" size="icon-sm" aria-label="Minimise chats" title="Minimise: chats stay open" onClick={() => pop.setMinimized(true)}><Minus /></Button>
           <Button variant="ghost" size="icon-sm" aria-label="Close all chats" title="Close all chats" onClick={pop.closeWindow}><X /></Button>
@@ -150,4 +172,3 @@ export function WaPopup() {
   );
 }
 
-function UsualName({ chat }: { chat: PopupChat }) { const { name, first } = usePerson(chat); return <>{first === "them" ? name || "WhatsApp" : first}</>; }

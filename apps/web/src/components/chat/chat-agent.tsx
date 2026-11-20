@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import * as React from "react";
 import { useToast } from "@crm/ui";
 import { useAccess, useMe } from "@/lib/queries";
-import { useOpenTeamChat, useWaPopup, windowOpen } from "@/lib/wa-popup";
+import { useOpenTeamChat, useWaPopup } from "@/lib/wa-popup";
 import { chatKeys, onChatPush, useChatPulse, useChatPushBridge, type CallView } from "@/lib/team-chat";
 import * as engine from "./call-engine";
 import { CallWindow, IncomingCallCard, useLiveCall } from "./call-ui";
@@ -69,24 +69,5 @@ export function ChatAgent() {
         </div>
       )}
     </>
-  );
-}
-
-/** The chat button in the top bar, with the unread count (team and WhatsApp together). It opens the floating Chats window over
-    the page you're on; on the Chats page itself it just stays there. */
-export function ChatTopButton() {
-  const { restricted } = useAccess(); const me = useMe().data?.user?.id;
-  const pop = useWaPopup(); const openTeam = useOpenTeamChat(); const pathname = usePathname();
-  const team = useChatPulse(!!me && !restricted).data?.unread_total ?? 0;
-  const n = team + (pop?.state.chats.reduce((k, c) => k + c.unread, 0) ?? 0);
-  if (restricted) return null;
-  const shown = !!pop && windowOpen(pop.state) && !pop.state.minimized;
-  return (
-    <button type="button" aria-label={n ? `Chats, ${n} unread` : "Chats"} aria-expanded={shown} aria-current={pathname.startsWith("/app/chat") ? "page" : undefined}
-      onClick={() => { if (shown) pop!.setMinimized(true); else if (pop && windowOpen(pop.state)) pop.setMinimized(false); else openTeam(null); }}
-      className="relative grid size-9 cursor-pointer place-items-center rounded-full text-fg-muted hover:bg-surface-hover hover:text-fg">
-      <MessagesSquare className="size-[18px]" />
-      {n > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[0.625rem] font-semibold leading-4 text-primary-fg">{n > 99 ? "99+" : n}</span>}
-    </button>
   );
 }
