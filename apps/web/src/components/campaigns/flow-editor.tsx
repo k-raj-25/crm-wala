@@ -2,7 +2,7 @@
 import { Background, BackgroundVariant, Controls, Handle, MarkerType, Panel, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow, useUpdateNodeInternals, type Connection, type Edge, type EdgeChange, type Node, type NodeChange, type NodeProps, type OnConnectEnd } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bell, Clock, Flag, HandHelping, Hash, LayoutGrid, MousePointerClick, Plus, Save, Tag, Trash2, Unlink, UserCheck, X } from "lucide-react";
+import { ArrowLeft, Bell, CircleCheck, Clock, Flag, HandHelping, Hash, LayoutGrid, Plus, Save, Tag, Trash2, Unlink, UserCheck, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import * as React from "react";
@@ -60,32 +60,32 @@ function StepCardNode({ id, data, selected }: NodeProps<StepNode>) {
     s.followup && { icon: Clock, label: `Nudge after ${s.followup.after_hours}h` },
   ].filter(Boolean) as { icon: React.ElementType; label: string }[];
   return (
-    <div data-testid="flow-node" style={{ width: NODE_W, background: "var(--surface-solid)" }}
-      className={cn("rounded-2xl border shadow-md transition-shadow", selected ? "border-primary ring-2 ring-primary/30" : orphan ? "border-warning/60" : "border-border hover:border-border-strong")}>
+    <div data-testid="flow-node" style={{ width: NODE_W }} data-selected={selected || undefined}
+      className={cn("wf-card rounded-2xl border shadow-md transition-shadow", !selected && orphan && "!border-warning/60")}>
       <div className="relative flex items-center gap-2.5 px-3.5 pb-2 pt-3">
-        <Handle type="target" position={Position.Left} isConnectable={!opening} className={cn("!size-4 !border-2 !bg-fg-subtle", opening && "!hidden")} style={{ borderColor: "var(--surface-solid)" }} aria-label="Connect an answer here" />
-        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", opening ? "bg-primary text-primary-fg" : "bg-primary-soft text-primary")}><WhatsAppIcon className="size-5" /></span>
+        <Handle type="target" position={Position.Left} isConnectable={!opening} className={cn("wf-dot !size-3.5 !border-2", opening && "!hidden")} aria-label="Connect an answer here" />
+        <WhatsAppIcon className="size-9 shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-subtle">{opening ? "Opening message" : "Reply"}</p>
+          <p className="wf-muted text-[0.625rem] font-semibold uppercase tracking-wider">{opening ? "Opening message" : "Reply"}</p>
           <p translate="no" className="truncate text-sm font-semibold">{s.name || "Untitled"}</p>
         </div>
       </div>
       {orphan && <p className="mx-3.5 mb-1.5 rounded-md bg-warning-soft/70 px-2 py-1 text-[0.6875rem] text-warning">No answer leads here yet</p>}
-      <p className={cn("mx-3.5 mb-2 line-clamp-3 whitespace-pre-wrap rounded-lg bg-bg-subtle px-2.5 py-2 text-xs", s.text || opening ? "text-fg-muted" : "italic text-warning")}>
+      <p className={cn("wf-bubble mx-3.5 mb-2 line-clamp-3 whitespace-pre-wrap rounded-lg px-2.5 py-2 text-xs", !s.text && !opening && "italic !text-warning")}>
         {opening ? "Your approved template, picked in the campaign" : s.text ? sample(s.text) : "Write the message…"}</p>
-      {chips.length > 0 && <div className="mx-3.5 mb-2 flex flex-wrap gap-1">{chips.map((c, i) => <span key={i} className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[0.6875rem] font-medium text-primary"><c.icon className="size-3 shrink-0" /><span className="truncate">{c.label}</span></span>)}</div>}
+      {chips.length > 0 && <div className="mx-3.5 mb-2 flex flex-wrap gap-1">{chips.map((c, i) => <span key={i} className="wf-chip inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium"><c.icon className="size-3 shrink-0" /><span className="truncate">{c.label}</span></span>)}</div>}
       {s.options.length > 0 ? (
-        <ul className="space-y-1.5 border-t border-border px-0 py-2.5">
+        <ul className="wf-rule space-y-1.5 border-t px-0 py-2.5">
           {s.options.map((o) => (
             <li key={o.id} className="relative px-3.5">
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5 pr-4 text-xs">
+              <div className="wf-row flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 pr-4 text-xs">
                 <span translate="no" className="min-w-0 truncate font-medium">{o.label || "…"}</span>
-                <span className={cn("max-w-[45%] shrink-0 truncate text-[0.6875rem]", o.next ? "text-fg-muted" : "text-fg-subtle")}>{o.next ? `→ ${names.get(o.next) ?? "?"}` : "ends chat"}</span>
+                <span className={cn("wf-muted max-w-[45%] shrink-0 truncate text-[0.6875rem]", !o.next && "opacity-70")}>{o.next ? `→ ${names.get(o.next) ?? "?"}` : "ends chat"}</span>
               </div>
-              <Handle type="source" id={o.id} position={Position.Right} className="!size-4 !border-2 !bg-primary" style={{ borderColor: "var(--surface-solid)" }} aria-label={`Connect “${o.label}” to a step`} />
+              <Handle type="source" id={o.id} position={Position.Right} className="wf-dot !size-3.5 !border-2" aria-label={`Connect “${o.label}” to a step`} />
             </li>))}
         </ul>
-      ) : <p className="flex items-center gap-1.5 border-t border-border px-3.5 py-2.5 text-xs text-fg-muted"><Flag className="size-3.5" />{has("handover") ? "Chat goes to the rep" : "Chat ends here"}</p>}
+      ) : <p className="wf-rule wf-muted flex items-center gap-1.5 border-t px-3.5 py-2.5 text-xs"><Flag className="size-3.5" />{has("handover") ? "Chat goes to the rep" : "Chat ends here"}</p>}
     </div>
   );
 }
@@ -145,9 +145,9 @@ function Canvas({ flow }: { flow: Flow }) {
   }, [steps, sel, orphans, names]);
 
   const edges: Edge[] = React.useMemo(() => steps.flatMap((s) => s.options.filter((o) => o.next && names.has(o.next)).map((o) => {
-    const on = selEdge === `${s.id}:${o.id}` || sel === s.id; const color = on ? "var(--primary)" : "var(--fg-subtle)";
+    const on = selEdge === `${s.id}:${o.id}` || sel === s.id; const color = "var(--wf-line)";
     return { id: `${s.id}:${o.id}`, source: s.id, sourceHandle: o.id, target: o.next!, selected: selEdge === `${s.id}:${o.id}`, animated: on, interactionWidth: 28,
-      style: { stroke: color, strokeWidth: on ? 2.4 : 1.6 }, markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 } } satisfies Edge;
+      style: { stroke: color, strokeWidth: on ? 2.6 : 2 }, markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 } } satisfies Edge;
   })), [steps, names, sel, selEdge]);
 
   const upd = (sid: string, ch: Partial<FlowStep>) => setSteps((p) => p.map((x) => (x.id === sid ? { ...x, ...ch } : x)));
@@ -210,41 +210,41 @@ function Canvas({ flow }: { flow: Flow }) {
     <div className="space-y-4">
       <p className="text-sm font-medium">Connection</p>
       <p className="text-sm text-fg-muted">When someone taps <b className="text-fg">“{steps.find((s) => s.id === edge.source)?.options.find((o) => o.id === edge.sourceHandle)?.label}”</b> on <b className="text-fg">{names.get(edge.source)}</b>, they get <b className="text-fg">{names.get(edge.target)}</b>.</p>
-      <Button variant="secondary" onClick={() => { setNext(edge.source, edge.sourceHandle!, null); setSelEdge(null); }}><Unlink /> Disconnect (chat ends)</Button>
+      <Button variant="secondary" className="wf-btn-outline" onClick={() => { setNext(edge.source, edge.sourceHandle!, null); setSelEdge(null); }}><Unlink /> Disconnect (chat ends)</Button>
     </div>
   ) : <Help count={steps.length} orphans={[...orphans].map((i) => names.get(i)!)} />;
 
   return (
-    <PageContainer>
+    <PageContainer className="wa-flow">
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button variant="ghost" size="icon-sm" asChild aria-label="Back to WhatsApp Automation"><Link href="/app/campaigns/flows"><ArrowLeft /></Link></Button>
         <div className="min-w-0 flex-1 sm:max-w-md"><Input className="h-10 text-base font-semibold" value={name} maxLength={120} aria-label="Automation name" placeholder="Name this automation" onChange={(e) => setName(e.target.value)} /></div>
-        <p className="hidden text-sm text-fg-muted sm:block">{dirty ? "Not saved yet" : "Saved"}</p>
-        <Button className="ml-auto" onClick={save} loading={busy} disabled={!dirty || !name.trim()}><Save /> Save</Button>
+        <p className="hidden items-center gap-1.5 text-sm text-fg-muted sm:flex">{dirty ? "Not saved yet" : <>Saved <CircleCheck className="size-5 fill-[var(--wf-green)] text-[var(--wf-card)]" aria-hidden /></>}</p>
+        <Button className="wf-btn ml-auto" onClick={save} loading={busy} disabled={!dirty || !name.trim()}><Save /> Save</Button>
       </div>
-      <div className="grid overflow-hidden rounded-2xl border border-border lg:grid-cols-[1fr_360px]" data-testid="flow-canvas">
-        <div ref={wrap} className="relative h-[calc(100dvh-26rem)] min-h-[380px] bg-bg-subtle/50 lg:h-[calc(100dvh-18rem)]">
+      <div className="wf-rule grid overflow-hidden rounded-2xl border lg:grid-cols-[1fr_360px]" data-testid="flow-canvas">
+        <div ref={wrap} className="wa-chat wa-flow-wall relative h-[calc(100dvh-26rem)] min-h-[380px] lg:h-[calc(100dvh-18rem)]">
           <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onReconnect={onReconnect} onConnectEnd={onConnectEnd}
             onNodeClick={(_, n) => { setSel(n.id); setSelEdge(null); }} onPaneClick={() => { setSel(null); setSelEdge(null); }}
             onNodesDelete={(ns) => removeSteps(ns.map((n) => n.id))} deleteKeyCode={["Backspace", "Delete"]}
             fitView fitViewOptions={FIT} onInit={() => { setTimeout(() => rf.fitView(FIT), 80); }} minZoom={0.25} maxZoom={1.6} connectionRadius={36} nodesFocusable={false} edgesFocusable
             colorMode={resolved} proOptions={{ hideAttribution: true }}>
-            <Background variant={BackgroundVariant.Dots} gap={22} size={1.3} />
+            <Background variant={BackgroundVariant.Dots} gap={22} size={1.3} color={resolved === "dark" ? "#2a3942" : "#d5d9d1"} />
             <Controls showInteractive={false} position="bottom-right" />
             <Panel position="top-left" className="flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={() => addStep()} disabled={steps.length >= MAX_STEPS}><Plus /> Add a message</Button>
-              <Button size="sm" variant="secondary" onClick={tidy}><LayoutGrid /> Tidy up</Button>
+              <Button className="wf-btn" onClick={() => addStep()} disabled={steps.length >= MAX_STEPS}><Plus /><span className="wf-logo-chip"><WhatsAppIcon className="!size-4" /></span> Add a message</Button>
+              <Button variant="secondary" className="wf-btn-plain" onClick={tidy}><LayoutGrid /> Tidy up</Button>
             </Panel>
             <Panel position="bottom-left" className="!m-2 max-w-[calc(100%-5rem)]">
-              <p className="flex items-start gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-fg-muted shadow-sm" style={{ background: "var(--surface-solid)" }}>
-                <MousePointerClick className="mt-0.5 size-3.5 shrink-0 text-primary" /><span>Drag from the dot next to an answer to a message to connect them. Let go on empty space to start a new message.</span>
+              <p className="wf-card wf-muted flex items-start gap-2 rounded-xl border px-3 py-2 text-xs shadow-sm">
+                <WhatsAppIcon className="size-4 shrink-0" /><span>Drag from the dot next to an answer to a message to connect them. Let go on empty space to start a new message.</span>
               </p>
             </Panel>
           </ReactFlow>
         </div>
-        {!small && <aside className="min-h-0 overflow-y-auto border-l border-border bg-surface p-5 lg:max-h-[calc(100dvh-18rem)]" aria-label="Message settings">{panel}</aside>}
+        {!small && <aside className="wf-panel wf-rule min-h-0 overflow-y-auto border-l p-5 lg:max-h-[calc(100dvh-18rem)]" aria-label="Message settings">{panel}</aside>}
       </div>
-      {small && <Drawer open={!!step || !!edge} onOpenChange={(o) => { if (!o) { setSel(null); setSelEdge(null); } }} title={step ? (step.id === steps[0].id ? "Opening message" : "Message") : "Connection"}>{panel}</Drawer>}
+      {small && <Drawer open={!!step || !!edge} onOpenChange={(o) => { if (!o) { setSel(null); setSelEdge(null); } }} title={step ? (step.id === steps[0].id ? "Opening message" : "Message") : "Connection"}><div className="wa-flow">{panel}</div></Drawer>}
     </PageContainer>
   );
 }
@@ -276,7 +276,7 @@ function StepForm({ s, opening, steps, statuses, onChange, onRemove }: {
   return (
     <div className="space-y-5" data-testid="flow-step">
       <div className="flex items-center gap-2">
-        <Badge tone={opening ? "primary" : "neutral"}>{opening ? "Opening message" : "Message"}</Badge>
+        <Badge className="wf-pill h-7 px-3 text-xs">{opening ? "Opening message" : "Message"}</Badge>
         <Input className="h-8 min-w-0 flex-1" value={s.name} maxLength={60} aria-label="Message name" onChange={(e) => onChange({ name: e.target.value })} />
         {!opening && <Button variant="ghost" size="icon" aria-label="Delete message" className="text-danger" onClick={onRemove}><Trash2 /></Button>}
       </div>
@@ -299,10 +299,10 @@ function StepForm({ s, opening, steps, statuses, onChange, onRemove }: {
               <option value={s.id}>Then: ask this again</option>
             </NativeSelect>
           </div>))}
-        <Button size="sm" variant="secondary" onClick={addOpt} disabled={s.options.length >= MAX_OPTIONS}><Plus /> Add an answer</Button>
+        <Button variant="secondary" className="wf-btn-outline" onClick={addOpt} disabled={s.options.length >= MAX_OPTIONS}><Plus /> Add an answer</Button>
       </div>
       {!opening && <div className="space-y-2 border-t border-border pt-3">
-        <p className="flex items-center gap-1.5 text-sm font-medium"><UserCheck className="size-4 text-fg-muted" /> When someone reaches this message <span className="text-xs font-normal text-fg-muted">(optional)</span></p>
+        <p className="flex items-center gap-1.5 text-sm font-medium"><UserCheck className="size-4 text-[var(--wf-green)]" /> When someone reaches this message <span className="text-xs font-normal text-fg-muted">(optional)</span></p>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!has("notify")} onChange={(e) => toggle("notify", e.target.checked)} /> Tell their rep</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!has("handover")} onChange={(e) => toggle("handover", e.target.checked)} /> Hand the chat to their rep <span className="text-xs text-fg-muted">(it stops replying)</span></label>
         <div className="flex flex-wrap items-center gap-2 text-sm"><label className="flex items-center gap-2"><input type="checkbox" checked={!!has("tag")} onChange={(e) => toggle("tag", e.target.checked, { tag: "" })} /> Add the tag</label>
@@ -322,9 +322,9 @@ function StepForm({ s, opening, steps, statuses, onChange, onRemove }: {
         </>}
       </div>}
       {!opening && s.text && <div className="rounded-xl bg-bg-subtle p-3" aria-label="How it looks in WhatsApp">
-        <div className="max-w-[18rem] rounded-lg bg-surface px-3 py-2 text-sm shadow-sm"><p className="whitespace-pre-wrap">{sample(s.text)}</p></div>
+        <div className="wf-bubble max-w-[18rem] rounded-lg px-3 py-2 text-sm shadow-sm"><p className="whitespace-pre-wrap">{sample(s.text)}</p></div>
         <div className={cn("mt-1.5 flex max-w-[18rem] flex-col gap-1", !s.options.length && "hidden")}>
-          {(s.options.length > 3 ? [{ id: "l", label: "☰ Choose" }] : s.options).map((o) => <span key={o.id} className="rounded-lg bg-surface px-3 py-1.5 text-center text-sm text-primary shadow-sm">{o.label || "…"}</span>)}
+          {(s.options.length > 3 ? [{ id: "l", label: "☰ Choose" }] : s.options).map((o) => <span key={o.id} className="rounded-lg bg-surface px-3 py-1.5 text-center text-sm text-[var(--wf-green)] shadow-sm">{o.label || "…"}</span>)}
         </div>
       </div>}
     </div>
