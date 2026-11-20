@@ -509,7 +509,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
                 {!text.trim() && canRecord ? (
                   <button type="button" onClick={() => void startVoice()} disabled={busy} aria-label="Record a voice note" title="Record a voice note" className="wa-send mb-0.5"><Mic className="size-5" /></button>
                 ) : (
-                  <button type="button" onClick={sendText} disabled={!text.trim() || busy} aria-label="Send" className="wa-send mb-0.5">{busy ? <Spinner className="size-4" /> : <SendHorizontal className="size-5" />}</button>
+                  <button type="button" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={sendText} disabled={!text.trim() || busy} aria-label="Send" className="wa-send mb-0.5">{busy ? <Spinner className="size-4" /> : <SendHorizontal className="size-5" />}</button>
                 )}
               </div>
             )}

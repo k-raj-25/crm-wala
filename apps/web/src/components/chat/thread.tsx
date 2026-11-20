@@ -17,6 +17,8 @@ import { RecordPicker, type RecordRef } from "./share";
 import { CallToCabinDialog } from "./cabin";
 import { Lightbox, type LightboxImage } from "./lightbox";
 
+/** Pressing Send must not take the focus off the message box: on a phone that closes the keyboard after every message. */
+const keepKeyboard = (e: React.PointerEvent | React.MouseEvent) => e.preventDefault();
 type Meta = { has_more?: boolean; typing?: string[]; reads?: Record<string, string | null>; delivered?: Record<string, string | null>; active_call?: CallView | null; server_time?: string };
 const sortMsgs = (a: ChatMessage, b: ChatMessage) => a.created_at.localeCompare(b.created_at);
 let tmpSeq = 0;
@@ -465,8 +467,8 @@ export function ChatThread({ id, onBack, onInfo, focusMessage, popup }: { id: st
                 placeholder={editing ? "Edit your message" : `Message ${d?.kind === "direct" ? d.title.split(" ")[0] : d?.title ?? ""}`} aria-label="Message"
                 className="max-h-[180px] min-h-10 flex-1 resize-none rounded-2xl border border-border bg-surface px-3.5 py-2 text-[0.9375rem] leading-snug outline-none placeholder:text-fg-subtle focus:border-primary/50 focus:ring-2 focus:ring-primary/20" />
               {text.trim() || editing || !voiceSupported()
-                ? <Button size="icon" aria-label={editing ? "Save" : "Send"} onClick={() => void send()} disabled={!text.trim()} className="shrink-0 rounded-full"><SendHorizontal /></Button>
-                : <Button size="icon" variant="soft" aria-label="Record a voice note" onClick={() => void startVoice()} className="shrink-0 rounded-full"><Mic /></Button>}
+                ? <Button size="icon" aria-label={editing ? "Save" : "Send"} onPointerDown={keepKeyboard} onMouseDown={keepKeyboard} onClick={() => { void send(); box.current?.focus(); }} disabled={!text.trim()} className="shrink-0 rounded-full"><SendHorizontal /></Button>
+                : <Button size="icon" variant="soft" aria-label="Record a voice note" onPointerDown={keepKeyboard} onMouseDown={keepKeyboard} onClick={() => void startVoice()} className="shrink-0 rounded-full"><Mic /></Button>}
             </div>
           )}
       </div>
