@@ -263,6 +263,45 @@ html:not(.dark) body:has(.noir) {
 .tc-chat .wa-send, .tc-chat .wa-voice-btn { color: var(--primary-fg); cursor: pointer; }
 .tc-chat .wa-icon { cursor: pointer; }
 
+/* ---- WhatsApp Automation builder (campaigns/flow-editor.tsx): WhatsApp greens, light by default and swapped under .dark -------- */
+.wa-flow {
+  --wf-green: #1a7f45; --wf-green-hover: #156c3a; --wf-green-fg: #ffffff; --wf-line: #2c8a52; --wf-line-soft: #8cc5a0; --wf-logo: #25d366;
+  --wf-wall: #f4f3ee; --wf-veil: rgba(244, 243, 238, 0.6); --wf-card: #ffffff; --wf-border: #e2e5df; --wf-border-strong: #c9d3c8; --wf-text: #111b21; --wf-muted: #54656f;
+  --wf-bubble: #e3f5df; --wf-bubble-fg: #1f2c22; --wf-chip: #eaf6e7; --wf-chip-fg: #1d6b3c; --wf-ring: rgba(37, 211, 102, 0.28);
+}
+.dark .wa-flow {
+  --wf-green: #00a884; --wf-green-hover: #06cf9c; --wf-green-fg: #0b141a; --wf-line: #21c063; --wf-line-soft: #2f6b55; --wf-logo: #25d366;
+  --wf-wall: #0b141a; --wf-veil: rgba(11, 20, 26, 0.45); --wf-card: #1f2c33; --wf-border: #2a3942; --wf-border-strong: #3b4f5b; --wf-text: #e9edef; --wf-muted: #8696a0;
+  --wf-bubble: #005c4b; --wf-bubble-fg: #e9edef; --wf-chip: rgba(0, 168, 132, 0.16); --wf-chip-fg: #5fdcb1; --wf-ring: rgba(0, 168, 132, 0.35);
+}
+/* The canvas: WhatsApp's chat wallpaper (the same doodle tile as the chat) under React Flow's dot grid. */
+.wa-flow-wall { background: linear-gradient(var(--wf-veil), var(--wf-veil)), var(--wa-doodle) repeat 0 0 / 230px, var(--wf-wall); color: var(--wf-text); }
+.wa-flow-wall .react-flow { --xy-background-color: transparent; --xy-edge-stroke-selected: var(--wf-line); --xy-connectionline-stroke: var(--wf-line); }
+.wa-flow .wf-card { background: var(--wf-card); border-color: var(--wf-border); color: var(--wf-text); }
+.wa-flow .wf-card:hover { border-color: var(--wf-border-strong); }
+.wa-flow .wf-card[data-selected] { border-color: var(--wf-line); box-shadow: 0 0 0 3px var(--wf-ring), 0 8px 24px rgba(11, 20, 26, 0.12); }
+.wa-flow .wf-bubble { background: var(--wf-bubble); color: var(--wf-bubble-fg); }
+.wa-flow .wf-chip { background: var(--wf-chip); color: var(--wf-chip-fg); }
+.wa-flow .wf-row { background: var(--wf-card); border-color: var(--wf-border); }
+.wa-flow .wf-muted { color: var(--wf-muted); }
+.wa-flow .wf-rule { border-color: var(--wf-border); }
+.wa-flow .wf-dot { background: var(--wf-line) !important; border-color: var(--wf-card) !important; }
+.wa-flow .wf-btn { background: var(--wf-green); color: var(--wf-green-fg); border: 0; box-shadow: 0 2px 6px rgba(26, 127, 69, 0.25); }
+.wa-flow .wf-btn:hover { background: var(--wf-green-hover); }
+.wa-flow .wf-btn-plain { background: var(--wf-card); color: var(--wf-text); border: 1px solid var(--wf-border); box-shadow: 0 1px 2px rgba(11, 20, 26, 0.06); }
+.wa-flow .wf-btn-plain:hover { border-color: var(--wf-border-strong); background: var(--wf-card); }
+.wa-flow .wf-btn-outline { background: transparent; color: var(--wf-green); border: 1.5px solid var(--wf-line-soft); box-shadow: none; }
+.wa-flow .wf-btn-outline:hover { background: var(--wf-chip); border-color: var(--wf-line); }
+.wa-flow .wf-pill { background: var(--wf-green); color: var(--wf-green-fg); }
+.wa-flow .wf-logo-chip { display: inline-flex; border-radius: 9999px; background: #fff; padding: 1px; }
+.wa-flow input[type="checkbox"] { accent-color: var(--wf-green); width: 1rem; height: 1rem; }
+.wa-flow .wf-panel { background: var(--wf-card); color: var(--wf-text); }
+/* Zoom buttons: a small white card, like the screenshot. */
+.wa-flow .react-flow__controls { border-radius: 0.75rem; overflow: hidden; border: 1px solid var(--wf-border); box-shadow: 0 2px 8px rgba(11, 20, 26, 0.08); }
+.wa-flow .react-flow__controls-button { background: var(--wf-card); color: var(--wf-text); border-bottom-color: var(--wf-border); width: 2rem; height: 2rem; }
+.wa-flow .react-flow__controls-button:hover { background: var(--wf-chip); color: var(--wf-green); }
+.wa-flow .react-flow__controls-button svg { fill: currentColor; max-width: 13px; max-height: 13px; }
+
 /* Bottom sheets and dialogs: dragging down must never trigger the browser's pull-to-refresh. */
 html[data-sheet-open],
 html[data-sheet-open] body,
