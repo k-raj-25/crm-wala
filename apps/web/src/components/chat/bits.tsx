@@ -72,12 +72,15 @@ export function MyStatusMenu() {
   return (
     <DropdownMenu>
       <DropdownTrigger asChild>
-        <button type="button" aria-label={`Your status: ${shown.label}. Change it`} className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border px-2 py-1 text-xs font-medium hover:bg-surface-hover">
-          <span className={cn("size-2.5 rounded-full", PRESENCE_TONE[shown.state])} />
-          <span className="max-w-[7rem] truncate">{shown.label}{shown.until ? ` · till ${at(shown.until)}` : ""}</span>
+        <button type="button" title={`Your status: ${shown.label}${shown.until ? ` until ${at(shown.until)}` : ""}`} aria-label={`Your status: ${shown.label}${shown.until ? ` until ${at(shown.until)}` : ""}. Change it`}
+          className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-xs font-medium text-fg-muted hover:bg-surface-hover hover:text-fg">
+          <span className={cn("size-2.5 shrink-0 rounded-full ring-2 ring-surface", PRESENCE_TONE[shown.state])} />
+          {/* just the dot next to the switch; the word shows where there is room, the time in the tooltip and the menu */}
+          <span className="hidden whitespace-nowrap min-[400px]:inline md:hidden xl:inline">{shown.state === "online" && !chosen ? "Auto" : PRESENCE_NAME[shown.state]}</span>
         </button>
       </DropdownTrigger>
       <DropdownContent align="end" className="w-72">
+        <p className="px-2.5 pb-1 pt-1.5 text-xs text-fg-subtle">Your status: <span className="font-medium text-fg">{shown.label}{shown.until ? ` until ${at(shown.until)}` : ""}</span></p>
         {STATUS_CHOICES.map((c) => (
           <DropdownItem key={c.key} onSelect={() => void pick(c)}>
             <span className={cn("mt-1 size-2.5 shrink-0 self-start rounded-full", c.tone)} />
