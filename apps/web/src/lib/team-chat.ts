@@ -10,8 +10,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { api } from "./api";
 
-export type PresenceState = "on_call" | "on_leave" | "online" | "at_work" | "away";
-export type Presence = { state: PresenceState; label: string; last_seen_at: string | null };
+export type PresenceState = "online" | "busy" | "screen_sharing" | "away" | "offline";
+export type Presence = { state: PresenceState; label: string; last_seen_at: string | null; until?: string | null };
+/** The status a person picked themselves; null means automatic. */
+export type MyStatus = { status: "busy" | "away" | "offline"; until: string | null } | null;
 export type ChatPerson = { id: string; name: string; avatar_url: string | null; job_role?: string | null; role?: string; presence?: Presence | null };
 export type ChatCard = { type: "lead" | "contact" | "deal" | "project" | "unit"; id: string; label: string; title: string; subtitle: string | null; lines: [string, string][]; url: string | null };
 export type ChatAttachment = { file_id: string; name: string; mime: string; size: number; voice?: boolean; seconds?: number | null; recording?: boolean; url: string };
@@ -30,7 +32,7 @@ export type ChatMessage = {
   /** only on this device, while it is being sent */
   pending?: boolean; failed?: boolean;
 };
-export type CallParticipant = ChatPerson & { state: "invited" | "joined" | "left" | "declined" | "missed" | "dropped"; muted: boolean; video: boolean; screen: boolean };
+export type CallParticipant = ChatPerson & { state: "invited" | "joined" | "left" | "declined" | "missed" | "dropped"; muted: boolean; video: boolean; screen: boolean; hand?: string | null };
 export type CallView = {
   id: string; conversation_id: string; media: "audio" | "video"; status: "ringing" | "live" | "ended" | "missed"; started_by: string | null;
   started_at: string; answered_at: string | null; ended_at: string | null; duration_seconds: number; participants: CallParticipant[];
@@ -46,11 +48,14 @@ export type ChatMember = ChatPerson & { role: "admin" | "member"; last_read_at: 
 export type ChatDetail = {
   id: string; kind: ChatSummary["kind"]; title: string; description: string | null; record_type: string | null; record_id: string | null; record_url: string | null;
   created_at: string; me: { role: string; admin: boolean; muted: boolean; muted_until: string | null; starred: boolean };
-  members: ChatMember[]; pinned: ChatMessage[]; active_call: CallView | null; max_call: number;
+  members: ChatMember[]; pinned: ChatMessage[]; active_call: CallView | null; max_call: number; can_call_to_cabin?: boolean;
 };
 export type ChatPulse = {
   unread_total: number; unread: Record<string, number>; fresh: ChatMessage[]; ringing: CallView[]; live_call: CallView | null; server_time: string;
+  me_status?: MyStatus; quiet?: boolean; cabin?: CabinCall[];
 };
+/** A manager or the owner asking this person to come to their cabin. */
+export type CabinCall = { id: string; conversation_id: string; from: ChatPerson | null; note: string | null; at: string };
 export type ChatConfig = { ice_servers: RTCIceServer[]; max_call: number; max_upload_mb: number; ai_notes: boolean; ai: boolean };
 
 export const chatKeys = {
@@ -65,6 +70,16 @@ export const chatKeys = {
 /** The last moment the pulse covered, so the next one only brings messages newer than that. */
 let pulseSince: string | null = null;
 
+/** When the person last touched the CRM on this device. Five quiet minutes shows them as Away to colleagues. */
+const IDLE_MS = 5 * 60_000;
+let lastActive = Date.now();
+if (typeof window !== "undefined") {
+  const mark = () => { lastActive = Date.now(); };
+  for (const ev of ["pointerdown", "keydown", "wheel", "touchstart"]) window.addEventListener(ev, mark, { passive: true, capture: true });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") mark(); });
+}
+const isIdle = () => Date.now() - lastActive > IDLE_MS;
+
 export function useChatPulse(enabled = true) {
   const [hidden, setHidden] = React.useState(false);
   React.useEffect(() => {
@@ -74,7 +89,7 @@ export function useChatPulse(enabled = true) {
   return useQuery({
     queryKey: chatKeys.pulse, enabled, retry: false, staleTime: 4_000, refetchInterval: hidden ? 30_000 : 10_000, refetchIntervalInBackground: true,
     queryFn: async () => {
-      const p = await api.get<ChatPulse>("/api/v1/chat/pulse", { since: pulseSince ?? undefined });
+      const p = await api.get<ChatPulse>("/api/v1/chat/pulse", { since: pulseSince ?? undefined, idle: isIdle() ? "1" : "0" });
       // the first answer only sets the starting point: messages already waiting aren't popped up again
       if (pulseSince === null) p.fresh = [];
       pulseSince = p.server_time;
@@ -103,7 +118,7 @@ export function useChatPushBridge() {
       const d = e.data as { type?: string; alert?: { type?: string; conversation_id?: string; call_id?: string; link?: string } } | null;
       if (d?.type !== "crm-alert" || !d.alert?.type) return;
       const t = d.alert.type;
-      if (t !== "team_chat" && t !== "team_call" && t !== "mention") return;
+      if (t !== "team_chat" && t !== "team_call" && t !== "mention" && t !== "cabin") return;
       void qc.invalidateQueries({ queryKey: chatKeys.pulse });
       void qc.invalidateQueries({ queryKey: chatKeys.list });
       pushHandlers.forEach((f) => f(d.alert!));
@@ -126,8 +141,9 @@ export async function openRecordRoom(type: string, id: string): Promise<string> 
 }
 
 export const PRESENCE_TONE: Record<PresenceState, string> = {
-  online: "bg-success", on_call: "bg-danger", at_work: "bg-warning", on_leave: "bg-fg-subtle", away: "bg-border-strong",
+  online: "bg-success", busy: "bg-danger", screen_sharing: "bg-info", away: "bg-warning", offline: "bg-fg-subtle/60",
 };
+export const PRESENCE_NAME: Record<PresenceState, string> = { online: "Online", busy: "Busy", screen_sharing: "Screen sharing", away: "Away", offline: "Offline" };
 
 export function clock(s: number) {
   s = Math.max(0, Math.floor(s || 0));

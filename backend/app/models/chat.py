@@ -53,6 +53,8 @@ class ChatMember(Base, UUIDPk, Timestamps, Tenant, Serializable):
     starred: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # kept at the top of their list
     typing_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     left_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    # when their CRM last fetched their chats: messages sent before this reached them (the second grey tick)
+    delivered_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ChatMessage(Base, UUIDPk, Timestamps, Tenant, Serializable):
@@ -115,4 +117,14 @@ class ChatSignal(Base, Tenant):
 
 Index("ix_chat_signals_call_to", ChatSignal.call_id, ChatSignal.to_user, ChatSignal.seq)
 
-__all__ = ["ChatConversation", "ChatMember", "ChatMessage", "ChatCall", "ChatSignal"]
+class ChatReceipt(Base, Tenant):
+    """When one person read one message (shown to its sender in "Message info"). Written once, when they open the chat."""
+
+    __tablename__ = "chat_receipts"
+
+    message_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chat_messages.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    read_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+__all__ = ["ChatConversation", "ChatMember", "ChatMessage", "ChatCall", "ChatSignal", "ChatReceipt"]

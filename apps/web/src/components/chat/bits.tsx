@@ -1,10 +1,12 @@
 "use client";
 import { CheckSquare, Lightbulb, ListChecks, Loader2, Sparkles, TriangleAlert } from "lucide-react";
 import * as React from "react";
-import { Avatar, Badge, Button, cn, formatDate } from "@crm/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { Avatar, Badge, Button, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, cn, formatDate, useToast } from "@crm/ui";
 import { useUI } from "@/components/shell/ui-context";
-import { useAccess } from "@/lib/queries";
-import { PRESENCE_TONE, type AiNotes, type ChatPerson, type Presence } from "@/lib/team-chat";
+import { api } from "@/lib/api";
+import { useAccess, useMe } from "@/lib/queries";
+import { PRESENCE_NAME, PRESENCE_TONE, chatKeys, useChatPulse, type AiNotes, type ChatPerson, type MyStatus, type Presence } from "@/lib/team-chat";
 
 export function PresenceDot({ p, className }: { p?: Presence | null; className?: string }) {
   if (!p) return null;
@@ -20,10 +22,71 @@ export function PersonAvatar({ person, size = 36, presence }: { person?: Pick<Ch
   );
 }
 
+/** "2m ago", "1h ago", "2d ago", "1w ago", "3mo ago", "2y ago". */
+export function shortAgo(iso: string) {
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (s < 60) return "just now";
+  const steps: [number, string][] = [[60, "m"], [3600, "h"], [86400, "d"], [604800, "w"], [2629800, "mo"], [31557600, "y"]];
+  let unit = steps[0];
+  for (const st of steps) if (s >= st[0]) unit = st;
+  return `${Math.floor(s / unit[0])}${unit[1]} ago`;
+}
+
+const at = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
 export function presenceLine(p?: Presence | null) {
   if (!p) return "";
-  if (p.state === "away" && p.last_seen_at) return `Last seen ${formatDate(p.last_seen_at, "datetime")}`;
+  if (p.state === "busy" && p.until) return `${p.label} until ${at(p.until)}`;
+  // "Appear offline" and leave keep their own words; otherwise a person who's gone shows when they were last here
+  if ((p.state === "offline" && p.label === "Offline") || (p.state === "away" && p.label === "Away" && !p.until)) {
+    if (p.last_seen_at && Date.now() - Date.parse(p.last_seen_at) > 120_000) return `${p.state === "away" ? "Away" : "Offline"} · last seen ${shortAgo(p.last_seen_at)}`;
+  }
   return p.label;
+}
+
+const STATUS_CHOICES: { key: string; label: string; hint: string; status: "auto" | "busy" | "away" | "offline"; minutes?: number; tone: string }[] = [
+  { key: "auto", label: "Automatic", hint: "Online while you use the CRM, Away when you step off", status: "auto", tone: "bg-success" },
+  { key: "busy1", label: "Busy for 1 hour", hint: "No chat pop-ups. @mentions and calls still come", status: "busy", minutes: 60, tone: "bg-danger" },
+  { key: "busy", label: "Busy until I change it", hint: "No chat pop-ups. @mentions and calls still come", status: "busy", tone: "bg-danger" },
+  { key: "away", label: "Away", hint: "Shows you're not at your desk", status: "away", tone: "bg-warning" },
+  { key: "offline", label: "Appear offline", hint: "You can still chat; others see you as offline", status: "offline", tone: "bg-fg-subtle/60" },
+];
+
+/** Your own status in the chat (top of the chat list): pick Busy, Away or Appear offline, or leave it automatic. */
+export function MyStatusMenu() {
+  const qc = useQueryClient(); const toast = useToast();
+  const me = useMe().data?.user;
+  const pulse = useChatPulse(!!me);
+  const [mine, setMine] = React.useState<Presence | null>(null);
+  const chosen = pulse.data?.me_status ?? null;
+  const shown: Presence = mine ?? (chosen ? { state: chosen.status, label: PRESENCE_NAME[chosen.status], last_seen_at: null, until: chosen.until }
+    : { state: "online", label: "Automatic", last_seen_at: null });
+  const pick = async (c: (typeof STATUS_CHOICES)[number]) => {
+    try {
+      const r = await api.put<{ me_status: MyStatus; presence: Presence }>("/api/v1/chat/status", { status: c.status, minutes: c.minutes });
+      setMine(r.me_status ? { ...r.presence, state: r.me_status.status, label: PRESENCE_NAME[r.me_status.status], until: r.me_status.until } : null);
+      void qc.invalidateQueries({ queryKey: chatKeys.pulse }); void qc.invalidateQueries({ queryKey: chatKeys.people });
+    } catch (e) { toast.error("Couldn't change your status", (e as Error).message); }
+  };
+  React.useEffect(() => { setMine(null); }, [chosen?.status, chosen?.until]);
+  return (
+    <DropdownMenu>
+      <DropdownTrigger asChild>
+        <button type="button" aria-label={`Your status: ${shown.label}. Change it`} className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border px-2 py-1 text-xs font-medium hover:bg-surface-hover">
+          <span className={cn("size-2.5 rounded-full", PRESENCE_TONE[shown.state])} />
+          <span className="max-w-[7rem] truncate">{shown.label}{shown.until ? ` · till ${at(shown.until)}` : ""}</span>
+        </button>
+      </DropdownTrigger>
+      <DropdownContent align="end" className="w-72">
+        {STATUS_CHOICES.map((c) => (
+          <DropdownItem key={c.key} onSelect={() => void pick(c)}>
+            <span className={cn("mt-1 size-2.5 shrink-0 self-start rounded-full", c.tone)} />
+            <span className="min-w-0"><span className="block font-medium">{c.label}</span><span className="block text-xs text-fg-subtle">{c.hint}</span></span>
+          </DropdownItem>
+        ))}
+      </DropdownContent>
+    </DropdownMenu>
+  );
 }
 
 /** AI notes from a recording (team call, client call or meeting): summary, key points, action items (each can become a

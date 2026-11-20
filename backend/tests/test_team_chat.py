@@ -228,11 +228,22 @@ def test_call_recording_gets_ai_notes(app, monkeypatch):
     a = _dm(owner, rep)
     call = owner.post(f"/api/v1/chat/conversations/{a['id']}/calls").get_json()["data"]
     rep.post(f"/api/v1/chat/calls/{call['id']}/join")
-    r = owner.post(f"/api/v1/chat/calls/{call['id']}/recording", data={"file": (io.BytesIO(b"\x1aE\xdf\xa3" + b"\0" * 200), "call.webm", "audio/webm"),
+    heard = []
+    real = call_insights.transcribe
+    monkeypatch.setattr(call_insights, "transcribe", lambda audio, name, mime: heard.append(mime) or real(audio, name, mime))
+    r = owner.post(f"/api/v1/chat/calls/{call['id']}/recording", data={"file": (io.BytesIO(b"\x1aE\xdf\xa3" + b"\0" * 200), "call.webm", "video/webm"),
+                                                                        "audio": (io.BytesIO(b"\x1aE\xdf\xa3" + b"\0" * 90), "call-audio.webm", "audio/webm"),
                                                                         "seconds": "95", "summarize": "1"}, content_type="multipart/form-data")
     assert r.status_code == 201, r.get_json()
     out = r.get_json()["data"]
-    assert out["message"]["attachments"][0]["recording"] and out["message"]["body"] == "Call recording (1:35)"
+    # the video of the call window is shown; the sound-only copy is kept for AI and never listed in the chat
+    assert [a["mime"] for a in out["message"]["attachments"]] == ["video/webm"] and out["message"]["attachments"][0]["recording"]
+    assert heard == ["audio/webm"]
+    lst = rep.get("/api/v1/chat/conversations").get_json()["data"]
+    assert lst[0]["last_preview"].startswith("✨") or "Call recording (1:35)" in lst[0]["last_preview"]
+    # a player can jump to any point: the file answers byte ranges
+    rng = rep.get(out["message"]["attachments"][0]["url"], headers={"Range": "bytes=10-19"})
+    assert rng.status_code == 206 and len(rng.data) == 10 and rng.headers["Content-Range"].endswith("/204")
     v = rep.get(f"/api/v1/chat/calls/{call['id']}").get_json()["data"]
     assert v["summary"]["status"] == "done" and v["summary"]["action_items"][0]["owner"] == "Rep"
     msgs = rep.get(f"/api/v1/chat/conversations/{a['id']}/messages").get_json()["data"]
@@ -307,3 +318,92 @@ def test_mona_reads_and_prepares_a_team_message(app):
         assert card["ops"][0]["path"] == "/api/v1/chat/send" and card["ops"][0]["body"]["user_id"] == _user_id(rep)
     sent = owner.post("/api/v1/chat/send", json={"user_id": _user_id(rep), "body": "On my way"}).get_json()["data"]
     assert sent["conversation_id"] == a["id"]
+
+
+def test_read_receipts_show_delivered_and_read(app):
+    owner, rep, mgr = _team(app)
+    grp = owner.post("/api/v1/chat/conversations", json={"kind": "group", "title": "Sales", "member_ids": [_user_id(rep), _user_id(mgr)]}).get_json()["data"]
+    m = _say(owner, grp["id"], "Team meeting at 5")
+    info = owner.get(f"/api/v1/chat/messages/{m['id']}/receipts").get_json()["data"]
+    assert info["read"] == [] and info["delivered"] == [] and {p["name"] for p in info["waiting"]} == {"Rep", "Mgr"}
+    rep.get("/api/v1/chat/pulse")  # the rep's CRM fetched their chats: delivered, not read yet
+    meta = owner.get(f"/api/v1/chat/conversations/{grp['id']}/messages").get_json()["meta"]
+    assert meta["delivered"][_user_id(rep)] >= m["created_at"]
+    info = owner.get(f"/api/v1/chat/messages/{m['id']}/receipts").get_json()["data"]
+    assert [p["name"] for p in info["delivered"]] == ["Rep"] and [p["name"] for p in info["waiting"]] == ["Mgr"]
+    mgr.get(f"/api/v1/chat/conversations/{grp['id']}/messages", query_string={"read": "1"})
+    info = owner.get(f"/api/v1/chat/messages/{m['id']}/receipts").get_json()["data"]
+    assert [p["name"] for p in info["read"]] == ["Mgr"] and info["read"][0]["at"] and [p["name"] for p in info["delivered"]] == ["Rep"]
+    # only the sender sees who read their message
+    assert rep.get(f"/api/v1/chat/messages/{m['id']}/receipts").status_code == 403
+
+
+def test_status_busy_away_offline_and_quiet_pushes(app, pushed):
+    owner, rep, _ = _team(app)
+    a = _dm(owner, rep)
+    rep.get("/api/v1/chat/pulse")
+    who = lambda: next(p for p in owner.get("/api/v1/chat/people").get_json()["data"] if p["name"] == "Rep")["presence"]  # noqa: E731
+    assert who()["state"] == "online"
+    r = rep.put("/api/v1/chat/status", json={"status": "busy", "minutes": 60})
+    assert r.status_code == 200 and r.get_json()["data"]["me_status"]["status"] == "busy"
+    assert who()["state"] == "busy" and who()["until"]
+    pushed.clear()
+    _say(owner, a["id"], "Quick question")
+    assert not [p for uid, p in pushed if uid == _user_id(rep)]  # Busy: no chat pop-ups
+    _say(owner, a["id"], "@Rep this one is urgent", mentions=[_user_id(rep)])
+    assert [p for uid, p in pushed if uid == _user_id(rep)]  # ...but an @mention still gets through
+    assert rep.get("/api/v1/chat/pulse").get_json()["data"]["quiet"] is True
+    rep.put("/api/v1/chat/status", json={"status": "away"})
+    assert who()["state"] == "away"
+    rep.put("/api/v1/chat/status", json={"status": "offline"})
+    assert who()["state"] == "offline"
+    rep.put("/api/v1/chat/status", json={"status": "auto"})
+    assert who()["state"] == "online"
+    assert rep.put("/api/v1/chat/status", json={"status": "sleeping"}).status_code in (400, 422)
+
+
+def test_screen_sharing_status_and_raised_hand(app):
+    owner, rep, _ = _team(app)
+    a = _dm(owner, rep)
+    call = owner.post(f"/api/v1/chat/conversations/{a['id']}/calls").get_json()["data"]
+    rep.post(f"/api/v1/chat/calls/{call['id']}/join")
+    owner.get(f"/api/v1/chat/calls/{call['id']}/signals", query_string={"screen": "1"})
+    v = rep.get(f"/api/v1/chat/calls/{call['id']}/signals", query_string={"hand": "1"}).get_json()["data"]["call"]
+    assert next(p for p in v["participants"] if p["name"] == "Rep")["hand"]
+    people = {p["name"]: p["presence"]["state"] for p in rep.get("/api/v1/chat/people").get_json()["data"]}
+    assert people["Asha Rao"] == "screen_sharing"
+    people = {p["name"]: p["presence"]["state"] for p in owner.get("/api/v1/chat/people").get_json()["data"]}
+    assert people["Rep"] == "busy"
+    v = rep.get(f"/api/v1/chat/calls/{call['id']}/signals", query_string={"hand": "0"}).get_json()["data"]["call"]
+    assert next(p for p in v["participants"] if p["name"] == "Rep")["hand"] is None
+
+
+def test_call_to_cabin_pops_up_and_the_answer_goes_to_the_chat(app, pushed):
+    owner, rep, mgr = _team(app)
+    r = owner.post("/api/v1/chat/cabin", json={"user_id": _user_id(rep), "note": "Bring the Sharma file"})
+    assert r.status_code == 201, r.get_json()
+    assert any(p["type"] == "cabin" for uid, p in pushed if uid == _user_id(rep))
+    waiting = rep.get("/api/v1/chat/pulse").get_json()["data"]["cabin"]
+    assert len(waiting) == 1 and waiting[0]["from"]["name"] == "Asha Rao" and waiting[0]["note"] == "Bring the Sharma file"
+    a = rep.post(f"/api/v1/chat/cabin/{waiting[0]['id']}/answer", json={"answer": "coming"})
+    assert a.status_code == 200 and a.get_json()["data"]["body"].startswith("On my way")
+    assert rep.get("/api/v1/chat/pulse").get_json()["data"]["cabin"] == []
+    conv = owner.get(f"/api/v1/chat/conversations/{waiting[0]['conversation_id']}").get_json()["data"]
+    assert conv["can_call_to_cabin"] is True
+    # a rep can't call anyone, and nobody answers someone else's call
+    assert rep.post("/api/v1/chat/cabin", json={"user_id": _user_id(mgr)}).status_code == 403
+    assert rep.get(f"/api/v1/chat/conversations/{waiting[0]['conversation_id']}").get_json()["data"]["can_call_to_cabin"] is False
+    # a manager can call the people below them
+    assert mgr.post("/api/v1/chat/cabin", json={"user_id": _user_id(rep)}).status_code == 201
+
+
+def test_call_details_list_recordings(app, monkeypatch):
+    owner, rep, _ = _team(app)
+    a = _dm(owner, rep)
+    call = owner.post(f"/api/v1/chat/conversations/{a['id']}/calls").get_json()["data"]
+    rep.post(f"/api/v1/chat/calls/{call['id']}/join")
+    for _ in range(2):
+        owner.post(f"/api/v1/chat/calls/{call['id']}/recording", data={"file": (io.BytesIO(b"\x1aE\xdf\xa3" + b"\0" * 50), "call.webm", "video/webm"), "seconds": "12"},
+                   content_type="multipart/form-data")
+    d = rep.get(f"/api/v1/chat/calls/{call['id']}", query_string={"details": "1"}).get_json()["data"]
+    assert len(d["recordings"]) == 2 and d["recordings"][0]["by"] == "Asha Rao" and d["recordings"][0]["seconds"] == 12 and d["has_transcript"] is False

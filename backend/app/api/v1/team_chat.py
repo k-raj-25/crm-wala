@@ -77,9 +77,25 @@ def people():
 @limiter.limit("240 per minute")
 def pulse():
     """Unread counts for the menu, new messages to pop up, and any call ringing for this person. Asked every few seconds."""
-    data = svc.pulse(g.workspace, g.user, g.member, parse_date(request.args.get("since")))
+    idle = request.args.get("idle")
+    data = svc.pulse(g.workspace, g.user, g.member, parse_date(request.args.get("since")), None if idle is None else idle == "1")
     db.session.commit()
     return ok(data)
+
+
+class StatusIn(Schema):
+    status: str = Field(pattern="^(auto|busy|away|offline)$")
+    minutes: int | None = Field(default=None, ge=5, le=7 * 24 * 60)
+
+
+@bp.put("/status")
+@protect(allow_restricted=True)
+def set_status():
+    """The person's own chat status: Automatic, Busy (for a while or until changed), Away, or Appear offline."""
+    d = parse(StatusIn)
+    mine = svc.set_status(g.user, d.status, d.minutes)
+    db.session.commit()
+    return ok({"me_status": mine, "presence": svc.presence(g.workspace, [g.user.id]).get(str(g.user.id))})
 
 
 @bp.get("/config")
@@ -238,8 +254,8 @@ def star(cid):
 @bp.post("/conversations/<uuid:cid>/read")
 @protect()
 def mark_read(cid):
-    _, me = _conv(cid)
-    me.last_read_at = utcnow()
+    conv, me = _conv(cid)
+    svc.mark_read(conv, me)
     db.session.commit()
     return ok({"last_read_at": me.last_read_at.isoformat()})
 
@@ -267,7 +283,9 @@ def list_messages(cid):
                               limit=min(int(a.get("limit", svc.PAGE)), 100))
     meta.update(svc.live_meta(conv, g.user.id))
     if a.get("read") == "1":  # the person is looking at it
-        me.last_read_at = utcnow()
+        svc.mark_read(conv, me)
+    elif not me.delivered_at or (conv.last_message_at and me.delivered_at < conv.last_message_at):
+        me.delivered_at = utcnow()
     svc.touch_seen(g.member)
     db.session.commit()
     return ok(rows, meta)
@@ -390,6 +408,7 @@ def file(fid):
         raise ApiError(404, "file_lost", "This file is no longer on the server.")
     download = request.args.get("download") == "1" or not fa.mime_type.startswith(("image/", "video/", "audio/"))
     resp = Response(content, mimetype=fa.mime_type)
+    resp.make_conditional(request, accept_ranges=True, complete_length=len(content))  # lets a player jump to any point of a recording
     ascii_name = fa.filename.encode("ascii", "ignore").decode() or "chat-file"
     resp.headers["Content-Disposition"] = f'{"attachment" if download else "inline"}; filename="{ascii_name}"; filename*=UTF-8\'\'{quote(fa.filename)}'
     resp.headers["Content-Security-Policy"] = "sandbox"
@@ -400,6 +419,46 @@ def file(fid):
 
 class EditIn(Schema):
     body: str = Field(max_length=svc.MAX_BODY)
+
+
+class CabinIn(Schema):
+    user_id: uuid.UUID
+    note: str | None = Field(default=None, max_length=200)
+
+
+@bp.post("/cabin")
+@protect()
+@limiter.limit("30 per hour")
+def call_to_cabin():
+    """Owner or manager: ask a colleague to come to your cabin. They get a pop-up with a sound, and a push on their phone."""
+    d = parse(CabinIn)
+    m = svc.call_to_cabin(g.workspace, g.user, d.user_id, d.note)
+    audit.record("chat.cabin_call", entity_type="user", entity_id=d.user_id, summary="Called a colleague to the cabin")
+    db.session.commit()
+    return created(svc.message_views([m], g.user.id)[0])
+
+
+class CabinAnswerIn(Schema):
+    answer: str = Field(pattern="^(coming|soon|busy)$")
+
+
+@bp.post("/cabin/<uuid:mid>/answer")
+@protect(allow_restricted=True)
+def answer_cabin(mid):
+    m, conv, _ = _msg(mid)
+    reply = svc.answer_cabin(m, conv, g.user, parse(CabinAnswerIn).answer)
+    db.session.commit()
+    return ok(svc.message_views([reply], g.user.id)[0])
+
+
+@bp.get("/messages/<uuid:mid>/receipts")
+@protect()
+def message_receipts(mid):
+    """Message info: who read your message and when, who has it but hasn't read it, and who hasn't got it yet."""
+    m, conv, _ = _msg(mid)
+    if m.sender_id != g.user.id:
+        raise forbidden("Only the person who sent a message can see who read it.")
+    return ok(svc.receipts(m, conv))
 
 
 @bp.patch("/messages/<uuid:mid>")
@@ -536,10 +595,16 @@ def calls():
 @bp.get("/calls/<uuid:call_id>")
 @protect()
 def get_call(call_id):
-    call, _, _ = _call(call_id)
+    """The call's details: who was in it, how long, its recordings, and its AI notes. `?details=1` adds the recordings and
+    whether a transcript exists (for the call details window)."""
+    call, conv, me = _call(call_id)
     svc.expire(call)
     db.session.commit()
-    return ok(svc.call_view(call, g.user.id))
+    v = svc.call_view(call, g.user.id)
+    if request.args.get("details") == "1":
+        v.update(recordings=svc.call_recordings(call), has_transcript=bool(call.transcript), conversation_title=conv.title if conv.kind != "direct" else None,
+                 incoming=call.started_by != g.user.id)
+    return ok(v)
 
 
 @bp.post("/calls/<uuid:call_id>/join")
@@ -595,7 +660,7 @@ def signals(call_id):
     call, _, _ = _call(call_id)
     a = request.args
     flag = lambda k: None if a.get(k) is None else a.get(k) == "1"  # noqa: E731
-    svc.heartbeat(call, g.user.id, muted=flag("muted"), video=flag("video"), screen=flag("screen"))
+    svc.heartbeat(call, g.user.id, muted=flag("muted"), video=flag("video"), screen=flag("screen"), hand=flag("hand"))
     svc.expire(call)
     out = svc.take_signals(call, g.user.id, int(a.get("after", 0) or 0))
     db.session.commit()
@@ -631,7 +696,9 @@ def stop_recording(call_id):
 @protect()
 @limiter.limit("30 per hour")
 def upload_recording(call_id):
-    """The recording the browser made, posted into the chat. `summarize=1` also starts the AI notes."""
+    """The recording the browser made (the whole call window: everyone's tiles, names and who is talking, with the sound),
+    posted into the chat. An `audio` part, the sound alone, is kept for the AI notes. `summarize=1` also starts the notes."""
+    request.max_content_length = current_app.config["CHAT_RECORDING_MAX_MB"] * 1024 * 1024  # video is bigger than a normal upload
     call, conv, _ = _call(call_id)
     f = request.files.get("file")
     if f is None:
@@ -639,6 +706,7 @@ def upload_recording(call_id):
     if (call.participants or {}).get(str(g.user.id), {}).get("state") not in ("joined", "left"):
         raise forbidden("Only people in the call can add its recording.")
     fa = _save_upload(f)
+    sound = _save_upload(request.files["audio"]) if request.files.get("audio") else None
     try:
         seconds = max(0, min(int(float(request.form.get("seconds") or 0)), 6 * 3600))
     except ValueError:
@@ -647,13 +715,26 @@ def upload_recording(call_id):
     if call.recording_by == g.user.id:
         call.recording_by = None
     att = {"file_id": str(fa.id), "name": fa.filename, "mime": fa.mime_type, "size": fa.size_bytes, "voice": False, "seconds": seconds or None, "recording": True}
-    m = svc.post_message(conv, g.user, kind="file", body=f"Call recording ({svc._clock(seconds)})" if seconds else "Call recording", attachments=[att],
-                         data={"call_id": str(call.id), "recording": True}, notify=False)
+    atts = [att] + ([{"file_id": str(sound.id), "name": sound.filename, "mime": sound.mime_type, "size": sound.size_bytes, "hidden": True}] if sound else [])
+    m = svc.post_message(conv, g.user, kind="file", body=None, attachments=atts,
+                         data={"call_id": str(call.id), "recording": True, "audio_file_id": str(sound.id) if sound else None}, notify=False)
     audit.record("chat.call_recorded", entity_type="chat_call", entity_id=call.id, summary="Recorded a team call")
     if request.form.get("summarize") == "1" and call_insights.can_hear() and has_permission(g.permissions, "ai.use"):
-        _start_summary(call, conv, fa)
+        _start_summary(call, conv, sound or fa)
     db.session.commit()
     return created({"call": svc.call_view(call, g.user.id), "message": svc.message_views([m], g.user.id)[0]})
+
+
+def _sound_of(call: ChatCall) -> FileAsset | None:
+    """The file AI listens to: the sound-only copy saved next to a video recording, or the recording itself."""
+    m = (db.session.query(ChatMessage).filter(ChatMessage.conversation_id == call.conversation_id,
+                                              ChatMessage.attachments.contains([{"file_id": str(call.recording_file_id)}]))
+         .order_by(ChatMessage.created_at.desc()).first())
+    fid = (m.data or {}).get("audio_file_id") if m else None
+    fa = db.session.get(FileAsset, uuid.UUID(fid)) if fid else None
+    if fa is None or fa.deleted_at:
+        fa = db.session.get(FileAsset, call.recording_file_id)
+    return None if fa is None or fa.deleted_at else fa
 
 
 def _start_summary(call: ChatCall, conv: ChatConversation, fa: FileAsset) -> None:
@@ -689,8 +770,8 @@ def summarize_call(call_id):
     if not call_insights.stale(call.summary):
         return ok(svc.call_view(call, g.user.id))
     call_insights.need_hearing()
-    fa = db.session.get(FileAsset, call.recording_file_id)
-    if fa is None or fa.deleted_at:
+    fa = _sound_of(call)
+    if fa is None:
         raise not_found("Recording")
     _start_summary(call, conv, fa)
     db.session.commit()

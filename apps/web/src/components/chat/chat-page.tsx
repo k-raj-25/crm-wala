@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { AtSign, BellOff, Building2, MessagesSquare, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, Plus, Search, Star, Users, Video } from "lucide-react";
+import { AtSign, BellOff, Building2, MessagesSquare, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, Plus, Search, Sparkles, Star, Users, Video } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Button, EmptyState, Input, Segmented, SkeletonRows, cn, timeAgo, useToast } from "@crm/ui";
@@ -8,7 +8,8 @@ import { api } from "@/lib/api";
 import { chatKeys, chatLink, clock, openDirectChat, useChatDetail, useChatList, useChatPeople, type CallView, type ChatSummary } from "@/lib/team-chat";
 import * as engine from "./call-engine";
 import { setOpenChat } from "./chat-agent";
-import { PersonAvatar } from "./bits";
+import { MyStatusMenu, PersonAvatar, shortAgo } from "./bits";
+import { CallDetails } from "./call-details";
 import { NewChatDialog, ChatInfo } from "./panels";
 import { ChatThread, SearchDialog } from "./thread";
 
@@ -40,9 +41,10 @@ function ChatRow({ c, active, onOpen }: { c: ChatSummary; active: boolean; onOpe
   );
 }
 
-function CallsList({ onOpen }: { onOpen: (conversationId: string) => void }) {
+function CallsList() {
   const q = useQuery({ queryKey: chatKeys.calls, queryFn: () => api.get<CallView[]>("/api/v1/chat/calls"), refetchInterval: 30_000 });
-  const toast = useToast();
+  const toast = useToast(); const [open, setOpen] = React.useState<string | null>(null);
+  const again = async (c: CallView) => { try { await engine.startCall(c.conversation_id, c.conversation_title ?? "Call", c.media); } catch (e) { toast.error("Couldn't call", (e as Error).message); } };
   if (q.isLoading) return <div className="p-3"><SkeletonRows rows={6} /></div>;
   if (!q.data?.length) return <EmptyState compact icon={<Phone />} title="No calls yet" description="Call a colleague from any chat with the phone or camera button." />;
   return (
@@ -52,15 +54,18 @@ function CallsList({ onOpen }: { onOpen: (conversationId: string) => void }) {
         const Icon = missed ? PhoneMissed : c.incoming ? PhoneIncoming : PhoneOutgoing;
         return (
           <li key={c.id} className="flex items-center gap-2 rounded-xl px-2 py-2 hover:bg-surface-hover">
-            <button type="button" onClick={() => onOpen(c.conversation_id)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left">
+            <button type="button" onClick={() => setOpen(c.id)} aria-label={`Details of the call with ${c.conversation_title}`} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left">
               <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", missed ? "bg-danger-soft text-danger" : "bg-bg-subtle text-fg-muted")}><Icon className="size-4" /></span>
-              <span className="min-w-0"><span className={cn("block truncate text-sm font-medium", missed && "text-danger")}>{c.conversation_title}</span>
-                <span className="block truncate text-xs text-fg-muted">{c.media === "video" ? "Video" : "Voice"} · {missed ? "Missed" : c.incoming ? "Incoming" : "Outgoing"} · {timeAgo(c.started_at)}{c.duration_seconds ? ` · ${clock(c.duration_seconds)}` : ""}{c.summary?.status === "done" ? " · AI notes" : c.recording_file ? " · Recorded" : ""}</span></span>
+              <span className="min-w-0 flex-1"><span className={cn("flex items-center gap-1.5 truncate text-sm font-medium", missed && "text-danger")}><span className="truncate">{c.conversation_title}</span>
+                  {c.recording_file && <span className="size-2 shrink-0 rounded-full bg-danger" title="Recorded" aria-label="Recorded" />}
+                  {c.summary?.status === "done" && <Sparkles className="size-3.5 shrink-0 text-primary" aria-label="AI notes" />}</span>
+                <span className="block truncate text-xs text-fg-muted">{c.media === "video" ? "Video" : "Voice"} · {missed ? "Missed" : c.incoming ? "Incoming" : "Outgoing"} · {shortAgo(c.started_at)}{c.duration_seconds ? ` · ${clock(c.duration_seconds)}` : ""}</span></span>
             </button>
-            <Button size="icon-sm" variant="ghost" aria-label="Call again" onClick={async () => { try { await engine.startCall(c.conversation_id, c.conversation_title ?? "Call", c.media); } catch (e) { toast.error("Couldn't call", (e as Error).message); } }}>{c.media === "video" ? <Video /> : <Phone />}</Button>
+            <Button size="icon-sm" variant="ghost" aria-label="Call again" onClick={() => void again(c)}>{c.media === "video" ? <Video /> : <Phone />}</Button>
           </li>
         );
       })}
+      <CallDetails callId={open} onClose={() => setOpen(null)} onCallAgain={(c) => { setOpen(null); void again(c); }} />
     </ul>
   );
 }
@@ -68,11 +73,11 @@ function CallsList({ onOpen }: { onOpen: (conversationId: string) => void }) {
 /** The people who are at work right now, so starting a chat is one tap. */
 function OnlineStrip({ onOpen }: { onOpen: (userId: string) => void }) {
   const people = useChatPeople();
-  const here = (people.data ?? []).filter((p) => p.presence && ["online", "at_work", "on_call"].includes(p.presence.state)).slice(0, 14);
+  const here = (people.data ?? []).filter((p) => p.presence && ["online", "busy", "screen_sharing"].includes(p.presence.state)).slice(0, 14);
   if (!here.length) return null;
   return (
     <div className="border-b border-border px-3 pb-2.5 pt-1">
-      <p className="mb-1.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-subtle">At work now</p>
+      <p className="mb-1.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-subtle">Online now</p>
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
         {here.map((p) => (
           <button key={p.id} type="button" onClick={() => onOpen(p.id)} title={`${p.name} · ${p.presence?.label}`} className="flex w-14 shrink-0 cursor-pointer flex-col items-center gap-1 rounded-lg py-1 hover:bg-surface-hover">
@@ -82,6 +87,29 @@ function OnlineStrip({ onOpen }: { onOpen: (userId: string) => void }) {
       </div>
     </div>
   );
+}
+
+/** While a chat is open on a phone: the size and place of the visible screen (it shrinks when the keyboard opens). */
+function useFullScreenChat(open: boolean): React.CSSProperties | null {
+  const [box, setBox] = React.useState<{ h: number; y: number } | null>(null);
+  const [phone, setPhone] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const f = () => setPhone(mq.matches); f(); mq.addEventListener("change", f);
+    return () => mq.removeEventListener("change", f);
+  }, []);
+  const on = open && phone;
+  React.useEffect(() => {
+    if (!on) { setBox(null); return; }
+    const vv = window.visualViewport;
+    const f = () => setBox({ h: vv?.height ?? window.innerHeight, y: vv?.offsetTop ?? 0 });
+    f(); vv?.addEventListener("resize", f); vv?.addEventListener("scroll", f); window.addEventListener("resize", f);
+    const root = document.documentElement; root.setAttribute("data-chat-full", "");
+    return () => { vv?.removeEventListener("resize", f); vv?.removeEventListener("scroll", f); window.removeEventListener("resize", f); root.removeAttribute("data-chat-full"); };
+  }, [on]);
+  if (!on || !box) return null;
+  // a call made small sits in a slim bar at the very top; the chat starts below it
+  return { top: `calc(${box.y}px + var(--call-bar, 0px))`, height: `calc(${box.h}px - var(--call-bar, 0px))` };
 }
 
 function ChatPageInner() {
@@ -102,6 +130,9 @@ function ChatPageInner() {
   }, []);
 
   React.useEffect(() => { setOpenChat(id); return () => setOpenChat(null); }, [id]);
+  // On a phone an open chat fills the whole screen (like WhatsApp): no top bar or bottom menu, and it follows the
+  // keyboard so the message box always sits right above it.
+  const full = useFullScreenChat(!!id);
   React.useEffect(() => { setInfo(false); }, [id]);
   const open = (cid: string, extra?: string) => router.push(chatLink(cid, extra));
   const dm = async (uid: string) => { try { open(await openDirectChat(uid)); } catch (e) { toast.error("Couldn't open the chat", (e as Error).message); } };
@@ -113,10 +144,14 @@ function ChatPageInner() {
 
   return (
     <div className="px-3 pb-3 pt-4 sm:px-8 sm:pb-6 sm:pt-6">
-      <div ref={frame} style={{ "--chat-top": `${top}px` } as React.CSSProperties} className="glass flex h-[calc(100dvh-var(--chat-top)-7rem-env(safe-area-inset-bottom))] min-h-[26rem] overflow-hidden rounded-2xl border border-border bg-surface shadow-sm md:h-[calc(100dvh-var(--chat-top)-1.5rem)]">
+      <div ref={frame} style={{ "--chat-top": `${top}px`, ...full } as React.CSSProperties}
+        className={cn("glass flex overflow-hidden border-border bg-surface",
+          full ? "fixed inset-x-0 top-0 z-[41] rounded-none border-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-none"
+            : "h-[calc(100dvh-var(--chat-top)-7rem-env(safe-area-inset-bottom))] min-h-[26rem] rounded-2xl border shadow-sm md:h-[calc(100dvh-var(--chat-top)-1.5rem)]")}>
         <aside className={cn("flex w-full min-w-0 flex-col border-r border-border md:w-[340px] md:shrink-0 lg:w-[360px]", id && "hidden md:flex")}>
           <div className="flex items-center gap-2 px-3 pb-2 pt-3">
-            <h1 className="flex-1 text-lg font-semibold tracking-tight">Team chat</h1>
+            <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">Team chat</h1>
+            <MyStatusMenu />
             <Button size="icon-sm" variant="ghost" aria-label="Search all messages" onClick={() => setSearchAll(true)}><Search /></Button>
             <Button size="sm" onClick={() => setNewOpen(true)}><Plus /> New</Button>
           </div>
@@ -127,7 +162,7 @@ function ChatPageInner() {
           </div>
           {tab !== "calls" && !s && <OnlineStrip onOpen={(uid) => void dm(uid)} />}
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {tab === "calls" ? <CallsList onOpen={(cid) => open(cid)} />
+            {tab === "calls" ? <CallsList />
               : list.isLoading ? <div className="p-3"><SkeletonRows rows={7} /></div>
               : !rows.length ? (
                 <EmptyState compact icon={<MessagesSquare />} title={s ? "No chats match" : tab === "unread" ? "You're all caught up" : "No chats yet"}

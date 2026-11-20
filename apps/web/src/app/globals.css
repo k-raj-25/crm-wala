@@ -271,3 +271,13 @@ body[data-scroll-locked] {
 }
 /* No `overflow: hidden` on the body here: switching it changes the page's layout while the frosted sheet is sliding in, and on phones
    that made the blur flash for a frame. The backdrop and the sheet already stop touches from scrolling the page behind. */
+
+/* Team chat: bars that bounce beside the name of whoever is talking in a call */
+@keyframes tc-bars { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+/* A call made small on a phone sits in a slim bar at the top; the page moves down to make room for it */
+html[data-call-bar] body { padding-top: var(--call-bar); }
+html[data-call-bar] header[data-fab-top] { top: calc(0.75rem + var(--call-bar)); }
+/* An open team chat fills a phone's screen: the page behind it stays still */
+html[data-chat-full], html[data-chat-full] body { overflow: hidden; overscroll-behavior: none; }
+/* ...and the first-call alert moves to the top there, so it never covers the message box */
+html[data-chat-full] [data-first-call] { bottom: auto; top: calc(4.25rem + env(safe-area-inset-top) + var(--call-bar, 0px)); }

@@ -1,6 +1,6 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, AtSign, BellOff, Building2, CheckSquare, Info, Loader2, Mic, MoreVertical, Paperclip, Phone, Pin, Search, SendHorizontal, Sparkles, Video, Wand2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, AtSign, BellOff, Building2, Check, CheckCheck, CheckSquare, DoorOpen, Info, Loader2, Mic, MoreVertical, Paperclip, Phone, Pin, Search, SendHorizontal, Sparkles, Video, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Button, ConfirmDialog, Dialog, DialogContent, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, Input, Spinner, Tooltip, cn, formatDate, useDebounce, useToast } from "@crm/ui";
@@ -12,10 +12,12 @@ import { chatKeys, useChatConfig, useChatDetail, type CallView, type ChatDetail,
 import * as engine from "./call-engine";
 import { useLiveCall } from "./call-ui";
 import { AiNotesCard, PersonAvatar, presenceLine } from "./bits";
-import { DayDivider, MessageRow, type MessageActions } from "./message";
+import { DayDivider, MessageRow, TypingBubble, type MessageActions } from "./message";
 import { RecordPicker, type RecordRef } from "./share";
+import { CallToCabinDialog } from "./cabin";
+import { Lightbox, type LightboxImage } from "./lightbox";
 
-type Meta = { has_more?: boolean; typing?: string[]; reads?: Record<string, string | null>; active_call?: CallView | null; server_time?: string };
+type Meta = { has_more?: boolean; typing?: string[]; reads?: Record<string, string | null>; delivered?: Record<string, string | null>; active_call?: CallView | null; server_time?: string };
 const sortMsgs = (a: ChatMessage, b: ChatMessage) => a.created_at.localeCompare(b.created_at);
 let tmpSeq = 0;
 
@@ -322,17 +324,24 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
     catch (e) { setCatchUp(null); toast.error("Couldn't catch you up", (e as Error).message); }
   };
 
-  const reads = t.meta.reads ?? {};
+  const reads = t.meta.reads ?? {}; const delivered = t.meta.delivered ?? {};
   const seenBy = React.useCallback((m: ChatMessage) => {
     const ppl = others.filter((o) => (reads[o.id] ?? "") >= m.created_at);
-    return { all: others.length > 0 && ppl.length === others.length, names: ppl.map((p) => p.name.split(" ")[0]) };
-  }, [others, reads]);
+    const got = others.filter((o) => (delivered[o.id] ?? reads[o.id] ?? "") >= m.created_at);
+    return { all: others.length > 0 && ppl.length === others.length, delivered: others.length > 0 && got.length === others.length, names: ppl.map((p) => p.name.split(" ")[0]) };
+  }, [others, reads, delivered]);
+  const [infoFor, setInfoFor] = React.useState<ChatMessage | null>(null);
+  const [cabinOpen, setCabinOpen] = React.useState(false);
+  const images = React.useMemo<LightboxImage[]>(() => t.rows.flatMap((m) => (m.deleted ? [] : m.attachments.filter((a) => a.mime.startsWith("image/"))
+    .map((a) => ({ key: `${m.id}:${a.file_id}`, url: a.url, name: a.name, by: m.mine ? "You" : m.sender?.name ?? "CRM Wala", at: m.created_at })))), [t.rows]);
+  const [photo, setPhoto] = React.useState<number | null>(null);
   const isAdmin = !!d?.me.admin;
   const actions: MessageActions = {
     onReply: (m) => { setEditing(null); setReplyTo(m); box.current?.focus(); }, onReact: react, onEdit: (m) => { setReplyTo(null); setEditing(m); setText(m.body ?? ""); box.current?.focus(); },
     onDelete: (m) => setDeleting(m), onPin: pin, onToNote: toNote, onTask: can("tasks.create") ? makeTask : undefined, onSmartReply: config?.ai ? suggestReplies : undefined,
     onJoinCall: joinCall, onCallBack: (media) => void call(media), onJump: jumpTo, onRetry: retry,
-    canAdmin: isAdmin && d?.kind !== "direct", canNote: can("notes.create"), seenBy,
+    canAdmin: isAdmin && d?.kind !== "direct", canNote: can("notes.create"), seenBy, group: d?.kind !== "direct", onInfo: (m) => setInfoFor(m),
+    onImage: (key) => { const i = images.findIndex((x) => x.key === key); if (i >= 0) setPhoto(i); },
   };
 
   // ---- render ----------------------------------------------------------------------------------------------------------
@@ -365,11 +374,13 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
                 <Tooltip content="Voice call"><Button variant="ghost" size="icon-sm" aria-label="Voice call" onClick={() => void call("audio")} disabled={!!inThisCall}><Phone /></Button></Tooltip>
                 <Tooltip content="Video call"><Button variant="ghost" size="icon-sm" aria-label="Video call" onClick={() => void call("video")} disabled={!!inThisCall}><Video /></Button></Tooltip>
               </>}
+          {d?.can_call_to_cabin && other && <Tooltip content="Call to cabin"><Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label="Call to cabin" onClick={() => setCabinOpen(true)}><DoorOpen /></Button></Tooltip>}
           <Tooltip content="Search this chat"><Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label="Search this chat" onClick={() => setSearchOpen(true)}><Search /></Button></Tooltip>
           {config?.ai && <Tooltip content="Catch me up (AI)"><Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label="Catch me up" onClick={() => void runCatchUp()}><Sparkles /></Button></Tooltip>}
           <DropdownMenu>
             <DropdownTrigger asChild><Button variant="ghost" size="icon-sm" className="sm:hidden" aria-label="More"><MoreVertical /></Button></DropdownTrigger>
             <DropdownContent align="end" className="w-56">
+              {d?.can_call_to_cabin && other && <DropdownItem icon={<DoorOpen />} onSelect={() => setTimeout(() => setCabinOpen(true), 0)}>Call to cabin</DropdownItem>}
               <DropdownItem icon={<Search />} onSelect={() => setTimeout(() => setSearchOpen(true), 0)}>Search this chat</DropdownItem>
               {config?.ai && <DropdownItem icon={<Sparkles />} onSelect={() => void runCatchUp()}>Catch me up (AI)</DropdownItem>}
               <DropdownItem icon={<Info />} onSelect={onInfo}>Chat details</DropdownItem>
@@ -403,6 +414,7 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
                   const first = newDay || !sameAs(prev);
                   return <React.Fragment key={m.id}>{newDay && <DayDivider iso={m.created_at} />}<MessageRow m={m} first={first} last={m.id === lastSeen} actions={actions} highlight={highlight === m.id} /></React.Fragment>;
                 })}
+                <TypingBubble names={typing} group={d?.kind !== "direct"} />
                 {uploading > 0 && <div className="mt-2 flex justify-end px-5 text-xs text-fg-muted"><Loader2 className="mr-1.5 size-3.5 animate-spin" /> Sending {uploading > 1 ? `${uploading} files` : "file"}…</div>}
               </>}
         </div>
@@ -461,6 +473,9 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
       <RecordPicker open={picker} onOpenChange={setPicker} onPick={(r) => void shareRecord(r)} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} title="Delete this message?" description="It is removed for everyone in this chat." confirmLabel="Delete"
         onConfirm={async () => { const m = deleting!; await api.delete(`/api/v1/chat/messages/${m.id}`); t.setRows((r) => r.map((x) => (x.id === m.id ? { ...x, deleted: true, body: null, attachments: [], card: null } : x))); void detail.refetch(); }} />
+      <MessageInfo m={infoFor} onClose={() => setInfoFor(null)} />
+      <Lightbox images={images} index={photo} onIndex={setPhoto} onClose={() => setPhoto(null)} />
+      <CallToCabinDialog user={other ?? null} open={cabinOpen} onOpenChange={setCabinOpen} onSent={() => void t.poll()} />
       <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} conversationId={id} onPick={(mid) => { setSearchOpen(false); jumpTo(mid); }} />
       <Dialog open={!!catchUp} onOpenChange={(o) => !o && setCatchUp(null)}>
         <DialogContent title="Catch me up" description={catchUp?.data ? (catchUp.data.scope === "unread" ? `What you missed (${catchUp.data.count} messages). Only you see this.` : `The last ${catchUp.data.count} messages. Only you see this.`) : "Reading the chat…"}>
@@ -471,6 +486,38 @@ export function ChatThread({ id, onBack, onInfo, focusMessage }: { id: string; o
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+type Receipt = { id: string; name: string; avatar_url: string | null; at?: string | null };
+/** Message info: who read your message and when, who has it but hasn't opened the chat, and who hasn't got it yet. */
+function MessageInfo({ m, onClose }: { m: ChatMessage | null; onClose: () => void }) {
+  const [r, setR] = React.useState<{ read: Receipt[]; delivered: Receipt[]; waiting: Receipt[] } | null>(null); const [err, setErr] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    setR(null); setErr(null); if (!m) return;
+    let live = true;
+    api.get<{ read: Receipt[]; delivered: Receipt[]; waiting: Receipt[] }>(`/api/v1/chat/messages/${m.id}/receipts`).then((x) => live && setR(x)).catch((e) => live && setErr((e as Error).message));
+    return () => { live = false; };
+  }, [m]);
+  const when = (iso?: string | null) => (iso ? formatDate(iso, "datetime") : "");
+  const section = (title: string, rows: Receipt[], tone: string, icon: React.ReactNode) => rows.length > 0 && (
+    <section className="mt-3">
+      <h3 className={cn("mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider", tone)}>{icon}{title}</h3>
+      <ul className="divide-y divide-border">{rows.map((p) => <li key={p.id} className="flex items-center gap-2.5 py-2"><PersonAvatar person={p} size={30} /><span className="min-w-0 flex-1 truncate text-sm font-medium">{p.name}</span><span className="shrink-0 text-xs text-fg-muted">{when(p.at)}</span></li>)}</ul>
+    </section>
+  );
+  return (
+    <Dialog open={!!m} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent size="sm" title="Message info" description={m ? `Sent ${formatDate(m.created_at, "datetime")}` : undefined}>
+        {m?.body && <p className="line-clamp-3 rounded-xl bg-primary-soft px-3 py-2 text-sm">{m.body}</p>}
+        {err ? <p className="py-4 text-sm text-danger">{err}</p> : !r ? <div className="flex justify-center py-6"><Spinner /></div> : <>
+          {section("Read by", r.read, "text-primary", <CheckCheck className="size-3.5" />)}
+          {section("Delivered to", r.delivered, "text-fg-muted", <CheckCheck className="size-3.5" />)}
+          {section("Not delivered yet", r.waiting, "text-fg-subtle", <Check className="size-3.5" />)}
+          {!r.read.length && !r.delivered.length && !r.waiting.length && <p className="py-4 text-sm text-fg-muted">Nobody else is in this chat yet.</p>}
+        </>}
+      </DialogContent>
+    </Dialog>
   );
 }
 
