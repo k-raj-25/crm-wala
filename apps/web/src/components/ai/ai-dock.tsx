@@ -4,11 +4,9 @@ import { Maximize2, Plus, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as React from "react";
-import { Badge, Button, Kbd, cn, useHotkey, useModKey } from "@crm/ui";
+import { Badge, Button, Tooltip, useHotkey, useModKey } from "@crm/ui";
 import { MODE_LABEL, useAiFeature, useAiStatus } from "@/lib/ai";
-import { useMe } from "@/lib/queries";
 import { Composer, Messages, pageContext, useAiChat } from "./chat";
-import { useFabPosition } from "./fab-position";
 import { ModeSwitch, VoiceOverlay, onOpenVoiceAssistant, useAssistantMode, useVoice } from "./voice";
 
 export function ModeBadge({ className }: { className?: string }) {
@@ -22,11 +20,33 @@ const PROJECT = ["Which flats here are still available?", "Who might want the fl
 const GENERIC = ["What should I do first today?", "Show leads not called in 3 days", "Which source brought the most site visits this month?"];
 const chips = (path: string) => /^\/app\/leads\/[0-9a-f-]{36}/.test(path) ? LEAD : /^\/app\/projects\/[0-9a-f-]{36}/.test(path) ? PROJECT : GENERIC;
 
-/** The assistant button, bottom right (⌘J / Ctrl+J). In Voice, the default, it opens the centre-screen voice view: a sphere of
+/* The top bar's Mona button and the assistant talk through this tiny store: the button asks to toggle, the assistant says
+   whether it is open (so the button can look pressed). */
+const toggleListeners = new Set<() => void>();
+let openNow = false; const openListeners = new Set<() => void>();
+function setOpenNow(v: boolean) { if (openNow === v) return; openNow = v; openListeners.forEach((f) => f()); }
+const useAssistantOpen = () => React.useSyncExternalStore((f) => { openListeners.add(f); return () => { openListeners.delete(f); }; }, () => openNow, () => false);
+
+/** "Mona", the AI assistant's button in the top bar (between Check in and Create). A pill in the theme colour with a light
+    running round its edge. Opens the assistant, like ⌘J / Ctrl+J. */
+export function MonaButton() {
+  const on = useAiFeature("chat"); const mod = useModKey(); const open = useAssistantOpen(); const path = usePathname();
+  const { mode } = useAssistantMode();
+  if (!on || (path.startsWith("/app/ai") && mode !== "voice")) return null; // the AI page is the assistant itself
+  return (
+    <Tooltip content="Ask Mona, your AI assistant" shortcut={`${mod} J`} side="bottom">
+      <button type="button" className="mona-btn" aria-expanded={open} aria-label={open ? "Close Mona, the AI assistant" : "Open Mona, the AI assistant"} onClick={() => toggleListeners.forEach((f) => f())}>
+        <span className="mona-dots" aria-hidden /><Sparkles aria-hidden /><span translate="no" className="max-[400px]:hidden">Mona</span>
+      </button>
+    </Tooltip>
+  );
+}
+
+/** The assistant itself (⌘J / Ctrl+J, or the Mona button in the top bar). In Voice, the default, it opens the centre-screen voice view: a sphere of
     dots that listens straight away. In Text it opens the small chat that knows the page you're on. */
 export function AiDock() {
   const on = useAiFeature("chat"); const path = usePathname(); const s = useAiStatus().data;
-  const [open, setOpen] = React.useState(false); const chat = useAiChat(); const mod = useModKey();
+  const [open, setOpen] = React.useState(false); const chat = useAiChat();
   const { mode, setMode } = useAssistantMode(); const isVoice = mode === "voice";
   // Voice has its own conversation, separate from the typed chat. Every time it opens it starts a new one; the old ones are in History.
   const voiceChat = useAiChat(); const voice = useVoice(voiceChat, () => pageContext(path), on && open && isVoice);
@@ -38,7 +58,8 @@ export function AiDock() {
   useHotkey("mod+j", (e) => { if (!on || (onAiPage && !isVoice)) return; e.preventDefault(); setOpen((o) => !o); }, [on, onAiPage, isVoice]);
   React.useEffect(() => { if (!open || isVoice) return; const f = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false); window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [open, isVoice]);
   React.useEffect(() => { if (onAiPage && !isVoice) setOpen(false); }, [onAiPage, isVoice]);
-  const fab = useFabPosition(useMe().data?.user?.id, path, () => setOpen((o) => !o));
+  React.useEffect(() => { const f = () => setOpen((o) => !o); toggleListeners.add(f); return () => { toggleListeners.delete(f); }; }, []);
+  React.useEffect(() => { setOpenNow(open && !hidden); }, [open, hidden]);
   if (hidden) return null;
   const send = (m: string) => chat.send(m, pageContext(path));
   const panel = open && !isVoice;
@@ -48,7 +69,7 @@ export function AiDock() {
       <AnimatePresence>
         {panel && (
           <motion.section initial={{ y: 16, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={{ duration: 0.16 }} role="dialog" aria-label="Assistant"
-            className="fixed inset-x-3 bottom-[calc(9.25rem+env(safe-area-inset-bottom))] top-20 z-50 flex flex-col overflow-hidden glass-pop rounded-2xl border border-border shadow-lg md:inset-x-auto md:bottom-24 md:right-6 md:top-auto md:h-[min(640px,calc(100dvh-8rem))] md:w-[400px]">
+            className="fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] top-20 z-50 flex flex-col overflow-hidden glass-pop rounded-2xl border border-border shadow-lg md:inset-x-auto md:bottom-auto md:right-6 md:top-[5.25rem] md:h-[min(640px,calc(100dvh-7rem))] md:w-[400px]">
             <header className="flex items-center gap-2 border-b border-border px-4 py-3">
               <Sparkles className="size-4 text-primary" /><h2 className="text-sm font-semibold">Assistant</h2>
               <div className="ml-auto flex items-center gap-0.5">
@@ -71,11 +92,6 @@ export function AiDock() {
           </motion.section>
         )}
       </AnimatePresence>
-      {!(open && isVoice) && !onAiPage && <button {...fab.handlers} style={fab.style} aria-label={open ? "Close assistant" : "Open assistant (Ctrl+J). Press and hold to move it."} aria-expanded={open} title={`Assistant (${mod} J) · press and hold to move`}
-        className={cn("group fixed z-[42] flex size-12 cursor-pointer touch-none select-none items-center justify-center rounded-full shadow-lg transition-[top,left,right,transform,box-shadow] duration-200 [-webkit-touch-callout:none] hover:scale-105", fab.dragging && "scale-110 cursor-grabbing shadow-xl ring-4 ring-primary/30", open ? "bg-surface text-fg ring-1 ring-border" : "bg-primary text-primary-fg")}>
-        {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
-        <span className={cn("pointer-events-none absolute hidden items-center gap-1 whitespace-nowrap rounded-md bg-surface px-2 py-1 text-xs text-fg-muted opacity-0 shadow-sm ring-1 ring-border transition-opacity group-hover:opacity-100 md:flex", fab.side === "left" ? "left-full ml-2" : "right-full mr-2", fab.dragging && "!hidden")}>Assistant <Kbd>{mod}</Kbd><Kbd>J</Kbd></span>
-      </button>}
     </>
   );
 }
