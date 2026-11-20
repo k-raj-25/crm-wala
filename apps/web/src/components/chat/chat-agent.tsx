@@ -1,0 +1,81 @@
+"use client";
+import { useQueryClient } from "@tanstack/react-query";
+import { MessagesSquare } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import * as React from "react";
+import { useToast } from "@crm/ui";
+import { useAccess, useMe } from "@/lib/queries";
+import { chatKeys, chatLink, onChatPush, useChatPulse, useChatPushBridge, type CallView } from "@/lib/team-chat";
+import * as engine from "./call-engine";
+import { CallWindow, IncomingCallCard, useLiveCall } from "./call-ui";
+
+/** The id of the chat open on screen right now (set by the chat page), so its messages don't also pop up as toasts. */
+let openChat: string | null = null;
+export function setOpenChat(id: string | null) { openChat = id; }
+
+/** Mounted once in the app shell: keeps unread counts fresh, pops up new messages, rings for calls and shows the call window. */
+export function ChatAgent() {
+  const { restricted } = useAccess();
+  const me = useMe().data?.user?.id;
+  const pulse = useChatPulse(!!me && !restricted);
+  const toast = useToast(); const router = useRouter(); const pathname = usePathname(); const qc = useQueryClient();
+  const live = useLiveCall();
+  const [dismissed, setDismissed] = React.useState<Set<string>>(new Set());
+  useChatPushBridge();
+
+  React.useEffect(() => { if (me) engine.setCallUser(me); }, [me]);
+  React.useEffect(() => {
+    engine.onCallEnded((c) => {
+      void qc.invalidateQueries({ queryKey: ["chat-messages", c.conversation_id] });
+      void qc.invalidateQueries({ queryKey: chatKeys.list });
+      void qc.invalidateQueries({ queryKey: chatKeys.calls });
+    });
+  }, [qc]);
+  // a call push: ask straight away instead of waiting for the next check
+  React.useEffect(() => onChatPush((a) => { if (a.type === "team_call") void pulse.refetch(); }), [pulse]);
+
+  const fresh = pulse.data?.fresh;
+  React.useEffect(() => {
+    if (!fresh?.length) return;
+    const show = fresh.filter((m) => !(openChat === m.conversation_id && document.visibilityState === "visible"));
+    if (show.length > 2) {
+      toast.toast({ tone: "info", icon: <MessagesSquare className="size-5" />, title: `${show.length} new chat messages`, action: { label: "Open chat", onClick: () => router.push("/app/chat") }, duration: 7000 });
+    } else {
+      for (const m of show.slice(0, 2).reverse()) {
+        toast.toast({ tone: "info", icon: <MessagesSquare className="size-5" />, title: `${m.sender?.name ?? "Team chat"}${m.conversation_title ? ` · ${m.conversation_title}` : ""}${m.mentions_me ? " mentioned you" : ""}`,
+                      description: (m.deleted ? "Message deleted" : m.kind === "voice" ? "🎤 Voice note" : m.body ?? m.card?.title ?? m.attachments[0]?.name ?? "").slice(0, 140),
+                      action: { label: "Reply", onClick: () => router.push(chatLink(m.conversation_id)) }, duration: 7000 });
+      }
+    }
+    void qc.invalidateQueries({ queryKey: chatKeys.list });
+  }, [fresh, toast, router, qc]);
+
+  // Opening the app from a call alert (?call=) answers nothing by itself, but brings the ringing card up at once.
+  React.useEffect(() => { if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("call")) void pulse.refetch(); }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const ringing: CallView[] = (pulse.data?.ringing ?? []).filter((c) => !dismissed.has(c.id) && live?.call.id !== c.id);
+  return (
+    <>
+      <CallWindow />
+      {ringing.length > 0 && (
+        <div className="pointer-events-none fixed inset-x-3 top-[calc(5rem+env(safe-area-inset-top))] z-[75] flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:items-end">
+          {ringing.slice(0, 3).map((c) => <IncomingCallCard key={c.id} call={c} title={c.conversation_title ?? ""} onDone={() => { setDismissed((d) => new Set(d).add(c.id)); void pulse.refetch(); }} />)}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The chat button in the phone top bar, with the unread count. */
+export function ChatTopButton() {
+  const { restricted } = useAccess(); const me = useMe().data?.user?.id;
+  const n = useChatPulse(!!me && !restricted).data?.unread_total ?? 0;
+  if (restricted) return null;
+  return (
+    <Link href="/app/chat" aria-label={n ? `Team chat, ${n} unread` : "Team chat"} className="relative grid size-9 cursor-pointer place-items-center rounded-full text-fg-muted hover:bg-surface-hover hover:text-fg">
+      <MessagesSquare className="size-[18px]" />
+      {n > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[0.625rem] font-semibold leading-4 text-primary-fg">{n > 99 ? "99+" : n}</span>}
+    </Link>
+  );
+}

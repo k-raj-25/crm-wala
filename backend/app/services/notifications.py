@@ -15,7 +15,8 @@ NOTIFICATION_TYPES = {
     "trial_ending": "Trial ending", "call": "Calls (incoming, missed, handed to you)",
     "client_viewing": "A client opens a page you shared", "first_call": "Fresh leads not called in time",
     "first_call_report": "Daily first-call misses (managers)", "leave": "Leave requests and decisions",
-    "rental_expiry": "Rent agreements ending soon", "rental_escalation": "Undecided rent renewals in your team (managers)", "training": "Training reminders from the owner", "system": "System notification",
+    "rental_expiry": "Rent agreements ending soon", "rental_escalation": "Undecided rent renewals in your team (managers)", "training": "Training reminders from the owner",
+    "team_chat": "Team chat messages (pop-ups and phone alerts)", "team_call": "Team calls (missed calls)", "system": "System notification",
 }
 # Defaults when a member hasn't customised preferences: in-app on, email only for important ones.
 DEFAULT_PREFS = {t: {"in_app": True, "email": t in {"payment_issue", "trial_ending", "mention", "task_assigned", "first_call_report", "rental_expiry", "rental_escalation", "training"}} for t in NOTIFICATION_TYPES}

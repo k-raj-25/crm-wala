@@ -114,6 +114,11 @@ def mask_response(resp):
     return resp
 
 
+def scrub(v: Any) -> Any:
+    """Free text (AI notes, transcripts) with phone numbers masked, for people who may not see client numbers."""
+    return v if can_view() else _scrub(v)
+
+
 def mask_value(v: Any) -> Any:
     return v if can_view() else mask(v)
 

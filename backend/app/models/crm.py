@@ -314,6 +314,10 @@ class Meeting(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializabl
     kind: Mapped[str] = mapped_column(String(15), default="meeting", server_default="meeting")  # meeting|site_visit
     project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True)
     unit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("units.id", ondelete="SET NULL"), index=True)
+    # A recording of the meeting made in the CRM (a file on the lead), and what AI heard in it
+    recording_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("files.id", ondelete="SET NULL"))
+    transcript: Mapped[str | None] = mapped_column(Text)
+    ai: Mapped[dict | None] = mapped_column(JSONB)  # AI notes from the recording: {"status", "summary", "action_items", ...}
 
 
 class Email(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializable):

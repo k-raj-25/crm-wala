@@ -117,6 +117,16 @@ class Config:
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     }
 
+    # Team chat calls (browser to browser). STUN is free and on by default; add a TURN server so calls connect on strict office
+    # or mobile networks: CHAT_TURN_URLS (comma separated, e.g. turn:turn.example.com:3478) with CHAT_TURN_USERNAME and
+    # CHAT_TURN_CREDENTIAL, or CHAT_TURN_SECRET for a coturn server using short-lived passwords. CHAT_ICE_SERVERS (JSON) overrides all.
+    CHAT_STUN_URLS = os.environ.get("CHAT_STUN_URLS", "stun:stun.l.google.com:19302")
+    CHAT_TURN_URLS = os.environ.get("CHAT_TURN_URLS", "")
+    CHAT_TURN_USERNAME = os.environ.get("CHAT_TURN_USERNAME", "")
+    CHAT_TURN_CREDENTIAL = os.environ.get("CHAT_TURN_CREDENTIAL", "")
+    CHAT_TURN_SECRET = os.environ.get("CHAT_TURN_SECRET", "")
+    CHAT_ICE_SERVERS = os.environ.get("CHAT_ICE_SERVERS", "")
+
     NINETYNINE_ACRES_PULL_URL = os.environ.get("NINETYNINE_ACRES_PULL_URL", "")  # override only if 99acres gives you a different responses-API URL
     JOBS_TOKEN = os.environ.get("JOBS_TOKEN", "")  # enables POST /api/v1/internal/run-jobs for external schedulers
     CELERY_ALWAYS_EAGER = _bool("CELERY_ALWAYS_EAGER", False)

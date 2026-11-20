@@ -879,4 +879,7 @@ PROPOSERS.update(_admin.PROPOSERS)
 from app.services.ai import workflow_actions as _flow  # noqa: E402  builders, WhatsApp templates and Automation, downloads, bulk, notes, calls, meetings, more
 
 PROPOSERS.update(_flow.PROPOSERS)
-SPECS[-1:-1] = _more.SPECS + _prop.SPECS + _share.SPECS + _set.SPECS + _camp.SPECS + _admin.SPECS + _flow.SPECS  # propose_navigation stays last
+from app.services.ai import chat_actions as _chat  # noqa: E402  Team chat: message a colleague or group
+
+PROPOSERS.update(_chat.PROPOSERS)
+SPECS[-1:-1] = _more.SPECS + _prop.SPECS + _share.SPECS + _set.SPECS + _camp.SPECS + _admin.SPECS + _flow.SPECS + _chat.SPECS  # propose_navigation stays last

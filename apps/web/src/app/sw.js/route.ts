@@ -90,7 +90,8 @@ self.addEventListener("push", (event) => {
     wins.forEach((c) => c.postMessage({ type: "crm-alert", alert: n }));
     if (wins.some((c) => c.visibilityState === "visible")) return;
     await self.registration.showNotification((n.type === "whatsapp_reply" ? String(n.title || "").replace(/^WhatsApp reply: /, "") : n.title) || "CRM Wala", {
-      body: n.body || "", tag: n.id ? "crm-" + n.id : undefined, icon: n.type === "whatsapp_reply" ? "/icons/whatsapp-192.png" : "/icons/icon-192.png", badge: "/icons/maskable-192.png",
+      // team chat sends one tag per chat (or call), so a busy chat shows one notification that updates instead of a pile
+      body: n.body || "", tag: n.tag || (n.id ? "crm-" + n.id : undefined), renotify: !!n.tag, requireInteraction: n.type === "team_call", icon: n.type === "whatsapp_reply" ? "/icons/whatsapp-192.png" : "/icons/icon-192.png", badge: "/icons/maskable-192.png",
       data: { link: n.link || "/app/notifications", id: n.id || null },
     });
   })());

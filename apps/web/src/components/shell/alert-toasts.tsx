@@ -13,6 +13,7 @@ import { alertTitle, useOpenNotification } from "./notifications";
 
 /* Meeting reminders already have their own pop-up (with the chime), so they are not shown twice. */
 const SKIP = new Set(["meeting_reminder"]);
+/* An @mention in team chat already pops up from the chat itself (components/chat/chat-agent.tsx). */
 
 /** Shows every new alert (the bell's notifications) as a toast at the top right. Alerts already there when the page
     opens are not replayed.
@@ -48,7 +49,7 @@ export function AlertToasts() {
   React.useEffect(() => {
     const items = q.data?.data; if (!items) return;
     if (seen.current === null) { seen.current = new Set(items.map((n) => n.id)); return; }
-    let fresh: NotificationItem[] = items.filter((n) => !seen.current!.has(n.id) && !n.read_at && !SKIP.has(n.type));
+    let fresh: NotificationItem[] = items.filter((n) => !seen.current!.has(n.id) && !n.read_at && !SKIP.has(n.type) && !(n.type === "mention" && n.link?.startsWith("/app/chat/")));
     items.forEach((n) => seen.current!.add(n.id));
     // A reply in a chat that's open in the WhatsApp window: you're reading it (or its tab gets an unread count). If it's
     // showing right now, no alert is needed and it counts as read.

@@ -12,7 +12,7 @@ from app.core.crud import CrudResource
 from app.core.errors import ApiError, not_found
 from app.core.responses import created, no_content, ok
 from app.extensions import db, limiter
-from app.models import Call, Company, Contact, Deal, Email, EmailTemplate, FileAsset, Lead, Meeting, Note, Project, Task, Unit
+from app.models import Call, Company, Contact, Deal, Email, EmailTemplate, FileAsset, Lead, Meeting, Note, Project, Task, Unit, User
 from app.models.base import utcnow
 from app.schemas.common import parse
 from app.schemas.crm import (
@@ -104,9 +104,15 @@ class CallResource(_Related):
         out = super().serialize_many(objs)
         from app.services import calling
 
+        from app.services import privacy
+
         for d, o in zip(out, objs):
             d.pop("recording_url", None)  # a provider's own link is never handed out; recordings are played through /recording
             d["has_recording"] = calling.has_recording(o)
+            if isinstance(d.get("data"), dict):
+                d["data"].pop("ai_transcript", None)  # long; asked for on its own at /calls/<id>/transcript
+                if d["data"].get("ai"):
+                    d["data"]["ai"] = privacy.scrub(d["data"]["ai"])
         return out
 
     def prepare_create(self, data):
@@ -147,6 +153,17 @@ class CallResource(_Related):
 
 class MeetingResource(_Related):
     name, entity_type, model = "meetings", "meeting", Meeting
+
+    def serialize_many(self, objs):
+        from app.services import privacy
+
+        out = super().serialize_many(objs)
+        for d in out:
+            d["has_transcript"] = bool(d.pop("transcript", None))  # long; asked for on its own at /meetings/<id>/transcript
+            if d.get("ai"):
+                d["ai"] = privacy.scrub(d["ai"])
+        return out
+
     create_schema, patch_schema = MeetingIn, MeetingPatch
     owner_field = "organizer_id"
     sort_fields = {"created_at": Meeting.created_at, "starts_at": Meeting.starts_at}
@@ -226,6 +243,139 @@ def call_recording(cid):
     r.headers["Cache-Control"] = "private, no-store"
     r.headers["Content-Disposition"] = 'inline; filename="call-recording"'
     return r
+
+
+# ---- AI notes from recordings: client calls through the company number, and meetings recorded in the CRM ----------------
+
+@calls_bp.post("/<uuid:cid>/ai-notes")
+@protect("ai.use", feature="ai_assistant")
+@limiter.limit("30 per hour")
+def call_ai_notes(cid):
+    """Transcribe a client call's recording and write its summary, next step and follow-up. Kept on the call (data.ai)."""
+    from app.services import call_insights, calling
+
+    call = CallResource().get_or_404(cid)
+    ai = (call.data or {}).get("ai")
+    if not call_insights.stale(ai):
+        return ok({"ai": ai})
+    call_insights.need_hearing()
+    audio, kind = calling.recording_audio(call)
+    call.data = {**(call.data or {}), "ai": call_insights.working(g.user.id)}
+    call_id, lead_id, contact_id, uid = call.id, call.lead_id, call.contact_id, g.user.id
+
+    def job():
+        c = db.session.get(Call, call_id)
+        try:
+            text = call_insights.transcribe(audio, "call-recording." + (kind.split("/")[-1].split(";")[0] or "mp3"), kind)
+            who = db.session.get(Lead, lead_id) if lead_id else db.session.get(Contact, contact_id) if contact_id else None
+            client = f"{who.first_name} {who.last_name or ''}".strip() if who is not None else None
+            ctx = {"client": client, "agent": db.session.get(User, uid).name, "direction": c.direction}
+            res = call_insights.summarize(text, what="phone call between a sales agent and a client", other="client", context=ctx)
+            c.data = {**(c.data or {}), "ai": call_insights.done(res, uid), "ai_transcript": text}
+            activities.log_activity("call", "AI notes from the call recording", body=res["summary"][:500], lead_id=c.lead_id, contact_id=c.contact_id,
+                                    company_id=c.company_id, deal_id=c.deal_id, data={"call_id": str(c.id), "ai_notes": True}, touch=False)
+        except Exception as e:  # noqa: BLE001  shown on the call; they can try again
+            c.data = {**(c.data or {}), "ai": call_insights.failed(call_insights.describe_error(e))}
+        db.session.flush()
+
+    call_insights.run_later(job)
+    db.session.commit()
+    from app.services import privacy
+
+    return ok({"ai": privacy.scrub((db.session.get(Call, call_id).data or {}).get("ai"))})
+
+
+@calls_bp.get("/<uuid:cid>/transcript")
+@protect("meetings.read")
+def call_transcript(cid):
+    from app.services import privacy
+
+    call = CallResource().get_or_404(cid)
+    return ok({"transcript": privacy.scrub((call.data or {}).get("ai_transcript"))})
+
+
+@meetings_bp.post("/<uuid:mid>/recording")
+@protect("meetings.update")
+@limiter.limit("30 per hour")
+def meeting_recording(mid):
+    """A recording of a meeting or site visit made on the lead's Meetings tab. It is kept with the lead's files;
+    `summarize=1` also asks AI for notes (summary, action items, next step), which fill the meeting's summary if it has none."""
+    from app.api.v1.team_chat import _save_upload
+    from app.core.permissions import has_permission
+    from app.services import call_insights
+
+    m = MeetingResource().get_or_404(mid)
+    f = request.files.get("file")
+    if f is None:
+        raise ApiError(400, "no_file", "Attach the recording.")
+    if not (f.mimetype or "").startswith("audio/"):
+        raise ApiError(415, "unsupported_file_type", "Meeting recordings must be audio.")
+    fa = _save_upload(f)
+    fa.doc_kind = None  # a lead's file like any other, not a chat file
+    fa.filename = f"Meeting recording {m.starts_at:%d %b %Y}.{(fa.filename.rsplit('.', 1)[-1] if '.' in fa.filename else 'webm')}"[:300]
+    fa.lead_id, fa.contact_id, fa.company_id, fa.deal_id = m.lead_id, m.contact_id, m.company_id, m.deal_id
+    m.recording_file_id = fa.id
+    activities.log_activity("file", f"Meeting recorded: {m.title}", lead_id=m.lead_id, contact_id=m.contact_id, company_id=m.company_id, deal_id=m.deal_id,
+                            data={"file_id": str(fa.id), "meeting_id": str(m.id)}, touch=False)
+    audit.record("meeting.recorded", entity_type="meeting", entity_id=m.id, summary=f"Recorded the meeting {m.title}")
+    if request.form.get("summarize") == "1" and call_insights.can_hear() and has_permission(g.permissions, "ai.use"):
+        _meeting_notes(m, fa)
+    db.session.commit()
+    return created(MeetingResource().serialize_many([m])[0])
+
+
+def _meeting_notes(m: Meeting, fa: FileAsset) -> None:
+    from app.services import call_insights, storage
+
+    m.ai = call_insights.working(g.user.id)
+    mid, fid, uid = m.id, fa.id, g.user.id
+
+    def job():
+        mt = db.session.get(Meeting, mid)
+        f = db.session.get(FileAsset, fid)
+        try:
+            text = call_insights.transcribe(storage.get_storage().read(f.storage_key), f.filename, f.mime_type)
+            lead = db.session.get(Lead, mt.lead_id) if mt.lead_id else None
+            res = call_insights.summarize(text, what="site visit or meeting with a client" if mt.kind == "site_visit" else "meeting", other="client",
+                                          context={"meeting": mt.title, "client": lead.name if lead else None})
+            mt.transcript, mt.ai = text, call_insights.done(res, uid)
+            if not (mt.summary or "").strip():
+                mt.summary = res["summary"]
+            activities.log_activity("meeting", f"AI notes from the recording: {mt.title}", body=res["summary"][:500], lead_id=mt.lead_id, contact_id=mt.contact_id,
+                                    company_id=mt.company_id, deal_id=mt.deal_id, data={"meeting_id": str(mt.id), "ai_notes": True}, touch=False)
+        except Exception as e:  # noqa: BLE001
+            mt.ai = call_insights.failed(call_insights.describe_error(e))
+        db.session.flush()
+
+    call_insights.run_later(job)
+
+
+@meetings_bp.post("/<uuid:mid>/ai-notes")
+@protect("ai.use", feature="ai_assistant")
+@limiter.limit("30 per hour")
+def meeting_ai_notes(mid):
+    from app.services import call_insights
+
+    m = MeetingResource().get_or_404(mid)
+    if not m.recording_file_id:
+        raise ApiError(400, "no_recording", "Record the meeting first: AI notes are made from the recording.")
+    if call_insights.stale(m.ai):
+        call_insights.need_hearing()
+        fa = db.session.get(FileAsset, m.recording_file_id)
+        if fa is None or fa.deleted_at:
+            raise not_found("Recording")
+        _meeting_notes(m, fa)
+        db.session.commit()
+    return ok(MeetingResource().serialize_many([db.session.get(Meeting, mid)])[0])
+
+
+@meetings_bp.get("/<uuid:mid>/transcript")
+@protect("meetings.read")
+def meeting_transcript(mid):
+    from app.services import privacy
+
+    m = MeetingResource().get_or_404(mid)
+    return ok({"transcript": privacy.scrub(m.transcript)})
 
 
 email_res = EmailResource()

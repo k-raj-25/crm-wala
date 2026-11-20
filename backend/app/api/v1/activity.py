@@ -115,7 +115,8 @@ def timeline():
 @bp.get("/files")
 @protect("files.read")
 def list_files():
-    q = lv.apply_to_lead_id(db.session.query(FileAsset).filter(FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None)), FileAsset.lead_id)
+    q = lv.apply_to_lead_id(db.session.query(FileAsset).filter(FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None),
+                                                               FileAsset.doc_kind.is_distinct_from("team_chat")), FileAsset.lead_id)  # chat files: members only
     for k in ("lead_id", "contact_id", "company_id", "deal_id", "task_id", "project_id", "unit_id"):
         if request.args.get(k):
             q = q.filter(getattr(FileAsset, k) == request.args[k])
@@ -187,7 +188,8 @@ def upload_file():
 @bp.get("/files/<uuid:fid>/url")
 @protect("files.read", allow_restricted=True)
 def file_url(fid):
-    fa = db.session.query(FileAsset).filter(FileAsset.id == fid, FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None)).one_or_none()
+    fa = db.session.query(FileAsset).filter(FileAsset.id == fid, FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None),
+                                            FileAsset.doc_kind.is_distinct_from("team_chat")).one_or_none()
     if fa is None:
         raise not_found("File")
     lv.ensure_visible(fa.lead_id)
@@ -211,7 +213,8 @@ def local_file():
 @bp.delete("/files/<uuid:fid>")
 @protect("files.delete")
 def delete_file(fid):
-    fa = db.session.query(FileAsset).filter(FileAsset.id == fid, FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None)).one_or_none()
+    fa = db.session.query(FileAsset).filter(FileAsset.id == fid, FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None),
+                                            FileAsset.doc_kind.is_distinct_from("team_chat")).one_or_none()
     if fa is None:
         raise not_found("File")
     lv.ensure_visible(fa.lead_id)
