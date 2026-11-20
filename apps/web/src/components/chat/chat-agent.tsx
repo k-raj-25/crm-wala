@@ -76,7 +76,7 @@ export function ChatTopButton() {
   const n = useChatPulse(!!me && !restricted).data?.unread_total ?? 0;
   if (restricted) return null;
   return (
-    <Link href="/app/chat" aria-label={n ? `Team chat, ${n} unread` : "Team chat"} className="relative grid size-9 cursor-pointer place-items-center rounded-full text-fg-muted hover:bg-surface-hover hover:text-fg">
+    <Link href="/app/chat" aria-label={n ? `Chats, ${n} unread` : "Chats"} className="relative grid size-9 cursor-pointer place-items-center rounded-full text-fg-muted hover:bg-surface-hover hover:text-fg">
       <MessagesSquare className="size-[18px]" />
       {n > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[0.625rem] font-semibold leading-4 text-primary-fg">{n > 99 ? "99+" : n}</span>}
     </Link>

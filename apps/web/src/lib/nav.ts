@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Bot, Building2, CalendarDays, CheckSquare, Clock, DoorOpen, FileClock, Home, Inbox, Kanban, Landmark, Megaphone, MessagesSquare, Plug, Settings, UserRound, Users, Workflow } from "lucide-react";
+import { Activity, BarChart3, Bot, Building2, CalendarDays, CheckSquare, Clock, DoorOpen, FileClock, Home, Kanban, Landmark, Megaphone, MessagesSquare, Plug, Settings, UserRound, Users, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export type NavGroup = "work" | "sales" | "properties" | "insights" | "tools";
@@ -15,8 +15,8 @@ export const NAV_GROUPS: { key: NavGroup; label: string }[] = [
 export const NAV: NavItem[] = [
   { href: "/app", label: "Home", icon: Home, chord: "h" },
   { href: "/app/tasks", label: "Daily Plan", icon: CheckSquare, perm: "tasks.read", chord: "t", group: "work" },
-  { href: "/app/chat", label: "Team chat", icon: MessagesSquare, chord: "x", group: "work" },
-  { href: "/app/inbox", label: "Inbox", icon: Inbox, perm: "emails.read", chord: "i", group: "work" },
+  // Chats holds team chat and email (the old Inbox) on one page, with a switch at the top
+  { href: "/app/chat", label: "Chats", icon: MessagesSquare, chord: "x", group: "work" },
   { href: "/app/calendar", label: "Calendar", icon: CalendarDays, perm: "meetings.read", chord: "k", group: "work" },
   { href: "/app/attendance", label: "Attendance", icon: Clock, chord: "e", group: "work" },
   { href: "/app/leads", label: "Leads", icon: Users, perm: "leads.read", chord: "l", group: "sales" },
@@ -36,7 +36,7 @@ export const NAV: NavItem[] = [
 ];
 /** Whether a menu item is the page you're on (a deal page counts as Pipeline). */
 export const navActive = (href: string, pathname: string) =>
-  href === "/app" ? pathname === "/app" : pathname.startsWith(href) || (href === "/app/pipeline" && pathname.startsWith("/app/deals"));
+  href === "/app" ? pathname === "/app" : pathname.startsWith(href) || (href === "/app/pipeline" && pathname.startsWith("/app/deals")) || (href === "/app/chat" && pathname.startsWith("/app/inbox"));
 /** The section holding the page you're on, if any. */
 export const groupOf = (pathname: string) => NAV.find((n) => n.group && navActive(n.href, pathname))?.group;
 /** What a guided tour step points at for each menu item: `nav-leads`, `nav-home`… (see components/training). */

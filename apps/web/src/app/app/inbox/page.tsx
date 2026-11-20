@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Eye, Inbox as InboxIcon, Mail, Pencil, Reply, Search } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Input, Segmented, SkeletonRows, cn, formatDate, timeAgo, useDebounce } from "@crm/ui";
-import { PageContainer, PageHeader } from "@/components/shell/page";
+import { Avatar, Badge, Button, EmptyState, ErrorState, Input, Segmented, SkeletonRows, Tooltip, cn, formatDate, timeAgo, useDebounce } from "@crm/ui";
+import { ChatsTabs } from "@/components/chat/chats-tabs";
 import { useUI } from "@/components/shell/ui-context";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
@@ -19,11 +19,13 @@ export default function InboxPage() {
   const rel = cur?.related[0]; const relHref = rel ? `/app/${rel.type === "company" ? "companies" : rel.type + "s"}/${rel.id}` : null;
   const reply = (e: EmailMsg) => ui.openCompose({ to: e.direction === "inbound" ? e.from_address ?? "" : e.to_addresses.join(", "), subject: e.subject.startsWith("Re:") ? e.subject : `Re: ${e.subject}`, ...Object.fromEntries(e.related.map((r) => [`${r.type}_id`, r.id])) });
   return (
-    <PageContainer>
-      <PageHeader title="Inbox" actions={can("emails.create") ? <Button onClick={() => ui.openCompose()}><Pencil /> Compose</Button> : undefined} />
-      <Card className="overflow-hidden">
-        <div className="grid min-h-[560px] lg:grid-cols-[380px_1fr]">
+    // Email lives on the Chats page (the menu's one place for conversations), with the same frame and a Chats / Email switch
+    <div className="px-3 pb-3 pt-4 sm:px-8 sm:pb-6 sm:pt-6">
+      <div className="glass overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+        <div className="grid min-h-[560px] lg:grid-cols-[360px_1fr]">
           <div className={cn("border-r border-border", cur && sel && "hidden lg:block")}>
+            <div className="flex items-center gap-2 px-3 pt-3"><ChatsTabs active="email" /><span className="flex-1" />
+              {can("emails.create") && <Tooltip content="Compose an email"><Button size="icon-sm" aria-label="Compose" onClick={() => ui.openCompose()}><Pencil /></Button></Tooltip>}</div>
             <div className="space-y-3 border-b border-border p-3"><Input icon={<Search />} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search subject…" aria-label="Search emails" /><Segmented size="sm" value={f} onChange={setF} options={[{ value: "all", label: "All" }, { value: "inbound", label: "Received" }, { value: "outbound", label: "Sent" }, { value: "scheduled", label: "Scheduled" }]} /></div>
             {q.isLoading ? <div className="p-4"><SkeletonRows rows={7} /></div> : q.isError ? <ErrorState compact kind="unavailable" onRetry={() => q.refetch()} /> : !emails.length ? <EmptyState compact icon={<InboxIcon />} title="No emails" description="Send an email from a contact, or log one that happened elsewhere." action={can("emails.create") ? <Button size="sm" onClick={() => ui.openCompose()}>Compose</Button> : undefined} /> : (
               <ul className="max-h-[640px] divide-y divide-border overflow-y-auto">{emails.map((e) => { const who = e.direction === "inbound" ? e.from_address : e.to_addresses[0]; return (
@@ -41,7 +43,7 @@ export default function InboxPage() {
             ) : <EmptyState icon={<Mail />} title="Select an email" description="Pick a conversation to read it here." />}
           </div>
         </div>
-      </Card>
-    </PageContainer>
+      </div>
+    </div>
   );
 }

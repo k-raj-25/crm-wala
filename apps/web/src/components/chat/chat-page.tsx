@@ -3,12 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { AtSign, BellOff, Building2, MessagesSquare, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, Plus, Search, Sparkles, Star, Users, Video } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Button, EmptyState, Input, Segmented, SkeletonRows, cn, timeAgo, useToast } from "@crm/ui";
+import { Button, EmptyState, Input, Segmented, SkeletonRows, Tooltip, cn, timeAgo, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { chatKeys, chatLink, clock, openDirectChat, useChatDetail, useChatList, useChatPeople, type CallView, type ChatSummary } from "@/lib/team-chat";
 import * as engine from "./call-engine";
 import { setOpenChat } from "./chat-agent";
 import { MyStatusMenu, PersonAvatar, shortAgo } from "./bits";
+import { ChatsTabs } from "./chats-tabs";
 import { CallDetails } from "./call-details";
 import { NewChatDialog, ChatInfo } from "./panels";
 import { ChatThread, SearchDialog } from "./thread";
@@ -150,10 +151,11 @@ function ChatPageInner() {
             : "h-[calc(100dvh-var(--chat-top)-7rem-env(safe-area-inset-bottom))] min-h-[26rem] rounded-2xl border shadow-sm md:h-[calc(100dvh-var(--chat-top)-1.5rem)]")}>
         <aside className={cn("flex w-full min-w-0 flex-col border-r border-border md:w-[340px] md:shrink-0 lg:w-[360px]", id && "hidden md:flex")}>
           <div className="flex items-center gap-2 px-3 pb-2 pt-3">
-            <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">Team chat</h1>
+            <ChatsTabs active="chats" />
+            <span className="flex-1" />
             <MyStatusMenu />
-            <Button size="icon-sm" variant="ghost" aria-label="Search all messages" onClick={() => setSearchAll(true)}><Search /></Button>
-            <Button size="sm" onClick={() => setNewOpen(true)}><Plus /> New</Button>
+            <Tooltip content="Search all messages"><Button size="icon-sm" variant="ghost" aria-label="Search all messages" onClick={() => setSearchAll(true)}><Search /></Button></Tooltip>
+            <Tooltip content="New chat or group"><Button size="icon-sm" aria-label="New chat" onClick={() => setNewOpen(true)}><Plus /></Button></Tooltip>
           </div>
           <div className="space-y-2 px-3 pb-2">
             <Input icon={<Search />} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a chat or colleague" aria-label="Find a chat" />
