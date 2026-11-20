@@ -120,7 +120,7 @@ function MobileNav() {
   const tile = (i: (typeof items)[number]) => <Link key={i.href} href={i.href} data-tour={navKey(i.href)} aria-current={act(i.href) ? "page" : undefined} className={cn("flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-center text-xs font-medium hover:bg-surface-hover", act(i.href) && "border-primary/40 bg-primary-soft text-primary")}><i.icon className="size-5 text-primary" />{i.label}</Link>;
   return (
     <>
-      <nav data-refract className="glass-pop fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-full border border-border shadow-lg md:hidden" aria-label="Primary">
+      <nav data-refract data-fab-bottom className="glass-pop fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-full border border-border shadow-lg md:hidden" aria-label="Primary">
         <ul className="grid grid-cols-5">
           {primary.map((i) => <li key={i.href}><Link href={i.href} aria-current={act(i.href) ? "page" : undefined} data-tour={navKey(i.href)} className={cn("flex min-h-16 flex-col items-center justify-start gap-1 px-0.5 pt-3 pb-1.5 text-[0.6875rem] font-medium leading-tight", act(i.href) ? "text-primary" : "text-fg-subtle")}><i.icon className="size-5 shrink-0" /><span className="line-clamp-2 max-w-full text-center">{i.label}</span></Link></li>)}
           <li><button data-tour="nav-more" onClick={() => setMore(true)} className={cn("flex min-h-16 w-full flex-col items-center justify-start gap-1 px-0.5 pt-3 pb-1.5 text-[0.6875rem] font-medium leading-tight", more ? "text-primary" : "text-fg-subtle")}><MoreHorizontal className="size-5 shrink-0" /><span className="line-clamp-2 max-w-full text-center">More</span></button></li>
@@ -155,7 +155,7 @@ function Topbar() {
   const practice = !!useMe().data?.workspace?.sandbox_of; // attendance belongs to the real CRM, not a training workspace
   const ui = useUI(); const mod = useModKey();
   return (
-    <header data-refract className="glass-pop sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-30 mx-3 mt-[calc(0.75rem+env(safe-area-inset-top))] flex h-14 items-center gap-3 rounded-full border border-border px-2.5 pl-4 shadow-sm sm:mx-8 sm:pl-2.5">
+    <header data-refract data-fab-top className="glass-pop sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-30 mx-3 mt-[calc(0.75rem+env(safe-area-inset-top))] flex h-14 items-center gap-3 rounded-full border border-border px-2.5 pl-4 shadow-sm sm:mx-8 sm:pl-2.5">
       <div className="shrink-0 md:hidden"><Link href="/app"><Logo collapsed /></Link></div>
       <button data-tour="search" onClick={() => ui.openCommand()} className="group flex h-9 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-full border border-transparent bg-bg-subtle px-3.5 text-sm text-fg-subtle transition-colors hover:border-border-strong" aria-label="Search or run a command">
         <Search className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate text-left"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search or jump to…</span></span><span className="hidden gap-1 sm:flex"><Kbd>{mod}</Kbd><Kbd>K</Kbd></span>
