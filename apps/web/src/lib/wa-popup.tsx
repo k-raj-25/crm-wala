@@ -3,7 +3,7 @@ import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import type { WaChatRef } from "./wa-chat";
 
-/** The floating Chats window. It has two sides, switched at the top: Team (colleague chats, with a list of all of them) and
+/** The floating Chats window. It has two sides, opened by their own round buttons: Team (colleague chats, with a list of all of them) and
     WhatsApp (customer chats). Below, the WhatsApp side: which chats are open in it, which one is showing, whether it is folded away, and how many
     new messages each chat has had while you weren't looking. It lives above every page, so chats stay open as you move
     around the CRM, and it is kept in this tab's session storage so a refresh doesn't close them. */

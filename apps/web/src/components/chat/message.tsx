@@ -119,7 +119,7 @@ export function MessageRow({ m, first, last, actions, highlight }: { m: ChatMess
   const [menuOpen, setMenuOpen] = React.useState(false);
   const hold = useHold(() => setMenuOpen(true));
   if (m.kind === "system") {
-    return <div id={`msg-${m.id}`} className="my-1.5 flex justify-center px-3"><span className="max-w-[90%] rounded-full bg-bg-subtle px-3 py-0.5 text-center text-xs text-fg-muted">{m.body}</span></div>;
+    return <div id={`msg-${m.id}`} className="my-1.5 flex justify-center px-3"><span className="max-w-[90%] rounded-full border border-border bg-surface-solid px-3 py-0.5 text-center text-xs text-fg-muted">{m.body}</span></div>;
   }
   const mine = m.mine; const seen = mine && actions.seenBy ? actions.seenBy(m) : null; const group = actions.group ?? true;
   const editable = mine && !m.deleted && ["text", "card", "file"].includes(m.kind) && Date.now() - Date.parse(m.created_at) < 24 * 3600_000;
@@ -196,7 +196,7 @@ export function MessageRow({ m, first, last, actions, highlight }: { m: ChatMess
         {!!m.reactions.length && (
           <div className={cn("-mt-1 flex flex-wrap gap-1 px-1", mine ? "justify-end" : "justify-start")}>
             {m.reactions.map((r) => <button key={r.emoji} type="button" title={r.names.join(", ")} onClick={() => actions.onReact(m, r.emoji)}
-              className={cn("inline-flex cursor-pointer items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs shadow-xs", r.mine ? "border-primary/40 bg-primary-soft" : "border-border bg-surface")}>{r.emoji}<span className="tabular-nums">{r.count}</span></button>)}
+              className={cn("inline-flex cursor-pointer items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs shadow-xs", r.mine ? "border-primary/40 [background:linear-gradient(var(--primary-soft),var(--primary-soft)),var(--surface-solid)]" : "border-border bg-surface-solid")}>{r.emoji}<span className="tabular-nums">{r.count}</span></button>)}
           </div>
         )}
         {last && group && seen && seen.names.length > 0 && !seen.all && <span className="mt-0.5 px-1 text-[0.6875rem] text-fg-subtle">Seen by {seen.names.slice(0, 3).join(", ")}{seen.names.length > 3 ? ` +${seen.names.length - 3}` : ""}</span>}
@@ -222,7 +222,7 @@ export function DayDivider({ iso }: { iso: string }) {
   const d = new Date(iso); const today = new Date(); const y = new Date(); y.setDate(today.getDate() - 1);
   const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
   const label = same(d, today) ? "Today" : same(d, y) ? "Yesterday" : formatDate(iso, "long");
-  return <div className="sticky top-1 z-[1] my-2 flex justify-center"><span className="rounded-full border border-border bg-surface px-3 py-0.5 text-xs font-medium text-fg-muted shadow-xs">{label}</span></div>;
+  return <div className="sticky top-1 z-[1] my-2 flex justify-center"><span className="rounded-full border border-border bg-surface-solid px-3 py-0.5 text-xs font-medium text-fg-muted shadow-xs">{label}</span></div>;
 }
 
 export function AiBadge() { return <Sparkles className="size-3.5 text-primary" />; }
