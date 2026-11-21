@@ -2,7 +2,7 @@ import importlib
 
 from flask import Blueprint, Flask
 
-ADMIN_MODULES = ["auth", "platform", "accounts", "billing"]
+ADMIN_MODULES = ["auth", "platform", "accounts", "billing", "ops"]
 
 
 def register_admin(app: Flask) -> None:

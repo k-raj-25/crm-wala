@@ -129,6 +129,10 @@ class Config:
     CHAT_ICE_SERVERS = os.environ.get("CHAT_ICE_SERVERS", "")
 
     NINETYNINE_ACRES_PULL_URL = os.environ.get("NINETYNINE_ACRES_PULL_URL", "")  # override only if 99acres gives you a different responses-API URL
+    # Where the Admin panel's Server pages meet the VPS server helper (deploy/hostinger/ops_agent.py). Mounted into the API
+    # and worker containers by docker-compose.prod.yml; elsewhere (Render, dev) it doesn't exist and those pages say so.
+    OPS_DIR = os.environ.get("OPS_DIR", "/ops")
+    OPS_ALERT_EMAILS = os.environ.get("OPS_ALERT_EMAILS", "")  # extra addresses for server alerts (active superadmins always get them)
     JOBS_TOKEN = os.environ.get("JOBS_TOKEN", "")  # enables POST /api/v1/internal/run-jobs for external schedulers
     CELERY_ALWAYS_EAGER = _bool("CELERY_ALWAYS_EAGER", False)
     SENTRY_DSN = os.environ.get("SENTRY_DSN", "")

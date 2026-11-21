@@ -8,7 +8,9 @@ COPY apps ./apps
 RUN npm ci
 # API_URL is baked into the rewrite table at build time.
 ARG API_URL=http://api:5000
-ENV API_URL=$API_URL NEXT_TELEMETRY_DISABLED=1
+# 1 skips the TypeScript check inside `next build` (saves memory and time on a small server; CI and `npm run typecheck` still check).
+ARG SKIP_TYPECHECK=0
+ENV API_URL=$API_URL NEXT_TELEMETRY_DISABLED=1 SKIP_TYPECHECK=$SKIP_TYPECHECK
 RUN npm run build -w @crm/$APP
 
 FROM node:22-slim

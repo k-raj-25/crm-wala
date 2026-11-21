@@ -240,3 +240,11 @@ def housekeeping():
     out["sessions"] = db.session.query(UserSession).filter(UserSession.expires_at < now - dt.timedelta(days=7)).delete()
     out["impersonation_grants"] = db.session.query(ImpersonationGrant).filter(ImpersonationGrant.expires_at < now - dt.timedelta(days=1)).delete()
     return out
+
+
+@job("ops_alerts")
+def ops_alerts():
+    """Email superadmins about new server alerts from the VPS server helper (nothing to do on hosts without one)."""
+    from app.services import server_ops
+
+    return server_ops.notify_alerts()

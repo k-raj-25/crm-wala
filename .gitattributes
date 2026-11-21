@@ -1,2 +1,4 @@
 # Windows batch files must keep CRLF line endings or cmd.exe misreads labels
 *.bat text eol=crlf
+# Shell scripts run on Linux servers and in Git Bash: CRLF would break them ($'\r': command not found)
+*.sh text eol=lf
