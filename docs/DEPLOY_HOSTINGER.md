@@ -153,12 +153,12 @@ All of them call the CRM on the customer address; nothing else needs to be publi
 
 ## Automatic deploys (merge to main = deploy)
 
-Once the first manual deploy works (steps 1-9), GitHub can deploy for you: every time something is merged into the main
-branch, the server gets the new version by itself. A few minutes later the site is updated, or, if the new version
+Once the first manual deploy works (steps 1-9), GitHub can deploy for you: every time something is merged into the `main`
+branch (your production branch), the server gets the new version by itself. A few minutes later the site is updated, or, if the new version
 doesn't start properly, the old one is put back automatically.
 
 ```
- merge into main ──> GitHub starts the "deploy-hostinger" workflow
+ merge dev branch into main ──> GitHub starts the "deploy-hostinger" workflow
                           │  (waits for the runner installed on your server)
                           ▼
   runner on the VPS: fetch exactly this commit ─> deploy.sh --auto-rollback
@@ -188,16 +188,21 @@ unreviewed code can't run on your server.
    `AUTO_DEPLOY`, value `true`. (Set it to `false` or delete it to pause automatic deploys.)
 5. Try it: **Actions > deploy-hostinger > Run workflow**. You should see the steps turn green.
 
-### About the branch name
-The workflow starts on pushes to `main` and also to `claude/zealous-hamilton-vz3nn9`, which is the repository's default
-branch until you rename it to `main` (GitHub > Settings > General > Default branch). After the rename the second name
-can simply stay: nothing is ever pushed there again.
+### Which branch deploys where
+- `main` does not exist in the repository yet. Create it once from the stable default branch (GitHub > branch selector > type `main` >
+  Create branch). Until it exists, nothing can deploy.
+- Feature branches are merged into `claude/zealous-hamilton-vz3nn9`, the repository's default branch. Each of those merges
+  updates the **Render development server**, as before. It does **not** touch this VPS.
+- When that branch is stable, you merge it into `main` by hand. **Only a merge (push) to `main` starts this deploy** to the
+  Hostinger production server. Nobody else, and no tool, should push to `main` directly.
+- Keep the default branch as it is. The workflow file is read from the commit that was pushed to `main`, so it works whatever
+  the default branch is called.
 
 ### What to know
 - **Tests are not run by this workflow.** Your pull request checks are the gate: merge only what is green (or what you have
   tested). The image build still catches TypeScript errors; the database migrations run before the new version starts.
 - **A deploy takes 5-15 minutes on the one CPU** and the CRM is slower while it builds. Merges of only documentation,
-  tests or workflow files don't trigger one. Merge several changes together at a quiet hour rather than one by one.
+  tests or workflow files don't trigger one. Because you merge into `main` only when the development branch is stable, that is naturally a batch of changes: pick a quiet hour.
 - **Two deploys never overlap.** If you merge again during a deploy, the newer one waits its turn (if several are waiting,
   only the newest runs).
 - **Database backup first, every time** (`/srv/crmwala/backups/db`, the last 14 days).
@@ -213,7 +218,7 @@ can simply stay: nothing is ever pushed there again.
 
 | Job | Command (run on the server as root) |
 |---|---|
-| Put the newest code live | merge into main (automatic, see above), or by hand: `bash /opt/crm-wala/deploy/hostinger/deploy.sh` |
+| Put the newest code live | merge into `main` (automatic, see above), or by hand: `bash /opt/crm-wala/deploy/hostinger/deploy.sh` |
 | …building on your laptop instead | on your computer: `SERVER=root@<server-ip> bash deploy/hostinger/ship-images.sh` |
 | Undo the last deploy | `bash /opt/crm-wala/deploy/hostinger/deploy.sh --rollback` |
 | How is the server doing? | `bash /opt/crm-wala/deploy/hostinger/status.sh` |

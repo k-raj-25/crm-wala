@@ -1,4 +1,6 @@
-# Deploys to the Hostinger VPS every time code is merged into the main branch (docs/DEPLOY_HOSTINGER.md, "Automatic deploys").
+# Deploys to the Hostinger VPS (production) every time code is merged into the main branch (docs/DEPLOY_HOSTINGER.md,
+# "Automatic deploys"). Branch flow: feature branches -> claude/zealous-hamilton-vz3nn9 (the default branch; Render deploys it as
+# the development server) -> main, merged by hand once the default branch is stable. Only that last merge deploys here.
 #
 # HOW: this job runs on a GitHub Actions *runner installed on the VPS itself* (label crm-vps, free: no GitHub minutes, no
 # SSH keys or passwords stored in GitHub). It moves the server's code to the merged commit, then runs deploy.sh, which backs up
@@ -12,8 +14,7 @@
 name: deploy-hostinger
 on:
   push:
-    # "main" once the default branch is renamed; the second name is the default branch today.
-    branches: [main, claude/zealous-hamilton-vz3nn9]
+    branches: [main]
     # Changes that can't affect the running app don't need a deploy (each one costs a few slow minutes on one CPU).
     paths-ignore: ["docs/**", "**/*.md", "**/*.pdf", "e2e/**", "scripts/i18n/**", ".github/workflows/tests.yml", ".github/workflows/jobs.yml"]
   workflow_dispatch:
