@@ -16,7 +16,7 @@ server {
 
 # Customer app: /api/* goes straight to Flask, everything else to Next.js.
 server {
-    # Ubuntu 24.04 ships nginx 1.24, which has no separate "http2 on;" directive yet.
+    # Old-style http2 so it works on nginx 1.24 (Ubuntu 24.04); enable-https.sh switches it to "http2 on;" on nginx 1.25.1+ (Ubuntu 26.04).
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
     server_name ${APP_DOMAIN};
@@ -58,7 +58,7 @@ server {
 
 # Super Admin. The Next.js admin app proxies /admin-api to Flask itself; the customer domain never serves it.
 server {
-    # Ubuntu 24.04 ships nginx 1.24, which has no separate "http2 on;" directive yet.
+    # Old-style http2 so it works on nginx 1.24 (Ubuntu 24.04); enable-https.sh switches it to "http2 on;" on nginx 1.25.1+ (Ubuntu 26.04).
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
     server_name ${ADMIN_DOMAIN};

@@ -43,6 +43,11 @@ fi
 
 echo "==> nginx site"
 envsubst '${APP_DOMAIN} ${ADMIN_DOMAIN}' < nginx/crmwala.conf.template > /etc/nginx/sites-available/crmwala.conf
+# nginx 1.25.1+ (Ubuntu 26.04) wants "http2 on;"; the old "listen ... ssl http2" still works there but warns. Ubuntu 24.04's 1.24 only knows the old form.
+NGINX_VER="$(nginx -v 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
+if [ "$(printf '%s\n1.25.1\n' "$NGINX_VER" | sort -V | head -1)" = "1.25.1" ]; then
+  sed -E -i 's/(listen [^;]*443 ssl) http2;/\1;/; s/(listen \[::\]:443 ssl;)/\1\n    http2 on;/' /etc/nginx/sites-available/crmwala.conf
+fi
 ln -sf /etc/nginx/sites-available/crmwala.conf /etc/nginx/sites-enabled/crmwala.conf
 nginx -t
 systemctl enable nginx

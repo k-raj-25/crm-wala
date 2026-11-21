@@ -1,4 +1,4 @@
-# Deploying on a Hostinger VPS (KVM 1, Ubuntu 24.04)
+# Deploying on a Hostinger VPS (KVM 1, Ubuntu 24.04 or 26.04)
 
 Everything runs on one server: the customer app, Super Admin, the API, background jobs, Postgres, Redis, nginx with
 free HTTPS, and a TURN server for team calls. The files are in `deploy/hostinger/`.
@@ -33,8 +33,11 @@ all day, or pages feel slow with ~40+ people online. The same files work there; 
 
 ## What you need before you start
 
-- The VPS with **Ubuntu 24.04** (plain OS template, no control panel) and its **IP address** and root password
-  (hPanel > VPS > Overview).
+- The VPS with **Ubuntu 24.04 LTS or 26.04 LTS** (plain OS template, no control panel) and its **IP address** and root
+  password (hPanel > VPS > Overview). If you reset or reinstall the VPS, its SSH identity changes: run
+  `ssh-keygen -R <server-ip>` on your computer once, then connect again and accept the new key.
+  Ubuntu 26.04 "Resolute Raccoon" (April 2026) is supported: Docker publishes packages for it, and its nginx 1.28,
+  coturn 4.6, certbot 4 and ufw are what the scripts use (`enable-https.sh` writes nginx's newer `http2 on;` form there).
 - A **domain**. You need two names pointing at the server, for example `crm.yourcompany.com` (the CRM) and
   `admin.crm.yourcompany.com` (Super Admin). Any registrar works; at Hostinger it's hPanel > Domains > DNS.
 - About 45 minutes, most of it waiting for builds.

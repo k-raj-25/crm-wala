@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time preparation of a fresh Ubuntu 24.04 server (Hostinger KVM 1). Run as root:
+# One-time preparation of a fresh Ubuntu 24.04 or 26.04 server (Hostinger KVM 1). Run as root:
 #   bash deploy/hostinger/setup-server.sh
 # Safe to run again. It does not touch SSH settings (so it can't lock you out); the guide covers SSH keys.
 set -euo pipefail
