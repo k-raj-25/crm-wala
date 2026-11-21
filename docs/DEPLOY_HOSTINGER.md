@@ -151,7 +151,7 @@ All of them call the CRM on the customer address; nothing else needs to be publi
 - **Team calls**: `CHAT_TURN_URLS` and `CHAT_TURN_SECRET` are already filled in. To check the relay, open a call
   between a phone on mobile data and a laptop on Wi-Fi.
 
-## Automatic deploys (merge to main = deploy)
+## Automatic deploys (merging the dev branch into main = deploy)
 
 Once the first manual deploy works (steps 1-9), GitHub can deploy for you: every time something is merged into the `main`
 branch (your production branch), the server gets the new version by itself. A few minutes later the site is updated, or, if the new version
@@ -189,14 +189,33 @@ unreviewed code can't run on your server.
 5. Try it: **Actions > deploy-hostinger > Run workflow**. You should see the steps turn green.
 
 ### Which branch deploys where
-- `main` does not exist in the repository yet. Create it once from the stable default branch (GitHub > branch selector > type `main` >
-  Create branch). Until it exists, nothing can deploy.
-- Feature branches are merged into `claude/zealous-hamilton-vz3nn9`, the repository's default branch. Each of those merges
-  updates the **Render development server**, as before. It does **not** touch this VPS.
-- When that branch is stable, you merge it into `main` by hand. **Only a merge (push) to `main` starts this deploy** to the
-  Hostinger production server. Nobody else, and no tool, should push to `main` directly.
-- Keep the default branch as it is. The workflow file is read from the commit that was pushed to `main`, so it works whatever
-  the default branch is called.
+- Feature branches are merged into `claude/zealous-hamilton-vz3nn9`, the repository's default ("dev") branch. Each of those
+  merges updates the **Render development server**, as before. It does **not** touch this VPS.
+- When the dev branch is stable, you merge it into `main` by hand. **Only a push to `main` starts this deploy** to the
+  Hostinger production server. Nobody, and no tool, should push to `main` directly.
+- The workflow file is read from the commit that was pushed to `main`, so it works whatever the default branch is called.
+
+`main` is not a "child" of the dev branch. It starts as a copy of it, and after that the two are equal branches: dev moves
+ahead with every feature, and `main` stays behind until you release.
+
+**Create `main` (once):** GitHub > branch selector > type `main` > Create branch, made from the stable dev branch. Nothing
+deploys yet, because the workflow only reacts to later pushes. Optionally add a branch protection rule for `main`
+(Settings > Branches) that requires a pull request, so nobody pushes to it by accident.
+
+**Release (each time the dev branch is stable):**
+1. GitHub > Pull requests > **New pull request**.
+2. Set **base: `main`** and **compare: `claude/zealous-hamilton-vz3nn9`**. GitHub lists what is new since the last release.
+3. Create it (for example "Release 21 Nov"), read through the list of changes and wait for the checks.
+4. Click **Merge pull request** and choose **Create a merge commit**. This starts the deploy: watch it in Actions >
+   deploy-hostinger.
+
+Use a plain merge commit, never "Squash" or "Rebase": those rewrite history, so the two branches look different to Git and
+the next release shows conflicts for changes that were already released.
+
+**Good habits**
+- If you ever fix something urgently on `main` first, merge `main` back into the dev branch straight afterwards.
+- To undo a bad release, open the release pull request and click **Revert**. Merge the new pull request it creates and the
+  previous state is deployed. (The server also puts the old version back by itself if the new one doesn't start.)
 
 ### What to know
 - **Tests are not run by this workflow.** Your pull request checks are the gate: merge only what is green (or what you have
