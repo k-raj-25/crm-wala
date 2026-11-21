@@ -51,6 +51,8 @@ def test_admin_flows_and_confirmation_and_audit(app):
     # extend trial / change plan / flags
     assert adm.post(f"/admin-api/v1/workspaces/{wid}/extend-trial", json={"days": 5}).status_code == 200
     assert adm.post(f"/admin-api/v1/workspaces/{wid}/change-plan", json={"plan_key": "growth"}).get_json()["data"]["plan_key"] == "growth"
+    r = adm.post(f"/admin-api/v1/workspaces/{wid}/change-plan", json={"plan_key": "growth", "unlimited": True, "reason": "partner"})
+    assert r.status_code == 200 and adm.get(f"/admin-api/v1/workspaces/{wid}").get_json()["data"]["current_period_end"] is None
     r = adm.patch("/admin-api/v1/feature-flags/ai_assistant", json={"workspace_override": {"workspace_id": wid, "enabled": False}})
     assert r.status_code == 200
     cust2, _ = signup(app, email="b@x.io", company_name="Other")

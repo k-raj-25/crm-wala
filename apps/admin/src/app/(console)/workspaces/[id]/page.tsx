@@ -50,7 +50,7 @@ export default function Page() {
         description={<>{w.slug} · created {formatDate(w.created_at)} · access: <span className="font-medium">{w.access.state}</span></>}
         actions={<>
           {can("support", "finance") && <Button variant="secondary" size="sm" onClick={() => setDlg("trial")}><CalendarPlus /> Extend trial</Button>}
-          {can("finance") && <Button variant="secondary" size="sm" onClick={() => setDlg("plan")}><Tag /> Change plan</Button>}
+          {can("finance") && <Button variant="secondary" size="sm" onClick={() => setDlg("plan")}><Tag /> Grant plan free</Button>}
           {can("support") && (suspended ? <Button variant="secondary" size="sm" loading={reactivate.isPending} onClick={() => reactivate.mutate()}><Play /> Reactivate</Button> : <Button variant="danger-soft" size="sm" onClick={() => setDlg("suspend")}><Ban /> Suspend</Button>)}
         </>}
       />
@@ -127,15 +127,18 @@ function DaysDialog({ open, onOpenChange, title, max, cta, path, onDone, note }:
 
 function PlanDialog({ open, onOpenChange, id, current, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; id: string; current: string; onDone: () => void }) {
   const plans = useQuery({ queryKey: ["plans"], queryFn: () => api.get<{ plans: { key: string; name: string }[] }>(`${A}/plans`), enabled: open });
-  const [plan, setPlan] = useState(current); const [interval, setInterval_] = useState("monthly"); const [reason, setReason] = useState("");
-  const { m, err } = useAction(() => api.post(`${A}/workspaces/${id}/change-plan`, { plan_key: plan, interval, reason }), onDone, () => onOpenChange(false), "Plan changed");
+  const [plan, setPlan] = useState(current); const [duration, setDuration] = useState("30"); const [custom, setCustom] = useState("60"); const [reason, setReason] = useState("");
+  const unlimited = duration === "unlimited";
+  const days = duration === "custom" ? Number(custom) || 30 : Number(duration) || 30;
+  const { m, err } = useAction(() => api.post(`${A}/workspaces/${id}/change-plan`, { plan_key: plan, interval: "monthly", ...(unlimited ? { unlimited: true } : { period_days: days }), reason }), onDone, () => onOpenChange(false), "Plan granted free");
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}><DialogContent title="Change plan" description="A complimentary assignment — the customer isn't charged. Customers purchase through checkout." size="sm">
+    <Dialog open={open} onOpenChange={onOpenChange}><DialogContent title="Grant plan free" description="Gives this workspace any plan at no charge. No payment is taken and nothing is created in Razorpay." size="sm">
       <div className="space-y-4">
         <Field label="Plan"><NativeSelect value={plan} onChange={(e) => setPlan(e.target.value)}>{plans.data?.plans.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}</NativeSelect></Field>
-        <Field label="Billing interval"><NativeSelect value={interval} onChange={(e) => setInterval_(e.target.value)}><option value="monthly">Monthly (30 days)</option><option value="annual">Annual (365 days)</option></NativeSelect></Field>
-        <Field label="Reason"><Input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>{err && <p role="alert" className="text-sm text-danger">{err}</p>}</div>
-      <DialogFooter><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button loading={m.isPending} onClick={() => m.mutate(undefined)}>Apply plan</Button></DialogFooter>
+        <Field label="For how long" hint={unlimited ? "Never ends until you change it." : `Ends after ${days} days, then the workspace needs to pay.`}><NativeSelect value={duration} onChange={(e) => setDuration(e.target.value)}><option value="30">30 days</option><option value="90">90 days</option><option value="365">1 year</option><option value="custom">Custom days</option><option value="unlimited">Unlimited (no end date)</option></NativeSelect></Field>
+        {duration === "custom" && <Field label="Number of days"><Input type="number" min={1} max={3650} value={custom} onChange={(e) => setCustom(e.target.value)} /></Field>}
+        <Field label="Note"><Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is it free? (saved in the audit log)" /></Field>{err && <p role="alert" className="text-sm text-danger">{err}</p>}</div>
+      <DialogFooter><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button loading={m.isPending} onClick={() => m.mutate(undefined)}>Grant free</Button></DialogFooter>
     </DialogContent></Dialog>
   );
 }
