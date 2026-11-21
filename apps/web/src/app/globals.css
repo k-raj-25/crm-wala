@@ -365,18 +365,17 @@ html[data-chat-full] [data-first-call] { bottom: auto; top: calc(4.25rem + env(s
 :root[data-motion="reduced"] .mona-btn { animation: none; --mona-a: 300deg; }
 :root[data-chat-full] [data-float-chats] { display: none; } /* a phone chat filling the screen keeps its message box clear */
 
-/* ---- The floating Chats / WhatsApp window: an edge in the theme colour, a soft halo and a deep shadow, so it stands apart
-   from the page behind it in light and dark (the page's cards share its glass and border otherwise). */
+/* ---- The floating Chats / WhatsApp window: a solid edge in the theme colour and a subtle drop shadow (darker in dark mode),
+   with a nearly solid background, so it stands apart from the page behind it in light and dark. */
 @media (min-width: 768px) {
   .chat-window {
     --cw: var(--toggle, var(--primary));
-    border: 1px solid color-mix(in oklab, var(--cw) 45%, var(--border-strong));
-    box-shadow: 0 0 0 4px color-mix(in oklab, var(--cw) 12%, transparent), 0 28px 70px -16px rgb(15 23 42 / 0.38), 0 8px 24px -8px rgb(15 23 42 / 0.22);
+    border: 1.5px solid color-mix(in oklab, var(--cw) 70%, var(--border-strong));
+    box-shadow: 0 10px 28px -10px rgb(15 23 42 / 0.22), 0 2px 6px rgb(15 23 42 / 0.08);
   }
-  /* nearly solid, so the cards behind don't show through and blend into it */
   .glass-pop.chat-window { background-color: color-mix(in oklab, var(--surface-solid) 94%, transparent); }
   .dark .chat-window {
-    border-color: color-mix(in oklab, var(--cw) 60%, rgb(255 255 255 / 0.35));
-    box-shadow: 0 0 0 4px color-mix(in oklab, var(--cw) 22%, transparent), 0 0 40px -6px color-mix(in oklab, var(--cw) 35%, transparent), 0 30px 80px -10px rgb(0 0 0 / 0.75);
+    border-color: color-mix(in oklab, var(--cw) 80%, rgb(255 255 255 / 0.2));
+    box-shadow: 0 12px 32px -10px rgb(0 0 0 / 0.6), 0 2px 8px rgb(0 0 0 / 0.35);
   }
 }
