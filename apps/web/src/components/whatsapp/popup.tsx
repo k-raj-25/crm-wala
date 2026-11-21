@@ -117,7 +117,7 @@ export function WaPopup() {
       {/* On a phone the window is a full-screen sheet over the bottom menu (z-40) and the round buttons (z-45), but under dialogs (z-50),
           so a dialog opened from inside a chat (Call to cabin, chat details, delete…) shows in front of it. */}
       <section role="dialog" aria-label="Chats" style={{ display: minimized ? "none" : undefined }}
-        className="glass-pop fixed inset-0 z-[48] flex animate-fade-in flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] md:inset-auto md:bottom-6 md:right-[5.5rem] md:z-[45] md:h-[min(42rem,calc(100dvh-7rem))] md:w-[26rem] md:rounded-2xl md:border md:border-border md:p-0 md:shadow-lg">
+        className="glass-pop fixed inset-0 z-[48] flex animate-fade-in flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] md:inset-auto md:bottom-6 md:right-[5.5rem] md:z-[45] md:h-[min(42rem,calc(100dvh-7rem))] md:w-[26rem] md:rounded-2xl md:p-0 chat-window">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border pl-2 pr-2">
           <h2 className="flex min-w-0 items-center gap-2 pl-1.5 text-sm font-semibold">{mode === "wa" ? <WhatsAppIcon className="size-5 shrink-0" /> : <MessagesSquare className="size-5 shrink-0 text-primary" />}<span className="truncate">{mode === "wa" ? "WhatsApp" : "Chats"}</span></h2>
           <span className="flex-1" />
