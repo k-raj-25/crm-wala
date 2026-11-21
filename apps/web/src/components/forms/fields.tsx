@@ -16,6 +16,9 @@ export function AsyncSelect({ value, onChange, endpoint, labelKey = "name", plac
   const dq = useDebounce(q, 200);
   const [label, setLabel] = React.useState<string | null>(initialLabel ?? null);
   const [creating, setCreating] = React.useState(false);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  /* Bring the field to the middle of the screen so the list has room whichever way it opens (the phone keyboard takes the bottom half). */
+  React.useEffect(() => { if (open) triggerRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [open]);
   React.useEffect(() => { if (initialLabel) setLabel(initialLabel); }, [initialLabel]);
   React.useEffect(() => { if (!value) setLabel(null); }, [value]);
   const res = useQuery({ queryKey: ["async-select", endpoint, dq, params], enabled: open, queryFn: () => api.page<Record<string, unknown>>(endpoint, { q: dq, per_page: 8, ...params }), staleTime: 15_000 });
@@ -24,14 +27,14 @@ export function AsyncSelect({ value, onChange, endpoint, labelKey = "name", plac
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button id={id} type="button" aria-invalid={invalid} className={cn("flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-left text-sm shadow-xs transition-[border-color,box-shadow] hover:border-border-strong focus:border-primary focus:outline-none focus:ring-4 focus:ring-[var(--ring)]", invalid && "border-danger")}>
+        <button ref={triggerRef} id={id} type="button" aria-invalid={invalid} className={cn("flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-left text-sm shadow-xs transition-[border-color,box-shadow] hover:border-border-strong focus:border-primary focus:outline-none focus:ring-4 focus:ring-[var(--ring)]", invalid && "border-danger")}>
           <span className={cn("truncate", !label && "text-fg-subtle")}>{label ?? placeholder}</span>
           <span className="flex items-center gap-1">{clearable && value && <span role="button" aria-label="Clear" onClick={(e) => { e.stopPropagation(); onChange(null); setLabel(null); }} className="rounded-[2px] p-0.5 text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-3.5" /></span>}<ChevronsUpDown className="size-4 text-fg-subtle" /></span>
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[260px] p-2" align="start">
+      <PopoverContent className="flex w-[var(--radix-popover-trigger-width)] min-w-[260px] flex-col overflow-hidden p-2" align="start">
         <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type to search…" />
-        <ul className="mt-2 max-h-56 overflow-y-auto" role="listbox">
+        <ul className="mt-2 min-h-0 max-h-56 flex-1 overflow-y-auto" role="listbox">
           {res.isFetching && !items.length && <li className="flex justify-center py-4"><Spinner /></li>}
           {items.map((i) => (
             <li key={String(i.id)}><button type="button" role="option" aria-selected={i.id === value} className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-sm hover:bg-surface-hover" onClick={() => { onChange(String(i.id), i); setLabel(nameOf(i)); setOpen(false); setQ(""); }}>
