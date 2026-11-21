@@ -148,11 +148,69 @@ All of them call the CRM on the customer address; nothing else needs to be publi
 - **Team calls**: `CHAT_TURN_URLS` and `CHAT_TURN_SECRET` are already filled in. To check the relay, open a call
   between a phone on mobile data and a laptop on Wi-Fi.
 
+## Automatic deploys (merge to main = deploy)
+
+Once the first manual deploy works (steps 1-9), GitHub can deploy for you: every time something is merged into the main
+branch, the server gets the new version by itself. A few minutes later the site is updated, or, if the new version
+doesn't start properly, the old one is put back automatically.
+
+```
+ merge into main ──> GitHub starts the "deploy-hostinger" workflow
+                          │  (waits for the runner installed on your server)
+                          ▼
+  runner on the VPS: fetch exactly this commit ─> deploy.sh --auto-rollback
+        backup database ─> build 3 images ─> migrations (upgrade heads) ─> restart ─> health check
+                          │ unhealthy? ──> previous images put back, workflow turns red, GitHub emails you
+                          ▼
+  final check: https://<your-domain>/login answers through nginx and the real certificate
+```
+
+**Why a runner on the server itself:** your repository's free GitHub Actions minutes have run out (that is why checks on
+pull requests fail in seconds). A runner you install yourself is free, and it needs no SSH key or password stored in
+GitHub: the job already runs where the CRM runs. The workflow only reacts to merges, never to pull requests, so
+unreviewed code can't run on your server.
+
+### Set it up (once, about 15 minutes)
+1. **Be sure the manual deploy works** (`bash deploy/hostinger/deploy.sh` and the site opens).
+2. On the server, as root:
+   ```bash
+   bash /opt/crm-wala/deploy/hostinger/setup-runner.sh
+   ```
+   It creates a normal user `crmdeploy` that can run Docker and owns the CRM folder, then prints the exact steps.
+3. Install the runner: GitHub > the repository > **Settings > Actions > Runners > New self-hosted runner > Linux, x64**.
+   Run the page's commands as `crmdeploy` (`su - crmdeploy`), adding `--labels crm-vps --name crm-vps --unattended` to
+   the Configure command. Then, as root, `./svc.sh install crmdeploy && ./svc.sh start` inside the runner folder so it
+   starts again after every reboot. In **Settings > Actions > Runners** it should show **crm-vps, Idle**.
+4. Switch it on: **Settings > Secrets and variables > Actions > Variables > New repository variable**, name
+   `AUTO_DEPLOY`, value `true`. (Set it to `false` or delete it to pause automatic deploys.)
+5. Try it: **Actions > deploy-hostinger > Run workflow**. You should see the steps turn green.
+
+### About the branch name
+The workflow starts on pushes to `main` and also to `claude/zealous-hamilton-vz3nn9`, which is the repository's default
+branch until you rename it to `main` (GitHub > Settings > General > Default branch). After the rename the second name
+can simply stay: nothing is ever pushed there again.
+
+### What to know
+- **Tests are not run by this workflow.** Your pull request checks are the gate: merge only what is green (or what you have
+  tested). The image build still catches TypeScript errors; the database migrations run before the new version starts.
+- **A deploy takes 5-15 minutes on the one CPU** and the CRM is slower while it builds. Merges of only documentation,
+  tests or workflow files don't trigger one. Merge several changes together at a quiet hour rather than one by one.
+- **Two deploys never overlap.** If you merge again during a deploy, the newer one waits its turn (if several are waiting,
+  only the newest runs).
+- **Database backup first, every time** (`/srv/crmwala/backups/db`, the last 14 days).
+- **Rolling back** puts the old *code* back. Migrations only ever add tables and columns, so the old code still runs on the
+  newer database. If a release really damaged data, use `restore.sh` with the backup taken just before it.
+- **A failed deploy sends GitHub's normal "workflow failed" email.** The log of each step is in Actions > deploy-hostinger.
+- **Security:** anyone who can merge to main can run commands on your server (that is what deploying means), and the runner
+  user can control Docker. Keep merge rights to people you trust, keep the repository private, and never set the tests'
+  `CI_RUNNER` variable to the `crm-vps` runner, because that would run pull request code on the server.
+- **Runner updates itself.** If it ever shows Offline: `cd /home/crmdeploy/<runner folder> && ./svc.sh status`.
+
 ## Everyday jobs
 
 | Job | Command (run on the server as root) |
 |---|---|
-| Put the newest code live | `bash /opt/crm-wala/deploy/hostinger/deploy.sh` |
+| Put the newest code live | merge into main (automatic, see above), or by hand: `bash /opt/crm-wala/deploy/hostinger/deploy.sh` |
 | …building on your laptop instead | on your computer: `SERVER=root@<server-ip> bash deploy/hostinger/ship-images.sh` |
 | Undo the last deploy | `bash /opt/crm-wala/deploy/hostinger/deploy.sh --rollback` |
 | How is the server doing? | `bash /opt/crm-wala/deploy/hostinger/status.sh` |
