@@ -1,6 +1,6 @@
 "use client";
 import {
-  Activity, BarChart3, Building2, CreditCard, FileText, Flag, Gauge, HeartPulse, LogOut, Mail, Menu, Settings, ShieldCheck, Tag, UserCog, Users, X,
+  Activity, BarChart3, Building2, CreditCard, DatabaseBackup, FileText, Flag, Gauge, HeartPulse, LogOut, Mail, Menu, Rocket, ScrollText, Server, Settings, ShieldCheck, Tag, Timer, UserCog, Users, X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -18,17 +18,23 @@ const NAV: { group: string; items: Item[] }[] = [
     { href: "/flags", label: "Feature flags", icon: <Flag /> }, { href: "/audit", label: "Audit logs", icon: <FileText /> }, { href: "/system", label: "System health", icon: <HeartPulse /> },
     { href: "/emails", label: "Email templates", icon: <Mail /> }, { href: "/settings", label: "Settings", icon: <Settings /> }, { href: "/admins", label: "Admin team", icon: <UserCog />, roles: ["superadmin"] },
   ] },
+  { group: "Server", items: [
+    { href: "/server", label: "Server", icon: <Server />, roles: ["superadmin"] }, { href: "/backups", label: "Backups", icon: <DatabaseBackup />, roles: ["superadmin"] },
+    { href: "/releases", label: "Releases", icon: <Rocket />, roles: ["superadmin"] }, { href: "/logs", label: "Logs", icon: <ScrollText />, roles: ["superadmin"] },
+    { href: "/jobs", label: "Background jobs", icon: <Timer />, roles: ["superadmin"] },
+  ] },
 ];
+const visible = (i: Item, role?: string) => !i.roles || (!!role && (role === "superadmin" || i.roles.includes(role)));
 
 function Nav({ onNavigate, role }: { onNavigate?: () => void; role?: string }) {
   const path = usePathname();
   return (
     <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Admin navigation">
-      {NAV.map((g) => (
+      {NAV.filter((g) => g.items.some((i) => visible(i, role))).map((g) => (
         <div key={g.group}>
           <p className="px-2.5 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-white/40">{g.group}</p>
           <ul className="space-y-0.5">
-            {g.items.filter((i) => !i.roles || (role && (role === "superadmin" || i.roles.includes(role)))).map((i) => {
+            {g.items.filter((i) => visible(i, role)).map((i) => {
               const active = path === i.href || path.startsWith(i.href + "/");
               return (
                 <li key={i.href}>

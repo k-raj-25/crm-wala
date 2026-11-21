@@ -64,17 +64,19 @@ cat ~/.ssh/id_ed25519.pub
 ```
 GitHub > the repository > Settings > Deploy keys > **Add deploy key** > paste it, leave "Allow write access" off. Then:
 ```bash
-git clone git@github.com:k-raj-25/crm-wala.git /opt/crm-wala
+git clone -b main git@github.com:k-raj-25/crm-wala.git /opt/crm-wala
 cd /opt/crm-wala
 ```
-This checks out the default branch, which is what deploys will pull from.
+Production runs the `main` branch, which automatic deploys move forward. If `main` doesn't exist yet, create it first on
+GitHub from the stable dev branch (see "Which branch deploys where" below).
 
 ### 3. Prepare the server (once)
 ```bash
 bash deploy/hostinger/setup-server.sh
 ```
 Installs updates, Docker, nginx, certbot and coturn; adds 2 GB of swap; turns on the firewall (SSH, 80, 443 and the
-TURN ports only) and fail2ban; sets the time zone to India; creates `/srv/crmwala` for uploads and backups.
+TURN ports only) and fail2ban; sets the time zone to India; creates `/srv/crmwala` for uploads and backups; and starts
+the **server helper** (`crmwala-ops`), which runs the nightly backups and powers the Admin panel's Server pages.
 If you use Hostinger's own firewall (hPanel > VPS > Security > Firewall), open the same ports there: 22, 80, 443,
 3478 TCP+UDP, 5349 TCP+UDP and 49160-49659 UDP.
 
@@ -125,17 +127,17 @@ scan the QR code with an authenticator app (two-step sign-in is required for Sup
    plan you want (e.g. Business), yearly, and a long period such as 3650 days. No payment is involved.
 3. Invite your team from Settings > Team.
 
-### 9. Nightly backups
-```bash
-(crontab -l 2>/dev/null; echo "30 2 * * * bash /opt/crm-wala/deploy/hostinger/backup.sh >> /var/log/crmwala-backup.log 2>&1") | crontab -
-bash deploy/hostinger/backup.sh   # try it once now
-```
-This keeps 14 days of database dumps in `/srv/crmwala/backups/db`. **Those copies live on the same disk**, so also set
-up an off-site copy, which takes ten minutes:
+### 9. Backups (nothing to run)
+The server helper makes a database backup every night at 02:30, keeps 14 days of them in `/srv/crmwala/backups/db`,
+checks every Sunday that the newest one really restores, and emails you if a backup fails. See and change all of it in
+**Super Admin > Backups**, where **Back up now**, **Download** and **Restore** are one click each. Make the first one
+there now.
+
+**Those copies live on the same disk**, so also set up an off-site copy, which takes ten minutes:
 1. Create a free Cloudflare R2 bucket (or Backblaze B2, Google Drive...).
 2. `apt install -y rclone && rclone config` and add it as a remote, e.g. named `r2`.
 3. In `.env` set `RCLONE_REMOTE=r2:crmwala-backups`. From then on the nightly run also copies the dumps and every
-   uploaded file there.
+   uploaded file there, and Super Admin > Backups shows "Copy off this server: On".
 
 Hostinger's own VPS snapshots/backups in hPanel are a good extra layer, not a replacement: they restore the whole
 server at once.
@@ -226,7 +228,7 @@ the next release shows conflicts for changes that were already released.
   only the newest runs).
 - **Database backup first, every time** (`/srv/crmwala/backups/db`, the last 14 days).
 - **Rolling back** puts the old *code* back. Migrations only ever add tables and columns, so the old code still runs on the
-  newer database. If a release really damaged data, use `restore.sh` with the backup taken just before it.
+  newer database. If a release really damaged data, restore the backup taken just before it (Super Admin > Backups).
 - **A failed deploy sends GitHub's normal "workflow failed" email.** The log of each step is in Actions > deploy-hostinger.
 - **Security:** anyone who can merge to main can run commands on your server (that is what deploying means), and the runner
   user can control Docker. Keep merge rights to people you trust, keep the repository private, and never set the tests'
@@ -235,16 +237,21 @@ the next release shows conflicts for changes that were already released.
 
 ## Everyday jobs
 
-| Job | Command (run on the server as root) |
-|---|---|
-| Put the newest code live | merge into `main` (automatic, see above), or by hand: `bash /opt/crm-wala/deploy/hostinger/deploy.sh` |
-| …building on your laptop instead | on your computer: `SERVER=root@<server-ip> bash deploy/hostinger/ship-images.sh` |
-| Undo the last deploy | `bash /opt/crm-wala/deploy/hostinger/deploy.sh --rollback` |
-| How is the server doing? | `bash /opt/crm-wala/deploy/hostinger/status.sh` |
-| Logs | `cd /opt/crm-wala/deploy/hostinger && docker compose -f docker-compose.prod.yml logs -f --tail 100 api worker` |
-| Back up now | `bash /opt/crm-wala/deploy/hostinger/backup.sh` |
-| Restore a backup | `bash /opt/crm-wala/deploy/hostinger/restore.sh /srv/crmwala/backups/db/crm-<date>.dump` |
-| Change a setting | edit `deploy/hostinger/.env`, then `docker compose -f docker-compose.prod.yml up -d` in that folder |
+Most of these are buttons in Super Admin (superadmins only). The commands do the same on the server, as root.
+
+| Job | In Super Admin | Command on the server |
+|---|---|---|
+| Put the newest code live | merge into `main` (automatic, see above); **Releases > Redeploy** rebuilds what is on the server | `bash /opt/crm-wala/deploy/hostinger/deploy.sh` |
+| …building on your laptop instead | | on your computer: `SERVER=root@<server-ip> bash deploy/hostinger/ship-images.sh` |
+| Undo the last deploy | **Releases > Roll back** | `bash /opt/crm-wala/deploy/hostinger/deploy.sh --rollback` |
+| How is the server doing? | **Server** (CPU, memory, disk, charts, containers, alerts) | `bash /opt/crm-wala/deploy/hostinger/status.sh` |
+| Logs | **Logs** (every container, nginx, coturn, SSH, Ubuntu, deploys) | `cd /opt/crm-wala/deploy/hostinger && docker compose -f docker-compose.prod.yml logs -f --tail 100 api worker` |
+| Back up now | **Backups > Back up now** | `bash /opt/crm-wala/deploy/hostinger/backup.sh` |
+| Restore a backup | **Backups > Restore** | `bash /opt/crm-wala/deploy/hostinger/restore.sh /srv/crmwala/backups/db/crm-<date>.dump` |
+| Restart part of the CRM | **Server > Restart** | `docker compose -f docker-compose.prod.yml restart api` (in `deploy/hostinger`) |
+| Free disk space | **Server > Free disk space** (also every Sunday) | `docker image prune -f && docker builder prune -af --filter until=168h` |
+| Run a background job now | **Background jobs > Run now** | |
+| Change a setting | | edit `deploy/hostinger/.env`, then `docker compose -f docker-compose.prod.yml up -d` in that folder |
 
 `deploy.sh` backs up the database before every release, builds one image at a time at low priority, runs the
 migrations, restarts, and waits until the API and app answer. If they don't, it tells you to run `--rollback`, which
@@ -253,6 +260,38 @@ puts the previous images back (migrations only ever add tables and columns, so o
 `ship-images.sh` needs Docker and bash on your computer (Git Bash or WSL on Windows). It builds for the server's
 x86-64 CPU even on an Apple Silicon Mac. It uploads about 1.1 GB (compressed) each time, so on a slow connection building on the
 server can be quicker.
+
+## The Admin panel's Server pages
+Super Admin has a **Server** group, visible to superadmins only:
+- **Server**: CPU, memory, swap, disk and network now and as 24-hour or 7-day charts; each container's state, CPU and
+  memory with a Restart button; nginx, coturn, Docker, fail2ban, the helper and the deploy runner; the HTTPS
+  certificate's expiry (with Renew); disk use by uploads, database, backups and Docker (with Free disk space); the
+  biggest database tables; and a list of problems to look at.
+- **Backups**: every backup with its size and whether it was checked; Back up now, Check, Download and Restore; the
+  schedule (time, days kept, weekly check, weekly clean-up); the off-site copy's status.
+- **Releases**: the commit that is running, when the app was built, Redeploy and Roll back, and the deploy history.
+- **Logs**: the last 300 to 5,000 lines of any part, with search, "errors only", refresh every 10 seconds and Save.
+- **Background jobs**: every timed job of the CRM (reminders, campaigns, billing...) with its schedule, last run,
+  runs and failures in the last 24 hours, history and Run now; plus the server's own scheduled jobs.
+
+Restore, deploy, roll back, restart, downloads and schedule changes ask for a fresh authenticator code, a restore also
+asks you to type RESTORE, and each of them is written to Audit logs. A restore makes a safety backup first, and the
+Admin panel stays up during it and reconnects by itself. (A restore also puts back the audit log of that day, so its own
+entry disappears with it; the Backups page's history, which lives on the server's disk, still shows who restored what.)
+
+**Alerts by email.** Every 5 minutes the CRM checks the helper's findings and emails all active superadmins (plus any
+addresses in `OPS_ALERT_EMAILS` in `.env`) about new problems: a part not running, disk over 80 or 90%, memory nearly
+full, heavy swapping, no backup for over a day, a failed backup or check, a certificate close to expiry, or the helper
+itself stopping. Each alert is sent once, then again after 12-24 hours if it is still there. Email needs step 4's
+email settings.
+
+**How it works.** The pages can't run commands themselves. A small service on the server, `crmwala-ops`
+(`deploy/hostinger/ops_agent.py`, run by systemd as root), does the work. The API only drops a request file into
+`/srv/crmwala/ops/inbox`; the helper accepts only its fixed list of tasks, checks every argument again and runs the same
+scripts as above, never a free command. Its results go to `/srv/crmwala/ops/out`, which the API can only read. It picks up
+new code by itself after a deploy. To check on it: `systemctl status crmwala-ops` and `journalctl -u crmwala-ops -n 50`;
+to reinstall it: `bash deploy/hostinger/install-ops-agent.sh`. On the Render development server these pages say the
+server tools aren't available there and show only the database and job checks.
 
 ## Moving files off the server
 Uploads are kept under `/srv/crmwala/uploads` with the same names the bucket will use, so moving is a copy:
@@ -286,5 +325,7 @@ Uploads are kept under `/srv/crmwala/uploads` with the same names the bucket wil
   `ship-images.sh`.
 - **Calls connect on Wi-Fi but not on mobile data:** check `systemctl status coturn`, the TURN ports in both firewalls,
   and that `PUBLIC_IP` in `.env` is the server's real address.
+- **Super Admin > Server says the helper isn't running or stopped answering:** `systemctl restart crmwala-ops`, then
+  `journalctl -u crmwala-ops -n 50`. Nightly backups pause while it is down (and you get an email about it).
 - **Uploading a call recording fails:** nginx allows 320 MB on the recording upload only; the CRM caps it at
   `CHAT_RECORDING_MAX_MB` (300).

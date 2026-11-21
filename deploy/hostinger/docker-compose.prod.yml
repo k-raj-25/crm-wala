@@ -24,6 +24,9 @@ x-backend: &backend
   logging: *logging
   volumes:
     - ${DATA_DIR:-/srv/crmwala}/uploads:/app/uploads
+    # The Admin panel's Server pages talk to the server helper (ops_agent.py) through files: requests go in, status comes out.
+    - ${DATA_DIR:-/srv/crmwala}/ops/inbox:/ops/inbox
+    - ${DATA_DIR:-/srv/crmwala}/ops/out:/ops/out:ro
 
 services:
   postgres:

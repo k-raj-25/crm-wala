@@ -64,6 +64,9 @@ chmod 700 "$DATA_DIR/backups"
 systemctl disable --now coturn 2>/dev/null || true
 rm -f /etc/nginx/sites-enabled/default
 
+echo "==> Server helper for the Admin panel (backups on a schedule, restores, deploys, logs, monitoring)"
+bash "$(dirname "$0")/install-ops-agent.sh"
+
 echo
 echo "Done. Next: bash deploy/hostinger/generate-env.sh (see docs/DEPLOY_HOSTINGER.md, step 4)."
 free -h

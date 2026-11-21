@@ -2,13 +2,13 @@
 # Nightly backup: a compressed Postgres dump (checked after writing), kept KEEP_DAYS days on this server.
 # With rclone set up (RCLONE_REMOTE in .env, e.g. r2:crmwala-backups) it also copies the dumps and the uploaded files
 # off the server. Without an off-site copy, a dead disk or a deleted VPS loses everything, so set one up (see the guide).
-#   bash deploy/hostinger/backup.sh            database + uploads off-site (cron runs this nightly)
+#   bash deploy/hostinger/backup.sh            database + uploads off-site (the server helper runs this nightly)
 #   bash deploy/hostinger/backup.sh --db-only  database only (deploy.sh runs this before each release)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 val() { grep -m1 "^$1=" "$HERE/.env" | cut -d= -f2-; }
 DATA_DIR="$(val DATA_DIR)"; DATA_DIR="${DATA_DIR:-/srv/crmwala}"
-KEEP_DAYS="$(val BACKUP_KEEP_DAYS)"; KEEP_DAYS="${KEEP_DAYS:-14}"
+KEEP_DAYS="${BACKUP_KEEP_DAYS:-$(val BACKUP_KEEP_DAYS)}"; KEEP_DAYS="${KEEP_DAYS:-14}"   # the Admin panel's setting wins
 RCLONE_REMOTE="$(val RCLONE_REMOTE)"
 DIR="$DATA_DIR/backups/db"
 mkdir -p "$DIR"
