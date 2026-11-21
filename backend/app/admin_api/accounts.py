@@ -331,15 +331,13 @@ class ChangePlan(Schema):
     plan_key: str
     interval: str = Field(default="monthly", pattern="^(monthly|annual)$")
     period_days: int | None = Field(default=None, ge=1, le=3650)
-    unlimited: bool = False
     reason: str | None = Field(default=None, max_length=300)
 
 
 @bp.post("/workspaces/<uuid:wid>/change-plan")
 @admin_required("superadmin", "finance")
 def change_plan(wid):
-    """Grant a plan free (no charge, no payment-provider subscription), with an end date or unlimited.
-    Real purchases go through checkout."""
+    """Complimentary plan assignment (no charge). Real purchases go through checkout."""
     d = parse(ChangePlan)
     w = _ws(wid)
     plan = db.session.query(Plan).filter_by(key=d.plan_key).one_or_none()
@@ -351,24 +349,15 @@ def change_plan(wid):
         w.plan_key, w.subscription_status = "trial", "trialing"
         w.trial_ends_at = w.trial_ends_at if w.trial_ends_at and w.trial_ends_at > now else now + dt.timedelta(days=3)
     else:
-        live = db.session.query(Subscription).filter(Subscription.workspace_id == wid, Subscription.status.in_(("active", "past_due"))).all()
-        if any(x.provider != "admin" for x in live):
-            raise conflict("This workspace has a paid subscription. Cancel it first, then grant the plan free.")
         w.plan_key, w.billing_interval, w.subscription_status = plan.key, d.interval, "active"
-        w.current_period_end = None if d.unlimited else now + dt.timedelta(days=d.period_days or (365 if d.interval == "annual" else 30))
+        w.current_period_end = now + dt.timedelta(days=d.period_days or (365 if d.interval == "annual" else 30))
         w.grace_ends_at, w.cancel_at_period_end = None, False
-        sub = live[0] if live else None
+        sub = db.session.query(Subscription).filter(Subscription.workspace_id == wid, Subscription.status.in_(("active", "past_due"))).first()
         if sub is None:
             sub = Subscription(workspace_id=wid, plan_key=plan.key, interval=d.interval, status="active", amount=0, currency=plan.currency, provider="admin", current_period_start=now)
             db.session.add(sub)
         sub.plan_key, sub.interval, sub.current_period_end, sub.status = plan.key, d.interval, w.current_period_end, "active"
-    if plan.is_trial:
-        how = "trial"
-    elif d.unlimited:
-        how = "unlimited"
-    else:
-        how = f"until {w.current_period_end.strftime('%d %b %Y')}"
-    audit.record("admin.plan_changed", entity_type="workspace", entity_id=wid, workspace_id=wid, summary=f"Granted {plan.name} free ({how}). {d.reason or ''}".strip(), before=before,
+    audit.record("admin.plan_changed", entity_type="workspace", entity_id=wid, workspace_id=wid, summary=f"Changed plan to {plan.name}. {d.reason or ''}".strip(), before=before,
                  after={"plan": w.plan_key, "status": w.subscription_status})
     db.session.commit()
     return ok({"plan_key": w.plan_key, "status": _ws_status(w)})

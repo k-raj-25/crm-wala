@@ -328,12 +328,6 @@ def run_lifecycle(now: dt.datetime | None = None) -> dict:
         for ws in db.session.query(Workspace).filter(Workspace.subscription_status == "canceled", Workspace.current_period_end < now).all():
             ws.subscription_status = "expired"
             stats["canceled_ended"] += 1
-        for sub in db.session.query(Subscription).filter(Subscription.status == "active", Subscription.current_period_end < now, Subscription.provider == "admin").all():
-            ws = db.session.get(Workspace, sub.workspace_id)  # free grant reached its end date
-            sub.status, sub.ended_at = "ended", now
-            if ws is not None:
-                ws.subscription_status = "expired"
-            stats["canceled_ended"] += 1
         for sub in db.session.query(Subscription).filter(Subscription.status.in_(("active",)), Subscription.current_period_end < now, Subscription.provider == "mock").all():
             ws = db.session.get(Workspace, sub.workspace_id)
             if ws is None:
