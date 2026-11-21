@@ -19,11 +19,11 @@ export function CompareTray() {
     <AnimatePresence>
       {show && (
         <motion.div key="tray" initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} transition={{ type: "spring", stiffness: 420, damping: 34 }}
-          className="fixed inset-x-4 bottom-[calc(88px+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md md:inset-x-auto md:bottom-6 md:left-1/2 md:mx-0 md:w-auto md:max-w-none md:-translate-x-1/2" role="region" aria-label="To compare">
-          <div data-refract className="flex items-center gap-2 glass-pop rounded-full border border-border p-2 pl-4 shadow-lg">
+          className="fixed left-4 right-[4.75rem] bottom-[calc(88px+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md md:inset-x-auto md:right-auto md:bottom-6 md:left-1/2 md:mx-0 md:w-auto md:max-w-none md:-translate-x-1/2" role="region" aria-label="To compare">
+          <div data-refract className="flex items-center gap-2 glass-pop rounded-full border border-border p-2 pl-3 sm:pl-4 shadow-lg">
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><Scale className="size-4" /></span>
             <div className="min-w-0 flex-1 md:flex-none">
-              <p className="text-sm font-medium leading-tight">{what} <span className="text-fg-muted">to compare</span></p>
+              <p className="truncate text-sm font-medium leading-tight">{what} <span className="text-fg-muted">to compare</span></p>
               <p className="truncate text-xs text-fg-subtle md:hidden">{[...list.map((f) => f.number), ...socs.map((s) => s.name)].join(", ")}</p>
             </div>
             <ul className="hidden max-w-[46vw] items-center gap-1 overflow-x-auto md:flex">
@@ -45,7 +45,7 @@ export function CompareTray() {
               </AnimatePresence>
               {list.length > 0 && !socs.length && list.length < MAX_COMPARE && <li className="shrink-0 px-1 text-xs text-fg-subtle">{MAX_COMPARE - list.length} more</li>}
             </ul>
-            <Button size="sm" onClick={() => navigate(router, list.length ? "/app/compare" : "/app/compare?tab=societies")}>Compare <ArrowRight /></Button>
+            <Button size="sm" onClick={() => navigate(router, list.length ? "/app/compare" : "/app/compare?tab=societies")}>Compare <ArrowRight className="max-[380px]:hidden" /></Button>
             <Tooltip content="Clear the list"><Button size="icon-sm" variant="ghost" onClick={() => { compare.clear(); societyCompare.clear(); }} aria-label="Clear the list"><X /></Button></Tooltip>
           </div>
         </motion.div>
