@@ -1,0 +1,51 @@
+# coturn for team calls. enable-https.sh fills in the ${...} values from deploy/hostinger/.env and installs this as
+# /etc/turnserver.conf. Calls connect browser to browser when they can; this server only relays the ones that can't
+# (strict office Wi-Fi, some mobile networks).
+
+listening-port=3478
+tls-listening-port=5349
+# Only the server's own address: without these coturn also listens and relays on Docker's internal bridges.
+# LOCAL_IP is the address on the network card (the same as PUBLIC_IP on Hostinger; different only behind NAT).
+listening-ip=${LOCAL_IP}
+relay-ip=${LOCAL_IP}
+external-ip=${PUBLIC_IP}/${LOCAL_IP}
+realm=${APP_DOMAIN}
+server-name=${APP_DOMAIN}
+
+# Same secret as CHAT_TURN_SECRET: the API hands each signed-in user a password that expires after 6 hours.
+use-auth-secret
+static-auth-secret=${CHAT_TURN_SECRET}
+fingerprint
+
+# Relay ports (opened in ufw by setup-server.sh). One port per relay allocation; 500 covers several busy calls.
+min-port=49160
+max-port=49659
+# Keep one busy call from eating the single CPU / the bandwidth (max-bps is bytes a second per relay, ~4 Mbit/s).
+# A browser asks for one relay per TURN address (3) for each person it talks to: 7 others x 3 = 21 in an 8-person call.
+user-quota=30
+total-quota=400
+max-bps=500000
+
+cert=/etc/coturn/certs/fullchain.pem
+pkey=/etc/coturn/certs/privkey.pem
+no-tlsv1
+no-tlsv1_1
+no-cli
+no-multicast-peers
+
+# Never relay into private networks (this blocks reaching Postgres/Redis/Docker on the server through TURN).
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.0.0.0-192.0.0.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=198.18.0.0-198.19.255.255
+denied-peer-ip=::1
+denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+
+syslog
+simple-log

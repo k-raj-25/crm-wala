@@ -1,0 +1,60 @@
+# Deploys to the Hostinger VPS (production) every time code is merged into the main branch (docs/DEPLOY_HOSTINGER.md,
+# "Automatic deploys"). Branch flow: feature branches -> claude/zealous-hamilton-vz3nn9 (the default branch; Render deploys it as
+# the development server) -> main, merged by hand once the default branch is stable. Only that last merge deploys here.
+#
+# HOW: this job runs on a GitHub Actions *runner installed on the VPS itself* (label crm-vps, free: no GitHub minutes, no
+# SSH keys or passwords stored in GitHub). It moves the server's code to the merged commit, then runs deploy.sh, which backs up
+# the database, builds, runs migrations, restarts and checks health, and puts the old version back if the new one isn't healthy.
+#
+# SWITCH: nothing happens until the repository variable AUTO_DEPLOY is "true" (Settings > Secrets and variables > Actions >
+# Variables). Set it to anything else to pause automatic deploys. "Run workflow" in the Actions tab deploys by hand.
+#
+# SAFE BY DESIGN: it only reacts to pushes (merges) to the branches below, never to pull requests, so unreviewed code can
+# never run on the server. Do not point the CI_RUNNER variable of the tests workflow at the crm-vps runner.
+name: deploy-hostinger
+on:
+  push:
+    branches: [main]
+    # Changes that can't affect the running app don't need a deploy (each one costs a few slow minutes on one CPU).
+    paths-ignore: ["docs/**", "**/*.md", "**/*.pdf", "e2e/**", "scripts/i18n/**", ".github/workflows/tests.yml", ".github/workflows/jobs.yml"]
+  workflow_dispatch:
+concurrency:
+  group: deploy-hostinger
+  cancel-in-progress: false   # never stop a deploy half way; a newer merge waits its turn (only the latest waiting one is kept)
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: vars.AUTO_DEPLOY == 'true'
+    runs-on: [self-hosted, crm-vps]
+    timeout-minutes: 60
+    env:
+      CRM_DIR: /opt/crm-wala
+    steps:
+      - name: Move the server's code to this commit
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$CRM_DIR"
+          # The token is passed as a git header (not in the URL or the command line) and only lives for this job.
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+                 GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git fetch --no-tags "https://github.com/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
+          # Fast-forward only: if the server has something that isn't in the repository, stop instead of overwriting it.
+          git merge --ff-only FETCH_HEAD
+          git log -1 --format='Deploying %h %s' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy (backup, build, migrate, restart, health check, roll back if unhealthy)
+        run: bash "$CRM_DIR/deploy/hostinger/deploy.sh" --no-pull --auto-rollback
+
+      - name: Check the live site the way a visitor sees it
+        run: |
+          set -euo pipefail
+          cd "$CRM_DIR/deploy/hostinger"
+          # HTTPS may not be switched on yet (enable-https.sh): then there is nothing public to check.
+          if ! (exec 3<>/dev/tcp/127.0.0.1/443) 2>/dev/null; then echo "HTTPS is not set up on this server yet; skipping."; exit 0; fi
+          APP_DOMAIN="$(grep -m1 '^APP_DOMAIN=' .env | cut -d= -f2-)"
+          # --resolve sends the request to this server itself, through nginx and the real certificate.
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors -o /dev/null -w "https://${APP_DOMAIN}/login -> %{http_code}\n" \
+            --resolve "${APP_DOMAIN}:443:127.0.0.1" "https://${APP_DOMAIN}/login"

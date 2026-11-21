@@ -45,8 +45,21 @@ export function DropdownSubContent({ children }: { children: React.ReactNode }) 
 export const Popover = P.Root;
 export const PopoverTrigger = P.Trigger;
 export const PopoverAnchor = P.Anchor;
-export function PopoverContent({ className, align = "start", sideOffset = 8, ...p }: P.PopoverContentProps) {
-  return <P.Portal><P.Content align={align} sideOffset={sideOffset} className={cn("anim-pop z-[80] glass-pop rounded-lg border border-border p-4 shadow-lg focus:outline-none", className)} {...p} /></P.Portal>;
+/** Phone keyboards shrink only the *visual* viewport. Radix measures against it but never hears it change, so a popover placed before the keyboard finished opening stayed put and ended up half hidden. Re-measure (a window resize makes it do that) whenever the visual viewport moves while a popover is open. */
+function useVisualViewportReposition() {
+  React.useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!vv) return;
+    let raf = 0;
+    const poke = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => window.dispatchEvent(new Event("resize"))); };
+    vv.addEventListener("resize", poke); vv.addEventListener("scroll", poke);
+    return () => { cancelAnimationFrame(raf); vv.removeEventListener("resize", poke); vv.removeEventListener("scroll", poke); };
+  }, []);
+}
+export function PopoverContent({ className, align = "start", sideOffset = 8, collisionPadding = 8, style, ...p }: P.PopoverContentProps) {
+  useVisualViewportReposition();
+  /* Never taller than the room actually left on the screen (above or below, keyboard included): content scrolls instead of being cut off. */
+  return <P.Portal><P.Content align={align} sideOffset={sideOffset} collisionPadding={collisionPadding} style={{ maxHeight: "var(--radix-popover-content-available-height)", ...style }} className={cn("anim-pop z-[80] glass-pop overflow-y-auto rounded-lg border border-border p-4 shadow-lg focus:outline-none", className)} {...p} /></P.Portal>;
 }
 
 /* ---------- Select ---------- */

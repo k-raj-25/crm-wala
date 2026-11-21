@@ -1,0 +1,83 @@
+# nginx in front of the CRM. enable-https.sh fills in ${APP_DOMAIN} / ${ADMIN_DOMAIN} and installs this as
+# /etc/nginx/sites-available/crmwala.conf. One Let's Encrypt certificate ("crmwala") covers both names.
+
+upstream crm_api   { server 127.0.0.1:5000; keepalive 16; }
+upstream crm_web   { server 127.0.0.1:3000; keepalive 16; }
+upstream crm_admin { server 127.0.0.1:3001; keepalive 4; }
+
+# Plain HTTP: only the Let's Encrypt challenge, everything else goes to HTTPS.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${APP_DOMAIN} ${ADMIN_DOMAIN};
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+# Customer app: /api/* goes straight to Flask, everything else to Next.js.
+server {
+    # Old-style http2 so it works on nginx 1.24 (Ubuntu 24.04); enable-https.sh switches it to "http2 on;" on nginx 1.25.1+ (Ubuntu 26.04).
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name ${APP_DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/crmwala/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/crmwala/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:crmssl:10m;
+    ssl_session_timeout 1d;
+
+    # MAX_UPLOAD_MB is 25; a little room for the form around the file.
+    client_max_body_size 30m;
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript application/manifest+json image/svg+xml;
+    gzip_min_length 1024;
+
+    # Team call recordings (video of the call window) are up to CHAT_RECORDING_MAX_MB = 300 MB.
+    # nginx keeps the whole upload on disk first, so a slow phone upload never ties up an API thread.
+    location ~ ^/api/v1/chat/calls/[0-9a-fA-F-]+/recording$ {
+        client_max_body_size 320m;
+        client_body_timeout 300s;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        include /etc/nginx/snippets/crmwala-proxy.conf;
+        proxy_pass http://crm_api;
+    }
+
+    location /api/ {
+        include /etc/nginx/snippets/crmwala-proxy.conf;
+        proxy_pass http://crm_api;
+    }
+
+    location / {
+        include /etc/nginx/snippets/crmwala-proxy.conf;
+        proxy_pass http://crm_web;
+    }
+}
+
+# Super Admin. The Next.js admin app proxies /admin-api to Flask itself; the customer domain never serves it.
+server {
+    # Old-style http2 so it works on nginx 1.24 (Ubuntu 24.04); enable-https.sh switches it to "http2 on;" on nginx 1.25.1+ (Ubuntu 26.04).
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name ${ADMIN_DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/crmwala/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/crmwala/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:crmssl:10m;
+    ssl_session_timeout 1d;
+
+    client_max_body_size 10m;
+
+    # Optional extra lock: only your own IPs may even see the admin login (uncomment and fill in).
+    # allow 203.0.113.7;
+    # deny all;
+
+    location / {
+        include /etc/nginx/snippets/crmwala-proxy.conf;
+        proxy_pass http://crm_admin;
+    }
+}

@@ -1,0 +1,114 @@
+# The whole CRM on one small Ubuntu server (written for a Hostinger KVM 1: 1 vCPU, 4 GB RAM, 50 GB NVMe).
+# Walkthrough: docs/DEPLOY_HOSTINGER.md. Run it through deploy.sh, which builds, migrates and starts in the right order.
+#
+#   internet --443--> nginx (on the server) --> web   127.0.0.1:3000  (Next.js customer app)
+#                                          \--> api   127.0.0.1:5000  (/api/* goes straight to Flask, so big uploads skip Node)
+#                                          \--> admin 127.0.0.1:3001  (Super Admin, its own hostname)
+#   coturn (on the server, ports 3478/5349) relays team calls that can't connect browser to browser.
+#
+# Every port below is bound to 127.0.0.1 on purpose: Docker publishes ports past the ufw firewall, so a port bound to
+# 0.0.0.0 would be open to the internet even with ufw on. Postgres and Redis are not published at all.
+# Memory caps add up to about 3.2 GB, leaving room for the OS, nginx, coturn and a Next.js build (see the guide).
+
+name: crmwala
+
+x-logging: &logging   # without a cap, container logs grow until the disk is full
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-backend: &backend
+  image: crmwala/api:${IMAGE_TAG:-latest}
+  pull_policy: never   # images are built here (or shipped by ship-images.sh), never pulled from Docker Hub
+  env_file: .env
+  restart: unless-stopped
+  logging: *logging
+  volumes:
+    - ${DATA_DIR:-/srv/crmwala}/uploads:/app/uploads
+    # The Admin panel's Server pages talk to the server helper (ops_agent.py) through files: requests go in, status comes out.
+    - ${DATA_DIR:-/srv/crmwala}/ops/inbox:/ops/inbox
+    - ${DATA_DIR:-/srv/crmwala}/ops/out:/ops/out:ro
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/hostinger/.env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in deploy/hostinger/.env}
+    # Sized for a 4 GB box shared with everything else.
+    command: >
+      postgres -c shared_buffers=256MB -c effective_cache_size=1GB -c work_mem=8MB -c maintenance_work_mem=64MB
+      -c max_connections=100 -c random_page_cost=1.1 -c wal_compression=on -c log_min_duration_statement=2000
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/00-init.sh:ro
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d crm"], interval: 5s, retries: 20 }
+    mem_limit: 768m
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *logging
+    # Celery's queue lives here: never evict, and keep it on disk across restarts.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
+    mem_limit: 192m
+
+  # One-off: migrations (every head, through the newest) and platform defaults. deploy.sh runs it before each release.
+  migrate:
+    <<: *backend
+    restart: "no"
+    profiles: [tools]
+    depends_on: { postgres: { condition: service_healthy } }
+    command: ["sh", "-c", "flask db upgrade heads && flask seed-platform"]
+
+  api:
+    <<: *backend
+    build: { context: ../../backend }
+    environment:
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}      # gunicorn would start 2 x CPUs + 1 workers otherwise
+      GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    ports: ["127.0.0.1:5000:5000"]
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:5000/healthz', timeout=5)"], interval: 15s, timeout: 10s, retries: 5, start_period: 30s }
+    mem_limit: 900m
+
+  # Background jobs and the scheduler in one process (-B), which saves ~70 MB over a separate beat. Keep exactly one.
+  worker:
+    <<: *backend
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    command: ["celery", "-A", "app.celery_app.celery", "worker", "-B", "-l", "info", "-c", "${CELERY_CONCURRENCY:-2}", "-s", "/tmp/celerybeat-schedule"]
+    mem_limit: 700m
+
+  web:
+    image: crmwala/web:${IMAGE_TAG:-latest}
+    pull_policy: never
+    build:
+      context: ../..
+      dockerfile: deploy/node.Dockerfile
+      args: { APP: web, API_URL: "http://api:5000", SKIP_TYPECHECK: "${SKIP_TYPECHECK:-0}" }
+    restart: unless-stopped
+    logging: *logging
+    environment: { NODE_OPTIONS: "--max-old-space-size=384" }
+    depends_on: [api]
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 30s, timeout: 10s, retries: 3, start_period: 30s }
+    mem_limit: 512m
+
+  admin:
+    image: crmwala/admin:${IMAGE_TAG:-latest}
+    pull_policy: never
+    build:
+      context: ../..
+      dockerfile: deploy/node.Dockerfile
+      args: { APP: admin, API_URL: "http://api:5000", SKIP_TYPECHECK: "${SKIP_TYPECHECK:-0}" }
+    restart: unless-stopped
+    logging: *logging
+    environment: { NODE_OPTIONS: "--max-old-space-size=256" }
+    depends_on: [api]
+    ports: ["127.0.0.1:3001:3001"]
+    mem_limit: 384m
+
+volumes: { pgdata: {}, redisdata: {} }
