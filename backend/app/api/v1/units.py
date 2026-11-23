@@ -41,9 +41,19 @@ class UnitResource(CrudResource):
     }
     refs = {"owner_contact_id": Contact}
     bulk_fields = {"status"}
-    export_columns = [("Unit", lambda o: o.number), ("Floor", lambda o: o.floor), ("Type", lambda o: o.kind), ("BHK", lambda o: o.bhk),
-                      ("Area (sqft)", lambda o: o.area_sqft), ("Facing", lambda o: o.facing), ("Status", lambda o: o.status),
-                      ("Sale price", lambda o: o.sale_price), ("Monthly rent", lambda o: o.monthly_rent)]
+    export_columns = [("Project", lambda o: o._project), ("Tower", lambda o: o._tower), ("Unit number", lambda o: o.number), ("Floor", lambda o: o.floor),
+                      ("Type", lambda o: o.kind), ("Size (BHK)", lambda o: o.bhk), ("Area (sq ft)", lambda o: o.area_sqft), ("Facing", lambda o: o.facing),
+                      ("Status", lambda o: o.status), ("Sale price", lambda o: o.sale_price), ("Monthly rent", lambda o: o.monthly_rent),
+                      ("Flat owner", lambda o: o._people.get(o.owner_contact_id)), ("Buyer / tenant", lambda o: o._people.get(o.occupant_contact_id)),
+                      ("On hold until", (lambda o: o.hold_until.isoformat() if o.hold_until else "")), ("Tags", lambda o: o.tags), ("Notes", lambda o: o.notes),
+                      ("Status changed on", (lambda o: o.status_changed_at.isoformat() if o.status_changed_at else "")), ("Created", lambda o: o.created_at.isoformat())]
+
+    def export_prepare(self, rows):
+        towers = dict(db.session.query(Tower.id, Tower.name).filter(Tower.id.in_({o.tower_id for o in rows})).all()) if rows else {}
+        projects = dict(db.session.query(Project.id, Project.name).filter(Project.id.in_({o.project_id for o in rows})).all()) if rows else {}
+        people = {k: v["name"] for k, v in inventory.people({c for o in rows for c in (o.owner_contact_id, o.occupant_contact_id)}).items()}
+        for o in rows:
+            o._tower, o._project, o._people = towers.get(o.tower_id), projects.get(o.project_id), people
 
     def label(self, o):
         return o.name

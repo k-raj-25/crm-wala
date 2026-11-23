@@ -67,11 +67,19 @@ class LeadResource(CrudResource):
     export_columns = [
         ("First name", lambda o: o.first_name), ("Last name", lambda o: o.last_name), ("Email", lambda o: o.email),
         ("Phone", lambda o: o.phone), ("Company", lambda o: o.company_name), ("Job title", lambda o: o.job_title),
-        ("Source", lambda o: o.source), ("Status", lambda o: o.status), ("Owner", lambda o: o._owner_name), ("Score", lambda o: o.score),
-        ("Tags", lambda o: o.tags), ("Location", lambda o: o.location), ("Created", lambda o: o.created_at.isoformat()),
-        ("Last contacted", lambda o: o.last_contacted_at.isoformat() if o.last_contacted_at else ""),
-        ("Next follow-up", lambda o: o.next_follow_up_at.isoformat() if o.next_follow_up_at else ""), ("Notes", lambda o: o.description),
+        ("Source", lambda o: o.source), ("Status", lambda o: o.status), ("Owner", lambda o: o._owner_name), ("Owner email", lambda o: o._owner_email),
+        ("Preferred areas", lambda o: o.location), ("Tags", lambda o: o.tags), ("Notes", lambda o: o.description),
+        ("Looking to", lambda o: o.intent), ("Property type", lambda o: o.property_type), ("Size (BHK)", lambda o: o.bhk),
+        ("Budget from", lambda o: o.budget_min), ("Budget up to", lambda o: o.budget_max), ("Project", lambda o: o._project_name),
+        ("Next follow-up", (lambda o: o.next_follow_up_at.isoformat() if o.next_follow_up_at else "")), ("Last contacted", (lambda o: o.last_contacted_at.isoformat() if o.last_contacted_at else "")), ("Lost reason", lambda o: o.lost_reason),
+        ("Score", lambda o: o.score), ("Last activity", (lambda o: o.last_activity_at.isoformat() if o.last_activity_at else "")), ("Converted on", (lambda o: o.converted_at.isoformat() if o.converted_at else "")),
+        ("WhatsApp marketing", lambda o: o.wa_marketing), ("Created", lambda o: o.created_at.isoformat()),
     ]
+
+    def export_prepare(self, rows):
+        _, projects = inventory.labels_for(set(), {o.project_id for o in rows})
+        for o in rows:
+            o._project_name = projects.get(o.project_id)
 
     def label(self, o):
         return o.name

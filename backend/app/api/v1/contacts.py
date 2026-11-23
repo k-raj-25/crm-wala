@@ -31,7 +31,12 @@ class ContactResource(CrudResource):
     export_columns = [
         ("First name", lambda o: o.first_name), ("Last name", lambda o: o.last_name), ("Email", lambda o: o.email), ("Phone", lambda o: o.phone),
         ("Company", lambda o: o.company.name if o.company else ""), ("Job title", lambda o: o.job_title), ("Owner", lambda o: o._owner_name),
-        ("Tags", lambda o: o.tags), ("Location", lambda o: o.location), ("Created", lambda o: o.created_at.isoformat()),
+        ("Owner email", lambda o: o._owner_email), ("Location", lambda o: o.location), ("Tags", lambda o: o.tags), ("Notes", lambda o: o.description),
+        ("LinkedIn", lambda o: (o.socials or {}).get("linkedin")), ("Twitter / X", lambda o: (o.socials or {}).get("twitter")),
+        ("Facebook", lambda o: (o.socials or {}).get("facebook")), ("Instagram", lambda o: (o.socials or {}).get("instagram")),
+        ("WhatsApp link", lambda o: (o.socials or {}).get("whatsapp")), ("Website", lambda o: (o.socials or {}).get("website")),
+        ("Last contacted", (lambda o: o.last_contacted_at.isoformat() if o.last_contacted_at else "")), ("Last activity", (lambda o: o.last_activity_at.isoformat() if o.last_activity_at else "")),
+        ("Unsubscribed from email", lambda o: o.unsubscribed), ("WhatsApp marketing", lambda o: o.wa_marketing), ("Created", lambda o: o.created_at.isoformat()),
     ]
 
     def label(self, o):

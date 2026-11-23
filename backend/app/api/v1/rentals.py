@@ -73,6 +73,29 @@ def list_rentals():
                "can_edit_settings": "*" in g.permissions or "settings.manage" in g.permissions})
 
 
+@bp.get("/export")
+@protect("units.read", allow_restricted=True)
+def export_rentals():
+    from csv import writer
+    from io import StringIO
+
+    from flask import Response
+
+    from app.core.auth import require
+
+    require("data.export")
+    items = svc.visible(db.session.query(RentalAgreement).filter(RentalAgreement.workspace_id == g.workspace.id, RentalAgreement.deleted_at.is_(None)),
+                        _scope(), g.user.id).order_by(RentalAgreement.end_date).limit(50000).all()
+    headers, body = svc.export_table(items)
+    buf = StringIO()
+    w = writer(buf)
+    w.writerow(headers)
+    w.writerows(body)
+    audit.record("rental.exported", entity_type="rental_agreement", summary=f"Exported {len(items)} rental agreements to CSV")
+    db.session.commit()
+    return Response(buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": 'attachment; filename="rentals.csv"'})
+
+
 @bp.get("/<uuid:ident>")
 @protect("units.read")
 def get_rental(ident):

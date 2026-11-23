@@ -41,9 +41,10 @@ class CompanyResource(CrudResource):
     refs = {"owner_id": "member"}
     custom_fields = True
     export_columns = [
-        ("Name", lambda o: o.name), ("Website", lambda o: o.website), ("Industry", lambda o: o.industry), ("Size", lambda o: o.size),
+        ("Company name", lambda o: o.name), ("Website", lambda o: o.website), ("Industry", lambda o: o.industry), ("Size", lambda o: o.size),
         ("Location", lambda o: o.location), ("Annual revenue", lambda o: o.annual_revenue), ("Phone", lambda o: o.phone),
-        ("Owner", lambda o: o._owner_name), ("Tags", lambda o: o.tags), ("Created", lambda o: o.created_at.isoformat()),
+        ("Owner", lambda o: o._owner_name), ("Owner email", lambda o: o._owner_email), ("Tags", lambda o: o.tags), ("Notes", lambda o: o.description),
+        ("Last activity", (lambda o: o.last_activity_at.isoformat() if o.last_activity_at else "")), ("Created", lambda o: o.created_at.isoformat()),
     ]
 
     def serialize_many(self, objs):
