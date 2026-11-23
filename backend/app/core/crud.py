@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import decimal
 import io
 import uuid
 from typing import Any, Callable, ClassVar
@@ -359,18 +360,36 @@ class CrudResource:
         db.session.commit()
         return ok({"affected": len(rows)})
 
+    def export_prepare(self, rows: list) -> None:
+        """Hook: set the extra values an export column needs (names looked up in one query, not one per row)."""
+
+    def export_table(self, rows: list) -> tuple[list[str], list[list]]:
+        """Header + rows for a CSV: the built-in columns, then the owner's custom fields. Header names match the import
+        screen's field names, so an exported file can be imported again. Phone numbers are masked for people who can't see them."""
+        users = users_map({getattr(o, self.owner_field) for o in rows} if self.owner_field else set())
+        for o in rows:
+            o._owner_name = users.get(getattr(o, self.owner_field), {}).get("name") if self.owner_field else None  # type: ignore[attr-defined]
+            o._owner_email = users.get(getattr(o, self.owner_field), {}).get("email") if self.owner_field else None  # type: ignore[attr-defined]
+        self.export_prepare(rows)
+        cols: list[tuple[str, Callable[[Any], Any], bool]] = [(h, fn, h == "Phone") for h, fn in self.export_columns]
+        if self.custom_fields:
+            used = {h.lower() for h, _, _ in cols}
+            for d in cf_service.definitions(g.workspace.id, self.entity_type):
+                label = d.label if d.label.lower() not in used else f"{d.label} (custom)"
+                cols.append((label, (lambda o, k=d.key: (o.custom or {}).get(k)), d.field_type == "phone"))
+        can_see = privacy.can_view()
+        body = [[_csv_safe(privacy.mask(fn(o)) if (hide and not can_see) else fn(o)) for _, fn, hide in cols] for o in rows]
+        return [h for h, _, _ in cols], body
+
     def export(self):
         require("data.export")
         q = self.apply_sort(self.apply_filters(self.apply_search(self.base_query())))
         rows = db.session.scalars(q.limit(50000)).unique().all()
-        users = users_map({getattr(o, self.owner_field) for o in rows} if self.owner_field else set())
+        headers, body = self.export_table(rows)
         buf = io.StringIO()
         w = csv.writer(buf)
-        w.writerow([h for h, _ in self.export_columns])
-        hide = set() if privacy.can_view() else {i for i, (h, _) in enumerate(self.export_columns) if h == "Phone"}
-        for o in rows:
-            o._owner_name = users.get(getattr(o, self.owner_field), {}).get("name") if self.owner_field else None  # type: ignore[attr-defined]
-            w.writerow([_csv_safe(privacy.mask(fn(o)) if i in hide else fn(o)) for i, (_, fn) in enumerate(self.export_columns)])
+        w.writerow(headers)
+        w.writerows(body)
         audit.record(f"{self.entity_type}.exported", entity_type=self.entity_type, summary=f"Exported {len(rows)} {self.name} to CSV")
         db.session.commit()
         return Response(buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": f'attachment; filename="{self.name}.csv"'})
@@ -395,9 +414,15 @@ class CrudResource:
 
 
 def _csv_safe(v: Any) -> Any:
-    """Neutralise spreadsheet formula injection in exported cells."""
+    """Neutralise spreadsheet formula injection in exported cells; lists read as "a, b" and yes/no as Yes/No."""
+    if isinstance(v, bool):
+        return "Yes" if v else "No"
+    if isinstance(v, (list, tuple)):
+        v = ", ".join(map(str, v))
+    if isinstance(v, dt.datetime):
+        return v.isoformat()
+    if isinstance(v, decimal.Decimal):
+        return format(v.normalize(), "f")
     if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
         return "'" + v
-    if isinstance(v, (list, tuple)):
-        return ", ".join(map(str, v))
     return "" if v is None else v

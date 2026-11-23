@@ -100,12 +100,20 @@ class DealResource(CrudResource):
     custom_fields = True
     bulk_fields = {"priority"}
     export_columns = [
-        ("Name", lambda o: o.name), ("Company", lambda o: o.company.name if o.company else ""),
-        ("Contact", lambda o: o.contact.name if o.contact else ""), ("Value", lambda o: o.value), ("Currency", lambda o: o.currency),
+        ("Deal name", lambda o: o.name), ("Company", lambda o: o.company.name if o.company else ""),
+        ("Contact", lambda o: o.contact.name if o.contact else ""), ("Contact email", lambda o: o.contact.email if o.contact else ""),
+        ("Value", lambda o: o.value), ("Currency", lambda o: o.currency),
         ("Stage", lambda o: o.stage.name), ("Status", lambda o: o.status), ("Probability", lambda o: o.probability),
-        ("Priority", lambda o: o.priority), ("Expected close", lambda o: o.expected_close_date), ("Owner", lambda o: o._owner_name),
-        ("Source", lambda o: o.source), ("Tags", lambda o: o.tags), ("Created", lambda o: o.created_at.isoformat()),
+        ("Priority", lambda o: o.priority), ("Expected close", lambda o: o.expected_close_date), ("Closed on", (lambda o: o.closed_at.isoformat() if o.closed_at else "")),
+        ("Lost reason", lambda o: o.lost_reason), ("Owner", lambda o: o._owner_name), ("Owner email", lambda o: o._owner_email),
+        ("Source", lambda o: o.source), ("Project", lambda o: o._project_name), ("Flat / unit", lambda o: o._unit_label),
+        ("Tags", lambda o: o.tags), ("Notes", lambda o: o.description), ("Last activity", (lambda o: o.last_activity_at.isoformat() if o.last_activity_at else "")), ("Created", lambda o: o.created_at.isoformat()),
     ]
+
+    def export_prepare(self, rows):
+        units, projects = inventory.labels_for({o.unit_id for o in rows}, {o.project_id for o in rows})
+        for o in rows:
+            o._project_name, o._unit_label = projects.get(o.project_id), units.get(o.unit_id)
 
     def extra_filters(self, q):
         if request.args.get("closing") == "this_month":

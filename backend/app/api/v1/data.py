@@ -15,7 +15,7 @@ from app.core.errors import ApiError, bad_request, not_found
 from app.core.responses import ok
 from app.extensions import db, limiter
 from app.models import (
-    Activity, Call, Company, Contact, Deal, DuplicateDismissal, Email, FileAsset, ImportJob, Lead, Meeting, Note, Task,
+    Activity, Call, Company, Contact, Deal, DuplicateDismissal, Email, FileAsset, ImportJob, Lead, Meeting, Note, Task, User,
 )
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
@@ -24,12 +24,12 @@ from app.services.usage import check_limit
 
 bp = Blueprint("data", __name__, url_prefix="/api/v1")
 
-ENTITY_PERM = {"leads": "leads.create", "contacts": "contacts.create", "companies": "companies.create", "deals": "deals.create", "projects": "projects.create"}
+ENTITY_PERM = {"leads": "leads.create", "contacts": "contacts.create", "companies": "companies.create", "deals": "deals.create", "projects": "projects.create", "units": "units.create", "rentals": "units.create"}
 
 
 def _entity(v: str) -> str:
     if v not in importer.FIELDS:
-        raise bad_request("Unknown entity. Use leads, contacts, companies, deals or projects.")
+        raise bad_request("Unknown entity. Use leads, contacts, companies, deals, projects, units or rentals.")
     return v
 
 
@@ -67,8 +67,8 @@ def import_validate():
     d = parse(ImportIn)
     entity = _entity(d.entity_type)
     require(ENTITY_PERM[entity])
-    if not any(k in d.mapping for k in ("first_name", "full_name", "name")):
-        raise ApiError(422, "validation_error", "Map a name column to continue", {"mapping": "Name column required"})
+    if missing := importer.missing_required(entity, d.mapping):
+        raise ApiError(422, "validation_error", f"Map the {' and '.join(missing)} column to continue", {"mapping": f"{', '.join(missing)} required"})
     return ok(importer.validate_rows(entity, d.mapping, d.rows))
 
 
@@ -91,6 +91,15 @@ def import_commit():
     return ok({**result, "job_id": str(job.id), "errors": result["errors"][:200]})
 
 
+@bp.get("/import/sample")
+@protect("data.import")
+def import_sample():
+    """A CSV with every importable column of this record type (and your custom fields) and three realistic example rows."""
+    entity = _entity(request.args.get("entity_type", ""))
+    require(ENTITY_PERM[entity])
+    return Response("\ufeff" + importer.sample_csv(entity), mimetype="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{entity}-sample.csv"'})
+
+
 @bp.get("/import/jobs")
 @protect("data.import")
 def import_jobs():
@@ -103,32 +112,38 @@ def import_jobs():
 @bp.get("/export/workspace")
 @protect("data.export", allow_restricted=True)
 def export_workspace():
-    from app.api.v1 import companies, contacts, deals, leads, tasks
+    from app.api.v1 import companies, contacts, deals, leads, projects, tasks, units
+    from app.core.crud import _csv_safe
+    from app.models import RentalAgreement
+    from app.services import rentals as rental_svc
+
+    def sheet(headers, body) -> str:
+        out = io.StringIO()
+        w = csv.writer(out)
+        w.writerow(headers)
+        w.writerows(body)
+        return out.getvalue()
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for res in (leads.res, contacts.res, companies.res, deals.res, tasks.res):
-            q = res.base_query().order_by(res.model.created_at)
-            rows = db.session.scalars(q.limit(100000)).unique().all()
-            from app.core.crud import _csv_safe, users_map
-
-            users = users_map({getattr(o, res.owner_field) for o in rows} if res.owner_field else set())
-            out = io.StringIO()
-            w = csv.writer(out)
-            w.writerow([h for h, _ in res.export_columns])
-            for o in rows:
-                o._owner_name = users.get(getattr(o, res.owner_field), {}).get("name") if res.owner_field else None
-                w.writerow([_csv_safe(fn(o)) for _, fn in res.export_columns])
-            z.writestr(f"{res.name}.csv", out.getvalue())
+        # Same columns (and the same phone-number masking) as each list's own export
+        for res in (leads.res, contacts.res, companies.res, deals.res, tasks.res, projects.res, units.unit_res):
+            rows = db.session.scalars(res.base_query().order_by(res.model.created_at).limit(100000)).unique().all()
+            z.writestr(f"{res.name}.csv", sheet(*res.export_table(rows)))
+        sc = rental_svc.scope(g.member, g.permissions)
+        items = rental_svc.visible(db.session.query(RentalAgreement).filter(RentalAgreement.workspace_id == g.workspace.id, RentalAgreement.deleted_at.is_(None)),
+                                   sc, g.user.id).order_by(RentalAgreement.end_date).limit(100000).all()
+        z.writestr("rentals.csv", sheet(*rental_svc.export_table(items)))
         notes = lead_visibility.apply_to_lead_id(db.session.query(Note).filter(Note.workspace_id == g.workspace.id, Note.deleted_at.is_(None)), Note.lead_id).limit(100000).all()
-        out = io.StringIO()
-        w = csv.writer(out)
-        w.writerow(["Created", "Body", "Lead", "Contact", "Company", "Deal"])
-        from app.core.crud import _csv_safe
-
-        for n in notes:
-            w.writerow([n.created_at.isoformat(), _csv_safe(n.body), n.lead_id or "", n.contact_id or "", n.company_id or "", n.deal_id or ""])
-        z.writestr("notes.csv", out.getvalue())
+        names: dict = {}
+        for kind, model in (("lead", Lead), ("contact", Contact), ("company", Company), ("deal", Deal)):
+            ids = {getattr(n, f"{kind}_id") for n in notes} - {None}
+            if ids:
+                names.update({(kind, r.id): r.name for r in db.session.query(model).filter(model.id.in_(ids))})
+        authors = {u.id: u.name for u in db.session.query(User).filter(User.id.in_({n.author_id for n in notes} - {None}))} if notes else {}
+        z.writestr("notes.csv", sheet(["Created", "Note", "Lead", "Contact", "Company", "Deal", "Written by"], [
+            [n.created_at.isoformat(), _csv_safe(n.body), names.get(("lead", n.lead_id)) or "", names.get(("contact", n.contact_id)) or "",
+             names.get(("company", n.company_id)) or "", names.get(("deal", n.deal_id)) or "", authors.get(n.author_id) or ""] for n in notes]))
     audit.record("data.workspace_exported", entity_type="workspace", entity_id=g.workspace.id, summary="Exported all workspace data")
     db.session.commit()
     return Response(buf.getvalue(), mimetype="application/zip", headers={"Content-Disposition": f'attachment; filename="{g.workspace.slug}-export.zip"'})

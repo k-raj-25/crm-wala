@@ -44,9 +44,27 @@ class ProjectResource(CrudResource):
     filters = {"kind": ("in", Project.kind), "stage": ("in", Project.stage), "owner_id": ("in", Project.owner_id), "tags": ("array", Project.tags)}
     refs = {"owner_id": "member"}
     custom_fields = True
-    export_columns = [("Name", lambda o: o.name), ("Developer", lambda o: o.developer), ("Country", lambda o: o.country), ("State", lambda o: o.state),
-                      ("City", lambda o: o.city), ("Region", lambda o: o.region), ("Locality", lambda o: o.locality),
-                      ("Sector", lambda o: o.sector), ("RERA", lambda o: o.rera_id), ("Created", lambda o: o.created_at.isoformat())]
+    export_columns = [
+        ("Project name", lambda o: o.name), ("Developer / builder", lambda o: o.developer), ("Type", lambda o: o.kind), ("Stage", lambda o: o.stage),
+        ("Country", lambda o: o.country), ("State", lambda o: o.state), ("City", lambda o: o.city), ("Region", lambda o: o.region),
+        ("Locality / area", lambda o: o.locality), ("Sector", lambda o: o.sector), ("Address", lambda o: o.address), ("RERA No.", lambda o: o.rera_id),
+        ("Possession date", lambda o: o.possession_date), ("Amenities", lambda o: "; ".join(o.amenities or [])),
+        ("Sizes", lambda o: "; ".join(f"{z.get('label')} - {z['area_sqft']:g}" if z.get("area_sqft") else str(z.get("label")) for z in (o.sizes or []))),
+        ("Video link", lambda o: o.video_url), ("Tags", lambda o: o.tags), ("Description", lambda o: o.description),
+        ("Towers", lambda o: "; ".join(o._towers)), ("Flats in total", lambda o: o._flats), ("Flats still available", lambda o: o._available),
+        ("Owner", lambda o: o._owner_name), ("Owner email", lambda o: o._owner_email), ("Created", lambda o: o.created_at.isoformat()),
+    ]
+
+    def export_prepare(self, rows):
+        ids = [o.id for o in rows]
+        towers: dict = {}
+        for pid, name in db.session.query(Tower.project_id, Tower.name).filter(Tower.project_id.in_(ids)).order_by(Tower.position):
+            towers.setdefault(pid, []).append(name)
+        counts: dict = {pid: (n, a) for pid, n, a in db.session.query(
+            Unit.project_id, func.count(), func.count().filter(Unit.status.in_(inventory.AVAILABLE))).filter(
+            Unit.project_id.in_(ids), Unit.deleted_at.is_(None)).group_by(Unit.project_id)}
+        for o in rows:
+            o._towers, (o._flats, o._available) = towers.get(o.id, []), counts.get(o.id, (0, 0))
 
     def extra_filters(self, q):
         q = q.where(*places.project_conditions(places.chosen()))
