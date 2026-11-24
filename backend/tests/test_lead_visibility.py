@@ -1,4 +1,6 @@
 """A rep sees only the leads assigned to them (plus the unassigned ones); the owner chooses how much managers and reps see."""
+import zlib
+
 import pytest
 
 from tests.conftest import signup
@@ -9,7 +11,8 @@ SETTINGS = "/api/v1/lead-visibility/settings"
 
 
 def _lead(cl, name, owner_id=None, **kw):
-    r = cl.post("/api/v1/leads", json={"first_name": name, "phone": "9810000000", **({"owner_id": owner_id} if owner_id else {}), **kw})
+    # every lead needs its own number now (one live lead per number)
+    r = cl.post("/api/v1/leads", json={"first_name": name, "phone": f"98{zlib.crc32(name.encode()) % 10**8:08d}", **({"owner_id": owner_id} if owner_id else {}), **kw})
     assert r.status_code == 201, r.get_json()
     return r.get_json()["data"]
 

@@ -174,8 +174,8 @@ def test_capture_from_pasted_text_with_duplicate_check(client):
     f = r["fields"]
     assert f["bhk"] == "3 BHK" and f["budget_min"] == 12000000 and f["budget_max"] == 15000000 and f["phone"] == "+91 98111 22233" and f["intent"] == "buy"
     assert r["duplicates"][0]["id"] == existing["id"]
-    create, update = r["proposals"]
-    assert create["kind"] == "create_lead" and "duplicate" in create["warning"].lower()
+    (update,) = r["proposals"]  # the number is already a lead: only "update that lead" is offered, never a second lead
+    assert update["kind"] == "update_lead"
     approve(client, update)
     got = client.get(f"/api/v1/leads/{existing['id']}").get_json()["data"]
     assert got["bhk"] == "3 BHK" and float(got["budget_max"]) == 15000000

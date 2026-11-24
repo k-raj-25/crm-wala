@@ -151,12 +151,13 @@ def area_keys(areas: list[str]) -> list[str]:
 
 class Lead(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     __tablename__ = "leads"
-    __hidden__ = ("area_keys",)
+    __hidden__ = ("area_keys", "phone_key")
 
     first_name: Mapped[str] = mapped_column(String(100), nullable=False)
     last_name: Mapped[str | None] = mapped_column(String(100))
     email: Mapped[str | None] = mapped_column(String(254), index=True)
     phone: Mapped[str | None] = mapped_column(String(40))
+    phone_key: Mapped[str | None] = mapped_column(String(10))  # last 10 digits of `phone`; one live lead per number (services/lead_dedupe.py)
     company_name: Mapped[str | None] = mapped_column(String(200))
     job_title: Mapped[str | None] = mapped_column(String(120))
     source: Mapped[str | None] = mapped_column(String(60))
@@ -195,6 +196,12 @@ class Lead(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     @property
     def name(self) -> str:
         return f"{self.first_name} {self.last_name or ''}".strip()
+
+    @validates("phone")
+    def _sync_phone_key(self, key, value):
+        digits = "".join(ch for ch in (value or "") if ch.isdigit())
+        self.phone_key = digits[-10:] if len(digits) >= 6 else None
+        return value
 
     @validates("locations", "location")
     def _sync_areas(self, key, value):
