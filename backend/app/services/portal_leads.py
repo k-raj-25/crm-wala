@@ -24,7 +24,7 @@ from sqlalchemy import func
 from app.extensions import db
 from app.models import Integration, Lead, Project, User, Workspace
 from app.models.base import utcnow
-from app.services import activities, analytics, audit, events, integrations, lead_routing, notifications
+from app.services import activities, analytics, audit, events, integrations, lead_dedupe, lead_routing, notifications
 
 log = logging.getLogger("app.portal_leads")
 PENDING_STATUS = {"key": "pending_review", "label": "Awaiting review", "color": "#f59e0b"}
@@ -272,6 +272,13 @@ def intake(ws: Workspace, e: Enquiry, *, via: str, dedupe_key: str | None = None
         key = f"{via}:{e.enquiry_id or dedupe_key}"
     if key and (found := _existing(ws.id, [key, *also])) is not None:
         return found, False
+    again = lead_dedupe.find(ws.id, _phone(e.phone)) if e.phone else None
+    if again is not None:  # same number already in the CRM: add this enquiry to that lead instead of a second lead
+        activities.log_activity("note", "Enquired again on 99acres", workspace_id=ws.id, lead_id=again.id, body=e.message, user_id=None,
+                                data={"source": SOURCE, "via": via, "property": e.property})
+        if again.owner_id:
+            notifications.notify(ws.id, [again.owner_id], "new_lead", f"{again.name} enquired again on 99acres", (e.property or e.message or "")[:140] or None, f"/app/leads/{again.id}")
+        return again, False
     ensure_pending_status(ws)
     first, last = _split_name(e.name)
     lo, hi = parse_amount(e.budget)

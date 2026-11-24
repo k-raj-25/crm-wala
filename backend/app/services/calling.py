@@ -32,7 +32,7 @@ from app.core.permissions import has_permission
 from app.extensions import db
 from app.models import Call, Contact, Integration, Lead, User, Workspace, WorkspaceMember
 from app.models.base import utcnow
-from app.services import activities, audit, integrations, mailbox, notifications
+from app.services import activities, audit, integrations, lead_dedupe, mailbox, notifications
 from app.services.telephony import PROVIDERS, Dial, Leg, Provider, adapter
 from app.services.whatsapp import find_record, normalize_phone
 
@@ -415,6 +415,8 @@ def _new_inbound(i: Integration, leg: Leg) -> Call | None:
     if not caller:
         return None
     found = find_record(ws_id, caller)
+    if found is None and (same := lead_dedupe.find(ws_id, caller)) is not None:
+        found = ("lead", same)
     if found is None and r["create_leads"]:
         lead = Lead(workspace_id=ws_id, first_name="Caller", last_name=caller[-4:], phone=f"+{caller}", source="call", status="new", tags=["phone-call"])
         db.session.add(lead)

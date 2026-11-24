@@ -29,7 +29,7 @@ from app.core.errors import ApiError
 from app.extensions import db
 from app.models import Contact, FileAsset, Integration, Lead, Project, Unit, WhatsAppMessage
 from app.models.base import utcnow
-from app.services import activities, integrations, storage, wa_media
+from app.services import activities, integrations, lead_dedupe, storage, wa_media
 
 log = logging.getLogger("app.whatsapp")
 
@@ -567,6 +567,8 @@ def _receive(i: Integration, m: dict, profile_name: str | None) -> bool:
         return False
     kind, text = _inbound_text(m)
     found = find_record(ws_id, phone)
+    if found is None and (same := lead_dedupe.find(ws_id, phone)) is not None:  # e.g. a converted lead: still one lead per number
+        found = ("lead", same)
     created_lead = False
     if found is None:
         from app.services import audit

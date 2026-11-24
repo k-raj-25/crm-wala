@@ -17,7 +17,7 @@ from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, Pr
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.schemas.crm import LeadIn, LeadPatch
-from app.services import activities, analytics, audit, events, first_call, inventory, lead_visibility, next_action, notifications, places, reminders, scoring
+from app.services import activities, analytics, audit, events, first_call, inventory, lead_dedupe, lead_visibility, next_action, notifications, places, reminders, scoring
 from app.services.tags import ensure_tags
 from app.services.usage import check_limit
 
@@ -141,6 +141,7 @@ class LeadResource(CrudResource):
     def prepare_create(self, data):
         self._validate_status(data["status"])
         data["owner_id"] = data.get("owner_id") or g.user.id
+        lead_dedupe.ensure_free(data.get("phone"))
         self._check_budget(data)
         _one_area_field(data)
         return inventory.link_project(data)
@@ -161,6 +162,8 @@ class LeadResource(CrudResource):
 
     def prepare_update(self, lead, changes):
         _one_area_field(changes)
+        if "phone" in changes and lead_dedupe.key_of(changes["phone"]) != lead.phone_key:  # an unchanged number never blocks other edits
+            lead_dedupe.ensure_free(changes["phone"], exclude_id=lead.id)
         if {"budget_min", "budget_max"} & set(changes):
             self._check_budget({"budget_min": changes.get("budget_min", lead.budget_min), "budget_max": changes.get("budget_max", lead.budget_max)})
         if "unit_id" in changes:

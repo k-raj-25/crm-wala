@@ -236,7 +236,7 @@ def test_99acres_background_sync(client, acres):
 
         i.last_synced_at -= dt.timedelta(minutes=20)
         db.session.commit()
-    acres.reply = acres.reply.replace("99Q-6001", "99Q-7001")  # one new response
+    acres.reply = acres.reply.replace("99Q-6001", "99Q-7001").replace("9876501234", "9876509999")  # one new response, from a new person
     with client.app.app_context():
         out = tasks.sync_99acres()
     assert out == {"workspaces": 1, "created": 1} and len(acres.calls) == n + 1
