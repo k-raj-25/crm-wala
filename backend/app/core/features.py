@@ -59,4 +59,5 @@ DEFAULT_PLATFORM_SETTINGS = {
     "annual_months_charged": ({"value": 10}, "Informational: months charged on annual plans"),
     "signups_enabled": ({"value": True}, "Allow new signups"),
     "maintenance_mode": ({"value": False}, "Read-only maintenance banner"),
+    "allow_sleep": ({"value": False}, "Let the server sleep when idle: open CRM tabs stop refreshing in the background once hidden or unused for 10 minutes"),
 }

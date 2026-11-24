@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { Avatar, Button, Card, CardBody, CardHeader, EmptyState, NativeSelect, Segmented, Skeleton, Switch, cn, formatDate, timeAgo, useToast, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs } from "@crm/ui";
 import { api } from "@/lib/api";
+import { useBackgroundPoll } from "@/lib/sleep-mode";
 import { useAccess } from "@/lib/queries";
 import { CallButton, useCanCall } from "../calls/calling";
 import { playReminderSound, useUnlockAudio } from "../reminders/reminders";
@@ -92,7 +93,8 @@ type Waiting = FirstCall & { lead: { id: string; name: string; source: string | 
 export function CallNowPopup() {
   const { me, restricted } = useAccess(); const router = useRouter(); const path = usePathname(); const canCall = useCanCall();
   useUnlockAudio();
-  const q = useQuery({ queryKey: ["first-call-waiting"], enabled: !!me?.workspace && !restricted, refetchInterval: 15_000, refetchIntervalInBackground: true,
+  const bgPoll = useBackgroundPoll();
+  const q = useQuery({ queryKey: ["first-call-waiting"], enabled: !!me?.workspace && !restricted, refetchInterval: 15_000, refetchIntervalInBackground: bgPoll,
     queryFn: () => api.get<{ items: Waiting[] }>("/api/v1/first-call/waiting") });
   const [small, setSmall] = React.useState(false);
   const rung = React.useRef<Set<string>>(new Set());
