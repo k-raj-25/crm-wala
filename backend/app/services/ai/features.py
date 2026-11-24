@@ -794,7 +794,7 @@ def import_assist(entity: str, headers: list[str], rows: list[dict]) -> dict:
 
     if entity not in importer.FIELDS:
         raise bad_request("Unknown import type")
-    fields = importer.FIELDS[entity]
+    fields = importer.fields_for(entity)
     sample = rows[:8]
     fb = importer.suggest_mapping(entity, headers)
     prompt = ("Map spreadsheet columns to CRM fields for an Indian real-estate CRM. Headers may be in Hindi/Hinglish or broker shorthand (naam, mob, config, req, "

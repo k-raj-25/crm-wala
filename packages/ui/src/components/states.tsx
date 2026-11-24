@@ -11,14 +11,14 @@ export function EmptyState({ icon, title, description, action, secondary, classN
 }) {
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}
-      className={cn("flex flex-col items-center justify-center text-center", compact ? "px-4 py-10" : "px-6 py-20", className)}>
+      className={cn("flex flex-col items-center justify-center text-center", compact ? "px-4 py-10" : "px-4 py-16 sm:px-6 sm:py-20", className)}>
       <div className="relative mb-5">
         <div className="absolute inset-0 -m-3 rounded-full bg-primary-soft opacity-70 blur-xl" aria-hidden />
         <div className="relative flex size-14 items-center justify-center rounded-2xl border border-border bg-surface text-primary shadow-sm [&_svg]:size-6">{icon ?? <SearchX />}</div>
       </div>
       <h3 className="text-base font-semibold tracking-tight">{title}</h3>
       {description && <p className="mt-1.5 max-w-sm text-sm text-fg-muted">{description}</p>}
-      {(action || secondary) && <div className="mt-5 flex items-center gap-2">{action}{secondary}</div>}
+      {(action || secondary) && <div className="mt-5 flex w-full max-w-full flex-col items-stretch justify-center gap-2 sm:w-auto sm:flex-row sm:items-center sm:flex-wrap [&>*]:max-w-full">{action}{secondary}</div>}
     </motion.div>
   );
 }

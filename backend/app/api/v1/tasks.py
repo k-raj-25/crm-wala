@@ -39,9 +39,29 @@ class TaskResource(CrudResource):
     }
     refs = {"assignee_id": "member", "lead_id": Lead, "contact_id": Contact, "company_id": Company, "deal_id": Deal}
     export_columns = [
-        ("Title", lambda o: o.title), ("Status", lambda o: o.status), ("Priority", lambda o: o.priority), ("Due", lambda o: o.due_at.isoformat() if o.due_at else ""),
-        ("Assignee", lambda o: o._owner_name), ("Description", lambda o: o.description),
+        ("Title", lambda o: o.title), ("Status", lambda o: o.status), ("Priority", lambda o: o.priority), ("Type", lambda o: o.kind),
+        ("Due", (lambda o: o.due_at.isoformat() if o.due_at else "")), ("Assignee", lambda o: o._owner_name), ("Assignee email", lambda o: o._owner_email), ("Description", lambda o: o.description),
+        ("Lead", lambda o: o._related.get(("lead", o.lead_id))), ("Contact", lambda o: o._related.get(("contact", o.contact_id))),
+        ("Company", lambda o: o._related.get(("company", o.company_id))), ("Deal", lambda o: o._related.get(("deal", o.deal_id))),
+        ("Completed on", (lambda o: o.completed_at.isoformat() if o.completed_at else "")), ("Created by", lambda o: o._creator), ("Created", lambda o: o.created_at.isoformat()),
     ]
+
+    def export_prepare(self, rows):
+        """Who each task is about, by name (a lead is only named when this person may see it)."""
+        from app.core.crud import users_map
+        from app.services import lead_visibility
+
+        related: dict = {}
+        for kind, model in (("lead", Lead), ("contact", Contact), ("company", Company), ("deal", Deal)):
+            ids = {getattr(o, f"{kind}_id") for o in rows} - {None}
+            if not ids:
+                continue
+            q = db.session.query(model).filter(model.id.in_(ids))
+            for r in (lead_visibility.apply(q) if kind == "lead" else q).all():
+                related[(kind, r.id)] = r.name
+        creators = users_map({o.created_by for o in rows})
+        for o in rows:
+            o._related, o._creator = related, (creators.get(o.created_by) or {}).get("name")
 
     def extra_filters(self, q):
         now, start, end = _day_bounds()

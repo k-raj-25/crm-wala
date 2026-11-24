@@ -350,3 +350,25 @@ def process_all(now: dt.datetime | None = None) -> dict:
             out["reminded"] += r["reminded"]
             out["escalated"] += r["escalated"]
     return out
+
+
+# ---- spreadsheet export ---------------------------------------------------------------------
+
+EXPORT_HEADERS = ["Property", "Project", "Tenant name", "Landlord name", "Monthly rent", "Deposit", "Start date", "End date", "Owner", "Owner email",
+                  "Renewal status", "Renewal note", "Decided on", "Decided by", "Notes", "Created"]
+
+
+def export_table(items: list[RentalAgreement]) -> tuple[list[str], list[list]]:
+    """Header + rows for a CSV. The first columns match the import screen, so an exported file can be imported again."""
+    from app.core.crud import _csv_safe
+
+    users = {u.id: u for u in db.session.query(User).filter(User.id.in_(({i.owner_id for i in items} | {i.decided_by for i in items}) - {None}))} if items else {}
+    projects = {p.id: p.name for p in db.session.query(Project.id, Project.name).filter(Project.id.in_({i.project_id for i in items} - {None}))} if items else {}
+    body = []
+    for i in items:
+        o, d = users.get(i.owner_id), users.get(i.decided_by)
+        body.append([_csv_safe(v) for v in (
+            i.property_label, projects.get(i.project_id), i.tenant_name, i.landlord_name, i.monthly_rent, i.deposit, i.start_date, i.end_date,
+            o.name if o else None, o.email if o else None, i.renewal_status, i.renewal_note, i.decided_at.isoformat() if i.decided_at else None,
+            d.name if d else None, i.notes, i.created_at.isoformat() if i.created_at else None)])
+    return EXPORT_HEADERS, body
