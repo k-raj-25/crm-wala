@@ -1,7 +1,7 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { CalendarPlus, Check, Handshake, History, Pencil, Phone, Scale, Sparkles, UserRound, Wand2 } from "lucide-react";
+import { CalendarPlus, Check, EyeOff, Handshake, History, Pencil, Phone, Scale, Sparkles, UserRound, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -12,6 +12,7 @@ import { isMasked } from "@/components/records/phone-field";
 import { UnitRental } from "@/components/rentals/rentals";
 import { UnitDocuments } from "@/components/whatsapp/whatsapp";
 import { useAiFeature } from "@/lib/ai";
+import { useAccess } from "@/lib/queries";
 import { useOpenWaChat } from "@/lib/wa-chat";
 import { api } from "@/lib/api";
 import { MAX_COMPARE, compare, useCompare } from "@/lib/compare";
@@ -23,11 +24,12 @@ import { CallButton, useCanCall } from "@/components/calls/calling";
 const HOLDS = [[24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]] as const;
 const NEEDS_CLIENT: UnitStatus[] = ["booked", "sold", "rented"];
 
-function StatusPill({ status, big }: { status: UnitStatus; big?: boolean }) {
+function StatusPill({ status, big, label, color }: { status: UnitStatus; big?: boolean; label?: string | null; color?: string | null }) {
   const { resolved } = useTheme();
   const s = STATUS[status];
   const Icon = s.icon;
-  return <span className={cn("inline-flex items-center gap-1.5 rounded-full font-semibold", big ? "px-3 py-1 text-sm" : "px-2 py-0.5 text-xs")} style={{ background: resolved === "dark" ? s.bgDark : s.bg, color: resolved === "dark" ? s.inkDark : s.ink }}><Icon className={big ? "size-4" : "size-3"} />{s.label}</span>;
+  const own = !!label && !!color; // a status the owner made: its own name and colour
+  return <span className={cn("inline-flex items-center gap-1.5 rounded-full font-semibold", big ? "px-3 py-1 text-sm" : "px-2 py-0.5 text-xs")} style={own ? { background: color!, color: "#fff" } : { background: resolved === "dark" ? s.bgDark : s.bg, color: resolved === "dark" ? s.inkDark : s.ink }}><Icon className={big ? "size-4" : "size-3"} />{own ? label : s.label}</span>;
 }
 
 export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null; onClose: () => void; canEdit: boolean }) {
@@ -35,6 +37,8 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
   const toast = useToast(); const cheer = useMotivationPrefs();
   const router = useRouter();
   const canCall = useCanCall();
+  const { can, me } = useAccess();
+  const [customKey, setCustomKey] = React.useState<string | null>(null);
   const { resolved } = useTheme();
   const [pending, setPending] = React.useState<UnitStatus | null>(null);
   const [hours, setHours] = React.useState(48);
@@ -61,23 +65,31 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
   const refresh = () => { ["unit", "unit-history", "unit-docs", "unit-matches", "building", "project", "projects", "units"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); };
   const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
 
-  const setStatus = async (status: UnitStatus, extra: Record<string, unknown> = {}) => {
+  const setStatus = async (status: string, extra: Record<string, unknown> = {}) => {
     setBusy(true);
     try {
       await api.post(`/api/v1/units/${unitId}/status`, { status, ...extra });
-      toast.success(`${u?.name ?? "Unit"} is now ${STATUS[status].label.toLowerCase()}`);
+      toast.success(`${u?.name ?? "Unit"} is now ${(STATUS[status as UnitStatus]?.label ?? me?.workspace?.flat_statuses?.find((c) => c.key === status)?.label ?? status).toLowerCase()}`);
       if (status === "sold" || status === "booked") celebrate({ title: status === "sold" ? "Flat sold" : "Flat booked", value: u?.sale_price ?? null, currency: "INR", name: [u?.project_name, u?.name].filter(Boolean).join(" · "), lines: [], badges: [] }, cheer);
-      setPending(null); setNote(""); setClientId(null); setLeadId(null);
+      setPending(null); setCustomKey(null); setNote(""); setClientId(null); setLeadId(null);
       refresh();
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
+  const approve = async () => {
+    setBusy(true);
+    try { await api.patch(`/api/v1/units/${unitId}`, { is_approved: true }); toast.success(`${u?.name ?? "Flat"} is now visible in the inventory`); refresh(); } catch (e) { fail(e); } finally { setBusy(false); }
+  };
   const pick = (s: UnitStatus) => {
-    if (!canEdit || !u || s === u.status) return;
+    if (!canEdit || !u || (s === u.status && !u.custom_status)) return;
     if (s === "on_hold" || NEEDS_CLIENT.includes(s)) setPending(s); else setStatus(s);
+  };
+  const pickCustom = (c: { key: string; base: string }) => {
+    if (!canEdit || !u || u.custom_status === c.key) return;
+    if (NEEDS_CLIENT.includes(c.base as UnitStatus)) { setPending(c.base as UnitStatus); setCustomKey(c.key); } else setStatus(c.key);
   };
   const confirm = () => {
     if (!pending) return;
-    setStatus(pending, { note: note || undefined, ...(pending === "on_hold" ? { hold_hours: hours, lead_id: leadId } : { contact_id: clientId }) });
+    setStatus(customKey ?? pending, { note: note || undefined, ...(pending === "on_hold" ? { hold_hours: hours, lead_id: leadId } : { contact_id: clientId }) });
   };
   const holdFor = (m: MatchLead) => setStatus("on_hold", { hold_hours: 48, lead_id: m.id, note: `Held for ${m.name}` });
 
@@ -107,9 +119,15 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
         <div className="space-y-6">
           <section className="rounded-xl border border-border bg-surface-2 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <StatusPill status={u.status} big />
+              <StatusPill status={u.status} big label={u.status_label} color={u.status_color} />
               <p className="text-right text-xs text-fg-muted">{u.days_in_status != null && (u.days_in_status === 0 ? "Changed today" : `For ${u.days_in_status} day${u.days_in_status === 1 ? "" : "s"}`)}</p>
             </div>
+            {!u.is_approved && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+                <span className="flex items-center gap-2"><EyeOff className="size-4 shrink-0" />Not approved yet: only people who can approve flats see it in the inventory.</span>
+                {can("units.approve") && <Button size="sm" variant="secondary" loading={busy} onClick={approve}>Approve and show</Button>}
+              </div>
+            )}
             {u.status === "on_hold" && (
               <p className="mt-3 rounded-lg px-3 py-2 text-sm" style={{ background: "color-mix(in srgb, #7c3aed 12%, transparent)" }}>
                 Held {u.hold_lead ? <>for <Link href={`/app/leads/${u.hold_lead.id}`} className="font-medium text-primary hover:underline">{u.hold_lead.name}</Link></> : "for a client"}{u.held_by_name ? ` by ${u.held_by_name}` : ""} · <b>{holdLeft(u.hold_until)}</b>
@@ -122,13 +140,22 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
               <h3 className="mb-2 text-sm font-semibold">Change status</h3>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {STATUS_ORDER.map((s) => {
-                  const m = STATUS[s]; const Icon = m.icon; const cur = u.status === s;
+                  const m = STATUS[s]; const Icon = m.icon; const cur = u.status === s && !u.custom_status;
                   return (
                     <button key={s} type="button" disabled={busy} onClick={() => pick(s)} aria-pressed={cur} title={m.hint}
                       className={cn("flex h-11 items-center gap-2 rounded-lg border px-2 text-left text-[0.78125rem] font-medium transition-all", cur ? "border-transparent shadow-sm" : "border-border bg-surface hover:-translate-y-px hover:border-border-strong hover:shadow-xs", pending === s && "ring-2 ring-primary")}
                       style={cur ? { background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink } : undefined}>
                       <span className="grid size-6 shrink-0 place-items-center rounded-md" style={{ background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink }}><Icon className="size-3.5" /></span>
                       <span className="line-clamp-2 leading-tight">{m.label}</span>
+                    </button>
+                  );
+                })}
+                {(me?.workspace?.flat_statuses ?? []).map((c) => {
+                  const cur = u.custom_status === c.key;
+                  return (
+                    <button key={c.key} type="button" disabled={busy} onClick={() => pickCustom(c)} aria-pressed={cur} title={`Behaves like ${STATUS[c.base as UnitStatus]?.label ?? c.base}`}
+                      className={cn("flex h-11 items-center gap-2 rounded-lg border px-2 text-left text-[0.78125rem] font-medium transition-all", cur ? "border-transparent text-white shadow-sm" : "border-border bg-surface hover:-translate-y-px hover:border-border-strong hover:shadow-xs")} style={cur ? { background: c.color } : undefined}>
+                      <span className="size-6 shrink-0 rounded-md" style={{ background: c.color }} /><span className="line-clamp-2 leading-tight">{c.label}</span>
                     </button>
                   );
                 })}
@@ -145,7 +172,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
                       <Field label={pending === "rented" ? "Who is the tenant? (optional)" : "Who is the buyer? (optional)"}><AsyncSelect value={clientId} onChange={setClientId} endpoint="/api/v1/contacts" placeholder="Search your contacts…" /></Field>
                     )}
                     <Field label="Note (optional)"><Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything worth remembering" maxLength={500} /></Field>
-                    <div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={() => setPending(null)}>Cancel</Button><Button size="sm" loading={busy} onClick={confirm}>Mark as {STATUS[pending].label.toLowerCase()}</Button></div>
+                    <div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={() => { setPending(null); setCustomKey(null); }}>Cancel</Button><Button size="sm" loading={busy} onClick={confirm}>Mark as {STATUS[pending].label.toLowerCase()}</Button></div>
                   </div>
                 </motion.div>
               )}
@@ -159,7 +186,8 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
             {editing ? <EditUnit u={u} onDone={() => { setEditing(false); refresh(); }} onError={fail} /> : (
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border p-4 text-sm">
                 {[["Size", u.bhk ?? "—"], ["Area", u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : "—"], ["Facing", u.facing ?? "—"], ["Type", UNIT_KINDS.find((k) => k[0] === u.kind)?.[1] ?? u.kind],
-                  ["Sale price", money(u.sale_price)], ["Monthly rent", money(u.monthly_rent)], ["Per sq ft", u.sale_price && u.area_sqft ? `₹${Math.round(u.sale_price / u.area_sqft).toLocaleString("en-IN")}` : "—"], ["Asking", priceLine(u)]].map(([k, v]) => (
+                  ["Sale price", money(u.sale_price)], ["Monthly rent", money(u.monthly_rent)], ["Per sq ft", u.sale_price && u.area_sqft ? `₹${Math.round(u.sale_price / u.area_sqft).toLocaleString("en-IN")}` : "—"], ["Asking", priceLine(u)],
+                  ...(u.assigned_to_name ? [["Assigned to", u.assigned_to_name]] : []), ...(u.follow_up_at ? [["Next follow-up", formatDate(u.follow_up_at, "datetime")]] : [])].map(([k, v]) => (
                   <div key={k}><dt className="text-xs text-fg-muted">{k}</dt><dd className="mt-0.5 font-medium tabular-nums">{v}</dd></div>))}
                 {u.notes && <div className="col-span-2"><dt className="text-xs text-fg-muted">Notes</dt><dd className="mt-0.5 whitespace-pre-line">{u.notes}</dd></div>}
               </dl>

@@ -5,8 +5,9 @@ import datetime as dt
 import decimal
 import re
 
-from flask import g
-from sqlalchemy import func, or_
+from flask import g, has_request_context
+from sqlalchemy import event, func, or_
+from sqlalchemy.orm import Session, with_loader_criteria
 
 from app.core.errors import ApiError
 from app.extensions import db
@@ -30,6 +31,23 @@ AVAILABLE = ("vacant", "for_sale", "for_rent")  # a client could still take thes
 DEFAULT_HOLD_HOURS, MAX_HOLD_HOURS = 48, 24 * 30
 MAX_PROJECT_PHOTOS = 10  # society photos per project
 OPEN_LEAD_STATUSES = ("new", "contacted", "qualified")
+
+
+def can_approve() -> bool:
+    """True when the current member may see flats that aren't approved yet (and approve them). Always true outside a member's request."""
+    if not has_request_context() or getattr(g, "user", None) is None or getattr(g, "workspace", None) is None:
+        return True
+    perms = getattr(g, "permissions", set())
+    return "*" in perms or "units.approve" in perms
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _hide_unapproved(state) -> None:
+    """A flat that isn't approved is hidden from every query a team member without `units.approve` makes: the Inventory page, building views,
+    counts, search, matching, the AI assistant, exports. Imports and other server work pass `include_hidden` to see everything."""
+    if not state.is_select or state.execution_options.get("include_hidden") or can_approve():
+        return
+    state.statement = state.statement.options(with_loader_criteria(Unit, lambda cls: cls.is_approved.is_(True), include_aliases=True))
 
 
 def unit_number(floor: int, n: int) -> str:
@@ -107,7 +125,17 @@ def log_event(unit: Unit, type_: str, *, from_status=None, to_status=None, note=
     return e
 
 
+def flat_statuses(ws=None) -> list[dict]:
+    """The statuses the owner made (Settings > Flat statuses): [{key, label, color, base}]. Each behaves like its built-in `base`."""
+    ws = ws or getattr(g, "workspace", None)
+    return list((ws.settings or {}).get("flat_statuses", [])) if ws is not None else []
+
+
 def apply_status(unit: Unit, status: str, *, note: str | None = None, lead_id=None, contact_id=None, hold_hours: int | None = None, user_id=None) -> None:
+    custom = next((c for c in flat_statuses() if c["key"] == status), None)
+    unit.custom_status = custom["key"] if custom else None
+    if custom:
+        status, note = custom["base"], note or custom["label"]
     if status not in STATUSES:
         raise ApiError(422, "validation_error", "Unknown unit status", {"status": "Choose a valid status"})
     before = unit.status

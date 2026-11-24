@@ -28,8 +28,10 @@ class ContactResource(CrudResource):
     refs = {"owner_id": "member", "company_id": Company}
     limit_key = "contacts"
     custom_fields = True
+    phone_columns = ("Other phones",)
     export_columns = [
         ("First name", lambda o: o.first_name), ("Last name", lambda o: o.last_name), ("Email", lambda o: o.email), ("Phone", lambda o: o.phone),
+        ("Other phones", lambda o: ", ".join(o.other_phones or [])), ("Other emails", lambda o: ", ".join(o.other_emails or [])),
         ("Company", lambda o: o.company.name if o.company else ""), ("Job title", lambda o: o.job_title), ("Owner", lambda o: o._owner_name),
         ("Owner email", lambda o: o._owner_email), ("Location", lambda o: o.location), ("Tags", lambda o: o.tags), ("Notes", lambda o: o.description),
         ("LinkedIn", lambda o: (o.socials or {}).get("linkedin")), ("Twitter / X", lambda o: (o.socials or {}).get("twitter")),

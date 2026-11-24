@@ -8,7 +8,7 @@ from sqlalchemy import func, literal_column, select
 
 from app.core.auth import protect
 from app.core.crud import CrudResource, csv_list
-from app.core.errors import bad_request, conflict, not_found
+from app.core.errors import bad_request, conflict, forbidden, not_found
 from app.core.responses import ok
 from app.extensions import db
 from app.models import Contact, Lead, Project, Tower, Unit, UnitEvent
@@ -37,23 +37,36 @@ class UnitResource(CrudResource):
         "project_id": ("in", Unit.project_id), "tower_id": ("in", Unit.tower_id), "status": ("in", Unit.status), "bhk": ("in", Unit.bhk),
         "kind": ("in", Unit.kind), "floor": ("in", Unit.floor), "facing": ("in", Unit.facing), "sale_price": ("num", Unit.sale_price),
         "monthly_rent": ("num", Unit.monthly_rent), "area_sqft": ("num", Unit.area_sqft), "owner_contact_id": ("in", Unit.owner_contact_id),
-        "tags": ("array", Unit.tags),
+        "tags": ("array", Unit.tags), "is_approved": ("bool", Unit.is_approved), "assigned_to_id": ("in", Unit.assigned_to_id),
     }
     refs = {"owner_contact_id": Contact}
     bulk_fields = {"status"}
     export_columns = [("Project", lambda o: o._project), ("Tower", lambda o: o._tower), ("Unit number", lambda o: o.number), ("Floor", lambda o: o.floor),
                       ("Type", lambda o: o.kind), ("Size (BHK)", lambda o: o.bhk), ("Area (sq ft)", lambda o: o.area_sqft), ("Facing", lambda o: o.facing),
                       ("Status", lambda o: o.status), ("Sale price", lambda o: o.sale_price), ("Monthly rent", lambda o: o.monthly_rent),
-                      ("Flat owner", lambda o: o._people.get(o.owner_contact_id)), ("Buyer / tenant", lambda o: o._people.get(o.occupant_contact_id)),
+                      ("Flat owner", lambda o: o._people.get(o.owner_contact_id)), ("Owner phone", lambda o: o._phones.get(o.owner_contact_id)),
+                      ("Owner email", lambda o: o._emails.get(o.owner_contact_id)), ("Buyer / tenant", lambda o: o._people.get(o.occupant_contact_id)),
+                      ("Assigned to", lambda o: o._team.get(o.assigned_to_id)), ("Next follow-up", lambda o: o.follow_up_at.isoformat() if o.follow_up_at else ""),
+                      ("Visible in inventory", lambda o: "Yes" if o.is_approved else "No"),
+                      ("Project type", lambda o: o._place.get("kind")), ("Project stage", lambda o: o._place.get("stage")), ("City", lambda o: o._place.get("city")),
+                      ("Region", lambda o: o._place.get("region")), ("Sector", lambda o: o._place.get("sector")),
                       ("On hold until", (lambda o: o.hold_until.isoformat() if o.hold_until else "")), ("Tags", lambda o: o.tags), ("Notes", lambda o: o.notes),
                       ("Status changed on", (lambda o: o.status_changed_at.isoformat() if o.status_changed_at else "")), ("Created", lambda o: o.created_at.isoformat())]
+
+    phone_columns = ("Owner phone",)
 
     def export_prepare(self, rows):
         towers = dict(db.session.query(Tower.id, Tower.name).filter(Tower.id.in_({o.tower_id for o in rows})).all()) if rows else {}
         projects = dict(db.session.query(Project.id, Project.name).filter(Project.id.in_({o.project_id for o in rows})).all()) if rows else {}
         people = {k: v["name"] for k, v in inventory.people({c for o in rows for c in (o.owner_contact_id, o.occupant_contact_id)}).items()}
+        owners = {r.id: r for r in db.session.query(Contact.id, Contact.phone, Contact.email).filter(Contact.id.in_({o.owner_contact_id for o in rows if o.owner_contact_id})).all()} if rows else {}
+        phones, emails = {k: r.phone for k, r in owners.items()}, {k: r.email for k, r in owners.items()}
+        team = inventory.user_names({o.assigned_to_id for o in rows})
+        place = {r.id: {"kind": r.kind, "stage": r.stage, "city": r.city, "region": r.region, "sector": r.sector} for r in db.session.query(
+            Project.id, Project.kind, Project.stage, Project.city, Project.region, Project.sector).filter(Project.id.in_({o.project_id for o in rows})).all()} if rows else {}
         for o in rows:
             o._tower, o._project, o._people = towers.get(o.tower_id), projects.get(o.project_id), people
+            o._phones, o._emails, o._team, o._place = phones, emails, team, place.get(o.project_id, {})
 
     def label(self, o):
         return o.name
@@ -68,8 +81,9 @@ class UnitResource(CrudResource):
         contacts = inventory.people({c for o in objs for c in (o.owner_contact_id, o.occupant_contact_id)})
         leads = {r.id: f"{r.first_name} {r.last_name or ''}".strip() for r in lead_visibility.apply(db.session.query(Lead.id, Lead.first_name, Lead.last_name)).filter(
             Lead.id.in_({o.hold_lead_id for o in objs if o.hold_lead_id})).all()} if any(o.hold_lead_id for o in objs) else {}
-        users = inventory.user_names({o.held_by for o in objs})
+        users = inventory.user_names({o.held_by for o in objs} | {o.assigned_to_id for o in objs})
         now = utcnow()
+        custom = {c["key"]: c for c in inventory.flat_statuses()}
         for d, o in zip(out, objs):
             d["name"] = o.name
             d["tower_name"], p = towers.get(o.tower_id), projects.get(o.project_id)
@@ -80,6 +94,9 @@ class UnitResource(CrudResource):
             d["owner_contact"], d["occupant_contact"] = contacts.get(o.owner_contact_id), contacts.get(o.occupant_contact_id)
             d["hold_lead"] = {"id": str(o.hold_lead_id), "name": leads.get(o.hold_lead_id)} if o.hold_lead_id else None
             d["held_by_name"] = users.get(o.held_by)
+            d["assigned_to_name"] = users.get(o.assigned_to_id)
+            c = custom.get(o.custom_status)
+            d["status_label"], d["status_color"] = (c["label"], c["color"]) if c else (None, None)
             d["days_in_status"] = (now - o.status_changed_at).days if o.status_changed_at else None
             m = getattr(o, "_match", None)
             if m:
@@ -131,7 +148,12 @@ class UnitResource(CrudResource):
         if q.first():
             raise conflict(f"Unit {number} already exists in this tower")
 
+    def _guard_approval(self, data: dict) -> None:
+        if "is_approved" in data and not inventory.can_approve() and data["is_approved"] is not True:
+            raise forbidden("You can't hide or approve flats. Ask someone who can approve flats.")
+
     def prepare_create(self, data):
+        self._guard_approval(data)
         t = self._tower_of(data["tower_id"])
         self._unique(t.id, data["number"])
         inventory.free_number(t.id, data["number"])
@@ -153,6 +175,8 @@ class UnitResource(CrudResource):
             raise conflict(f"{unit.name} is {label}. Make it vacant or for sale before removing it from the floor.")
 
     def prepare_update(self, unit, changes):
+        if "is_approved" in changes and changes["is_approved"] != unit.is_approved and not inventory.can_approve():
+            raise forbidden("You can't approve or hide flats. Ask someone who can approve flats.")
         if "number" in changes and changes["number"] != unit.number:
             self._unique(unit.tower_id, changes["number"], unit.id)
             inventory.free_number(unit.tower_id, changes["number"])
