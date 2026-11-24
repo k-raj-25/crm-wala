@@ -281,8 +281,8 @@ def _unit(ctx: _Towers, d: dict[str, Any], errors: dict[str, str], notices: list
     if d.get("assigned_to"):
         try:
             out["assigned_to_id"] = ctx.lk.owner(str(d["assigned_to"]))
-        except ValueError as e:
-            errors["assigned_to"] = str(e)
+        except ValueError as e:  # not a team member: the flat still imports, just without an assignee
+            notices.append({"field": "assigned_to", "message": f"{e}. The flat is imported without an assignee", "value": str(d["assigned_to"])[:80]})
     if d.get("follow_up_at"):
         try:
             raw_when = str(d["follow_up_at"])

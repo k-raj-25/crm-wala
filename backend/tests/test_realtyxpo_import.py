@@ -117,14 +117,15 @@ def test_import_creates_projects_towers_flats_and_owners(app):
     out = _run(cl, SAMPLE.read_text())
     v, c = out["validate"], out["commit"]
     errors = [e for e in v["errors"] if e.get("severity") not in ("warning", "info")]
-    # the one flat with an assignee that isn't on the team, and nothing else, is an error; the repeated flat is a warning
-    assert [(e["row"], e["field"]) for e in errors] == [(9, "assigned_to")] and "isn't on your team" in errors[0]["message"]
+    # an assignee who isn't on the team is a note, never an error: the flat imports without one. The repeated flat is a warning
+    assert errors == []
+    assert [(e["row"], e["field"]) for e in v["errors"] if e.get("severity") == "info" and e["field"] == "assigned_to"] == [(9, "assigned_to")]
     assert [(e["row"], e["field"]) for e in v["errors"] if e.get("severity") == "warning"] == [(10, "number")]
-    assert c["created"] == 9 and c["skipped"] == 2 and c["plan"]["new_projects"] == 2 and c["plan"]["new_towers"] == 4 and c["plan"]["hidden"] == 7
+    assert c["created"] == 10 and c["skipped"] == 1 and c["plan"]["new_projects"] == 3 and c["plan"]["new_towers"] == 5 and c["plan"]["hidden"] == 8
 
     def check():
         projects = {p.name: p for p in _q(Project).all()}
-        assert set(projects) == {"Sample Heights", "Sample Arbour"}
+        assert set(projects) == {"Sample Heights", "Sample Arbour", "Sample CyberPark"}
         h = projects["Sample Heights"]
         assert (h.kind, h.stage, h.city, h.region, h.sector, h.country) == ("residential", "ready", "Gurgaon", "Golf Course Ext. Road", "Sector 67", "India")
         assert projects["Sample Arbour"].stage == "under_construction"
@@ -152,7 +153,7 @@ def test_import_creates_projects_towers_flats_and_owners(app):
         assert unnamed.first_name == "Unknown owner" and unnamed.phone == "+91 90000 00005"
         assert units[(b.id, "1B")].owner_contact_id is not None and db_get(Contact, units[(b.id, "1B")].owner_contact_id).phone is None  # '-' is no number
         assert units[(b.id, "1B")].assigned_to_id is None
-        assert _q(Contact).count() == 8  # firm, asha, ravi, unknown, no-phone, lost-excel, US, ground owner; "repeat row" was a duplicate flat
+        assert _q(Contact).count() == 9  # firm, asha, ravi, unknown, no-phone, lost-excel, US, ground owner, office owner; "repeat row" was a duplicate flat
         return True
 
     _db(app, check)
@@ -172,9 +173,9 @@ def test_second_import_adds_nothing(app):
     second = _run(cl, SAMPLE.read_text())
     assert second["commit"]["created"] == 0 and second["commit"]["plan"]["new_projects"] == 0 and second["commit"]["plan"]["new_owners"] == 0
     assert _db(app, lambda: (_q(Project).count(), _q(Tower).count(), _q(Unit).count(), _q(Contact).count())) == counts
-    assert first["created"] == 9
+    assert first["created"] == 10
     # every flat of the first run is now a "already there" warning, not an error
-    assert not [e for e in second["validate"]["errors"] if e.get("severity") not in ("warning", "info") and e["field"] != "assigned_to"]
+    assert not [e for e in second["validate"]["errors"] if e.get("severity") not in ("warning", "info")]
 
 
 def test_unapproved_flats_are_hidden_from_people_who_cannot_approve(app):
@@ -185,7 +186,7 @@ def test_unapproved_flats_are_hidden_from_people_who_cannot_approve(app):
     manager = _member(app, cl, "manager", "mgr@acme.io")
     seen = lambda c: {(u["number"], u["is_approved"]) for u in c.get("/api/v1/units", query_string={"per_page": 100}).get_json()["data"]}  # noqa: E731
     everything = seen(cl)
-    assert len(everything) == 9 and seen(manager) == everything
+    assert len(everything) == 10 and seen(manager) == everything
     assert seen(rep) == {("301", True), ("Ground 003", True)}
     hidden = next(u for u in cl.get("/api/v1/units", query_string={"per_page": 100}).get_json()["data"] if not u["is_approved"])
     assert rep.get(f"/api/v1/units/{hidden['id']}").status_code == 404
@@ -282,19 +283,18 @@ def test_the_real_export_imports(app):
     out = _run(cl, text)
     v, c = out["validate"], out["commit"]
     hard = [e for e in v["errors"] if e.get("severity") not in ("warning", "info")]
-    # the only rows that can't import: the two with an assignee id (6916b6a2...) that is nobody on the team. They are the only rows of Bhutani CyberPark,
-    # so that project isn't created. Every other problem in this file is a note, and the review step lists each one by row.
-    assert [(e["field"], e["value"]) for e in hard] == [("assigned_to", "6916b6a2f4da1b6510b32f34")] * 2, hard[:5]
-    assert c["total"] == 3539 and c["created"] == 3539 - 2 - 1 and c["skipped"] == 3  # 2 errors + 1 flat that appears twice in the file
-    assert c["plan"]["new_projects"] == 5 and c["plan"]["new_towers"] == 71
+    # nothing fails: the two rows whose assignee id (6916b6a2...) is nobody on the team import without an assignee, and the review lists them as notes
+    assert hard == [] and sum(1 for e in v["errors"] if e["field"] == "assigned_to") == 2
+    assert c["total"] == 3539 and c["created"] == 3538 and c["skipped"] == 1  # the one skipped flat appears twice in the file
+    assert c["plan"]["new_projects"] == 6 and c["plan"]["new_towers"] == 72
     approved = sum(1 for r in expected if r["isApproved"] == "True")
 
     def check():
-        assert _q(Project).count() == 5 and _q(Tower).count() == 71
+        assert _q(Project).count() == 6 and _q(Tower).count() == 72
         assert _q(Unit).count() == c["created"]
         assert _q(Unit).filter(Unit.is_approved.is_(True)).count() == approved
         assert _q(Unit).filter(Unit.owner_contact_id.isnot(None)).count() > 3300
-        assert _q(Unit).filter(Unit.assigned_to_id.isnot(None)).count() == c["created"] - sum(1 for r in expected if not r["assignedTo"])
+        assert _q(Unit).filter(Unit.assigned_to_id.isnot(None)).count() == c["created"] - sum(1 for r in expected if not r["assignedTo"]) - 2
         return True
 
     _db(app, check)
