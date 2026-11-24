@@ -27,7 +27,7 @@ export type Lead = {
 export type Contact = {
   id: Id; first_name: string; last_name: string | null; name: string; email: string | null; phone: string | null; job_title: string | null; company_id: Id | null; company: { id: Id; name: string } | null;
   owner_id: Id | null; owner: PersonRef | null; location: string | null; socials: Record<string, string>; tags: string[]; description: string | null; custom: Record<string, unknown>;
-  last_contacted_at: string | null; last_activity_at: string | null; created_at: string; avatar_url?: string | null;
+  last_contacted_at: string | null; last_activity_at: string | null; created_at: string; avatar_url?: string | null; other_phones?: string[]; other_emails?: string[];
 };
 export type Company = {
   id: Id; name: string; website: string | null; industry: string | null; size: string | null; location: string | null; annual_revenue: number | null; phone: string | null; owner_id: Id | null; owner: PersonRef | null;

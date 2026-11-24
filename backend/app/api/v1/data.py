@@ -27,6 +27,18 @@ bp = Blueprint("data", __name__, url_prefix="/api/v1")
 ENTITY_PERM = {"leads": "leads.create", "contacts": "contacts.create", "companies": "companies.create", "deals": "deals.create", "projects": "projects.create", "units": "units.create", "rentals": "units.create"}
 
 
+def _check_flat_permissions(entity: str, d) -> None:
+    """A flats file can also add projects and towers, owner contacts and hidden flats: each needs the permission it would need by hand."""
+    if entity != "units":
+        return
+    if d.create_missing:
+        require("projects.create")
+    if any(k in d.mapping for k in ("owner_name", "owner_phone", "owner_email")):
+        require("contacts.create")
+    if "approved" in d.mapping:
+        require("units.approve")
+
+
 def _entity(v: str) -> str:
     if v not in importer.FIELDS:
         raise bad_request("Unknown entity. Use leads, contacts, companies, deals, projects, units or rentals.")
@@ -58,6 +70,7 @@ class ImportIn(Schema):
     mapping: dict[str, str]
     rows: list[dict] = Field(max_length=importer.MAX_ROWS)
     skip_duplicates: bool = True
+    create_missing: bool = False  # flats: add the projects and towers the file names when the CRM doesn't have them yet
     filename: str | None = None
 
 
@@ -69,7 +82,8 @@ def import_validate():
     require(ENTITY_PERM[entity])
     if missing := importer.missing_required(entity, d.mapping):
         raise ApiError(422, "validation_error", f"Map the {' and '.join(missing)} column to continue", {"mapping": f"{', '.join(missing)} required"})
-    return ok(importer.validate_rows(entity, d.mapping, d.rows))
+    _check_flat_permissions(entity, d)
+    return ok(importer.validate_rows(entity, d.mapping, d.rows, create_missing=d.create_missing))
 
 
 @bp.post("/import/commit")
@@ -82,9 +96,10 @@ def import_commit():
         check_limit(g.workspace, "contacts", len(d.rows))
     if entity == "projects" and any(k in d.mapping for k in project_import.TOWER_KEYS):
         require("units.create")
-    result = importer.commit(entity, d.mapping, d.rows, skip_duplicates=d.skip_duplicates)
+    _check_flat_permissions(entity, d)
+    result = importer.commit(entity, d.mapping, d.rows, skip_duplicates=d.skip_duplicates, create_missing=d.create_missing)
     job = ImportJob(workspace_id=g.workspace.id, entity_type=entity, filename=d.filename, total_rows=result["total"], created_count=result["created"], skipped_count=result["skipped"],
-                    error_count=len([e for e in result["errors"] if e.get("severity") != "warning"]), mapping=d.mapping, errors=result["errors"][:200], created_by=g.user.id)
+                    error_count=len([e for e in result["errors"] if e.get("severity") not in ("warning", "info")]), mapping=d.mapping, errors=result["errors"][:200], created_by=g.user.id)
     db.session.add(job)
     audit.record("data.imported", entity_type=entity, summary=f"Imported {result['created']} {entity} from {'Excel' if (d.filename or '').lower().endswith(('.xlsx', '.xlsm')) else 'CSV'} ({result['skipped']} skipped)")
     db.session.commit()

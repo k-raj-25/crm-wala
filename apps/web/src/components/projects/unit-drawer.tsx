@@ -1,7 +1,7 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { CalendarPlus, Check, Handshake, History, Pencil, Phone, Scale, Sparkles, UserRound, Wand2 } from "lucide-react";
+import { CalendarPlus, Check, EyeOff, Handshake, History, Pencil, Phone, Scale, Sparkles, UserRound, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -12,6 +12,7 @@ import { isMasked } from "@/components/records/phone-field";
 import { UnitRental } from "@/components/rentals/rentals";
 import { UnitDocuments } from "@/components/whatsapp/whatsapp";
 import { useAiFeature } from "@/lib/ai";
+import { useAccess } from "@/lib/queries";
 import { useOpenWaChat } from "@/lib/wa-chat";
 import { api } from "@/lib/api";
 import { MAX_COMPARE, compare, useCompare } from "@/lib/compare";
@@ -35,6 +36,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
   const toast = useToast(); const cheer = useMotivationPrefs();
   const router = useRouter();
   const canCall = useCanCall();
+  const { can } = useAccess();
   const { resolved } = useTheme();
   const [pending, setPending] = React.useState<UnitStatus | null>(null);
   const [hours, setHours] = React.useState(48);
@@ -70,6 +72,10 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
       setPending(null); setNote(""); setClientId(null); setLeadId(null);
       refresh();
     } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  const approve = async () => {
+    setBusy(true);
+    try { await api.patch(`/api/v1/units/${unitId}`, { is_approved: true }); toast.success(`${u?.name ?? "Flat"} is now visible in the inventory`); refresh(); } catch (e) { fail(e); } finally { setBusy(false); }
   };
   const pick = (s: UnitStatus) => {
     if (!canEdit || !u || s === u.status) return;
@@ -110,6 +116,12 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
               <StatusPill status={u.status} big />
               <p className="text-right text-xs text-fg-muted">{u.days_in_status != null && (u.days_in_status === 0 ? "Changed today" : `For ${u.days_in_status} day${u.days_in_status === 1 ? "" : "s"}`)}</p>
             </div>
+            {!u.is_approved && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+                <span className="flex items-center gap-2"><EyeOff className="size-4 shrink-0" />Not approved yet: only people who can approve flats see it in the inventory.</span>
+                {can("units.approve") && <Button size="sm" variant="secondary" loading={busy} onClick={approve}>Approve and show</Button>}
+              </div>
+            )}
             {u.status === "on_hold" && (
               <p className="mt-3 rounded-lg px-3 py-2 text-sm" style={{ background: "color-mix(in srgb, #7c3aed 12%, transparent)" }}>
                 Held {u.hold_lead ? <>for <Link href={`/app/leads/${u.hold_lead.id}`} className="font-medium text-primary hover:underline">{u.hold_lead.name}</Link></> : "for a client"}{u.held_by_name ? ` by ${u.held_by_name}` : ""} · <b>{holdLeft(u.hold_until)}</b>
@@ -159,7 +171,8 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
             {editing ? <EditUnit u={u} onDone={() => { setEditing(false); refresh(); }} onError={fail} /> : (
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border p-4 text-sm">
                 {[["Size", u.bhk ?? "—"], ["Area", u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : "—"], ["Facing", u.facing ?? "—"], ["Type", UNIT_KINDS.find((k) => k[0] === u.kind)?.[1] ?? u.kind],
-                  ["Sale price", money(u.sale_price)], ["Monthly rent", money(u.monthly_rent)], ["Per sq ft", u.sale_price && u.area_sqft ? `₹${Math.round(u.sale_price / u.area_sqft).toLocaleString("en-IN")}` : "—"], ["Asking", priceLine(u)]].map(([k, v]) => (
+                  ["Sale price", money(u.sale_price)], ["Monthly rent", money(u.monthly_rent)], ["Per sq ft", u.sale_price && u.area_sqft ? `₹${Math.round(u.sale_price / u.area_sqft).toLocaleString("en-IN")}` : "—"], ["Asking", priceLine(u)],
+                  ...(u.assigned_to_name ? [["Assigned to", u.assigned_to_name]] : []), ...(u.follow_up_at ? [["Next follow-up", formatDate(u.follow_up_at, "datetime")]] : [])].map(([k, v]) => (
                   <div key={k}><dt className="text-xs text-fg-muted">{k}</dt><dd className="mt-0.5 font-medium tabular-nums">{v}</dd></div>))}
                 {u.notes && <div className="col-span-2"><dt className="text-xs text-fg-muted">Notes</dt><dd className="mt-0.5 whitespace-pre-line">{u.notes}</dd></div>}
               </dl>
