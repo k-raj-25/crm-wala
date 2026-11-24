@@ -84,9 +84,9 @@ KINDS = {"apartment": "apartment", "apartments": "apartment", "flat": "apartment
          "commercial": "office", "plot": "plot", "plots": "plot", "land": "plot"}
 STATUS_WORDS = {"vacant": "vacant", "available": "vacant", "empty": "vacant", "unsold": "vacant", "for sale": "for_sale", "sale": "for_sale", "resale": "for_sale",
                 "for rent": "for_rent", "rent": "for_rent", "to let": "for_rent", "booked": "booked", "blocked": "booked", "sold": "sold",
-                "rented": "rented", "rental": "rented", "let": "rented", "on rent": "rented", "self occupied": "self_occupied", "self occupied owner": "self_occupied", "owner occupied": "self_occupied"}
-# Statuses of an owner list that aren't a state of the flat: the flat is vacant and the words are kept as a tag, so nothing is lost.
-STATUS_TAGS = {"interested in calling": ("vacant", "interested in calling")}
+                "rented": "rented", "rental": "for_rent", "let": "rented", "on rent": "rented", "self occupied": "self_occupied", "self occupied owner": "self_occupied", "owner occupied": "self_occupied"}
+# A status an owner list uses that the CRM doesn't have: it is added to Settings > Flat statuses by the import (behaving like Vacant), so the words are kept.
+AUTO_STATUSES = {"interested in calling": {"key": "c_interested_in_calling", "label": "Interested in calling", "color": "#f59e0b", "base": "vacant"}}
 RENEWAL = {"": "pending", "pending": "pending", "not decided": "pending", "undecided": "pending", "open": "pending",
            "not renewing": "not_renewing", "not_renewing": "not_renewing", "no": "not_renewing", "closed": "not_renewing", "ended": "not_renewing", "vacated": "not_renewing"}
 
@@ -133,6 +133,8 @@ class _Towers:
         # Flats nobody may see yet (not approved) still hold their number, so they are read too
         for tid, number, uid in db.session.query(Unit.tower_id, Unit.number, Unit.id).filter(Unit.workspace_id == ws, Unit.deleted_at.is_(None)).execution_options(include_hidden=True):
             self.units[(tid, number.lower())] = uid
+        self.custom = {_key(c["label"]): c for c in inventory.flat_statuses()}  # statuses the owner made, by name
+        self.new_statuses: dict[str, dict] = {}
         self.new_projects: dict[str, dict] = {}  # lower-case name -> what the new project is made from (first row of the file wins)
         self.new_towers: dict[Any, _NewTower] = {}
 
@@ -233,13 +235,15 @@ def _unit(ctx: _Towers, d: dict[str, Any], errors: dict[str, str], notices: list
     notes: list[str] = [str(d["notes"])[:5000]] if d.get("notes") else []
     if d.get("status"):
         word = _key(d["status"])
-        if word in STATUS_TAGS:
-            out["status"], tag = STATUS_TAGS[word]
-            tags.append(tag)
+        made = ctx.custom.get(word) or ctx.new_statuses.get(word) or (AUTO_STATUSES.get(word) if ctx.create_missing else None)
+        if made:
+            out["status"], out["custom_status"] = made["base"], made["key"]
+            if made["key"] not in {c["key"] for c in inventory.flat_statuses()}:
+                ctx.new_statuses[word] = made
         else:
             out["status"] = STATUS_WORDS.get(word)
         if out["status"] is None:
-            errors["status"] = f"Unknown status “{d['status']}”" + (". Hold a flat from the building view" if word in ("on hold", "hold") else "")
+            errors["status"] = f"Unknown status “{d['status']}”" + (". Hold a flat from the building view" if word in ("on hold", "hold") else ". The owner can add it under Settings, Flat statuses")
     for k, what in (("sale_price", "Sale price"), ("monthly_rent", "Monthly rent")):
         if d.get(k):
             try:
@@ -406,7 +410,8 @@ def _plan(entity: str, ctx: _Towers, todo: list[tuple[int, dict]]) -> dict:
     new = sum(1 for _, o in todo if o["_owner"] and owners.find(o["_owner"], remember=True) is None)
     with_owner = sum(1 for _, o in todo if o["_owner"])
     return {"new_projects": len(projects), "new_towers": len(towers), "new_owners": new, "found_owners": with_owner - new,
-            "hidden": sum(1 for _, o in todo if o.get("is_approved") is False), "assigned": sum(1 for _, o in todo if o.get("assigned_to_id"))}
+            "hidden": sum(1 for _, o in todo if o.get("is_approved") is False),
+            "new_statuses": len({o["custom_status"] for _, o in todo if o.get("custom_status") in {c["key"] for c in ctx.new_statuses.values()}}), "assigned": sum(1 for _, o in todo if o.get("assigned_to_id"))}
 
 
 class _Owners:
@@ -513,6 +518,9 @@ def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_dupli
         result["plan"] = _plan(entity, ctx, todo)
         if result["plan"]["new_owners"]:
             check_limit(g.workspace, "contacts", result["plan"]["new_owners"])
+        added = {o.get("custom_status") for _, o in todo} & {c["key"] for c in ctx.new_statuses.values()}
+        if added:  # statuses the file brought: they become the owner's Flat statuses too
+            g.workspace.settings = {**(g.workspace.settings or {}), "flat_statuses": [*inventory.flat_statuses(), *(c for c in ctx.new_statuses.values() if c["key"] in added)]}
         real = _create_projects_and_towers(ctx, todo, now)
         owners, stats = _Owners(), {"new": 0, "found": 0}
         next_pos: dict[tuple, int] = {}

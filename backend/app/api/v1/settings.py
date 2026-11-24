@@ -10,7 +10,7 @@ from pydantic import Field
 from sqlalchemy import or_
 
 from app.core.auth import protect
-from app.core.errors import ApiError, conflict, not_found
+from app.core.errors import ApiError, conflict, forbidden, not_found
 from app.core.responses import created, no_content, ok
 from app.extensions import db
 from app.models import CustomFieldDef, Lead, SavedView, Tag
@@ -180,6 +180,50 @@ def put_lead_statuses():
     audit.record("workspace.lead_statuses_updated", entity_type="workspace", entity_id=g.workspace.id, summary="Lead statuses updated")
     db.session.commit()
     return ok(g.workspace.settings["lead_statuses"])
+
+
+# ---- flat statuses (owner only) --------------------------------------------------------
+
+class FlatStatusItem(Schema):
+    key: str | None = Field(default=None, pattern=r"^[a-z0-9_]{2,30}$")
+    label: str = Field(min_length=1, max_length=40)
+    color: str = Field(default="#6366f1", pattern=r"^#[0-9a-fA-F]{6}$")
+    base: str = "vacant"  # the built-in status it behaves like (counts, matching, what can be removed)
+
+
+class FlatStatusesIn(Schema):
+    statuses: list[FlatStatusItem] = Field(max_length=30)
+
+
+@bp.put("/settings/flat-statuses")
+@protect("settings.manage")
+def put_flat_statuses():
+    from app.models import Unit
+    from app.services import appearance, inventory
+
+    if not appearance.is_owner(g.member):
+        raise forbidden("Only the owner can change flat statuses.")
+    d = parse(FlatStatusesIn)
+    built_in = {v["label"].lower() for v in inventory.STATUSES.values()}
+    out, seen = [], set()
+    for s in d.statuses:
+        label = " ".join(s.label.split())
+        key = s.key or "c_" + (re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_") or "status")[:26]
+        if s.base not in inventory.STATUSES or s.base == "on_hold":
+            raise ApiError(422, "validation_error", "Choose what this status behaves like", {"statuses": f"“{label}”: pick Vacant, For sale, For rent, Booked, Sold, Rented or Self occupied"})
+        if label.lower() in built_in or label.lower() in seen or key in seen or key in inventory.STATUSES:
+            raise ApiError(422, "validation_error", f"“{label}” is already a status", {"statuses": "Names must be different"})
+        seen |= {label.lower(), key}
+        out.append({"key": key, "label": label[:40], "color": s.color, "base": s.base})
+    removed = {c["key"] for c in inventory.flat_statuses()} - {c["key"] for c in out}
+    if removed:
+        used = db.session.query(Unit.custom_status).filter(Unit.workspace_id == g.workspace.id, Unit.deleted_at.is_(None), Unit.custom_status.in_(removed)).distinct().all()
+        if used:
+            raise conflict(f"Flats still use: {', '.join(sorted(u for (u,) in used))}. Move them to another status first.", "status_in_use")
+    g.workspace.settings = {**(g.workspace.settings or {}), "flat_statuses": out}
+    audit.record("workspace.flat_statuses_updated", entity_type="workspace", entity_id=g.workspace.id, summary="Flat statuses updated")
+    db.session.commit()
+    return ok(out)
 
 
 # ---- saved views ------------------------------------------------------------------------

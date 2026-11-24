@@ -132,7 +132,7 @@ class UnitPatchIn(Schema):
 
 
 class StatusIn(Schema):
-    status: UnitStatus
+    status: str = Field(min_length=2, max_length=40)  # a built-in status, or the key of one the owner made
     note: str | None = Field(default=None, max_length=500)
     lead_id: uuid.UUID | None = None
     contact_id: uuid.UUID | None = None

@@ -83,6 +83,7 @@ class UnitResource(CrudResource):
             Lead.id.in_({o.hold_lead_id for o in objs if o.hold_lead_id})).all()} if any(o.hold_lead_id for o in objs) else {}
         users = inventory.user_names({o.held_by for o in objs} | {o.assigned_to_id for o in objs})
         now = utcnow()
+        custom = {c["key"]: c for c in inventory.flat_statuses()}
         for d, o in zip(out, objs):
             d["name"] = o.name
             d["tower_name"], p = towers.get(o.tower_id), projects.get(o.project_id)
@@ -94,6 +95,8 @@ class UnitResource(CrudResource):
             d["hold_lead"] = {"id": str(o.hold_lead_id), "name": leads.get(o.hold_lead_id)} if o.hold_lead_id else None
             d["held_by_name"] = users.get(o.held_by)
             d["assigned_to_name"] = users.get(o.assigned_to_id)
+            c = custom.get(o.custom_status)
+            d["status_label"], d["status_color"] = (c["label"], c["color"]) if c else (None, None)
             d["days_in_status"] = (now - o.status_changed_at).days if o.status_changed_at else None
             m = getattr(o, "_match", None)
             if m:

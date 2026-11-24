@@ -81,6 +81,7 @@ def build_me() -> dict:
         out["workspace"] = {
             **ws.to_dict(exclude=("settings",)),
             "lead_statuses": (ws.settings or {}).get("lead_statuses", []),
+            "flat_statuses": (ws.settings or {}).get("flat_statuses", []),
             "branding": (ws.settings or {}).get("branding", {}),
             "hide_phones": (ws.settings or {}).get("hide_phones", True),
         }

@@ -125,7 +125,17 @@ def log_event(unit: Unit, type_: str, *, from_status=None, to_status=None, note=
     return e
 
 
+def flat_statuses(ws=None) -> list[dict]:
+    """The statuses the owner made (Settings > Flat statuses): [{key, label, color, base}]. Each behaves like its built-in `base`."""
+    ws = ws or getattr(g, "workspace", None)
+    return list((ws.settings or {}).get("flat_statuses", [])) if ws is not None else []
+
+
 def apply_status(unit: Unit, status: str, *, note: str | None = None, lead_id=None, contact_id=None, hold_hours: int | None = None, user_id=None) -> None:
+    custom = next((c for c in flat_statuses() if c["key"] == status), None)
+    unit.custom_status = custom["key"] if custom else None
+    if custom:
+        status, note = custom["base"], note or custom["label"]
     if status not in STATUSES:
         raise ApiError(422, "validation_error", "Unknown unit status", {"status": "Choose a valid status"})
     before = unit.status

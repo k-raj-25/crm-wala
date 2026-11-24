@@ -66,6 +66,27 @@ export function LeadStatusSettings() {
   );
 }
 
+const FLAT_BASES = [["vacant", "Vacant"], ["for_sale", "For sale"], ["for_rent", "For rent"], ["booked", "Booked"], ["sold", "Sold"], ["rented", "Rented"], ["self_occupied", "Self occupied"]] as const;
+export function FlatStatusSettings() {
+  const { data: me } = useMe(); const qc = useQueryClient(); const toast = useToast(); const owner = me?.role?.key === "owner";
+  const [rows, setRows] = React.useState<{ key?: string; label: string; color: string; base: string }[]>([]); const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState<string | null>(null);
+  React.useEffect(() => { if (me?.workspace) setRows(me.workspace.flat_statuses ?? []); }, [me?.workspace?.id, me?.workspace?.flat_statuses]);
+  const save = async () => { setBusy(true); setErr(null); try { await api.put("/api/v1/settings/flat-statuses", { statuses: rows }); qc.invalidateQueries({ queryKey: keys.me }); toast.success("Flat statuses saved"); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+  return (
+    <SettingsSection title="Flat statuses" description="Add your own statuses for flats, like “Interested in calling”. Each one behaves like a built-in status (so counts, matching and what can be removed stay right) and shows with its own name and colour. Only the owner can change them." actions={<Button onClick={save} loading={busy} disabled={!owner}>Save</Button>}>
+      {!rows.length && <p className="mb-3 text-sm text-fg-muted">No custom statuses yet. The built-in ones (Vacant, For sale, For rent, On hold, Booked, Sold, Rented, Self occupied) always stay.</p>}
+      <ul className="space-y-2">{rows.map((r, i) => <li key={r.key ?? i} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2.5">
+        <ColorDot value={r.color} disabled={!owner} onChange={(c) => setRows(rows.map((x, k) => (k === i ? { ...x, color: c } : x)))} />
+        <Input value={r.label} disabled={!owner} className="h-8 min-w-40 flex-1" aria-label="Status name" onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))} />
+        <label className="flex items-center gap-2 text-xs text-fg-muted">Behaves like<NativeSelect className="h-8 w-36" disabled={!owner || !!r.key} value={r.base} onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, base: e.target.value } : x)))} aria-label="Behaves like">{FLAT_BASES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</NativeSelect></label>
+        <ColorChip color={r.color}>{r.label || "…"}</ColorChip>
+        <Button variant="ghost" size="icon-sm" disabled={!owner} aria-label="Remove status" onClick={() => setRows(rows.filter((_, k) => k !== i))}><Trash2 /></Button></li>)}</ul>
+      {owner && <Button className="mt-3" variant="secondary" size="sm" onClick={() => setRows([...rows, { label: "", color: PALETTE[(rows.length + 3) % PALETTE.length], base: "vacant" }])}><Plus /> Add status</Button>}
+      {err && <p role="alert" className="mt-3 text-sm text-danger">{err}</p>}
+    </SettingsSection>
+  );
+}
+
 const FT = [["text", "Text"], ["number", "Number"], ["currency", "Currency"], ["date", "Date"], ["dropdown", "Dropdown"], ["multi_select", "Multi-select"], ["checkbox", "Checkbox"], ["url", "URL"], ["email", "Email"], ["phone", "Phone"]];
 const ENTITY_TABS = [["lead", "Leads"], ["contact", "Contacts"], ["company", "Companies"], ["deal", "Deals"], ["project", "Projects"]] as const;
 

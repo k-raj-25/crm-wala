@@ -17,6 +17,7 @@ depends_on = None
 def upgrade() -> None:
     op.add_column("units", sa.Column("is_approved", sa.Boolean(), nullable=False, server_default=sa.text("true")))
     op.add_column("units", sa.Column("assigned_to_id", sa.Uuid(), sa.ForeignKey("users.id", ondelete="SET NULL")))
+    op.add_column("units", sa.Column("custom_status", sa.String(40)))
     op.add_column("units", sa.Column("follow_up_at", sa.DateTime(timezone=True)))
     op.add_column("contacts", sa.Column("other_phones", sa.ARRAY(sa.String()), nullable=False, server_default=sa.text("'{}'")))
     op.add_column("contacts", sa.Column("other_emails", sa.ARRAY(sa.String()), nullable=False, server_default=sa.text("'{}'")))
@@ -30,5 +31,6 @@ def downgrade() -> None:
     op.drop_column("contacts", "other_phones")
     op.drop_index("ix_units_assigned_to_id", table_name="units")
     op.drop_column("units", "follow_up_at")
+    op.drop_column("units", "custom_status")
     op.drop_column("units", "assigned_to_id")
     op.drop_column("units", "is_approved")

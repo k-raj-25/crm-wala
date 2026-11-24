@@ -507,6 +507,8 @@ class Unit(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     area_sqft: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2))
     facing: Mapped[str | None] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(String(15), default="vacant", server_default="vacant", index=True)
+    # An owner-made status (Settings > Flat statuses). `status` then holds the built-in one it behaves like, so counts and matching stay right.
+    custom_status: Mapped[str | None] = mapped_column(String(40))
     sale_price: Mapped[decimal.Decimal | None] = mapped_column(Numeric(16, 2))
     monthly_rent: Mapped[decimal.Decimal | None] = mapped_column(Numeric(16, 2))
     owner_contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"), index=True)  # who owns the flat

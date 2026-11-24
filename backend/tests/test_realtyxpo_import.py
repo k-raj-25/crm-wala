@@ -133,13 +133,13 @@ def test_import_creates_projects_towers_flats_and_owners(app):
         assert (a.floors, a.has_ground) == (4, False) and (b.floors, b.has_ground) == (1, True)  # as many floors as the flats need; ground only where there is a flat
         units = {(u.tower_id, u.number): u for u in _q(Unit).all()}
         u301 = units[(a.id, "301")]
-        assert u301.floor == 3 and u301.status == "vacant" and u301.tags == ["interested in calling"] and u301.is_approved is True
+        assert u301.floor == 3 and u301.status == "vacant" and u301.custom_status == "c_interested_in_calling" and u301.tags == [] and u301.is_approved is True
         assert u301.bhk == "2 BHK" and float(u301.area_sqft) == 1435 and u301.notes == "2.90 Cr. full white"
         u302 = units[(a.id, "302")]
         assert u302.is_approved is False and u302.follow_up_at.isoformat().startswith("2026-12-05T06:00") and u302.assigned_to_id and "ni 14/10/2026" in u302.notes
         u401 = units[(a.id, "401")]
-        assert u401.status == "rented" and u401.bhk == "3 BHK" and "Typology: 3 BHK+sq+Terrace" in u401.notes and float(u401.area_sqft) == 2850
-        assert units[(b.id, "Ground 001")].floor == 0 and units[(b.id, "Ground 001")].status == "sold"
+        assert u401.status == "for_rent" and u401.bhk == "3 BHK" and "Typology: 3 BHK+sq+Terrace" in u401.notes and float(u401.area_sqft) == 2850
+        assert units[(b.id, "Ground 001")].floor == 0 and units[(b.id, "Ground 001")].status == "sold" and units[(b.id, "Ground 001")].custom_status is None
         # the same owner on two flats is one contact; the same phone number is how they are found
         assert u302.owner_contact_id == u401.owner_contact_id
         owner = db_get(Contact, u302.owner_contact_id)
@@ -242,6 +242,32 @@ def test_sample_file_lists_the_new_columns(app):
     rows = list(csv.DictReader(io.StringIO(text.lstrip("﻿"))))
     assert {"Flat owner", "Owner phone", "Owner email", "Assigned to", "Next follow-up", "Visible in inventory", "Project type", "City"} <= set(rows[0])
     assert rows[1]["Visible in inventory"] == "No"
+
+
+def test_owner_makes_flat_statuses_and_flats_can_use_them(app):
+    cl, _ = signup(app)
+    _team(app, cl, ["Test Agent One", "Test Agent Two"])
+    mgr = _member(app, cl, "manager", "mgr@acme.io")
+    body = {"statuses": [{"label": "Call back", "color": "#ff8800", "base": "vacant"}]}
+    assert mgr.put("/api/v1/settings/flat-statuses", json=body).status_code == 403  # only the owner
+    assert cl.put("/api/v1/settings/flat-statuses", json={"statuses": [{"label": "Sold", "base": "vacant"}]}).status_code == 422  # a built-in name
+    assert cl.put("/api/v1/settings/flat-statuses", json={"statuses": [{"label": "X y", "base": "on_hold"}]}).status_code == 422
+    r = cl.put("/api/v1/settings/flat-statuses", json=body)
+    assert r.status_code == 200 and r.get_json()["data"][0]["key"] == "c_call_back"
+    assert cl.get("/api/v1/auth/me").get_json()["data"]["workspace"]["flat_statuses"][0]["label"] == "Call back"
+    _run(cl, SAMPLE.read_text())  # also adds "Interested in calling"
+    me = cl.get("/api/v1/auth/me").get_json()["data"]["workspace"]["flat_statuses"]
+    assert [x["key"] for x in me] == ["c_call_back", "c_interested_in_calling"]
+    units = cl.get("/api/v1/units", query_string={"per_page": 100}).get_json()["data"]
+    u = next(x for x in units if x["number"] == "301")
+    assert u["status"] == "vacant" and u["status_label"] == "Interested in calling" and u["status_color"]
+    other = next(x for x in units if x["number"] == "302")
+    assert cl.post(f"/api/v1/units/{other['id']}/status", json={"status": "c_call_back"}).get_json()["data"]["status_label"] == "Call back"
+    assert cl.post(f"/api/v1/units/{other['id']}/status", json={"status": "sold"}).get_json()["data"]["status_label"] is None
+    assert cl.post(f"/api/v1/units/{other['id']}/status", json={"status": "c_nope"}).status_code == 422
+    cl.post(f"/api/v1/units/{other['id']}/status", json={"status": "c_call_back"})
+    keep = {"statuses": [{"label": "Interested in calling", "key": "c_interested_in_calling", "base": "vacant"}]}
+    assert cl.put("/api/v1/settings/flat-statuses", json=keep).status_code == 409  # a flat still uses "Call back"
 
 
 # ---- the real export (not in git: it holds people's phone numbers) --------------------------------------------------
