@@ -230,7 +230,11 @@ def test_audience_leaves_out_who_it_should_and_says_why(app, meta):
     b = _lead(owner, "Bala", "+91 98000 00002")
     c = _lead(owner, "Chetan", "+91 98000 00003", tags=["broker"])
     d = _lead(owner, "Dev", "+1 415 555 0100")
-    e = _lead(owner, "Esha", "98000 00001")  # same number as Asha
+    e = _lead(owner, "Esha", "98000 00009")
+    with app.app_context(), bypass_scope():  # an older duplicate (new ones are refused): same number as Asha
+        lead = db.session.get(Lead, uuid.UUID(e["id"]))
+        lead.phone, lead.phone_key = "98000 00001", None
+        db.session.commit()
     f = _lead(owner, "Farah", "+91 98000 00006")
     _lead(owner, "Gopal", "")  # no number
     _allow(owner, a["id"], c["id"], d["id"], e["id"])

@@ -20,7 +20,7 @@ from app.extensions import db
 from app.models import Activity, Company, Contact, Deal, Lead, Pipeline, PipelineStage, Project
 from app.models.base import utcnow
 from app.schemas.crm import CompanyIn, ContactIn, DealIn, LeadIn
-from app.services import custom_fields
+from app.services import custom_fields, lead_dedupe, privacy
 from app.services import import_utils as iu
 from app.services import inventory_import, project_import
 
@@ -357,6 +357,7 @@ def validate_rows(entity: str, mapping: dict[str, str], rows: list[dict]) -> dic
         existing_emails = {e.lower() for (e,) in db.session.query(model.email).filter(model.workspace_id == g.workspace.id, model.deleted_at.is_(None), model.email.isnot(None))}
     if entity == "companies":
         existing_names = {n.lower() for (n,) in db.session.query(Company.name).filter(Company.workspace_id == g.workspace.id, Company.deleted_at.is_(None))}
+    lead_phones: set[str] = lead_dedupe.duplicate_keys(g.workspace.id) if entity == "leads" else set()
     errors, valid, seen = [], 0, set()
     for i, raw in enumerate(rows):
         data = _row_to_data(entity, mapping, raw)
@@ -370,6 +371,12 @@ def validate_rows(entity: str, mapping: dict[str, str], rows: list[dict]) -> dic
             nm = data["name"].lower()
             dup = nm in existing_names or nm in seen
             seen.add(nm)
+        if entity == "leads" and not row_errors.get("phone") and (pk := lead_dedupe.key_of(data.get("phone"))):
+            if pk in lead_phones:  # in the CRM already, or earlier in this file
+                errors.append({"row": i, "field": "phone", "message": f"{lead_dedupe.MESSAGE} (in your CRM or earlier in this file), so this row is skipped",
+                               "severity": "warning", "value": privacy.mask_value(data.get("phone")), "phone_duplicate": True})
+            elif not row_errors:
+                lead_phones.add(pk)
         for field, msg in row_errors.items():
             errors.append({"row": i, "field": field, "message": msg, "value": data.get(field)})
         if not row_errors:
@@ -389,6 +396,7 @@ def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_dupli
     result = validate_rows(entity, mapping, rows)
     bad_rows = {e["row"] for e in result["errors"] if e.get("severity") != "warning"}
     dup_rows = {e["row"] for e in result["errors"] if e.get("severity") == "warning"}
+    phone_dup_rows = {e["row"] for e in result["errors"] if e.get("phone_duplicate")}  # never imported, whatever the skip setting
     ws = g.workspace.id
     ctx = _Ctx(entity)
     created = skipped = 0
@@ -419,7 +427,7 @@ def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_dupli
         return c.id
 
     for i, raw in enumerate(rows):
-        if i in bad_rows or (skip_duplicates and i in dup_rows):
+        if i in bad_rows or i in phone_dup_rows or (skip_duplicates and i in dup_rows):
             skipped += 1
             continue
         d, extras, _ = _build(ctx, _row_to_data(entity, mapping, raw))

@@ -101,6 +101,35 @@ def register_cli(app: Flask) -> None:
             return
         click.echo(f"Seeded {sample_platform.seed()}")
 
+    @app.cli.command("lead-duplicates")
+    def lead_duplicates_cmd():
+        """List leads that share a phone number inside one company (read-only; nothing is changed)."""
+        from app.core.tenant import bypass_scope
+        from app.services import lead_dedupe
+
+        with bypass_scope():
+            rows = lead_dedupe.report()
+        for r in rows:
+            click.echo(f"company {r['workspace_id']}  number …{r['phone_key'][-4:]}  {r['leads']} leads: {', '.join(r['lead_ids'])}")
+        click.echo(f"{len(rows)} duplicated number(s), {sum(r['leads'] for r in rows)} leads involved.")
+
+    @app.cli.command("lead-phone-guard")
+    def lead_phone_guard_cmd():
+        """Add the database guard (one live lead per number per company). Refuses while duplicates exist."""
+        from sqlalchemy import text
+
+        from app.core.tenant import bypass_scope
+        from app.extensions import db
+        from app.services import lead_dedupe
+
+        with bypass_scope():
+            if lead_dedupe.report():
+                raise click.ClickException("Duplicates still exist. Run `flask lead-duplicates`, sort them out, then try again.")
+            db.session.execute(text("DROP INDEX IF EXISTS ix_leads_ws_phone_key"))
+            db.session.execute(text("CREATE UNIQUE INDEX ix_leads_ws_phone_key ON leads (workspace_id, phone_key) WHERE deleted_at IS NULL AND phone_key IS NOT NULL"))
+            db.session.commit()
+        click.echo("Guard added.")
+
     @app.cli.command("seed-project-details")
     @click.option("--workspace", "slug", default=None, help="Only this workspace (its slug). Default: every workspace")
     @click.option("--force", is_flag=True, help="Allow in production (not recommended)")
