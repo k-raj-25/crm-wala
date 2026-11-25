@@ -11,6 +11,7 @@ from pydantic import Field
 from sqlalchemy import func
 
 from app.core.auth import protect, require
+from app.core.permissions import has_permission
 from app.core.errors import ApiError, bad_request, forbidden, not_found
 from app.core.responses import ok
 from app.extensions import db, limiter
@@ -30,6 +31,8 @@ ENTITY_PERM = {"leads": "leads.create", "contacts": "contacts.create", "companie
 def _check_flat_permissions(entity: str, d) -> None:
     """A flats file can also add projects and towers, owner contacts and hidden flats: each needs the permission it would need by hand."""
     if entity != "units":
+        if d.create_missing and not has_permission(g.permissions, "projects.create"):
+            d.create_missing = False  # leads/contacts/deals: people who can't add projects just get the "no such project" row error
         return
     if d.create_missing:
         require("projects.create")
