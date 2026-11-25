@@ -38,7 +38,7 @@ FIELDS = {
         {"key": "owner_email", "label": "Owner email", "hint": "Several emails in one cell are fine"},
         {"key": "assigned_to", "label": "Assigned to", "hint": "The team member looking after this flat: their email or name"},
         {"key": "follow_up_at", "label": "Next follow-up", "hint": "2026-12-31 or 31/12/2026 10:30"},
-        {"key": "approved", "label": "Visible in inventory", "hint": "Yes/True shows the flat. No/False hides it from everyone who can't approve flats. Blank: shown"},
+        {"key": "approved", "label": "Visible in inventory", "hint": "Yes/True shows the flat. No/False hides it from everyone but the owner until the owner approves it. Blank: shown"},
         {"key": "project_kind", "label": "Project type", "hint": "Only when the project is new: residential, commercial, villa, plotted, mixed"},
         {"key": "project_stage", "label": "Project stage", "hint": "Only when the project is new: ready, under construction, upcoming"},
         {"key": "city", "label": "City", "hint": "Only when the project is new"}, {"key": "region", "label": "Region", "hint": "Only when the project is new, e.g. Golf Course Ext. Road"},

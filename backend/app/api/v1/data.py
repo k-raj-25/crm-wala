@@ -11,7 +11,8 @@ from pydantic import Field
 from sqlalchemy import func
 
 from app.core.auth import protect, require
-from app.core.errors import ApiError, bad_request, not_found
+from app.core.permissions import has_permission
+from app.core.errors import ApiError, bad_request, forbidden, not_found
 from app.core.responses import ok
 from app.extensions import db, limiter
 from app.models import (
@@ -19,7 +20,7 @@ from app.models import (
 )
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
-from app.services import audit, importer, lead_visibility, privacy, project_import
+from app.services import audit, importer, inventory, lead_visibility, privacy, project_import
 from app.services.usage import check_limit
 
 bp = Blueprint("data", __name__, url_prefix="/api/v1")
@@ -30,13 +31,16 @@ ENTITY_PERM = {"leads": "leads.create", "contacts": "contacts.create", "companie
 def _check_flat_permissions(entity: str, d) -> None:
     """A flats file can also add projects and towers, owner contacts and hidden flats: each needs the permission it would need by hand."""
     if entity != "units":
+        if d.create_missing and not has_permission(g.permissions, "projects.create"):
+            d.create_missing = False  # leads/contacts/deals: people who can't add projects just get the "no such project" row error
         return
     if d.create_missing:
         require("projects.create")
     if any(k in d.mapping for k in ("owner_name", "owner_phone", "owner_email")):
         require("contacts.create")
     if "approved" in d.mapping:
-        require("units.approve")
+        if not inventory.can_approve():
+            raise forbidden("Only the owner can import flats that are hidden until approved. Remove the Visible in inventory column or ask the owner.")
 
 
 def _entity(v: str) -> str:

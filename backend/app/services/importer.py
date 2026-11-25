@@ -280,8 +280,10 @@ def _schema(entity: str):
 class _Ctx:
     """What a file's rows are checked against: the lead statuses, the deal stages, the team and the projects."""
 
-    def __init__(self, entity: str) -> None:
+    def __init__(self, entity: str, create_missing: bool = False) -> None:
         self.entity = entity
+        self.create_missing = create_missing
+        self.made: dict[str, uuid.UUID] = {}  # projects this import added (commit only), by lower-cased name
         self.lk = iu.Lookups()
         settings = (g.workspace.settings or {}).get("lead_statuses", [])
         self.statuses = {s["key"].lower(): s["key"] for s in settings}
@@ -305,6 +307,9 @@ def _build(ctx: _Ctx, data: dict[str, Any]) -> tuple[dict[str, Any], dict[str, A
         d["socials"] = socials
     for key, fn, out in (("owner", ctx.lk.owner, "owner_id"), ("project", ctx.lk.project, "project_id")):
         if key in d:
+            if key == "project" and ctx.create_missing and str(d[key]).strip() and str(d[key]).strip().lower() not in ctx.lk.projects:
+                extras["_new_project"] = re.sub(r"\s+", " ", str(d.pop(key))).strip()[:200]  # made at commit; the row still imports
+                continue
             try:
                 d[out] = fn(d.pop(key))
             except ValueError as e:
@@ -349,7 +354,8 @@ def validate_rows(entity: str, mapping: dict[str, str], rows: list[dict], *, cre
         return project_import.validate(mapping, rows)
     if entity in inventory_import.FIELDS:
         return inventory_import.validate(entity, mapping, rows, create_missing)
-    ctx = _Ctx(entity)
+    ctx = _Ctx(entity, create_missing)
+    new_projects: dict[str, str] = {}
     existing_emails: set[str] = set()
     existing_names: set[str] = set()
     model = {"leads": Lead, "contacts": Contact}.get(entity)
@@ -361,7 +367,10 @@ def validate_rows(entity: str, mapping: dict[str, str], rows: list[dict], *, cre
     errors, valid, seen = [], 0, set()
     for i, raw in enumerate(rows):
         data = _row_to_data(entity, mapping, raw)
-        _, _, row_errors = _build(ctx, data)
+        _, row_extras, row_errors = _build(ctx, data)
+        if (np := row_extras.get("_new_project")) and not row_errors:
+            new_projects.setdefault(np.lower(), np)
+            errors.append({"row": i, "field": "project", "message": f"“{np}” isn't in your CRM yet. It will be added and the row imported", "severity": "info", "value": np})
         dup = False
         email = (data.get("email") or "").lower()
         if email and model is not None and not row_errors.get("email"):
@@ -385,7 +394,10 @@ def validate_rows(entity: str, mapping: dict[str, str], rows: list[dict], *, cre
             what = "name" if entity == "companies" else "email"
             errors.append({"row": i, "field": "name" if entity == "companies" else "email", "message": f"Duplicate {what} — already exists in your CRM or earlier in this file",
                            "severity": "warning", "value": data.get("name") if entity == "companies" else email})
-    return {"total": len(rows), "valid": valid, "errors": errors}
+    out = {"total": len(rows), "valid": valid, "errors": errors}
+    if new_projects:
+        out["new_projects"] = sorted(new_projects.values())
+    return out
 
 
 def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_duplicates: bool = True, create_missing: bool = False) -> dict:
@@ -393,12 +405,13 @@ def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_dupli
         return project_import.commit(mapping, rows, skip_duplicates=skip_duplicates)
     if entity in inventory_import.FIELDS:
         return inventory_import.commit(entity, mapping, rows, skip_duplicates=skip_duplicates, create_missing=create_missing)
-    result = validate_rows(entity, mapping, rows)
-    bad_rows = {e["row"] for e in result["errors"] if e.get("severity") != "warning"}
+    result = validate_rows(entity, mapping, rows, create_missing=create_missing)
+    bad_rows = {e["row"] for e in result["errors"] if e.get("severity") is None}
     dup_rows = {e["row"] for e in result["errors"] if e.get("severity") == "warning"}
     phone_dup_rows = {e["row"] for e in result["errors"] if e.get("phone_duplicate")}  # never imported, whatever the skip setting
     ws = g.workspace.id
-    ctx = _Ctx(entity)
+    ctx = _Ctx(entity, create_missing)
+    projects_created = 0
     created = skipped = 0
     lead_ids: list = []
     now = utcnow()
@@ -431,6 +444,16 @@ def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_dupli
             skipped += 1
             continue
         d, extras, _ = _build(ctx, _row_to_data(entity, mapping, raw))
+        if np := extras.pop("_new_project", None):
+            pid = ctx.made.get(np.lower())
+            if pid is None:
+                proj = Project(workspace_id=ws, owner_id=g.user.id, name=np, country="India")
+                db.session.add(proj)
+                db.session.add(Activity(workspace_id=ws, type="created", title=f"Project added by an import: {np}"[:300], user_id=g.user.id, occurred_at=now))
+                db.session.flush()
+                pid = ctx.made[np.lower()] = proj.id
+                projects_created += 1
+            d["project_id"] = pid
         if entity == "leads":
             from app.api.v1.leads import rescore
 
@@ -477,7 +500,7 @@ def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_dupli
         from app.services import auto_welcome
 
         auto_welcome.queue_import(ws, lead_ids)
-    result.update(created=created, skipped=skipped)
+    result.update(created=created, skipped=skipped, projects_created=projects_created)
     return result
 
 
