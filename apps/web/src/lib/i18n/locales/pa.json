@@ -4724,5 +4724,7 @@
 "Whose numbers to show": "ਕਿਸ ਦੇ ਅੰਕੜੇ ਦਿਖਾਉਣੇ ਹਨ",
 "assigned to {0}": "{0} ਨੂੰ ਸੌਂਪੇ ਗਏ",
 "Filter this column": "ਇਸ ਕਾਲਮ ਨੂੰ ਫ਼ਿਲਟਰ ਕਰੋ",
-"Sort this column": "ਇਸ ਕਾਲਮ ਨੂੰ ਛਾਂਟੋ"
+"Sort this column": "ਇਸ ਕਾਲਮ ਨੂੰ ਛਾਂਟੋ",
+"Filter applied successfully": "ਫ਼ਿਲਟਰ ਸਫਲਤਾ ਨਾਲ ਲਾਗੂ ਹੋ ਗਿਆ",
+"Filter removed successfully": "ਫ਼ਿਲਟਰ ਸਫਲਤਾ ਨਾਲ ਹਟਾ ਦਿੱਤਾ ਗਿਆ"
 }
