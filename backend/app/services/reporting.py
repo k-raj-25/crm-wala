@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import uuid
 from typing import Any
 
 from flask import g
@@ -134,10 +135,10 @@ def headline_metrics(ws, start, end, owner=None) -> dict:
     }
 
 
-def pipeline_by_stage(ws, pipeline_id=None) -> list[dict]:
+def pipeline_by_stage(ws, pipeline_id=None, owner=None) -> list[dict]:
     q = db.session.query(PipelineStage.name, PipelineStage.color, PipelineStage.position, func.count(Deal.id), func.coalesce(func.sum(Deal.value), 0),
                          func.coalesce(func.sum(Deal.value * Deal.probability / 100.0), 0)).outerjoin(
-        Deal, and_(Deal.stage_id == PipelineStage.id, Deal.deleted_at.is_(None), Deal.status == "open")).filter(
+        Deal, and_(Deal.stage_id == PipelineStage.id, Deal.deleted_at.is_(None), Deal.status == "open", *([Deal.owner_id == owner] if owner else []))).filter(
         PipelineStage.workspace_id == ws, PipelineStage.kind == "open")
     if pipeline_id:
         q = q.filter(PipelineStage.pipeline_id == pipeline_id)
@@ -151,20 +152,20 @@ def pipeline_by_stage(ws, pipeline_id=None) -> list[dict]:
     return [{"stage": r[0], "color": r[1], "deals": r[3], "value": float(r[4]), "weighted": float(r[5])} for r in rows]
 
 
-def lead_funnel(ws, start, end) -> list[dict]:
-    rows = dict(db.session.query(Lead.status, func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), Lead.created_at >= start,
+def lead_funnel(ws, start, end, owner=None) -> list[dict]:
+    rows = dict(db.session.query(Lead.status, func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), *([Lead.owner_id == owner] if owner else []), Lead.created_at >= start,
                                                                    Lead.created_at <= end).group_by(Lead.status).all())
     order = [s["key"] for s in (g.workspace.settings or {}).get("lead_statuses", [])] or list(rows)
     return [{"status": k, "count": rows.get(k, 0)} for k in order]
 
 
-def sales_funnel(ws, start, end) -> list[dict]:
+def sales_funnel(ws, start, end, owner=None) -> list[dict]:
     """Deals created in range, by the furthest stage reached (current stage position as proxy)."""
     from app.api.v1.deals import default_pipeline
 
     pid = default_pipeline().id
     stages = db.session.query(PipelineStage).filter_by(pipeline_id=pid).order_by(PipelineStage.position).all()
-    counts = dict(db.session.query(Deal.stage_id, func.count()).filter(Deal.workspace_id == ws, Deal.pipeline_id == pid, Deal.deleted_at.is_(None),
+    counts = dict(db.session.query(Deal.stage_id, func.count()).filter(Deal.workspace_id == ws, Deal.pipeline_id == pid, Deal.deleted_at.is_(None), *([Deal.owner_id == owner] if owner else []),
                                                                     Deal.created_at >= start, Deal.created_at <= end).group_by(Deal.stage_id).all())
     open_stages = [s for s in stages if s.kind != "lost"]
     out, cumulative = [], 0
@@ -174,14 +175,14 @@ def sales_funnel(ws, start, end) -> list[dict]:
     return list(reversed(out))
 
 
-def deal_velocity(ws, start, end, bucket) -> list[dict]:
+def deal_velocity(ws, start, end, bucket, owner=None) -> list[dict]:
     b = func.date_trunc("month" if bucket != "day" else "week", Deal.closed_at)
     rows = db.session.query(b, func.avg(func.extract("epoch", Deal.closed_at - Deal.created_at) / 86400.0), func.count()).filter(
-        Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "won", Deal.closed_at >= start, Deal.closed_at <= end).group_by(b).order_by(b).all()
+        Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "won", Deal.closed_at >= start, Deal.closed_at <= end, *([Deal.owner_id == owner] if owner else [])).group_by(b).order_by(b).all()
     return [{"period": r[0].date().isoformat(), "avg_days": round(float(r[1] or 0), 1), "deals": r[2]} for r in rows]
 
 
-def forecast(ws, months: int = 6) -> list[dict]:
+def forecast(ws, months: int = 6, owner=None) -> list[dict]:
     today = utcnow().date().replace(day=1)
     out = []
     for i in range(months):
@@ -189,15 +190,15 @@ def forecast(ws, months: int = 6) -> list[dict]:
         b = (a + dt.timedelta(days=32)).replace(day=1)
         r = db.session.query(func.coalesce(func.sum(Deal.value), 0), func.coalesce(func.sum(Deal.value * Deal.probability / 100.0), 0),
                              func.coalesce(func.sum(case((Deal.probability >= 70, Deal.value), else_=0)), 0), func.count()).filter(
-            Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "open", Deal.expected_close_date >= a, Deal.expected_close_date < b).one()
+            Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "open", Deal.expected_close_date >= a, Deal.expected_close_date < b, *([Deal.owner_id == owner] if owner else [])).one()
         out.append({"period": a.isoformat(), "best_case": float(r[0]), "weighted": round(float(r[1]), 2), "commit": float(r[2]), "deals": r[3]})
     return out
 
 
-def activity_feed(ws, limit: int = 15) -> list[dict]:
+def activity_feed(ws, limit: int = 15, owner=None) -> list[dict]:
     from app.api.v1.crm_helpers import activity_dicts
 
-    rows = lead_visibility.apply_to_lead_id(db.session.query(Activity).filter(Activity.workspace_id == ws, Activity.type != "system"), Activity.lead_id).order_by(Activity.occurred_at.desc()).limit(limit).all()
+    rows = lead_visibility.apply_to_lead_id(db.session.query(Activity).filter(Activity.workspace_id == ws, Activity.type != "system", *([Activity.user_id == owner] if owner else [])), Activity.lead_id).order_by(Activity.occurred_at.desc()).limit(limit).all()
     return activity_dicts(rows)
 
 
@@ -414,3 +415,34 @@ def run_report(rtype: str, start: dt.datetime, end: dt.datetime, owner=None, pip
 
 
 delta_pct = _delta
+
+
+# ---- Whose numbers Home shows -----------------------------------------------------------------------------------------
+
+def dashboard_view(scope: str | None, member_id: str | None) -> tuple[uuid.UUID | None, dict]:
+    """Who the Home dashboard is about: (user id or None for the whole team, a small description for the page).
+
+    Only the owner may look at the team or at another person. Everyone else always gets their own numbers; asking for
+    anyone else's is refused here, on the server, whatever the page sends."""
+    from app.core.errors import bad_request, forbidden, not_found
+
+    me = g.user.id
+    is_owner = g.member.role.key == "owner"
+    if scope in (None, ""):
+        scope = "team" if is_owner else "mine"
+    if scope not in ("mine", "team", "member"):
+        raise bad_request("scope must be mine, team or member")
+    if scope == "mine" or (scope == "member" and member_id and str(member_id) == str(me)):
+        return me, {"scope": "mine", "member_id": str(me), "name": g.user.name, "is_owner": is_owner}
+    if not is_owner:
+        raise forbidden("Only the owner can see the team or another person on Home", "permission_denied")
+    if scope == "team":
+        return None, {"scope": "team", "member_id": None, "name": None, "is_owner": True}
+    try:
+        uid = uuid.UUID(str(member_id))
+    except (ValueError, TypeError):
+        raise bad_request("member_id is required")
+    m = db.session.query(WorkspaceMember).filter_by(workspace_id=g.workspace.id, user_id=uid, status="active").first()
+    if m is None:
+        raise not_found("Team member")
+    return uid, {"scope": "member", "member_id": str(uid), "name": m.user.name, "is_owner": True}

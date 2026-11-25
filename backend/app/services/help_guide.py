@@ -197,7 +197,7 @@ ARTICLES: list[dict] = [
         "Then visits and holds: confirm today's visit, note how a visit went, get a decision before a hold ends.",
         "Then follow-ups and to-dos, and finally re-engaging leads nobody has spoken to for 7 days.",
         "A small icon shows the kind of step: a phone for a call, a chat bubble for WhatsApp, a calendar for a visit, a clock for a follow-up and a tick list for a to-do. There are no red dots; the word beside it (Now, Overdue, Today) says how soon.",
-        "On Home, the card follows the Team or Me switch on the dashboard."],
+        "On Home, the card follows the All team, Me or team member box at the top (owner only; everyone else sees their own)."],
        "/app", keywords="do this next next step action what should i do priority suggestion"),
     _a("work-a-lead", "leads", "Work a lead",
        "Click a lead and its page opens. Everything about one buyer is on that one page: the tabs on the left and the lead's profile, notes & follow-ups and visits always visible on the right, so nothing hides in a pop-out.",
@@ -799,10 +799,10 @@ ARTICLES: list[dict] = [
 
     # ---- Reports and the owner's view -------------------------------------------------------------------------------------
     _a("dashboard", "owner", "The home dashboard",
-       "Home switches between the whole team and just you.",
-       ["Use Team or Me at the top of Home, and 7d, 30d or 90d to pick how far back the numbers go.",
+       "Home shows your own numbers. The owner can also look at the whole team or one person.",
+       ["Use 7d, 30d or 90d at the top of Home to pick how far back the numbers go. The owner also gets a box next to them with All team, Me and every team member; sales reps and managers don't see it, because Home always shows their own work.",
         "The key numbers sit in one strip at the top: sales value, deals in progress, closed, lost, closing rate, new enquiries, open deals and to-dos today. On a narrow screen they wrap into rows.",
-        "All eight numbers follow the Team or Me switch. Me counts only your own deals, leads and to-dos. Team counts everyone you are allowed to see: the owner and admins see the whole company, while a sales rep or manager sees their own and their team's.",
+        "All eight numbers, Do this next and Today's Focus, plus the charts and Recent activity, follow that box. Me counts only your own deals, leads and to-dos. All team counts everyone in the company. Choosing a team member shows the same Home for that person. Only the owner can do this: a sales rep or manager sees just their own work, and the CRM refuses to show them anyone else's.",
         "Below them, Do this next and Today's Focus sit on the left with Your inventory on the right. Tap a Today's Focus tile to see its list.",
         "Charts and first-call speed follow underneath. Recent activity sits beside the sales forecast and scrolls inside its own card.",
         "Customize turns any of these on or off. The My month button opens your month against your target."],
