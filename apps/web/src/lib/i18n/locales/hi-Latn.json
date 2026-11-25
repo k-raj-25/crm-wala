@@ -3692,5 +3692,7 @@
 "{0} more": "{0} aur",
 "All team": "Poori team",
 "Whose numbers to show": "Kiske numbers dikhayein",
-"assigned to {0}": "{0} ko saunpe gaye"
+"assigned to {0}": "{0} ko saunpe gaye",
+"Filter this column": "Is column ko filter karein",
+"Sort this column": "Is column ko sort karein"
 }

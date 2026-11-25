@@ -4722,5 +4722,7 @@
 "{0} more": "{0} और",
 "All team": "पूरी टीम",
 "Whose numbers to show": "किसके आँकड़े दिखाएँ",
-"assigned to {0}": "{0} को सौंपे गए"
+"assigned to {0}": "{0} को सौंपे गए",
+"Filter this column": "इस कॉलम को फ़िल्टर करें",
+"Sort this column": "इस कॉलम को सॉर्ट करें"
 }

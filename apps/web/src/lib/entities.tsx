@@ -10,8 +10,8 @@ import { FirstCallChip } from "@/components/leads/first-call";
 import { INTENTS, SOURCES, label } from "./constants";
 import { money } from "./realestate";
 
-const owner = { key: "owner", label: "Owner", render: (r: any, c: any) => <InlineOwner value={r.owner_id} owner={r.owner} disabled={!c.canEdit} onChange={(id) => c.update(r.id, { owner_id: id })} /> }; // eslint-disable-line @typescript-eslint/no-explicit-any
-const created = { key: "created_at", label: "Created", sort: "created_at", render: (r: any) => <Ago iso={r.created_at} />, defaultVisible: false }; // eslint-disable-line @typescript-eslint/no-explicit-any
+const owner = { key: "owner", label: "Owner", filter: ["owner_id"], render: (r: any, c: any) => <InlineOwner value={r.owner_id} owner={r.owner} disabled={!c.canEdit} onChange={(id) => c.update(r.id, { owner_id: id })} /> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+const created = { key: "created_at", label: "Created", sort: "created_at", filter: ["created_at"], render: (r: any) => <Ago iso={r.created_at} />, defaultVisible: false }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 export const LEADS: EntityConfig = {
   key: "leads", title: "Leads", singular: "lead", entityType: "lead", endpoint: "/api/v1/leads", perm: "leads.read", createKind: "lead", importAs: "leads", defaultSort: "-created_at", bulk: ["assign", "tags", "status", "consent", "delete"],
@@ -20,18 +20,18 @@ export const LEADS: EntityConfig = {
   columns: [
     { key: "name", label: "Name", sort: "name", render: (r) => <span className="flex items-center gap-1.5"><NameCell name={r.name} sub={r.email} href={`/app/leads/${r.id}`} /><AiMarkBadge ai={r.ai} compact /></span> },
     { key: "next_action", label: "Do next", render: (r) => <NextActionChip a={r.next_action} /> },
-    { key: "first_call", label: "First call", render: (r) => <FirstCallChip fc={r.first_call} /> },
-    { key: "wants", label: "Looking for", render: (r) => <div className="min-w-[130px] max-w-[220px]"><div className="truncate text-[0.8125rem]">{[INTENTS.find((i) => i[0] === r.intent)?.[1]?.replace("Wants to ", "").replace(/^./, (c: string) => c.toUpperCase()), r.bhk].filter(Boolean).join(" · ") || "—"}</div>{(r.project_name || r.location) && <div className="truncate text-xs text-fg-subtle">{r.project_name ?? r.location}</div>}</div> },
-    { key: "budget", label: "Budget", sort: "budget_max", render: (r) => <span className="tabular text-[0.8125rem]">{r.budget_min || r.budget_max ? `${r.budget_min ? money(r.budget_min) + " – " : "up to "}${money(r.budget_max)}`.replace("up to —", "") : "—"}</span> },
-    { key: "status", label: "Status", sort: "status", render: (r, c) => <LeadStatus value={r.status} disabled={!c.canEdit} onChange={(s) => c.update(r.id, { status: s })} /> },
-    { key: "score", label: "Score", sort: "score", render: (r) => <ScorePill score={r.score} /> },
-    { key: "source", label: "Source", sort: "source", render: (r) => <Muted>{label(r.source)}</Muted> },
+    { key: "first_call", label: "First call", filter: ["first_call"], render: (r) => <FirstCallChip fc={r.first_call} /> },
+    { key: "wants", label: "Looking for", filter: ["intent", "bhk"], render: (r) => <div className="min-w-[130px] max-w-[220px]"><div className="truncate text-[0.8125rem]">{[INTENTS.find((i) => i[0] === r.intent)?.[1]?.replace("Wants to ", "").replace(/^./, (c: string) => c.toUpperCase()), r.bhk].filter(Boolean).join(" · ") || "—"}</div>{(r.project_name || r.location) && <div className="truncate text-xs text-fg-subtle">{r.project_name ?? r.location}</div>}</div> },
+    { key: "budget", label: "Budget", filter: ["budget_max"], sort: "budget_max", render: (r) => <span className="tabular text-[0.8125rem]">{r.budget_min || r.budget_max ? `${r.budget_min ? money(r.budget_min) + " – " : "up to "}${money(r.budget_max)}`.replace("up to —", "") : "—"}</span> },
+    { key: "status", label: "Status", filter: ["status"], sort: "status", render: (r, c) => <LeadStatus value={r.status} disabled={!c.canEdit} onChange={(s) => c.update(r.id, { status: s })} /> },
+    { key: "score", label: "Score", filter: ["score"], sort: "score", render: (r) => <ScorePill score={r.score} /> },
+    { key: "source", label: "Source", filter: ["source"], sort: "source", render: (r) => <Muted>{label(r.source)}</Muted> },
     owner,
-    { key: "tags", label: "Tags", render: (r) => <TagList tags={r.tags} />, defaultVisible: false },
-    { key: "next_follow_up_at", label: "Next follow-up", sort: "next_follow_up_at", render: (r) => <DueCell iso={r.next_follow_up_at} done={["converted", "lost", "unqualified"].includes(r.status)} /> },
-    { key: "last_contacted_at", label: "Last contacted", sort: "last_contacted_at", render: (r) => <Ago iso={r.last_contacted_at} /> },
+    { key: "tags", label: "Tags", filter: ["tags"], render: (r) => <TagList tags={r.tags} />, defaultVisible: false },
+    { key: "next_follow_up_at", label: "Next follow-up", filter: ["follow_up"], sort: "next_follow_up_at", render: (r) => <DueCell iso={r.next_follow_up_at} done={["converted", "lost", "unqualified"].includes(r.status)} /> },
+    { key: "last_contacted_at", label: "Last contacted", filter: ["last_contacted_at"], sort: "last_contacted_at", render: (r) => <Ago iso={r.last_contacted_at} /> },
     { key: "phone", label: "Phone", render: (r) => <Muted>{r.phone}</Muted>, defaultVisible: false },
-    { key: "location", label: "Location", render: (r) => <Muted>{r.location}</Muted>, defaultVisible: false },
+    { key: "location", label: "Location", filter: ["place"], render: (r) => <Muted>{r.location}</Muted>, defaultVisible: false },
     created,
   ],
   filters: [
@@ -62,7 +62,7 @@ export const CONTACTS: EntityConfig = {
     { key: "company", label: "Company", defaultVisible: false, render: (r) => r.company ? <Link href={`/app/companies/${r.company.id}`} className="text-[0.8125rem] hover:text-primary">{r.company.name}</Link> : <Muted /> },
     { key: "email", label: "Email", sort: "email", render: (r) => r.email ? <a href={`mailto:${r.email}`} className="inline-flex items-center gap-1.5 text-[0.8125rem] text-fg-muted hover:text-primary"><Mail className="size-3.5" />{r.email}</a> : <Muted /> },
     { key: "phone", label: "Phone", render: (r) => r.phone ? <PhoneText value={r.phone} className="inline-flex items-center text-[0.8125rem] text-fg-muted hover:text-primary" /> : <Muted /> },
-    owner, { key: "tags", label: "Tags", render: (r) => <TagList tags={r.tags} /> },
+    owner, { key: "tags", label: "Tags", filter: ["tags"], render: (r) => <TagList tags={r.tags} /> },
     { key: "last_activity_at", label: "Last activity", sort: "last_activity_at", render: (r) => <Ago iso={r.last_activity_at} /> }, created,
   ],
   filters: [{ kind: "multi", param: "owner_id", label: "Owner", from: "members" }, { kind: "multi", param: "tags", label: "Tags", from: "tags" }, { kind: "date", param: "created_at", label: "Created" }, { kind: "date", param: "last_contacted_at", label: "Last contacted" }],
@@ -80,7 +80,7 @@ export const COMPANIES: EntityConfig = {
     { key: "location", label: "Location", render: (r) => <Muted>{r.location}</Muted> },
     { key: "contacts", label: "Clients", render: (r) => <span className="tabular text-[0.8125rem]">{r.contacts_count}</span> },
     { key: "deals", label: "Open deals", render: (r) => r.open_deals_count ? <span className="text-[0.8125rem]"><span className="tabular font-medium">{formatMoneyCompact(r.open_deals_value)}</span> <span className="text-fg-subtle">· {r.open_deals_count}</span></span> : <Muted /> },
-    owner, { key: "tags", label: "Tags", render: (r) => <TagList tags={r.tags} />, defaultVisible: false }, { key: "last_activity_at", label: "Last activity", sort: "last_activity_at", render: (r) => <Ago iso={r.last_activity_at} /> },
+    owner, { key: "tags", label: "Tags", filter: ["tags"], render: (r) => <TagList tags={r.tags} />, defaultVisible: false }, { key: "last_activity_at", label: "Last activity", sort: "last_activity_at", render: (r) => <Ago iso={r.last_activity_at} /> },
   ],
   filters: [{ kind: "multi", param: "owner_id", label: "Owner", from: "members" }, { kind: "multi", param: "tags", label: "Tags", from: "tags" }, { kind: "date", param: "created_at", label: "Created" }],
   defaultViews: [{ id: "all", name: "All builders", params: {} }, { id: "mine", name: "My builders", params: { owner_id: "me" } }],
@@ -94,13 +94,13 @@ export const DEALS: EntityConfig = {
   empty: { title: "No deals yet", description: "Start a deal when a client is serious about a flat, then move it from enquiry to closed." },
   columns: [
     { key: "name", label: "Deal", sort: "name", render: (r) => <span className="flex items-center gap-1.5"><NameCell name={r.name} sub={r.unit?.label ?? r.company?.name} href={`/app/deals/${r.id}`} square /><AiMarkBadge ai={r.ai} compact /></span> },
-    { key: "value", label: "Value", sort: "value", align: "right", render: (r) => <span className="tabular text-[0.8125rem] font-semibold">{formatMoney(r.value, r.currency)}</span> },
-    { key: "stage", label: "Stage", render: (r, c) => <StageSelect deal={r as never} disabled={!c.canEdit || r.status !== "open"} onChange={(s) => c.update(r.id, { stage_id: s })} /> },
+    { key: "value", label: "Value", filter: ["value"], sort: "value", align: "right", render: (r) => <span className="tabular text-[0.8125rem] font-semibold">{formatMoney(r.value, r.currency)}</span> },
+    { key: "stage", label: "Stage", filter: ["stage_id", "status"], render: (r, c) => <StageSelect deal={r as never} disabled={!c.canEdit || r.status !== "open"} onChange={(s) => c.update(r.id, { stage_id: s })} /> },
     { key: "probability", label: "Prob.", sort: "probability", render: (r) => <span className="tabular text-[0.8125rem] text-fg-muted">{r.probability}%</span> },
-    { key: "expected_close_date", label: "Expected close", sort: "expected_close_date", render: (r) => <DueCell iso={r.expected_close_date ? r.expected_close_date + "T00:00:00" : null} done={r.status !== "open"} /> },
+    { key: "expected_close_date", label: "Expected close", filter: ["expected_close_date"], sort: "expected_close_date", render: (r) => <DueCell iso={r.expected_close_date ? r.expected_close_date + "T00:00:00" : null} done={r.status !== "open"} /> },
     { key: "contact", label: "Client", render: (r) => r.contact ? <Link href={`/app/contacts/${r.contact.id}`} className="text-[0.8125rem] hover:text-primary">{r.contact.name}</Link> : <Muted />, defaultVisible: false },
-    owner, { key: "priority", label: "Priority", render: (r) => <Badge tone={PRIO[r.priority]}>{label(r.priority)}</Badge> },
-    { key: "tags", label: "Tags", render: (r) => <TagList tags={r.tags} />, defaultVisible: false }, created,
+    owner, { key: "priority", label: "Priority", filter: ["priority"], render: (r) => <Badge tone={PRIO[r.priority]}>{label(r.priority)}</Badge> },
+    { key: "tags", label: "Tags", filter: ["tags"], render: (r) => <TagList tags={r.tags} />, defaultVisible: false }, created,
   ],
   filters: [
     { kind: "select", param: "status", label: "Status", options: [{ value: "open", label: "Open" }, { value: "won", label: "Won" }, { value: "lost", label: "Lost" }] }, { kind: "multi", param: "stage_id", label: "Stage", from: "stages" },
