@@ -263,13 +263,13 @@ export function RentalsPage() {
             onRenew={() => setRenewing(r)} onNot={() => setNotRenewing(r)} onDelete={() => setDeleting(r)} onReopen={() => reopen(r)} />)}
         </ul></Card>
       )}
-      <p className="mt-3 flex items-center gap-1.5 text-xs text-fg-subtle"><BellRing className="size-3.5" />Reminders come as a notification and a renewal task in the Daily Plan. Their manager hears if it's still undecided close to the end.</p>
+      <p className="mt-3 flex items-center gap-1.5 text-xs text-fg-subtle"><BellRing className="size-3.5" />Reminders come as a notification and a renewal task in the Today's Plan. Their manager hears if it's still undecided close to the end.</p>
       <RentalDialog open={adding} onOpenChange={setAdding} />
       <RentalDialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)} rental={editing} />
       <RenewDialog rental={renewing} onClose={() => setRenewing(null)} />
       <NotRenewingDialog rental={notRenewing} onClose={() => setNotRenewing(null)} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} title="Delete this agreement?" confirmLabel="Delete"
-        description={deleting ? `${deleting.tenant_name}'s agreement and its reminders go away. The renewal task stays in the Daily Plan.` : ""}
+        description={deleting ? `${deleting.tenant_name}'s agreement and its reminders go away. The renewal task stays in the Today's Plan.` : ""}
         onConfirm={async () => { await api.delete(`/api/v1/rentals/${deleting!.id}`); qc.invalidateQueries({ queryKey: ["rentals"] }); setDeleting(null); }} />
     </PageContainer>
   );
@@ -317,7 +317,7 @@ export function RentalSettings() {
   const toggle = (k: keyof Settings, label: string) => s && <div className="flex items-center gap-3"><Switch checked={!!s[k]} disabled={off || !s.enabled} onCheckedChange={(x) => save({ [k]: x })} aria-label={label} /><span className="text-sm">{s[k] ? "On" : "Off"}</span></div>;
   const flip = (n: number) => s && save({ days: s.days.includes(n) ? s.days.filter((x) => x !== n) : [...s.days, n].sort((a, b) => b - a) });
   return (
-    <SettingsSection title="Rent agreement reminders" description="Before a rent agreement ends, the person looking after it is reminded with a notification and a renewal task in their Daily Plan. Reminders go once the office opens, on working days. These settings apply to the whole team."
+    <SettingsSection title="Rent agreement reminders" description="Before a rent agreement ends, the person looking after it is reminded with a notification and a renewal task in their Today's Plan. Reminders go once the office opens, on working days. These settings apply to the whole team."
       actions={s && <Switch checked={s.enabled} disabled={off} onCheckedChange={(x) => save({ enabled: x })} aria-label="Rent agreement reminders on" />}>
       {!s ? <Skeleton className="h-64" /> : <>
         {off && <p className="mb-2 rounded-xl bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted">Only the owner or an admin can change these.</p>}
@@ -329,7 +329,7 @@ export function RentalSettings() {
           </FieldRow>
           <FieldRow label="On the day it ends">{toggle("on_expiry", "On the day it ends")}</FieldRow>
           <FieldRow label="Once more after it ends" hint="The day after, if nobody marked it renewed or not renewing.">{toggle("overdue", "Once more after it ends")}</FieldRow>
-          <FieldRow label="Make a renewal task" hint="A follow-up in their Daily Plan, due that morning, so it also pops up as a reminder. It closes when the agreement is renewed or not.">{toggle("create_task", "Make a renewal task")}</FieldRow>
+          <FieldRow label="Make a renewal task" hint="A follow-up in their Today's Plan, due that morning, so it also pops up as a reminder. It closes when the agreement is renewed or not.">{toggle("create_task", "Make a renewal task")}</FieldRow>
           <FieldRow label="Tell their manager" hint="Goes to the person they report to, else the owner and admins, when it is still undecided this close to the end, and again if it ends undecided.">
             <div className="flex flex-wrap items-center gap-3">{toggle("tell_manager", "Tell their manager")}
               <NativeSelect className="w-auto" value={String(s.escalate_days)} disabled={off || !s.enabled || !s.tell_manager} onChange={(e) => save({ escalate_days: Number(e.target.value) })} aria-label="When to tell the manager">
