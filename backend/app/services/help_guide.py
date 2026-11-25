@@ -215,7 +215,7 @@ ARTICLES: list[dict] = [
        ["Press Filters to open one wide panel with every filter side by side (status, owner, size, budget, source, tags, follow-up and more); on a phone they stack in one list you scroll. Columns lets you choose what shows. Each lead shows its name with the email under it; the phone number is not shown there, so turn on the Phone column in Columns if you want it.",
         "Filters, Location and project: pick a country, state, city, region, locality, sector or project. A lead shows when its project is there, or when one of its preferred areas names that place.",
         "Tick several leads to change status, owner or tags in one go.",
-        "Saved views: the row of pills above the list holds All leads, then the views you saved (marked with a bookmark and a colour), then the ready-made ones such as Hot leads. Press the small arrow at the end of the row to hide the ready-made views and keep only All leads and yours; press it again to bring them back. The CRM remembers your choice on this device.",
+        "Saved views: the row of pills above the list holds All leads, then the views you saved (marked with a bookmark and a colour), then the ready-made ones such as Hot leads. The ready-made views are tucked away by default: press the small arrow at the end of the row to show them, and press it again to hide them. The CRM remembers your choice on this device.",
         "Press Ask AI next to search and type, for example: 3BHK buyers in Baner under 1.5 Cr not contacted in 10 days."],
        "/app/leads", keywords="search filter find list column sort bulk select ask ai plain words view location city state country sector region locality project"),
     _a("import-leads", "leads", "Import leads from Excel or CSV",
