@@ -150,7 +150,7 @@ class UnitResource(CrudResource):
 
     def _guard_approval(self, data: dict) -> None:
         if "is_approved" in data and not inventory.can_approve() and data["is_approved"] is not True:
-            raise forbidden("You can't hide or approve flats. Ask someone who can approve flats.")
+            raise forbidden("Only the owner can hide or approve flats.")
 
     def prepare_create(self, data):
         self._guard_approval(data)
@@ -176,7 +176,7 @@ class UnitResource(CrudResource):
 
     def prepare_update(self, unit, changes):
         if "is_approved" in changes and changes["is_approved"] != unit.is_approved and not inventory.can_approve():
-            raise forbidden("You can't approve or hide flats. Ask someone who can approve flats.")
+            raise forbidden("Only the owner can approve or hide flats.")
         if "number" in changes and changes["number"] != unit.number:
             self._unique(unit.tower_id, changes["number"], unit.id)
             inventory.free_number(unit.tower_id, changes["number"])

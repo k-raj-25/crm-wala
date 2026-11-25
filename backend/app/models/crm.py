@@ -519,7 +519,7 @@ class Unit(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     status_changed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     notes: Mapped[str | None] = mapped_column(Text)
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
-    # False = not approved yet: only people who may approve flats (units.approve) see it in the inventory. Spreadsheet imports can set it.
+    # False = not approved yet: only the owner sees it in the inventory; once approved it shows to its assignee (everyone, when nobody is assigned). Spreadsheet imports can set it.
     is_approved: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)  # the team member looking after this flat / its owner
     follow_up_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))

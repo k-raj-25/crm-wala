@@ -37,7 +37,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
   const toast = useToast(); const cheer = useMotivationPrefs();
   const router = useRouter();
   const canCall = useCanCall();
-  const { can, me } = useAccess();
+  const { me } = useAccess();
   const [customKey, setCustomKey] = React.useState<string | null>(null);
   const { resolved } = useTheme();
   const [pending, setPending] = React.useState<UnitStatus | null>(null);
@@ -124,8 +124,8 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
             </div>
             {!u.is_approved && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
-                <span className="flex items-center gap-2"><EyeOff className="size-4 shrink-0" />Not approved yet: only people who can approve flats see it in the inventory.</span>
-                {can("units.approve") && <Button size="sm" variant="secondary" loading={busy} onClick={approve}>Approve and show</Button>}
+                <span className="flex items-center gap-2"><EyeOff className="size-4 shrink-0" />Not approved yet: only the owner sees it. After approval it shows to the assigned person only, or to everyone if nobody is assigned.</span>
+                {me?.role?.key === "owner" && <Button size="sm" variant="secondary" loading={busy} onClick={approve}>Approve and show</Button>}
               </div>
             )}
             {u.status === "on_hold" && (
