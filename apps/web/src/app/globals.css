@@ -362,7 +362,6 @@ html[data-chat-full] [data-first-call] { bottom: auto; top: calc(4.25rem + env(s
 .dark .mira-btn > svg { color: var(--mira-hi); }
 @keyframes mira-spin { to { --mira-a: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .mira-btn { animation: none; --mira-a: 300deg; } }
-:root[data-motion="reduced"] .mira-btn { animation: none; --mira-a: 300deg; }
 :root[data-chat-full] [data-float-chats] { display: none; } /* a phone chat filling the screen keeps its message box clear */
 
 /* ---- The floating Chats / WhatsApp window: a grey border and a subtle grey drop shadow (a touch stronger in dark mode), with a
