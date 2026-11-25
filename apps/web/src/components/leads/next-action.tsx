@@ -113,8 +113,8 @@ export function NextActionCard({ leadId, version, h }: { leadId: string; version
 type QueueItem = NextAction & { lead: { id: string; name: string; status: string; score: number; owner_name?: string | null; hint?: string } };
 
 /** Home: the most urgent step on each lead, most urgent first. Follows the dashboard's Team/Me switch; three to a row, scrolling sideways. */
-export function DoThisNext({ scope = "mine" }: { scope?: "mine" | "team" }) {
-  const q = useQuery({ queryKey: ["next-actions", scope], queryFn: () => api.get<{ items: QueueItem[]; can_team: boolean }>("/api/v1/leads/next-actions", { scope, limit: "12" }), refetchInterval: 120_000 });
+export function DoThisNext({ scope = "mine", memberId }: { scope?: "mine" | "team" | "member"; memberId?: string }) {
+  const q = useQuery({ queryKey: ["next-actions", scope, memberId], queryFn: () => api.get<{ items: QueueItem[]; can_team: boolean }>("/api/v1/leads/next-actions", { scope, member_id: memberId, limit: "12" }), refetchInterval: 120_000 });
   const items = q.data?.items ?? [];
   const urgent = items.filter((i) => i.urgency === "now" || i.urgency === "overdue").length;
   const team = scope === "team" && !!q.data?.can_team;

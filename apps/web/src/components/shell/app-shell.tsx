@@ -13,7 +13,7 @@ import { OfflineBanner } from "@/components/pwa/pwa";
 import { MOBILE_PRIMARY, NAV, NAV_GROUPS, navKey } from "@/lib/nav";
 import { useAccess, useAppearance, useMe } from "@/lib/queries";
 import { ComposeEmail } from "../forms/compose-email";
-import { AiDock, MonaButton } from "../ai/ai-dock";
+import { AiDock, MiraButton } from "../ai/ai-dock";
 import { CommandPalette } from "./command-palette";
 import { QuickCreateDrawer, QuickCreateMenu } from "./quick-create";
 import { CompareTray } from "@/components/compare/compare-tray";
@@ -98,7 +98,7 @@ function RestrictedScreen() {
   );
 }
 
-const SHORTCUTS = [["mod K", "Command palette / search"], ["mod J", "Open the AI assistant"], ["C", "Quick create menu"], ["G then B/L/C/P/K/T…", "Go to Projects, Leads, Clients, Pipeline, Calendar, Daily plan…"], ["[", "Collapse / expand sidebar"], ["?", "Show this help"], ["Esc", "Close dialogs"]];
+const SHORTCUTS = [["mod K", "Command palette / search"], ["mod J", "Open the AI assistant"], ["C", "Quick create menu"], ["G then B/L/C/P/K/T…", "Go to Projects, Leads, Clients, Pipeline, Calendar, Today's plan…"], ["[", "Collapse / expand sidebar"], ["?", "Show this help"], ["Esc", "Close dialogs"]];
 function ShortcutsDialog() {
   const ui = useUI(); const mod = useModKey();
   return <Dialog open={ui.shortcuts} onOpenChange={ui.setShortcuts}><DialogContent size="sm" title="Keyboard shortcuts"><ul className="divide-y divide-border">{SHORTCUTS.map(([k, d]) => <li key={k} className="flex items-center justify-between gap-4 py-2.5 text-sm"><span className="text-fg-muted">{d}</span><span className="flex shrink-0 gap-1">{k.split(" ").map((p, i) => <Kbd key={i}>{p === "mod" ? mod : p}</Kbd>)}</span></li>)}</ul></DialogContent></Dialog>;
@@ -160,7 +160,7 @@ function Topbar() {
       <button data-tour="search" onClick={() => ui.openCommand()} className="group flex h-9 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-full border border-transparent bg-bg-subtle px-3.5 text-sm text-fg-subtle transition-colors hover:border-border-strong" aria-label="Search or run a command">
         <Search className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate text-left"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search or jump to…</span></span><span className="hidden gap-1 sm:flex"><Kbd>{mod}</Kbd><Kbd>K</Kbd></span>
       </button>
-      <div className="ml-auto flex items-center gap-2">{!practice && <AttendanceChip />}<MonaButton /><div className="md:hidden"><NotificationsPopover collapsed mobile /></div><QuickCreateMenu /></div>
+      <div className="ml-auto flex items-center gap-2">{!practice && <AttendanceChip />}<MiraButton /><div className="md:hidden"><NotificationsPopover collapsed mobile /></div><QuickCreateMenu /></div>
     </header>
   );
 }

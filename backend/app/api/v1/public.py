@@ -14,7 +14,7 @@ from app.extensions import db, limiter
 from app.models import Activity, Email, Lead, Workspace
 from app.models.base import utcnow
 from app.schemas.common import Email as EmailStr, Schema, parse
-from app.services import activities, analytics, audit, lead_routing, notifications, portal_leads
+from app.services import activities, analytics, audit, lead_dedupe, lead_routing, notifications, portal_leads
 from app.services.access import compute_access
 
 bp = Blueprint("public", __name__, url_prefix="/api/v1/public")
@@ -41,6 +41,16 @@ def _workspace_by_token(token: str) -> Workspace:
     return ws
 
 
+@bp.get("/server-mode")
+def server_mode():
+    """Tells open CRM tabs whether to stop background refreshing when idle (set in the admin panel) so a free host can sleep."""
+    from app.services.settings import get_setting
+
+    resp = ok({"allow_sleep": bool(get_setting("allow_sleep", default=False))})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @bp.post("/forms/<token>")
 @limiter.limit("20 per minute")
 def submit_form(token):
@@ -56,6 +66,13 @@ def submit_form(token):
     from app.api.v1.leads import rescore
     from app.services import events
 
+    again = lead_dedupe.find(ws.id, d.phone)
+    if again is not None:  # same number already in the CRM: add this enquiry to that lead instead of a second lead
+        activities.log_activity("note", "Enquired again from website form", workspace_id=ws.id, lead_id=again.id, body=d.message, user_id=None)
+        if again.owner_id:
+            notifications.notify(ws.id, [again.owner_id], "new_lead", f"{again.name} enquired again from your website", d.message[:140] if d.message else None, f"/app/leads/{again.id}")
+        db.session.commit()
+        return ok({"received": True})
     lead = Lead(workspace_id=ws.id, first_name=d.first_name, last_name=d.last_name, email=d.email, phone=d.phone, company_name=d.company, job_title=d.job_title,
                 description=d.message, source=d.source or "website_form", status="new", owner_id=None, tags=["web-form"])
     db.session.add(lead)

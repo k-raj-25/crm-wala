@@ -9,6 +9,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { api } from "./api";
+import { useBackgroundPoll } from "./sleep-mode";
 
 export type PresenceState = "online" | "busy" | "screen_sharing" | "away" | "offline";
 export type Presence = { state: PresenceState; label: string; last_seen_at: string | null; until?: string | null };
@@ -86,8 +87,9 @@ export function useChatPulse(enabled = true) {
     const f = () => setHidden(document.visibilityState === "hidden");
     f(); document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f);
   }, []);
+  const bgPoll = useBackgroundPoll();
   return useQuery({
-    queryKey: chatKeys.pulse, enabled, retry: false, staleTime: 4_000, refetchInterval: hidden ? 30_000 : 10_000, refetchIntervalInBackground: true,
+    queryKey: chatKeys.pulse, enabled, retry: false, staleTime: 4_000, refetchInterval: hidden ? 30_000 : 10_000, refetchIntervalInBackground: bgPoll,
     queryFn: async () => {
       const p = await api.get<ChatPulse>("/api/v1/chat/pulse", { since: pulseSince ?? undefined, idle: isIdle() ? "1" : "0" });
       // the first answer only sets the starting point: messages already waiting aren't popped up again

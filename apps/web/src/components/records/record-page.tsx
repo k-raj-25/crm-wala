@@ -244,6 +244,8 @@ export function RecordPage({ entity }: { entity: Entity }) {
             {entity === "contact" && <>
               <InlineField label="Email" type="email" value={contact.email} onSave={(v) => save({ email: v })} editable={canEdit} />
               <PhoneField plural="contacts" id={id} value={contact.phone} onSave={(v) => save({ phone: v })} editable={canEdit} />
+              {!!contact.other_phones?.length && <Row label="Other numbers">{contact.other_phones?.join(", ")}</Row>}
+              {!!contact.other_emails?.length && <Row label="Other emails">{contact.other_emails?.join(", ")}</Row>}
               <InlineField label="Job title" value={contact.job_title} onSave={(v) => save({ job_title: v })} editable={canEdit} />
               <Row label="Company"><AsyncSelect endpoint="/api/v1/companies" value={contact.company_id} initialLabel={contact.company?.name} onChange={(c) => save({ company_id: c })} /></Row>
               <InlineField label="Location" value={contact.location} onSave={(v) => save({ location: v })} editable={canEdit} />

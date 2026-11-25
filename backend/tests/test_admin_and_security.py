@@ -218,3 +218,13 @@ def test_admin_bootstrap_cli_creates_first_admin_once(app, monkeypatch):
     assert "already exists" in runner.invoke(args=["admin", "bootstrap"]).output
     with app.app_context(), bypass_scope():
         assert db.session.query(AdminUser).filter_by(email="first@example.com", role="superadmin").count() == 1
+
+
+def test_allow_sleep_switch_is_set_in_admin_panel_and_read_publicly(app):
+    c = Client(app)
+    assert c.get("/api/v1/public/server-mode").get_json()["data"] == {"allow_sleep": False}  # default: tabs keep refreshing
+    email, pw = make_admin(app)
+    adm = admin_login(app, email, pw)
+    assert adm.put("/admin-api/v1/settings/allow_sleep", json={"value": {"value": "yes"}}).status_code == 422
+    assert adm.put("/admin-api/v1/settings/allow_sleep", json={"value": {"value": True}}).status_code == 200
+    assert c.get("/api/v1/public/server-mode").get_json()["data"] == {"allow_sleep": True}

@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Eye, EyeOff, SlidersHorizontal } from "lucide-react";
 import * as React from "react";
-import { AreaTrend, BarsChart, Button, Card, CardBody, CardHeader, FunnelBars, LineTrend, Popover, PopoverContent, PopoverTrigger, Segmented, Switch, cn, formatMoneyCompact, formatNumber, formatPercent } from "@crm/ui";
+import { Avatar, AreaTrend, BarsChart, Button, Card, CardBody, CardHeader, FunnelBars, LineTrend, Popover, PopoverContent, PopoverTrigger, Segmented, Select, Switch, cn, formatMoneyCompact, formatNumber, formatPercent } from "@crm/ui";
 import { ActivityFeed, GettingStarted, Metric, NextBestActions, TodaysFocus, type Focus } from "@/components/dashboard/widgets";
 import { InventorySnapshot } from "@/components/dashboard/inventory";
 import { DoThisNext } from "@/components/leads/next-action";
@@ -13,7 +13,7 @@ import { PageContainer, PageHeader, Stagger, StaggerItem } from "@/components/sh
 import { useUI } from "@/components/shell/ui-context";
 import { useAiFeature } from "@/lib/ai";
 import { api } from "@/lib/api";
-import { useAccess, useInvalidate, keys } from "@/lib/queries";
+import { useAccess, useInvalidate, useMembers, keys } from "@/lib/queries";
 import type { Activity } from "@/lib/types";
 import { Banknote, Gauge, Handshake, Target, TrendingUp, UserPlus, XCircle, ListChecks } from "lucide-react";
 
@@ -35,12 +35,20 @@ export default function Home() {
   const { me, can, has } = useAccess();
   const ui = useUI(); const inv = useInvalidate(); const dayOn = useAiFeature("briefing");
   const [days, setDays] = React.useState("30");
-  const [scope, setScope] = React.useState<"all" | "mine">("all");
+  // Whose numbers Home shows. Only the owner can pick: "team" (everyone), "mine", or a team member's user id. Everyone else is always "mine"
+  // (the server refuses anything else), so they get no switch at all.
+  const isOwner = me?.role?.key === "owner";
+  const [pick, setPick] = React.useState("team");
+  const members = useMembers();
+  const people = (members.data ?? []).filter((m) => m.status === "active" && m.user_id !== me?.user.id);
+  const person = isOwner ? people.find((m) => m.user_id === pick) : undefined;
+  const scope: "team" | "mine" | "member" = !isOwner ? "mine" : person ? "member" : pick === "mine" ? "mine" : "team";
+  const memberId = person?.user_id;
   const saved = me?.user.preferences.dashboard_widgets;
   // "Do this next" and "First-call speed" came after people had saved their widgets, so they are on unless hidden ("hide:next") rather than off unless listed.
   const enabled = new Set([...(saved ?? WIDGETS.map(([k]) => k)).filter((k) => !LATE.includes(k) && !k.startsWith("hide:")), ...LATE.filter((k) => !saved?.includes(`hide:${k}`))]);
   const canReports = can("reports.read");
-  const q = useQuery({ queryKey: ["dashboard", days, scope], enabled: canReports, queryFn: () => api.get<Dash>("/api/v1/dashboard", { days, scope: scope === "mine" ? "mine" : undefined }), refetchInterval: 120_000 });
+  const q = useQuery({ queryKey: ["dashboard", days, scope, memberId], enabled: canReports && (!isOwner || !!members.data), queryFn: () => api.get<Dash>("/api/v1/dashboard", { days, scope, member_id: memberId }), refetchInterval: 120_000 });
   const nba = useQuery({ queryKey: ["nba"], enabled: has("ai_insights") && can("ai.use"), queryFn: () => api.get<{ kind: string; title: string; reason: string; url: string; cta: string }[]>("/api/v1/ai/next-best-actions") });
   const counts = useQuery({ queryKey: ["onboard-counts"], enabled: canReports, queryFn: async () => ({ projects: can("projects.read") ? (await api.page("/api/v1/projects", { per_page: 1 })).meta.total : 1, leads: (await api.page("/api/v1/leads", { per_page: 1 })).meta.total, deals: (await api.page("/api/v1/deals", { per_page: 1 })).meta.total, won: (await api.page("/api/v1/deals", { per_page: 1, status: "won" })).meta.total, converted: (await api.page("/api/v1/leads", { per_page: 1, status: "converted" })).meta.total, team: (await api.get<unknown[]>("/api/v1/team/members")).length }), staleTime: 60_000 });
   const toggle = async (k: string) => { const next = new Set(enabled); next.has(k) ? next.delete(k) : next.add(k); const hidden = LATE.filter((w) => !next.has(w)).map((w) => `hide:${w}`); LATE.forEach((w) => next.delete(w)); await api.patch("/api/v1/me/preferences", { dashboard_widgets: [...next, ...hidden] }); inv(keys.me); };
@@ -67,7 +75,8 @@ export default function Home() {
     <PageContainer>
       <PageHeader title={<>Good {hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, {first} 👋</>}
         actions={<>
-          <Segmented size="sm" value={scope} onChange={setScope} options={[{ value: "all", label: "Team" }, { value: "mine", label: "Me" }]} />
+          {isOwner && <div className="w-44" data-tour="home-view"><Select size="sm" ariaLabel="Whose numbers to show" value={person ? person.user_id : pick === "mine" ? "mine" : "team"} onValueChange={setPick}
+            options={[{ value: "team", label: "All team" }, { value: "mine", label: "Me" }, ...people.map((m) => ({ value: m.user_id, label: <span className="flex items-center gap-2"><Avatar name={m.name} size={18} />{m.name}</span> }))]} /></div>}
           <Segmented size="sm" value={days} onChange={setDays} options={[{ value: "7", label: "7d" }, { value: "30", label: "30d" }, { value: "90", label: "90d" }]} />
           <MyMonthButton />
           <Popover><PopoverTrigger asChild><Button variant="secondary" size="sm"><SlidersHorizontal /> Customize</Button></PopoverTrigger>
@@ -88,13 +97,13 @@ export default function Home() {
             <Metric icon={Gauge} label="Closing rate" loading={loading} value={failed ? "—" : formatPercent(m?.conversion_rate.value)} delta={m?.conversion_rate.delta} deltaSuffix=" pts" sub="closed ÷ decided" />
             <Metric icon={UserPlus} label="New enquiries" loading={loading} value={failed ? "—" : formatNumber(m?.new_leads.value)} delta={m?.new_leads.delta} sub={`last ${days} days`} href="/app/leads" />
             <Metric icon={Target} label="Open deals" loading={loading} value={failed ? "—" : formatNumber(m?.active_deals.value)} href="/app/deals" sub="open right now" />
-            <Metric icon={ListChecks} label="To-dos today" loading={loading} value={failed ? "—" : formatNumber(m?.tasks_due_today.value)} href="/app/tasks" sub={scope === "mine" ? "assigned to you" : "across the team"} />
+            <Metric icon={ListChecks} label="To-dos today" loading={loading} value={failed ? "—" : formatNumber(m?.tasks_due_today.value)} href="/app/tasks" sub={scope === "mine" ? "assigned to you" : person ? `assigned to ${person.name.split(" ")[0]}` : "across the team"} />
           </div></StaggerItem>)}
         {(acts || stock) && (
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-12" data-dash="today">
             {acts && <div className={cn("flex min-w-0 flex-col gap-4", stock ? "xl:col-span-8" : "xl:col-span-12")}>
-              {nextOn && <StaggerItem className="*:h-full flex-1"><DoThisNext scope={scope === "mine" ? "mine" : "team"} /></StaggerItem>}
-              {focusOn && <StaggerItem className="*:h-full flex-1"><TodaysFocus focus={d?.focus} loading={loading} name={first} /></StaggerItem>}
+              {nextOn && <StaggerItem className="*:h-full flex-1"><DoThisNext scope={scope} memberId={memberId} /></StaggerItem>}
+              {focusOn && <StaggerItem className="*:h-full flex-1"><TodaysFocus focus={d?.focus} loading={loading} name={scope === "team" ? undefined : person ? person.name.split(" ")[0] : first} /></StaggerItem>}
             </div>}
             {stock && <StaggerItem className={cn("min-w-0 *:h-full", acts ? "xl:col-span-4" : "xl:col-span-12")}><InventorySnapshot /></StaggerItem>}
           </div>)}

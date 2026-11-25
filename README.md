@@ -36,6 +36,8 @@ After that, restarting the apps, Docker or your PC keeps your accounts and data.
 
 ## Quick start
 
+**On a Mac (or Linux), one command:** `./start-local.sh` (add `--admin` for the Super Admin app). It starts Docker, Postgres and Redis, sets up the Python and npm packages the first time, creates `backend/.env` if missing, migrates, starts the API and web app and opens the browser. Needs Docker Desktop, Node 22 and Python 3.12.
+
 Needs Node 22+, Python 3.12+, PostgreSQL 16 and Redis. (Or `docker compose up --build` — see [Docker](#docker).)
 
 ```bash

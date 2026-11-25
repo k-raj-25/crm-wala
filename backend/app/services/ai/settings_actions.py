@@ -100,7 +100,7 @@ AREAS: dict[str, tuple[str, str, dict[str, tuple]]] = {
     }),
     "ai": ("/api/v1/ai/settings", "/app/settings/ai", {
         "mask_pii": ("bool", "Hide phone numbers and emails from the AI"), "monthly_limit": ("int", "AI requests a month (company)"),
-        "user_limit": ("int", "AI requests a month (each person)"), "instructions": ("textarea", "Extra instructions for Mona"),
+        "user_limit": ("int", "AI requests a month (each person)"), "instructions": ("textarea", "Extra instructions for Mira"),
     }),
     # the person's own settings: anyone can change these for themselves
     "my_profile": ("/api/v1/me/preferences", "/app/settings/profile", {
@@ -211,7 +211,7 @@ AREA_ALIASES = {"leave": "attendance", "office hours": "attendance", "office_hou
                 "workspace": "company", "company_details": "company", "phone_privacy": "company", "appearance": "my_look", "theme": "my_look", "look": "my_look",
                 "language": "my_language", "profile": "my_profile", "me": "my_profile", "notifications": "my_notifications", "my_appearance": "my_look",
                 "company_appearance": "company_look", "tutorials": "training", "onboarding": "training", "calls": "calling", "telephony": "calling",
-                "phone_calls": "calling", "assistant": "ai", "mona": "ai", "ai_assistant": "ai"}
+                "phone_calls": "calling", "assistant": "ai", "mona": "ai", "mira": "ai", "ai_assistant": "ai"}
 LABELS = {"off": "Off", "ask": "Ask (can skip)", "require": "Required", "always": "Whenever the CRM is open", "checked_in": "Only while checked in",
           "en": "English", "hi": "Hindi", "hi-Latn": "Hinglish", "pa": "Punjabi", "own": "Only their own leads", "team": "Their team's leads", "all": "All leads",
           "glass": "Glass", "simple": "Simple", "system": "Same as the device", "light": "Light", "dark": "Dark", "large": "Large", "xl": "Extra large",

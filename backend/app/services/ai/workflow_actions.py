@@ -1,4 +1,4 @@
-"""The rest of "do it for me", from the November 2026 audit of every screen against Mona's tools: builders, WhatsApp
+"""The rest of "do it for me", from the November 2026 audit of every screen against Mira's tools: builders, WhatsApp
 templates and WhatsApp Automation chats, downloads (lists, reports, attendance, comparison PDFs), bulk changes to any
 list, notifications, editing notes and call logs, email templates and scheduled emails, meetings other than site visits,
 towers and the project cover photo, training reminders, and syncing or disconnecting an integration.

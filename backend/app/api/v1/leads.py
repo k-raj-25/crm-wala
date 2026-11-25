@@ -17,7 +17,7 @@ from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, Pr
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.schemas.crm import LeadIn, LeadPatch
-from app.services import activities, analytics, audit, events, first_call, inventory, lead_visibility, next_action, notifications, places, reminders, scoring
+from app.services import activities, analytics, audit, events, first_call, inventory, lead_dedupe, lead_visibility, next_action, notifications, places, reminders, reporting, scoring
 from app.services.tags import ensure_tags
 from app.services.usage import check_limit
 
@@ -141,6 +141,7 @@ class LeadResource(CrudResource):
     def prepare_create(self, data):
         self._validate_status(data["status"])
         data["owner_id"] = data.get("owner_id") or g.user.id
+        lead_dedupe.ensure_free(data.get("phone"))
         self._check_budget(data)
         _one_area_field(data)
         return inventory.link_project(data)
@@ -161,6 +162,8 @@ class LeadResource(CrudResource):
 
     def prepare_update(self, lead, changes):
         _one_area_field(changes)
+        if "phone" in changes and lead_dedupe.key_of(changes["phone"]) != lead.phone_key:  # an unchanged number never blocks other edits
+            lead_dedupe.ensure_free(changes["phone"], exclude_id=lead.id)
         if {"budget_min", "budget_max"} & set(changes):
             self._check_budget({"budget_min": changes.get("budget_min", lead.budget_min), "budget_max": changes.get("budget_max", lead.budget_max)})
         if "unit_id" in changes:
@@ -222,19 +225,16 @@ def lead_next_action(ident):
 @bp.get("/next-actions")
 @protect("leads.read")
 def next_actions():
-    """The home "Do this next" list. scope=team shows the leads of everyone this person manages (everyone, for owners and admins)."""
-    team = request.args.get("scope") == "team"
-    owners = [g.user.id]
-    if team:
-        seen = reminders.visible_users(g.member, g.permissions)
-        owners = None if seen is None else list(seen or {g.user.id})
+    """The home "Do this next" list. Only the owner may pass scope=team (everyone) or scope=member&member_id=… (one person); anyone else always gets their own."""
+    owner, view = reporting.dashboard_view(request.args.get("scope") or "mine", request.args.get("member_id"))
+    team = owner is None
+    owners = [owner] if owner else None
     rows = next_action.queue(g.workspace.id, owners, limit=min(int(request.args.get("limit", 20) or 20), 50))
     names = users_map({uuid.UUID(r["lead"]["owner_id"]) for r in rows if r["lead"]["owner_id"]}) if team else {}
     for r in rows:
         o = names.get(uuid.UUID(r["lead"]["owner_id"])) if r["lead"]["owner_id"] and names else None
         r["lead"]["owner_name"] = o["name"] if o else None
-    can_team = reminders.visible_users(g.member, g.permissions)
-    return ok({"items": rows, "can_team": can_team is None or len(can_team) > 1})
+    return ok({"items": rows, "can_team": view["is_owner"]})
 
 
 class ConvertIn(Schema):

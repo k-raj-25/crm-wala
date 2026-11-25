@@ -22,7 +22,7 @@ from sqlalchemy import func, or_
 from app.core.permissions import has_permission
 from app.extensions import db
 from app.models import Contact, Deal, Lead, Project, Tower, Unit, User, WorkspaceMember
-from app.services import lead_visibility
+from app.services import lead_dedupe, lead_visibility
 from app.models.base import utcnow
 from app.services import inventory
 
@@ -435,6 +435,9 @@ def propose_update_lead(lead: str | dict, changes: dict, reason: str | None = No
 def propose_create_lead(fields: dict, reason: str | None = None, duplicates: list[dict] | None = None) -> dict:
     _need("leads.create", "create leads")
     fields = dict(fields or {})
+    if fields.get("phone") and (same := lead_dedupe.find(g.workspace.id, fields["phone"])) is not None:
+        seen = lead_visibility.can_see(same)  # never reveals the number; names the lead only to someone who may open it
+        raise ActionError(f"A lead with this number already exists{f': {same.name}' if seen else ''}. Update that lead instead of adding a new one.")
     if not (fields.get("first_name") or fields.get("name")):
         fields["first_name"] = fields.get("phone") or "New enquiry"
     rows, body, _ = _lead_changes(None, fields)

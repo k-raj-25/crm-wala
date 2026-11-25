@@ -13,9 +13,9 @@ from app.core.errors import ApiError, bad_request
 from app.services.ai import providers, settings as ai_settings
 
 MODEL, FALLBACK_MODEL = "gpt-4o-mini-tts", "tts-1"
-# Mona has one voice, always: Marin (a warm woman's voice), in English, Hindi and Hinglish alike.
+# Mira has one voice, always: Marin (a warm woman's voice), in English, Hindi and Hinglish alike.
 VOICE = "marin"
-STYLE = ("You are Mona, a warm, friendly woman. Speak like a sharp colleague on a phone call: relaxed and natural, with an easy conversational pace and small natural pauses between "
+STYLE = ("You are Mira, a warm, friendly woman. Speak like a sharp colleague on a phone call: relaxed and natural, with an easy conversational pace and small natural pauses between "
          "thoughts. Never sound like you are reading from a script. You are equally fluent in English, Hindi and Hinglish (Hindi mixed with English words): speak whichever the text is "
          "in with a natural, clear Indian accent, and pronounce Hindi words the way a native Hindi speaker does. Keep the same warm voice in every language.")
 MAX_CHARS = 500
@@ -63,18 +63,18 @@ def synthesize(text: str) -> bytes:
     raise ApiError(502, "ai_provider_error", "Couldn't make the voice.")
 
 
-# What the person said to Mona, written down by OpenAI, which works out the language by itself (a browser's listener only knows one
-# language at a time). Mona knows exactly three languages: English, Hindi (Devanagari) and Hinglish (Hindi words in English letters).
+# What the person said to Mira, written down by OpenAI, which works out the language by itself (a browser's listener only knows one
+# language at a time). Mira knows exactly three languages: English, Hindi (Devanagari) and Hinglish (Hindi words in English letters).
 # Spoken Hindi and Urdu sound the same, so the model sometimes writes Hindi in Urdu (Arabic) script; that is never allowed here.
 HEAR_MODEL, HEAR_FALLBACK = "gpt-4o-transcribe", "whisper-1"
-HEAR_PROMPT = ("A person talking to Mona, the assistant in a real estate CRM in India. They speak English, Hindi, or Hinglish (Hindi mixed with English words), "
+HEAR_PROMPT = ("A person talking to Mira, the assistant in a real estate CRM in India. They speak English, Hindi, or Hinglish (Hindi mixed with English words), "
                "and may switch between them. Write exactly what they said: Hindi words in Devanagari (never in Urdu or Arabic script), English words in English letters. "
                "Common words: lead, site visit, follow-up, booking, flat, tower, campaign, template, WhatsApp, approve, task.")
 ARABIC_SCRIPT = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
 
 
 def has_urdu_script(text: str) -> bool:
-    """Urdu (Arabic script) letters in the text. Mona has no Urdu: this is Hindi that was written in the wrong script."""
+    """Urdu (Arabic script) letters in the text. Mira has no Urdu: this is Hindi that was written in the wrong script."""
     return bool(ARABIC_SCRIPT.search(text or ""))
 
 

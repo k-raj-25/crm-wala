@@ -84,7 +84,7 @@ class AiConversation(Base, UUIDPk, Timestamps, Tenant, Serializable):
 
 
 class AiMark(Base, UUIDPk, Tenant, Serializable):
-    """A record the AI assistant (Mona) created or changed on someone's behalf: one row per record, so any screen can say so."""
+    """A record the AI assistant (Mira) created or changed on someone's behalf: one row per record, so any screen can say so."""
 
     __tablename__ = "ai_marks"
     __table_args__ = (UniqueConstraint("workspace_id", "entity_id", name="uq_ai_marks_entity"),)

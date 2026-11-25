@@ -47,7 +47,7 @@ ALIASES = {
     "unit_area": ["flat area", "flat area sq ft", "flat area sqft", "unit area", "area sqft", "area sq ft", "carpet area", "super area", "flat size"], "unit_price": ["flat price", "unit price", "price", "starting price", "base price"],
 }
 TOWER_KEYS = ("towers", "floors", "units_per_floor", "unit_bhk", "unit_area", "unit_price")
-MAX_TOWERS = 26
+MAX_TOWERS = 100
 MAX_UNITS_PER_PROJECT = 5000
 MAX_UNITS_PER_FILE = 50000
 
@@ -126,6 +126,16 @@ def _tower_names(v: str) -> list[str | None]:
     if len({n.lower() for n in names}) != len(names):
         raise ValueError("Two towers have the same name")
     return names
+
+
+def _letter(k: int) -> str:
+    """0 -> A, 25 -> Z, 26 -> AA, 27 -> AB…"""
+    out = ""
+    k += 1
+    while k:
+        k, r = divmod(k - 1, 26)
+        out = chr(65 + r) + out
+    return out
 
 
 def _number(v: str) -> float:
@@ -246,6 +256,7 @@ def _plan(mapping: dict[str, str], rows: list[dict]) -> tuple[list[dict], list[d
     existing = {n.lower() for (n,) in db.session.query(Project.name).filter(Project.workspace_id == g.workspace.id, Project.deleted_at.is_(None))}
     errors: list[dict] = []
     groups: dict[str, dict] = {}
+    bad_msg: dict[int, str] = {}
     for i, raw in enumerate(rows):
         p, tower, row_errors = build(mapping, raw)
         for field, msg in row_errors.items():
@@ -256,6 +267,7 @@ def _plan(mapping: dict[str, str], rows: list[dict]) -> tuple[list[dict], list[d
         grp = groups.setdefault(key, {"rows": [], "bad": set(), "project": {}, "towers": [], "duplicate": key in existing})
         grp["rows"].append(i)
         if row_errors:
+            bad_msg[i] = next(iter(row_errors.values()))
             grp["bad"].add(i)
             continue
         for k, v in p.items():  # the first row's details win; later rows only fill blanks
@@ -269,7 +281,7 @@ def _plan(mapping: dict[str, str], rows: list[dict]) -> tuple[list[dict], list[d
         if grp["bad"] and len(grp["rows"]) > 1:
             for i in grp["rows"]:
                 if i not in grp["bad"]:
-                    errors.append({"row": i, "field": "name", "message": f"Not imported: another row of this project (row {min(grp['bad']) + 2}) has a problem", "value": rows[i].get(mapping["name"])})
+                    errors.append({"row": i, "field": "name", "message": f"Not imported: another row of this project (row {min(grp['bad']) + 2}) has a problem: {bad_msg[min(grp['bad'])]}", "value": rows[i].get(mapping["name"])})
         if grp["duplicate"]:
             for i in grp["rows"]:
                 errors.append({"row": i, "field": "name", "message": "A project with this name is already in your CRM", "severity": "warning", "value": rows[i].get(mapping["name"])})
@@ -284,7 +296,7 @@ def _plan(mapping: dict[str, str], rows: list[dict]) -> tuple[list[dict], list[d
                     problem = (i, f"Tower “{n}” is already on row {taken[n.lower()] + 2}")
                 if n:
                     taken.setdefault(n.lower(), i)
-        letters = (f"Tower {chr(65 + k)}" for k in range(MAX_TOWERS * 2))
+        letters = (f"Tower {_letter(k)}" for k in range(MAX_TOWERS * 2))
         for i, t in grp["towers"]:
             t["names"] = [n or next(x for x in letters if x.lower() not in taken) for n in t["names"]]
         count = sum(len(t["names"]) for _, t in grp["towers"])
@@ -298,10 +310,10 @@ def _plan(mapping: dict[str, str], rows: list[dict]) -> tuple[list[dict], list[d
             errors.append({"row": i, "field": "towers", "message": msg, "value": rows[i].get(mapping.get("towers", ""))})
             for j in grp["rows"]:
                 if j != i:
-                    errors.append({"row": j, "field": "name", "message": f"Not imported: row {i + 2} of this project has a problem", "value": rows[j].get(mapping["name"])})
+                    errors.append({"row": j, "field": "name", "message": f"Not imported: row {i + 2} of this project has a problem: {msg}", "value": rows[j].get(mapping["name"])})
             continue
         projects.append({"first_row": first, "rows": grp["rows"], "project": grp["project"], "towers": [t for _, t in grp["towers"]], "duplicate": grp["duplicate"], "units": units})
-    errors.sort(key=lambda e: e["row"])
+    errors.sort(key=lambda e: (e["message"].startswith("Not imported:"), e["row"]))  # the real problem first, then the rows left out because of it
     return errors, projects
 
 

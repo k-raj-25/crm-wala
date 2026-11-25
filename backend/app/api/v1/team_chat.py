@@ -327,7 +327,7 @@ class SendIn(MessageIn):
 @protect()
 @limiter.limit("600 per hour")
 def send_to():
-    """Send to a colleague (opens your one-to-one chat with them) or to a chat. Used by Share in team chat and by Mona."""
+    """Send to a colleague (opens your one-to-one chat with them) or to a chat. Used by Share in team chat and by Mira."""
     d = parse(SendIn)
     if d.conversation_id:
         conv, _ = _conv(d.conversation_id)

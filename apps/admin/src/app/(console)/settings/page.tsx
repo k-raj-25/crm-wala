@@ -21,6 +21,7 @@ export default function Page() {
           <NumberSetting s={by.grace_days} label="Failed-payment grace period" unit="days" editable={can()} />
           <TaxSetting s={by.tax} editable={can()} />
           <ToggleSetting s={by.signups_enabled} label="Allow new signups" invert={false} editable={can()} />
+          <ToggleSetting s={by.allow_sleep} label="Let the server sleep when idle" invert={false} editable={can()} />
           <ToggleSetting s={by.maintenance_mode} label="Maintenance mode" invert={false} danger editable={can()} />
         </div>
       )}

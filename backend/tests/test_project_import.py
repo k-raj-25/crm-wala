@@ -118,3 +118,22 @@ def test_cell_parsers():
     assert project_import._date("31/12/2027") == dt.date(2027, 12, 31) and project_import._date("Feb 2028") == dt.date(2028, 2, 29)
     assert project_import._date("Q2 2027") == dt.date(2027, 6, 30)
     assert project_import._tower_names("2") == [None, None] and project_import._tower_names("A; B") == ["A", "B"]
+
+
+def test_project_import_many_towers_from_one_file(app):
+    """A project with 30 towers (A, B, C, then D-01…D-27, some with blank flat type) imports; a bad row shows the real reason first."""
+    import csv, pathlib
+    cl, _ = signup(app)
+    rows = list(csv.DictReader(open(pathlib.Path(__file__).parent / "data" / "ireo-victory-valley.csv", encoding="utf-8")))
+    mapping = {"name": "Project name", "city": "City", "towers": "Towers", "floors": "Floors per tower", "units_per_floor": "Flats per floor", "unit_bhk": "Flat type", "unit_area": "Flat area (sq ft)"}
+    body = {"entity_type": "projects", "mapping": mapping, "rows": rows}
+    v = cl.post("/api/v1/import/validate", json=body).get_json()["data"]
+    assert not [e for e in v["errors"] if e.get("severity") != "warning"] and v["projects"]["valid"] == 1
+    c = cl.post("/api/v1/import/commit", json=body).get_json()["data"]
+    assert c["created"] == 1 and c["towers_created"] == 30
+
+    rows[3]["Floors per tower"] = "abc"  # real error is listed first, and the other rows say why they were left out
+    v = cl.post("/api/v1/import/validate", json={**body, "rows": rows}).get_json()["data"]
+    errs = [e for e in v["errors"] if e.get("severity") != "warning"]
+    assert errs[0]["row"] == 3 and errs[0]["field"] == "floors"
+    assert "row 5" in errs[1]["message"] and "number of floors" in errs[1]["message"]

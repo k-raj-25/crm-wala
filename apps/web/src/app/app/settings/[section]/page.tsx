@@ -2,7 +2,7 @@
 import { useParams } from "next/navigation";
 import { Suspense } from "react";
 import { ErrorState } from "@crm/ui";
-import { CustomFieldSettings, EmailSettings, LeadStatusSettings, PipelineSettings, TagSettings } from "@/components/settings/config";
+import { CustomFieldSettings, EmailSettings, FlatStatusSettings, LeadStatusSettings, PipelineSettings, TagSettings } from "@/components/settings/config";
 import { AppearanceSettings } from "@/components/settings/appearance";
 import { TrainingSettings } from "@/components/settings/training";
 import { AiSettings } from "@/components/settings/ai";
@@ -22,7 +22,7 @@ import { useAccess } from "@/lib/queries";
 
 const SECTIONS: Record<string, () => React.ReactNode> = {
   profile: () => <ProfileSettings />, notifications: () => <NotificationSettings />, security: () => <SecuritySettings />, workspace: () => <WorkspaceSettings />,
-  team: () => <TeamSettings />, roles: () => <RolesSettings />, pipelines: () => <PipelineSettings />, "lead-statuses": () => <LeadStatusSettings />, "custom-fields": () => <CustomFieldSettings />,
+  team: () => <TeamSettings />, roles: () => <RolesSettings />, pipelines: () => <PipelineSettings />, "lead-statuses": () => <LeadStatusSettings />, "flat-statuses": () => <FlatStatusSettings />, "custom-fields": () => <CustomFieldSettings />,
   tags: () => <TagSettings />, email: () => <EmailSettings />, data: () => <DataSettings />, audit: () => <AuditSettings />, ai: () => <AiSettings />, reminders: () => <ReminderSettings />, motivation: () => <MotivationSettings />, welcome: () => <WelcomeSettings />, attendance: () => <AttendanceSettings />, "first-call": () => <FirstCallSettings />, rentals: () => <RentalSettings />,
   "lead-assignment": () => <LeadRoutingSettings />, "lead-visibility": () => <LeadVisibilitySettings />, appearance: () => <AppearanceSettings />, install: () => <InstallAppSettings />, training: () => <TrainingSettings />,
 };

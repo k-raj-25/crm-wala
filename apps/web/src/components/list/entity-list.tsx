@@ -129,12 +129,21 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
   const defaultViews = cfg.defaultViews.map((v) => ({ ...v, params: Object.fromEntries(Object.entries(v.params).map(([k, val]) => [k, val.startsWith("date:") ? new Date(Date.now() - Number(val.slice(5)) * 864e5).toISOString().slice(0, 10) : val])) }));
   const saved = views.data ?? [];
 
+  // First default view ("All …") stays put, your saved views sit right after it, and the other default views can be tucked away.
+  const [showDefaults, setShowDefaultsState] = React.useState(false);
+  const defaultsKey = `crm.views.defaults.${cfg.entityType}`;
+  React.useEffect(() => { try { if (localStorage.getItem(defaultsKey) === "1") setShowDefaultsState(true); } catch { /* private window */ } }, [defaultsKey]);
+  const setShowDefaults = (v: boolean) => { setShowDefaultsState(v); try { localStorage.setItem(defaultsKey, v ? "1" : "0"); } catch { /* private window */ } };
+  const defaultTabs = defaultViews.map((v) => ({ ...v, saved: false, sort: null as string | null }));
+  const savedTabs = saved.map((v) => ({ id: v.id, name: v.name, params: v.filters as Record<string, string>, saved: true, sort: v.sort }));
+  const otherDefaults = defaultTabs.slice(1);
   const tabsEl = (
           <div className="hide-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1">
-            {[...defaultViews.map((v) => ({ ...v, saved: false, sort: null as string | null })), ...saved.map((v) => ({ id: v.id, name: v.name, params: v.filters as Record<string, string>, saved: true, sort: v.sort }))].map((v) => {
+            {[...defaultTabs.slice(0, 1), ...savedTabs, ...(showDefaults ? otherDefaults : otherDefaults.filter((v) => v.id === activeViewId))].map((v) => {
               const active = activeViewId ? activeViewId === v.id : v.id === "all" && !hasFilters;
-              return <button key={v.id} onClick={() => applyView(v.id, v.params, v.sort)} className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors", active ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover hover:text-fg")}>{v.saved && <Bookmark className="size-3" />}{v.name}</button>;
+              return <button key={v.id} onClick={() => applyView(v.id, v.params, v.sort)} className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors", v.saved ? (active ? "border-primary bg-primary text-primary-fg" : "border-primary/25 bg-primary/10 text-primary hover:bg-primary/20") : active ? "border-transparent bg-fg text-bg" : "border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg")}>{v.saved && <Bookmark className="size-3 fill-current" />}{v.name}</button>;
             })}
+            {otherDefaults.length > 0 && <button onClick={() => setShowDefaults(!showDefaults)} aria-expanded={showDefaults} title={showDefaults ? "Hide default views" : "Show default views"} aria-label={showDefaults ? "Hide default views" : "Show default views"} className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[0.75rem] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg">{showDefaults ? <ChevronLeft className="size-3.5" /> : <><span>{otherDefaults.length} more</span><ChevronRight className="size-3.5" /></>}</button>}
           </div>
   );
 

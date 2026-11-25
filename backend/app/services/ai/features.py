@@ -17,7 +17,7 @@ from sqlalchemy import func, or_
 from app.core.errors import ApiError, bad_request, not_found
 from app.extensions import db
 from app.models import Call, Contact, Deal, Lead, Meeting, Note, Project, Task, Unit, User, WorkspaceMember
-from app.services import lead_visibility
+from app.services import lead_dedupe, lead_visibility
 from app.models.base import utcnow
 from app.services import inventory, reporting
 from app.services.ai import actions, assistant, extract, settings as ai_settings
@@ -121,8 +121,12 @@ def capture(text: str | None, images: list[dict] | None, source: str | None = No
     actions.begin()
     out = {"fields": fields, "duplicates": dups}
     try:
-        actions.propose_create_lead(fields, reason="From what you pasted" if text else "From the photo", duplicates=dups)
         lead_dup = next((d for d in dups if d["type"] == "lead"), None)
+        same_number = lead_dedupe.find(g.workspace.id, fields.get("phone")) if fields.get("phone") else None
+        if same_number is not None:  # one lead per number: offer to update that lead instead of adding another
+            lead_dup = next((d for d in dups if d.get("id") == str(same_number.id)), None)
+        if same_number is None or lead_dup is None:  # (a lead this person can't see still refuses, with the safe message)
+            actions.propose_create_lead(fields, reason="From what you pasted" if text else "From the photo", duplicates=dups)
         if lead_dup:
             merge = {k: v for k, v in fields.items() if k not in ("first_name", "last_name", "phone", "email", "source")}
             if merge:

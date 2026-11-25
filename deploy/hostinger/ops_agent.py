@@ -328,16 +328,55 @@ class Job:
         svc = self.args.get("service", "all")
         return self.sh(dc("restart", *(SERVICES if svc == "all" else (svc,))))
 
+    def unused_image_refs(self) -> list[str]:
+        """Images no container uses, except the live and :previous (rollback) versions of our own apps."""
+        rc, ids_out = run(["docker", "ps", "-a", "--no-trunc", "--format", "{{.ID}}"], timeout=60)
+        if rc != 0:
+            raise RuntimeError("Couldn't list containers: " + ids_out.strip()[:300])
+        keep: set[str] = set()
+        for cid in ids_out.split():
+            rc, img = run(["docker", "inspect", "-f", "{{.Image}}", cid], timeout=60)
+            if rc == 0 and img.strip():
+                keep.add(img.strip())
+        rc, listing = run(["docker", "image", "ls", "-a", "--no-trunc", "--format", "{{.ID}}\t{{.Repository}}\t{{.Tag}}"], timeout=60)
+        if rc != 0:
+            raise RuntimeError("Couldn't list images: " + listing.strip()[:300])
+        rows = [ln.split("\t") for ln in listing.splitlines() if ln.count("\t") == 2]
+        for iid, repo, tag in rows:
+            if repo.startswith("crmwala/") and tag in ("latest", "previous"):
+                keep.add(iid)
+        refs = []
+        for iid, repo, tag in rows:
+            if iid in keep:
+                continue
+            refs.append(iid if repo == "<none>" or tag == "<none>" else f"{repo}:{tag}")
+        return refs
+
     def do_cleanup(self) -> int:
         before = shutil.disk_usage("/").free
+        failed = 0
+        # Build cache: everything unused (the next deploy just rebuilds what it needs, a bit slower).
+        if self.sh(["docker", "builder", "prune", "-af"]) != 0:
+            failed += 1
+        # Images: old app versions and unused ones, but never what a container uses or the rollback copy.
+        try:
+            refs = self.unused_image_refs()
+        except Exception as e:  # noqa: BLE001
+            self.out(f"Error: {e}")
+            refs = []
+            failed += 1
+        self.out(f"{len(refs)} unused image(s) to remove.")
+        for ref in refs:
+            self.sh(["docker", "rmi", ref])  # one that is still needed refuses by itself; that is fine
         self.sh(["docker", "image", "prune", "-f"])
-        self.sh(["docker", "builder", "prune", "-af", "--filter", "until=168h"])
         self.sh(["journalctl", "--vacuum-size=200M"])
         self.sh(["apt-get", "clean"])
         freed = max(shutil.disk_usage("/").free - before, 0)
         self.out(f"Freed {freed / 1e9:.2f} GB.")
         self.meta["result"] = {"freed_bytes": freed}
-        return 0
+        if failed:
+            self.out("Some clean-up steps failed - see the lines above.")
+        return 1 if failed else 0
 
     def do_renew_cert(self) -> int:
         return self.sh(["certbot", "renew", "--no-random-sleep-on-renew"])

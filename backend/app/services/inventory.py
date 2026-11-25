@@ -5,8 +5,9 @@ import datetime as dt
 import decimal
 import re
 
-from flask import g
-from sqlalchemy import func, or_
+from flask import g, has_request_context
+from sqlalchemy import and_, event, func, or_
+from sqlalchemy.orm import Session, with_loader_criteria
 
 from app.core.errors import ApiError
 from app.extensions import db
@@ -30,6 +31,31 @@ AVAILABLE = ("vacant", "for_sale", "for_rent")  # a client could still take thes
 DEFAULT_HOLD_HOURS, MAX_HOLD_HOURS = 48, 24 * 30
 MAX_PROJECT_PHOTOS = 10  # society photos per project
 OPEN_LEAD_STATUSES = ("new", "contacted", "qualified")
+
+
+def _in_member_request() -> bool:
+    return has_request_context() and getattr(g, "user", None) is not None and getattr(g, "workspace", None) is not None
+
+
+def can_approve() -> bool:
+    """Only the workspace owner approves flats, and sees every flat. Always true outside a member's request (imports, background jobs)."""
+    return not _in_member_request() or "*" in getattr(g, "permissions", set())
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _hide_flats(state) -> None:
+    """Who sees which flat, in every query a team member makes (Inventory page, building views, counts, search, matching, AI, exports):
+    the owner sees all. Everyone else sees only flats that are approved and either not assigned to anyone or assigned to them.
+    Imports and other server work pass `include_hidden` to see everything."""
+    if not state.is_select or state.execution_options.get("include_hidden") or g.get("_flat_hook_busy") or can_approve():
+        return
+    g._flat_hook_busy = True  # reading g.user.id can itself load the user: that query must not come back here
+    try:
+        me = g.user.id
+    finally:
+        g._flat_hook_busy = False
+    state.statement = state.statement.options(with_loader_criteria(
+        Unit, lambda cls: and_(cls.is_approved.is_(True), or_(cls.assigned_to_id.is_(None), cls.assigned_to_id == me)), include_aliases=True))
 
 
 def unit_number(floor: int, n: int) -> str:
@@ -107,7 +133,17 @@ def log_event(unit: Unit, type_: str, *, from_status=None, to_status=None, note=
     return e
 
 
+def flat_statuses(ws=None) -> list[dict]:
+    """The statuses the owner made (Settings > Flat statuses): [{key, label, color, base}]. Each behaves like its built-in `base`."""
+    ws = ws or getattr(g, "workspace", None)
+    return list((ws.settings or {}).get("flat_statuses", [])) if ws is not None else []
+
+
 def apply_status(unit: Unit, status: str, *, note: str | None = None, lead_id=None, contact_id=None, hold_hours: int | None = None, user_id=None) -> None:
+    custom = next((c for c in flat_statuses() if c["key"] == status), None)
+    unit.custom_status = custom["key"] if custom else None
+    if custom:
+        status, note = custom["base"], note or custom["label"]
     if status not in STATUSES:
         raise ApiError(422, "validation_error", "Unknown unit status", {"status": "Choose a valid status"})
     before = unit.status
