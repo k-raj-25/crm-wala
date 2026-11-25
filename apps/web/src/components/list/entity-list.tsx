@@ -129,9 +129,9 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
   const saved = views.data ?? [];
 
   // First default view ("All …") stays put, your saved views sit right after it, and the other default views can be tucked away.
-  const [showDefaults, setShowDefaultsState] = React.useState(true);
+  const [showDefaults, setShowDefaultsState] = React.useState(false);
   const defaultsKey = `crm.views.defaults.${cfg.entityType}`;
-  React.useEffect(() => { try { if (localStorage.getItem(defaultsKey) === "0") setShowDefaultsState(false); } catch { /* private window */ } }, [defaultsKey]);
+  React.useEffect(() => { try { if (localStorage.getItem(defaultsKey) === "1") setShowDefaultsState(true); } catch { /* private window */ } }, [defaultsKey]);
   const setShowDefaults = (v: boolean) => { setShowDefaultsState(v); try { localStorage.setItem(defaultsKey, v ? "1" : "0"); } catch { /* private window */ } };
   const defaultTabs = defaultViews.map((v) => ({ ...v, saved: false, sort: null as string | null }));
   const savedTabs = saved.map((v) => ({ id: v.id, name: v.name, params: v.filters as Record<string, string>, saved: true, sort: v.sort }));
