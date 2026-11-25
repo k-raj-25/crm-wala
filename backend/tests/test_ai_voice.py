@@ -246,13 +246,13 @@ def test_natural_voice_reads_answers_with_the_openai_key_and_only_then(client, m
     assert client.get("/api/v1/ai/status").get_json()["data"]["natural_voice"] is False
 
 
-def test_everything_mona_creates_carries_an_ai_mark_on_every_screen(client):
+def test_everything_mira_creates_carries_an_ai_mark_on_every_screen(client):
     # a campaign made by hand has no mark; one made by the assistant (?via=ai, like the browser does after Approve) does
     by_hand = client.post("/api/v1/wa-campaigns/campaigns", json={"name": "By hand"}).get_json()["data"]
-    by_ai = client.post("/api/v1/wa-campaigns/campaigns?via=ai", json={"name": "By Mona"}).get_json()["data"]
+    by_ai = client.post("/api/v1/wa-campaigns/campaigns?via=ai", json={"name": "By Mira"}).get_json()["data"]
     assert "ai" not in by_hand and by_ai["ai"]["created"] is True and by_ai["ai"]["updated"] is False
     rows = {c["name"]: c for c in client.get("/api/v1/wa-campaigns/campaigns").get_json()["data"]}
-    assert "ai" not in rows["By hand"] and rows["By Mona"]["ai"]["created"] is True and rows["By Mona"]["ai"]["by"]
+    assert "ai" not in rows["By hand"] and rows["By Mira"]["ai"]["created"] is True and rows["By Mira"]["ai"]["by"]
     assert client.get(f"/api/v1/wa-campaigns/campaigns/{by_ai['id']}").get_json()["data"]["ai"]["created"] is True
     # changing a hand-made record through the assistant marks it "changed by AI"; the earlier mark stays
     client.patch(f"/api/v1/wa-campaigns/campaigns/{by_hand['id']}?via=ai", json={"name": "By hand, edited"})
@@ -260,7 +260,7 @@ def test_everything_mona_creates_carries_an_ai_mark_on_every_screen(client):
     assert got["ai"]["updated"] is True and got["ai"]["created"] is False
 
 
-def test_mona_works_out_the_language_herself_and_says_which(client, monkeypatch):
+def test_mira_works_out_the_language_herself_and_says_which(client, monkeypatch):
     calls = []
     reply = {"text": "You have 3 visits today."}
 
@@ -280,7 +280,7 @@ def test_mona_works_out_the_language_herself_and_says_which(client, monkeypatch)
     assert h["lang"] == "hinglish" and h["speech"] == "आज आपके 3 साइट विज़िट्स हैं।" and "speaking Hinglish" in calls[-1]["system"]
 
 
-def test_mona_answers_in_the_language_they_spoke_whatever_the_model_thinks(client, monkeypatch):
+def test_mira_answers_in_the_language_they_spoke_whatever_the_model_thinks(client, monkeypatch):
     from app.services.ai.assistant import spoken_lang
 
     assert spoken_lang("Mere ko jo main yeh template banata hoon campaign ke liye woh kab tak approve hota hai") == "hinglish"
@@ -302,7 +302,7 @@ def test_mona_answers_in_the_language_they_spoke_whatever_the_model_thinks(clien
     assert "speaking English" in calls[-1]["system"]
 
 
-def test_mona_hears_any_language_through_the_openai_key(client, monkeypatch):
+def test_mira_hears_any_language_through_the_openai_key(client, monkeypatch):
     import io
 
     assert client.post("/api/v1/ai/hear", data={"file": (io.BytesIO(b"x"), "speech.webm")}, content_type="multipart/form-data").status_code == 400  # no OpenAI key yet
@@ -323,7 +323,7 @@ def test_mona_hears_any_language_through_the_openai_key(client, monkeypatch):
     assert client.post("/api/v1/ai/hear", data={}, content_type="multipart/form-data").status_code == 400
 
 
-def test_mona_never_works_in_urdu_script(client, monkeypatch):
+def test_mira_never_works_in_urdu_script(client, monkeypatch):
     import io
 
     from app.services.ai import speech as sp

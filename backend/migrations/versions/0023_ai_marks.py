@@ -1,4 +1,4 @@
-"""Marks for records the AI assistant (Mona) created or changed, so every screen can say so.
+"""Marks for records the AI assistant (Mira) created or changed, so every screen can say so.
 
 Revision ID: 0023_ai_marks
 Revises: 0021_whatsapp_campaigns

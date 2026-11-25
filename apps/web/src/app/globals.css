@@ -321,48 +321,48 @@ html[data-chat-full], html[data-chat-full] body { overflow: hidden; overscroll-b
 /* ...and the first-call alert moves to the top there, so it never covers the message box */
 html[data-chat-full] [data-first-call] { bottom: auto; top: calc(4.25rem + env(safe-area-inset-top) + var(--call-bar, 0px)); }
 
-/* ---- Top bar: the "Mona" AI assistant button ----------------------------------------------------------------------------
+/* ---- Top bar: the "Mira" AI assistant button ----------------------------------------------------------------------------
    A pill in the theme's own colour (--toggle, which every accent sets) with a light that runs round its edge: a bright arc on
    the border, a soft glow inside that follows it, and a fine dot texture where the light falls. Still with Less motion. */
-@property --mona-a { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
-.mona-btn {
-  --mona: var(--toggle, var(--primary));
-  --mona-hi: color-mix(in oklab, var(--mona) 55%, #fff);
+@property --mira-a { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+.mira-btn {
+  --mira: var(--toggle, var(--primary));
+  --mira-hi: color-mix(in oklab, var(--mira) 55%, #fff);
   position: relative; isolation: isolate; overflow: hidden;
   display: inline-flex; align-items: center; gap: 0.4rem; height: 2.25rem; padding: 0 0.875rem 0 0.75rem; border-radius: 9999px;
   font-size: 0.875rem; font-weight: 600; color: var(--fg); cursor: pointer;
-  background: color-mix(in oklab, var(--mona) 7%, var(--surface-solid, var(--surface)));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mona) 22%, var(--border)), 0 1px 2px rgb(0 0 0 / 0.06);
-  animation: mona-spin 3.2s linear infinite; transition: transform 0.15s ease, box-shadow 0.15s ease;
+  background: color-mix(in oklab, var(--mira) 7%, var(--surface-solid, var(--surface)));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mira) 22%, var(--border)), 0 1px 2px rgb(0 0 0 / 0.06);
+  animation: mira-spin 3.2s linear infinite; transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
-.dark .mona-btn { background: color-mix(in oklab, var(--mona) 10%, #05060a); --mona-hi: color-mix(in oklab, var(--mona) 45%, #fff); }
-.mona-btn:hover { transform: translateY(-1px); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mona) 35%, var(--border)), 0 4px 16px color-mix(in oklab, var(--mona) 28%, transparent); }
-.mona-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.mona-btn[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--mona), 0 0 0 3px color-mix(in oklab, var(--mona) 18%, transparent); }
+.dark .mira-btn { background: color-mix(in oklab, var(--mira) 10%, #05060a); --mira-hi: color-mix(in oklab, var(--mira) 45%, #fff); }
+.mira-btn:hover { transform: translateY(-1px); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mira) 35%, var(--border)), 0 4px 16px color-mix(in oklab, var(--mira) 28%, transparent); }
+.mira-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.mira-btn[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--mira), 0 0 0 3px color-mix(in oklab, var(--mira) 18%, transparent); }
 /* the bright arc running round the edge */
-.mona-btn::before {
+.mira-btn::before {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1.25px; pointer-events: none;
-  background: conic-gradient(from var(--mona-a), transparent 0deg 250deg, color-mix(in oklab, var(--mona) 60%, transparent) 300deg, var(--mona-hi) 338deg, transparent 360deg);
+  background: conic-gradient(from var(--mira-a), transparent 0deg 250deg, color-mix(in oklab, var(--mira) 60%, transparent) 300deg, var(--mira-hi) 338deg, transparent 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
 }
 /* the glow inside that follows it */
-.mona-btn::after {
+.mira-btn::after {
   content: ""; position: absolute; inset: -40%; z-index: -2; pointer-events: none; filter: blur(10px);
-  background: conic-gradient(from var(--mona-a), transparent 0deg 220deg, color-mix(in oklab, var(--mona) 38%, transparent) 320deg, transparent 360deg);
+  background: conic-gradient(from var(--mira-a), transparent 0deg 220deg, color-mix(in oklab, var(--mira) 38%, transparent) 320deg, transparent 360deg);
 }
-.dark .mona-btn::after { background: conic-gradient(from var(--mona-a), transparent 0deg 220deg, color-mix(in oklab, var(--mona) 55%, transparent) 320deg, transparent 360deg); }
+.dark .mira-btn::after { background: conic-gradient(from var(--mira-a), transparent 0deg 220deg, color-mix(in oklab, var(--mira) 55%, transparent) 320deg, transparent 360deg); }
 /* fine dots where the light falls */
-.mona-dots {
+.mira-dots {
   position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0.55;
-  background-image: radial-gradient(color-mix(in oklab, var(--mona-hi) 80%, transparent) 0.6px, transparent 0.9px); background-size: 4px 4px;
-  -webkit-mask: conic-gradient(from var(--mona-a), transparent 0deg 250deg, #000 320deg, transparent 360deg);
-  mask: conic-gradient(from var(--mona-a), transparent 0deg 250deg, #000 320deg, transparent 360deg);
+  background-image: radial-gradient(color-mix(in oklab, var(--mira-hi) 80%, transparent) 0.6px, transparent 0.9px); background-size: 4px 4px;
+  -webkit-mask: conic-gradient(from var(--mira-a), transparent 0deg 250deg, #000 320deg, transparent 360deg);
+  mask: conic-gradient(from var(--mira-a), transparent 0deg 250deg, #000 320deg, transparent 360deg);
 }
-.mona-btn > svg { color: var(--mona); width: 1rem; height: 1rem; flex-shrink: 0; }
-.dark .mona-btn > svg { color: var(--mona-hi); }
-@keyframes mona-spin { to { --mona-a: 360deg; } }
-@media (prefers-reduced-motion: reduce) { .mona-btn { animation: none; --mona-a: 300deg; } }
-:root[data-motion="reduced"] .mona-btn { animation: none; --mona-a: 300deg; }
+.mira-btn > svg { color: var(--mira); width: 1rem; height: 1rem; flex-shrink: 0; }
+.dark .mira-btn > svg { color: var(--mira-hi); }
+@keyframes mira-spin { to { --mira-a: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .mira-btn { animation: none; --mira-a: 300deg; } }
+:root[data-motion="reduced"] .mira-btn { animation: none; --mira-a: 300deg; }
 :root[data-chat-full] [data-float-chats] { display: none; } /* a phone chat filling the screen keeps its message box clear */
 
 /* ---- The floating Chats / WhatsApp window: a grey border and a subtle grey drop shadow (a touch stronger in dark mode), with a

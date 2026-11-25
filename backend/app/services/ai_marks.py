@@ -42,7 +42,7 @@ def attach(entity_type: str, rows: list[dict]) -> list[dict]:
 
 # ---- every record the assistant touches, on any screen ----------------------------------------------------------------------
 #
-# The audit label above only covers records that write an audit row. So that EVERYTHING Mona creates or changes can say so (a
+# The audit label above only covers records that write an audit row. So that EVERYTHING Mira creates or changes can say so (a
 # campaign, a project, a rental, a team member...), every change made with ?via=ai also writes one small row to `ai_marks`, and
 # `annotate()` (called by `ok()`) adds `ai` to any record in any API answer that has such a row.
 
