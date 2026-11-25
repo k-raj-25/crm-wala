@@ -18,13 +18,17 @@ SAMPLE = pathlib.Path(__file__).parent / "fixtures" / "realtyxpo-sample.csv"
 REAL = pathlib.Path(os.environ.get("REALTYXPO_CSV", "/nonexistent"))
 
 
-def _team(app, owner, names: list[str]) -> None:
+def _team(app, owner, names: list[str]) -> list[Client]:
     """Team members with these exact names, as roles are looked up by key."""
     roles = {r["key"]: r["id"] for r in owner.get("/api/v1/roles").get_json()["data"]}
+    clients = []
     for i, name in enumerate(names):
         inv = owner.post("/api/v1/team/invitations", json={"email": f"agent{i}@acme.io", "role_id": roles["sales_rep"]}).get_json()["data"]
-        r = Client(app).post("/api/v1/auth/invitations/accept", json={"token": inv["dev_token"], "name": name, "password": "Member#Pass123"})
+        c = Client(app)
+        r = c.post("/api/v1/auth/invitations/accept", json={"token": inv["dev_token"], "name": name, "password": "Member#Pass123"})
         assert r.status_code == 200, r.get_json()
+        clients.append(c)
+    return clients
 
 
 def _parse(cl, text: str):
@@ -33,9 +37,9 @@ def _parse(cl, text: str):
     return r.get_json()["data"]
 
 
-def _run(cl, text: str, *, create_missing: bool = True, commit: bool = True):
+def _run(cl, text: str, *, create_missing: bool = True, commit: bool = True, without: tuple = ()):
     d = _parse(cl, text)
-    body = {"entity_type": "units", "mapping": d["suggested_mapping"], "rows": d["rows"], "create_missing": create_missing}
+    body = {"entity_type": "units", "mapping": {k: v for k, v in d["suggested_mapping"].items() if k not in without}, "rows": d["rows"], "create_missing": create_missing}
     v = cl.post("/api/v1/import/validate", json=body)
     assert v.status_code == 200, v.get_json()
     out = {"parse": d, "validate": v.get_json()["data"]}
@@ -178,26 +182,38 @@ def test_second_import_adds_nothing(app):
     assert not [e for e in second["validate"]["errors"] if e.get("severity") not in ("warning", "info")]
 
 
-def test_unapproved_flats_are_hidden_from_people_who_cannot_approve(app):
+def test_only_the_owner_approves_and_approved_flats_show_to_their_assignee(app):
     cl, _ = signup(app)
-    _team(app, cl, ["Test Agent One", "Test Agent Two"])
+    one, two = _team(app, cl, ["Test Agent One", "Test Agent Two"])
     _run(cl, SAMPLE.read_text())
-    rep = _member(app, cl, "sales_rep", "rep@acme.io")
     manager = _member(app, cl, "manager", "mgr@acme.io")
-    seen = lambda c: {(u["number"], u["is_approved"]) for u in c.get("/api/v1/units", query_string={"per_page": 100}).get_json()["data"]}  # noqa: E731
-    everything = seen(cl)
-    assert len(everything) == 10 and seen(manager) == everything
-    assert seen(rep) == {("301", True), ("Ground 003", True)}
-    hidden = next(u for u in cl.get("/api/v1/units", query_string={"per_page": 100}).get_json()["data"] if not u["is_approved"])
-    assert rep.get(f"/api/v1/units/{hidden['id']}").status_code == 404
-    assert rep.patch(f"/api/v1/units/{hidden['id']}", json={"is_approved": True}).status_code == 404
-    # who may approve: the owner and manager can; approving shows it to everyone
-    assert manager.patch(f"/api/v1/units/{hidden['id']}", json={"is_approved": True}).status_code == 200
-    assert (hidden["number"], True) in seen(rep)
-    # the project's building view and counts leave hidden flats out for the rep
+    admin = _member(app, cl, "admin", "adm@acme.io")
+    seen = lambda c: {u["number"] for u in c.get("/api/v1/units", query_string={"per_page": 100}).get_json()["data"]}  # noqa: E731
+    allf = cl.get("/api/v1/units", query_string={"per_page": 100}).get_json()["data"]
+    assert len(allf) == 10 and sum(1 for u in allf if not u["is_approved"]) == 8  # the owner sees everything
+    # approved flats: assigned ones show to their person only; nobody else (not even a manager or admin) sees them
+    assert seen(one) == {"301"} and seen(two) == {"Ground 003"} and seen(manager) == set() and seen(admin) == set()
+    by_no = {u["number"]: u for u in allf}
+    hidden = by_no["302"]  # assigned to Agent One, not approved
+    assert one.get(f"/api/v1/units/{hidden['id']}").status_code == 404
+    # only the owner can approve
+    for who in (one, manager, admin):
+        assert who.patch(f"/api/v1/units/{hidden['id']}", json={"is_approved": True}).status_code in (403, 404)
+    assert cl.patch(f"/api/v1/units/{hidden['id']}", json={"is_approved": True}).status_code == 200
+    assert seen(one) == {"301", "302"} and seen(two) == {"Ground 003"}  # approved and assigned: only to that person
+    # a flat nobody is assigned to shows to everyone once approved
+    free = by_no["1B"]
+    assert free["assigned_to_id"] is None and "1B" not in seen(manager)
+    assert cl.patch(f"/api/v1/units/{free['id']}", json={"is_approved": True}).status_code == 200
+    assert all("1B" in seen(c) for c in (one, two, manager, admin))
+    # a manager can't import hidden flats
+    d = _parse(manager, SAMPLE.read_text())
+    r = manager.post("/api/v1/import/validate", json={"entity_type": "units", "mapping": d["suggested_mapping"], "rows": d["rows"], "create_missing": True})
+    assert r.status_code == 403
+    # the project's counts follow the same rule
     pid = next(p["id"] for p in cl.get("/api/v1/projects").get_json()["data"] if p["name"] == "Sample Heights")
     assert cl.get(f"/api/v1/projects/{pid}").get_json()["data"]["summary"]["total"] == 6
-    assert rep.get(f"/api/v1/projects/{pid}").get_json()["data"]["summary"]["total"] == 2  # 301 and the one the manager just approved
+    assert one.get(f"/api/v1/projects/{pid}").get_json()["data"]["summary"]["total"] == 3  # 301, 302 and the unassigned 1B
 
 
 def test_owner_phones_are_masked_for_people_who_cannot_see_numbers(app):
@@ -220,7 +236,7 @@ def test_owner_phones_are_masked_for_people_who_cannot_see_numbers(app):
     assert asha["Owner phone"].lstrip("'") == "+91 90000 00002" and asha["Visible in inventory"] == "No" and asha["Assigned to"] == "Test Agent One" and asha["City"] == "Gurgaon"
     assert asha["Next follow-up"].startswith("2026-12-05")
     # error rows never repeat a phone number
-    v = _run(manager, SAMPLE.read_text(), commit=False)
+    v = _run(manager, SAMPLE.read_text(), commit=False, without=("approved",))
     assert "90000" not in str(v["validate"]["errors"])
 
 

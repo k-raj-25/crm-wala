@@ -181,3 +181,18 @@ def test_exported_phone_custom_fields_are_masked_for_reps(app):
     owner.patch(f"/api/v1/leads/{lead['id']}", json={"owner_id": _user_id(rep)})
     text = rep.get("/api/v1/leads/export").get_data(as_text=True)
     assert "Jasmine" in text and "12345" not in text
+
+
+def test_lead_import_can_add_the_projects_the_file_names(app):
+    cl, _ = signup(app)
+    _seed(cl)
+    rows = [{"N": "One", "P": "Nowhere Towers"}, {"N": "Two", "P": "nowhere  towers"}, {"N": "Three", "P": "Ireo Victory Valley"}, {"N": "Four", "P": ""}]
+    body = {"entity_type": "leads", "mapping": {"full_name": "N", "project": "P"}, "rows": rows, "create_missing": True}
+    before = len(cl.get("/api/v1/projects").get_json()["data"])
+    v = cl.post("/api/v1/import/validate", json=body).get_json()["data"]
+    assert v["new_projects"] == ["Nowhere Towers"] and {e["severity"] for e in v["errors"]} == {"info"} and v["valid"] == 4
+    c = cl.post("/api/v1/import/commit", json=body).get_json()["data"]
+    assert c["created"] == 4 and c["skipped"] == 0 and c["projects_created"] == 1
+    assert len(cl.get("/api/v1/projects").get_json()["data"]) == before + 1
+    leads = {l["first_name"]: l["project_id"] for l in cl.get("/api/v1/leads").get_json()["data"]}
+    assert leads["One"] and leads["One"] == leads["Two"] and leads["Four"] is None
