@@ -15,7 +15,7 @@ from app.services import lead_visibility
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.services import analytics, audit, privacy
-from app.services import ai_marks  # noqa: F401  (registers the hook that remembers what Mona changed)
+from app.services import ai_marks  # noqa: F401  (registers the hook that remembers what Mira changed)
 from app.services.ai import assistant, features, insights, settings as ai_settings, speech, tools
 from app.services.features import plan_limits
 from app.services.usage import current_usage
@@ -49,7 +49,7 @@ class ChatIn(Schema):
     conversation_id: uuid.UUID | None = None
     page: PageIn | None = None
     voice: bool = False  # spoken to the voice assistant: the answer is worded for reading aloud
-    voice_lang: str | None = Field(default=None, pattern="^(auto|en-IN|hi-IN|hi-Latn|pa-IN)$")  # "auto": Mona works out the language from what was said
+    voice_lang: str | None = Field(default=None, pattern="^(auto|en-IN|hi-IN|hi-Latn|pa-IN)$")  # "auto": Mira works out the language from what was said
 
 
 @bp.post("/chat")
@@ -70,10 +70,10 @@ def chat():
     page = d.page.model_dump() if d.page else None
     g.ai_page = page
     lang = d.voice_lang if d.voice else None
-    if d.voice and lang in (None, "auto"):  # Mona answers in the language they spoke: decided here from their words, so it never drifts to English
+    if d.voice and lang in (None, "auto"):  # Mira answers in the language they spoke: decided here from their words, so it never drifts to English
         lang = assistant.LANG_PROMPT[assistant.spoken_lang(d.message)]
     res, proposals = assistant.ask(history, page, voice=d.voice, lang=lang)
-    if d.voice and speech.has_urdu_script(res.text):  # Mona never writes Urdu: one more try, told in so many words, in Hindi (Devanagari)
+    if d.voice and speech.has_urdu_script(res.text):  # Mira never writes Urdu: one more try, told in so many words, in Hindi (Devanagari)
         retry = [*history, {"role": "assistant", "content": res.text}, {"role": "user", "content": "That was in Urdu script. Please answer again, in Hindi written in Devanagari (or in English letters if I spoke Hinglish), never in Urdu."}]
         res, proposals = assistant.ask(retry, page, voice=d.voice, lang="hi-IN")
     say = None
@@ -408,7 +408,7 @@ def capture():
 @protect("ai.use", feature="ai_assistant")
 @limiter.limit("60 per minute")
 def hear():
-    """What was said to Mona, in whatever language (English, Hindi or Hinglish): her own ears, so nobody has to pick a language."""
+    """What was said to Mira, in whatever language (English, Hindi or Hinglish): her own ears, so nobody has to pick a language."""
     f = request.files.get("file")
     if f is None:
         raise bad_request("Attach the recording.", "no_file")

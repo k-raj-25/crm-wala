@@ -24,9 +24,9 @@ import { DetailView, StatsView, TableView } from "./result-views";
     which turns "kal Priya ko call karna" into nonsense. The answer is shown in English letters and read from a Devanagari copy by
     a Hindi voice, because an English voice reads "aaj aapke" like broken English. */
 export type VoiceLang = "en-IN" | "hi-IN" | "hi-Latn";
-/** Mona works out the language herself: the answer says which of the three it came in, and her ready-made lines follow it. */
+/** Mira works out the language herself: the answer says which of the three it came in, and her ready-made lines follow it. */
 const FROM_REPLY: Record<string, VoiceLang> = { en: "en-IN", hi: "hi-IN", hinglish: "hi-Latn" };
-/** A browser listens in one language at a time, so Mona starts with English and switches the listener to Hindi (which also follows Hinglish) when she hears nothing,
+/** A browser listens in one language at a time, so Mira starts with English and switches the listener to Hindi (which also follows Hinglish) when she hears nothing,
     or when the person's last answer was in Hindi or Hinglish, and back again. Whichever one picks up their words stays. */
 const OTHER_EAR: Record<string, string> = { "en-IN": "hi-IN", "hi-IN": "en-IN" };
 /** The language a browser voice reads each of them in (only used when the natural voice is not available). */
@@ -161,7 +161,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
   /** Opens the microphone. `whileTalking`: it is still speaking, so only real speech from the person (not its own echo) cuts it off.
       It keeps listening through short pauses and only answers once they have been quiet for a while (`waitAfter`), so people can
       stop to think mid-sentence. `carry`: what they had already said when the browser stopped listening on its own. */
-  /* Mona's own ears. A browser's listener only understands the one language it is set to, so with the workspace's OpenAI key the
+  /* Mira's own ears. A browser's listener only understands the one language it is set to, so with the workspace's OpenAI key the
      microphone is also recorded while they talk and written down by OpenAI, which works out English, Hindi or Hinglish by itself.
      The browser's listener still shows the words live and knows when they stop; a loudness check covers a language it missed. */
   const take = React.useRef<{ rec: MediaRecorder; chunks: Blob[]; loud: number; stopVad: () => void } | null>(null);
@@ -252,7 +252,7 @@ export function useVoice(chat: Chat, page: () => PageCtx, live: boolean) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hush, startTake, endTake]);
 
-  /** `onStart` puts the answer on screen the moment the voice is heard, so the words and the voice arrive together (until then "Mona is thinking" stays). */
+  /** `onStart` puts the answer on screen the moment the voice is heard, so the words and the voice arrive together (until then "Mira is thinking" stays). */
   const speak = React.useCallback((text: string, onStart?: () => void) => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     const next = () => { if (active.current) listen(); else setPhase("idle"); };
@@ -458,7 +458,7 @@ function Controls({ voice }: { voice: Voice }) {
 }
 
 const PAUSE_OPTIONS: { value: Pause; label: string }[] = [{ value: "quick", label: "Quick" }, { value: "normal", label: "Normal" }, { value: "long", label: "Long" }];
-/** How long Mona waits after you stop talking. Kept on this device. */
+/** How long Mira waits after you stop talking. Kept on this device. */
 function VoiceSettings({ voice }: { voice: Voice }) {
   return (
     <Popover>
@@ -469,7 +469,7 @@ function VoiceSettings({ voice }: { voice: Voice }) {
           <Segmented size="sm" value={voice.pause} onChange={voice.setPause} options={PAUSE_OPTIONS} />
           <p className="mt-1.5 text-xs text-fg-muted">How long a silence means you have finished. Pick Long if you like to stop and think.</p>
         </div>
-        <p className="text-xs text-fg-muted">Mona listens and answers in whichever of English, Hindi or Hinglish you speak, and always uses the same warm voice, Marin.</p>
+        <p className="text-xs text-fg-muted">Mira listens and answers in whichever of English, Hindi or Hinglish you speak, and always uses the same warm voice, Marin.</p>
       </PopoverContent>
     </Popover>
   );
@@ -483,7 +483,7 @@ export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; 
     <MotionConfig reducedMotion="never"> {/* the voice view's motion always runs, whatever Less motion says */}
     <AnimatePresence>
       {open && (
-        <motion.div role="dialog" aria-modal="true" aria-label="Mona, the voice assistant" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
+        <motion.div role="dialog" aria-modal="true" aria-label="Mira, the voice assistant" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
           className="voice-veil fixed inset-0 z-[70] flex flex-col overflow-y-auto overscroll-contain">
           <VoiceLiquid phase={phase} />
           <div className="pointer-events-none sticky top-0 z-10 flex items-center justify-between gap-2 p-3 sm:p-4">
@@ -498,13 +498,13 @@ export function VoiceOverlay({ open, voice, onClose, onText }: { open: boolean; 
           </div>
           <div className={cn("relative mx-auto flex w-full max-w-4xl flex-1 flex-col items-center px-4 pb-10", !has && "justify-center")}>
             <motion.button layout type="button" onClick={voice.tap} disabled={phase === "thinking"} transition={{ type: "spring", stiffness: 210, damping: 26 }}
-              aria-label={voice.micOff ? "Turn the microphone on" : phase === "speaking" ? "Interrupt and talk" : phase === "listening" ? "Listening" : phase === "thinking" ? "Thinking" : "Talk to Mona"}
+              aria-label={voice.micOff ? "Turn the microphone on" : phase === "speaking" ? "Interrupt and talk" : phase === "listening" ? "Listening" : phase === "thinking" ? "Thinking" : "Talk to Mira"}
               className={cn("shrink-0 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-[var(--ring)]", has ? "w-[8.5rem] sm:w-40" : "w-[min(74vw,58vh,27rem)]")}>
               <DotSphere phase={phase} className="w-full" />
             </motion.button>
             <div aria-live="polite" className={cn("w-full text-center", has ? "mt-1" : "mt-2 min-h-14")}>
               {voice.supported ? <>
-                {phase === "thinking" && <p role="status" className="voice-think">Mona is thinking...</p>}
+                {phase === "thinking" && <p role="status" className="voice-think">Mira is thinking...</p>}
                 {line && <p className="mx-auto max-w-2xl text-lg font-medium leading-snug text-fg sm:text-xl">{line}</p>}
                 {line && phase === "listening" && <p className="mt-1.5 text-xs text-fg-subtle">Take your time. I&apos;ll answer when you pause, or tap the ball to send now.</p>}
                 {!voice.interim && result && phase !== "thinking" && <><p className="mx-auto max-w-2xl text-xs text-fg-subtle">“{result.said}”</p><p className="mx-auto mt-1.5 max-w-2xl whitespace-pre-wrap text-base leading-relaxed text-fg sm:text-lg">{result.answer}</p></>}

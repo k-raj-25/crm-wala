@@ -20,29 +20,29 @@ const PROJECT = ["Which flats here are still available?", "Who might want the fl
 const GENERIC = ["What should I do first today?", "Show leads not called in 3 days", "Which source brought the most site visits this month?"];
 const chips = (path: string) => /^\/app\/leads\/[0-9a-f-]{36}/.test(path) ? LEAD : /^\/app\/projects\/[0-9a-f-]{36}/.test(path) ? PROJECT : GENERIC;
 
-/* The top bar's Mona button and the assistant talk through this tiny store: the button asks to toggle, the assistant says
+/* The top bar's Mira button and the assistant talk through this tiny store: the button asks to toggle, the assistant says
    whether it is open (so the button can look pressed). */
 const toggleListeners = new Set<() => void>();
 let openNow = false; const openListeners = new Set<() => void>();
 function setOpenNow(v: boolean) { if (openNow === v) return; openNow = v; openListeners.forEach((f) => f()); }
 const useAssistantOpen = () => React.useSyncExternalStore((f) => { openListeners.add(f); return () => { openListeners.delete(f); }; }, () => openNow, () => false);
 
-/** "Mona", the AI assistant's button in the top bar (between Check in and Create). A pill in the theme colour with a light
+/** "Mira", the AI assistant's button in the top bar (between Check in and Create). A pill in the theme colour with a light
     running round its edge. Opens the assistant, like ⌘J / Ctrl+J. */
-export function MonaButton() {
+export function MiraButton() {
   const on = useAiFeature("chat"); const mod = useModKey(); const open = useAssistantOpen(); const path = usePathname();
   const { mode } = useAssistantMode();
   if (!on || (path.startsWith("/app/ai") && mode !== "voice")) return null; // the AI page is the assistant itself
   return (
-    <Tooltip content="Ask Mona, your AI assistant" shortcut={`${mod} J`} side="bottom">
-      <button type="button" className="mona-btn" aria-expanded={open} aria-label={open ? "Close Mona, the AI assistant" : "Open Mona, the AI assistant"} onClick={() => toggleListeners.forEach((f) => f())}>
-        <span className="mona-dots" aria-hidden /><Sparkles aria-hidden /><span translate="no" className="max-[400px]:hidden">Mona</span>
+    <Tooltip content="Ask Mira, your AI assistant" shortcut={`${mod} J`} side="bottom">
+      <button type="button" className="mira-btn" aria-expanded={open} aria-label={open ? "Close Mira, the AI assistant" : "Open Mira, the AI assistant"} onClick={() => toggleListeners.forEach((f) => f())}>
+        <span className="mira-dots" aria-hidden /><Sparkles aria-hidden /><span translate="no" className="max-[400px]:hidden">Mira</span>
       </button>
     </Tooltip>
   );
 }
 
-/** The assistant itself (⌘J / Ctrl+J, or the Mona button in the top bar). In Voice, the default, it opens the centre-screen voice view: a sphere of
+/** The assistant itself (⌘J / Ctrl+J, or the Mira button in the top bar). In Voice, the default, it opens the centre-screen voice view: a sphere of
     dots that listens straight away. In Text it opens the small chat that knows the page you're on. */
 export function AiDock() {
   const on = useAiFeature("chat"); const path = usePathname(); const s = useAiStatus().data;

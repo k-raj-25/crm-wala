@@ -295,7 +295,7 @@ def test_catch_up_and_presence(app):
     assert me_seen["presence"]["state"] == "online" and "phone" not in me_seen
 
 
-def test_mona_reads_and_prepares_a_team_message(app):
+def test_mira_reads_and_prepares_a_team_message(app):
     owner, rep, _ = _team(app)
     a = _dm(owner, rep)
     _say(rep, a["id"], "Need help with the Gupta deal")

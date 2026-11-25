@@ -1,4 +1,4 @@
-"""Mona and Team chat: read what colleagues wrote, and (after Approve) send a colleague or group a message, optionally with a
+"""Mira and Team chat: read what colleagues wrote, and (after Approve) send a colleague or group a message, optionally with a
 lead, client or deal attached as a card. Same rules as actions.py: sending is a proposal the browser runs as the person."""
 from __future__ import annotations
 

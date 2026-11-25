@@ -1,4 +1,4 @@
-"""`crm_lookup`: Mona reads any CRM screen's data the way that screen does.
+"""`crm_lookup`: Mira reads any CRM screen's data the way that screen does.
 
 Every lookup is one of the app's own GET endpoints, run inside this request as the signed-in person (same token), so the
 endpoint's own permission, plan and lead-visibility checks decide what comes back, exactly as on the page. Nothing is

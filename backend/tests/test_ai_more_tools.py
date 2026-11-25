@@ -1,4 +1,4 @@
-"""The November 2026 audit: everything left on the screens is now doable through Mona (crm_lookup to read any screen,
+"""The November 2026 audit: everything left on the screens is now doable through Mira (crm_lookup to read any screen,
 downloads, builders, bulk changes, notes and call logs, email templates, meetings, towers, WhatsApp templates and
 WhatsApp Automation, training, integrations and the last settings pages), still as cards the person's own role decides."""
 import datetime as dt
