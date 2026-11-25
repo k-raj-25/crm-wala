@@ -14,7 +14,7 @@ export const NAV_GROUPS: { key: NavGroup; label: string }[] = [
 /** Built for realtors: Home on top, then the pages grouped by the job they help with, Settings at the bottom. */
 export const NAV: NavItem[] = [
   { href: "/app", label: "Home", icon: Home, chord: "h" },
-  { href: "/app/tasks", label: "Daily Plan", icon: CheckSquare, perm: "tasks.read", chord: "t", group: "work" },
+  { href: "/app/tasks", label: "Today's Plan", icon: CheckSquare, perm: "tasks.read", chord: "t", group: "work" },
   // Chats holds team chat and email (the old Inbox) on one page, with a switch at the top
   { href: "/app/chat", label: "Chats", icon: MessagesSquare, chord: "x", group: "work" },
   { href: "/app/calendar", label: "Calendar", icon: CalendarDays, perm: "meetings.read", chord: "k", group: "work" },
