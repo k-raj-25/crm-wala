@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { FilterX } from "lucide-react";
 import { useToast } from "@crm/ui";
 
 /**
@@ -23,7 +24,7 @@ export function useFilterToast(tokens: string[], scope = "") {
       const added = [...now].some((t) => !before.has(t));
       const removed = [...before].some((t) => !now.has(t));
       if (added) toastRef.current.success("Filter applied successfully");
-      else if (removed) toastRef.current.success("Filter removed successfully");
+      else if (removed) toastRef.current.toast({ tone: "info", icon: React.createElement(FilterX, { className: "size-5 text-fg-muted", "aria-hidden": true }), title: "Filter removed successfully" });
     }, 400);
     return () => clearTimeout(h);
   }, [sig, scope]);
