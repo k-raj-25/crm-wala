@@ -344,11 +344,11 @@ def _build(ctx: _Ctx, data: dict[str, Any]) -> tuple[dict[str, Any], dict[str, A
     return d, extras, errors
 
 
-def validate_rows(entity: str, mapping: dict[str, str], rows: list[dict]) -> dict:
+def validate_rows(entity: str, mapping: dict[str, str], rows: list[dict], *, create_missing: bool = False) -> dict:
     if entity == "projects":
         return project_import.validate(mapping, rows)
     if entity in inventory_import.FIELDS:
-        return inventory_import.validate(entity, mapping, rows)
+        return inventory_import.validate(entity, mapping, rows, create_missing)
     ctx = _Ctx(entity)
     existing_emails: set[str] = set()
     existing_names: set[str] = set()
@@ -388,11 +388,11 @@ def validate_rows(entity: str, mapping: dict[str, str], rows: list[dict]) -> dic
     return {"total": len(rows), "valid": valid, "errors": errors}
 
 
-def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_duplicates: bool = True) -> dict:
+def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_duplicates: bool = True, create_missing: bool = False) -> dict:
     if entity == "projects":
         return project_import.commit(mapping, rows, skip_duplicates=skip_duplicates)
     if entity in inventory_import.FIELDS:
-        return inventory_import.commit(entity, mapping, rows, skip_duplicates=skip_duplicates)
+        return inventory_import.commit(entity, mapping, rows, skip_duplicates=skip_duplicates, create_missing=create_missing)
     result = validate_rows(entity, mapping, rows)
     bad_rows = {e["row"] for e in result["errors"] if e.get("severity") != "warning"}
     dup_rows = {e["row"] for e in result["errors"] if e.get("severity") == "warning"}

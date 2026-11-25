@@ -1,0 +1,14 @@
+category,projectCategory,city,division,sector,project,tower,unitNumber,status,ownerName,mobileNumbers,email,typology,size,remarks,isApproved,assignedTo,followUpDate,unitId
+Residential,ReadyToMove,Gurgaon,Golf Course Ext. Road,Sector 67,Sample Heights,Tower A,"Floor03,Unit No 301",Interested in calling,M/s Test Family HUF,9000000001,,2 BHK,1435 sqft,2.90 Cr. full white,True,Test Agent One,,a1
+Residential,ReadyToMove,Gurgaon,Golf Course Ext. Road,Sector 67,Sample Heights,Tower A,"Floor03,Unit No 302",Vacant,asha test,9000000002,asha.test@example.com,,,"Not interested 26/5/2026
+ni 14/10/2026
+",False,Test Agent One,2026-12-05 11:30:00,a2
+Residential,ReadyToMove,Gurgaon,Golf Course Ext. Road,Sector 67,Sample Heights,Tower A,"Floor 4, Unit No 401",Rental,asha test,9000000002,,3 BHK+sq+Terrace,2850,,False,Test Agent One,,a3
+Residential,ReadyToMove,Gurgaon,Golf Course Ext. Road,Sector 67,Sample Heights,Tower B,"Floor 1,Unit No 1A",Self Occupied,ravi sample,"9000000003 ,9000000004 (anish)","ravi@example.com , ravi.work@example.com",,,,False,Test Agent Two,,a4
+Residential,ReadyToMove,Gurgaon,Golf Course Ext. Road,Sector 67,Sample Heights,Tower B,"Floor0,Ground 001",Sold,,9000000005,,,,,False,Test Agent Two,,a5
+Residential,ReadyToMove,Gurgaon,Golf Course Ext. Road,Sector 67,Sample Heights,Tower B,"Floor 1,Unit No 1B",Vacant,no phone owner,-,,,,,False,,,a6
+Residential,UnderConstruction,Gurgaon,Golf Course Ext. Road,Sector 63,Sample Arbour,Tower 1,"Floor 2,Unit No 201",Vacant,lost excel,9.72E+11,,,,,False,Test Agent Two,,a7
+Residential,UnderConstruction,Gurgaon,Golf Course Ext. Road,Sector 63,Sample Arbour,Tower 1,"Floor 2,Unit No 202",Vacant,nri owner,001 310 5919677 USA,,,,,False,Test Agent Two,,a8
+Residential,UnderConstruction,Gurgaon,Golf Course Ext. Road,Sector 63,Sample Arbour,Tower 2,Ground 003,Vacant,ground owner,99999 99998,,,,,True,Test Agent Two,,a9
+Commercial,UnderConstruction,Delhi,Expressway Zone,Sector 142,Sample CyberPark,Block B,B-110,Vacant,office owner,9000000006,,,,,False,6916b6a2f4da1b6510b32f34,,a10
+Residential,ReadyToMove,Gurgaon,Golf Course Ext. Road,Sector 67,Sample Heights,Tower A,"Floor03,Unit No 301",Vacant,repeat row,9000000007,,,,,False,Test Agent One,,a11

@@ -91,6 +91,7 @@ class CrudResource:
     custom_fields: ClassVar[bool] = False
     bulk_fields: ClassVar[set[str]] = set()
     export_columns: ClassVar[list[tuple[str, Callable[[Any], Any]]]] = []
+    phone_columns: ClassVar[tuple[str, ...]] = ()  # export columns besides "Phone" that hold a phone number (masked for people who can't see numbers)
     owner_field: ClassVar[str | None] = "owner_id"
     perm: ClassVar[str | None] = None  # permission prefix when it differs from the URL segment (calls are covered by meetings.*)
 
@@ -371,7 +372,7 @@ class CrudResource:
             o._owner_name = users.get(getattr(o, self.owner_field), {}).get("name") if self.owner_field else None  # type: ignore[attr-defined]
             o._owner_email = users.get(getattr(o, self.owner_field), {}).get("email") if self.owner_field else None  # type: ignore[attr-defined]
         self.export_prepare(rows)
-        cols: list[tuple[str, Callable[[Any], Any], bool]] = [(h, fn, h == "Phone") for h, fn in self.export_columns]
+        cols: list[tuple[str, Callable[[Any], Any], bool]] = [(h, fn, h == "Phone" or h in self.phone_columns) for h, fn in self.export_columns]
         if self.custom_fields:
             used = {h.lower() for h, _, _ in cols}
             for d in cf_service.definitions(g.workspace.id, self.entity_type):

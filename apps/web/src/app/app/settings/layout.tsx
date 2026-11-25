@@ -14,7 +14,7 @@ const GROUPS = [
   { title: "Team", items: [["team", "Team", Users, "team.read"], ["roles", "Roles & permissions", KeyRound, "team.read"], ["lead-assignment", "Lead assignment", UserCheck, "settings.manage"], ["lead-visibility", "Lead visibility", Eye, "owner"], ["attendance", "Attendance", Clock], ["motivation", "Motivation & targets", Trophy], ["training", "Training", GraduationCap, "owner"]] },
   { title: "Leads", items: [["pipelines", "Pipelines & stages", GitBranch, "pipelines.read"], ["lead-statuses", "Lead statuses", ListChecks, "settings.manage"], ["custom-fields", "Custom fields", Wand2, "settings.manage"], ["tags", "Tags", Tags, "settings.manage"], ["first-call", "First-call speed", Timer], ["reminders", "Reminders", BellRing]] },
   { title: "Messages", items: [["email", "Email & templates", Mail, "emails.read"], ["welcome", "Welcome messages", Send, "settings.manage"]] },
-  { title: "Workspace", items: [["workspace", "Workspace & branding", Building2, "settings.manage"], ["ai", "AI assistant", Sparkles, "ai.use"], ["rentals", "Rentals", FileClock, "units.read"], ["data", "Import & export", Database, "data.export"], ["audit", "Audit log", ClipboardList, "audit.read"]] },
+  { title: "Workspace", items: [["workspace", "Workspace & branding", Building2, "settings.manage"], ["ai", "AI assistant", Sparkles, "ai.use"], ["rentals", "Rentals", FileClock, "units.read"], ["flat-statuses", "Flat statuses", ListChecks, "owner"], ["data", "Import & export", Database, "data.export"], ["audit", "Audit log", ClipboardList, "audit.read"]] },
 ] as const;
 const byLabel = (a: readonly unknown[], b: readonly unknown[]) => String(a[1]).localeCompare(String(b[1]));
 /** Sections that also need a plan feature. */

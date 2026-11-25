@@ -6,6 +6,7 @@ import { Dialog as D } from "radix-ui";
 import * as React from "react";
 import { Button, cn, formatDate, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
+import { useBackgroundPoll } from "@/lib/sleep-mode";
 import { useAccess } from "@/lib/queries";
 import { tone, useUnlockAudio, wakeAudio } from "@/lib/sound";
 import { startNavigation } from "../shell/pending-nav";
@@ -141,8 +142,9 @@ const CHANNEL = "crm-reminders";
 export function ReminderPopups() {
   const { me, restricted } = useAccess(); const router = useRouter(); const qc = useQueryClient(); const toast = useToast();
   useUnlockAudio();
+  const bgPoll = useBackgroundPoll();
   const q = useQuery({
-    queryKey: ["reminders-due"], enabled: !!me?.workspace && !restricted, refetchInterval: 30_000, refetchIntervalInBackground: true,
+    queryKey: ["reminders-due"], enabled: !!me?.workspace && !restricted, refetchInterval: 30_000, refetchIntervalInBackground: bgPoll,
     queryFn: () => api.get<{ settings: ReminderSettings; items: Reminder[] }>("/api/v1/reminders/due"),
   });
   const [handled, setHandled] = React.useState<string[]>([]);

@@ -249,7 +249,7 @@ Most of these are buttons in Super Admin (superadmins only). The commands do the
 | Back up now | **Backups > Back up now** | `bash /opt/crm-wala/deploy/hostinger/backup.sh` |
 | Restore a backup | **Backups > Restore** | `bash /opt/crm-wala/deploy/hostinger/restore.sh /srv/crmwala/backups/db/crm-<date>.dump` |
 | Restart part of the CRM | **Server > Restart** | `docker compose -f docker-compose.prod.yml restart api` (in `deploy/hostinger`) |
-| Free disk space | **Server > Free disk space** (also every Sunday) | `docker image prune -f && docker builder prune -af --filter until=168h` |
+| Free disk space | **Server > Free disk space** (also every Sunday) | `docker builder prune -af`, then removes images no container uses (keeps the running and `:previous` app images) |
 | Run a background job now | **Background jobs > Run now** | |
 | Change a setting | | edit `deploy/hostinger/.env`, then `docker compose -f docker-compose.prod.yml up -d` in that folder |
 

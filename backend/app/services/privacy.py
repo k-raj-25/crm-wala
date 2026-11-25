@@ -76,6 +76,8 @@ def mask_records(entity_type: str, dicts: list[dict]) -> list[dict]:
         if d.get("phone"):
             d["phone"] = mask(d["phone"])
             d["phone_masked"] = True
+        if d.get("other_phones"):
+            d["other_phones"] = [mask(x) for x in d["other_phones"]]
         custom = d.get("custom")
         if keys and isinstance(custom, dict):
             d["custom"] = {k: (mask(v) if k in keys else v) for k, v in custom.items()}

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ApiError } from "@crm/ui";
 import { LanguageProvider } from "@/lib/i18n";
 import { PwaRoot } from "@/components/pwa/pwa";
+import { SleepWatcher } from "@/lib/sleep-mode";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(() => new QueryClient({
@@ -17,7 +18,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }));
   return (
     <QueryClientProvider client={client}>
-      <LanguageProvider><ThemeProvider><TooltipProvider><ToastProvider>{children}<PwaRoot /></ToastProvider></TooltipProvider></ThemeProvider></LanguageProvider>
+      <LanguageProvider><ThemeProvider><TooltipProvider><ToastProvider>{children}<PwaRoot /><SleepWatcher /></ToastProvider></TooltipProvider></ThemeProvider></LanguageProvider>
       <LiquidGlass />
       <CalmBackground />
     </QueryClientProvider>

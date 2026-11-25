@@ -25,6 +25,7 @@ for _res, _label in RESOURCES.items():
         PERMISSIONS[f"{_res}.{_a}"] = (_res, f"{_a.capitalize()} {_label.lower()}")
 PERMISSIONS.update(
     {
+        "units.approve": ("units", "Approve flats (flats that aren't approved are hidden from everyone else)"),
         "leads.convert": ("leads", "Convert leads"),
         "deals.close": ("deals", "Mark deals won or lost"),
         "data.import": ("data", "Import data"),
@@ -73,7 +74,7 @@ SYSTEM_ROLES: dict[str, dict] = {
     "manager": {
         "name": "Manager", "rank": 60, "description": "Manage the team's pipeline, automations and reports.",
         "permissions": _rw(*_CORE, "pipelines", "automations")
-        + ["leads.convert", "deals.close", "data.import", "data.export", "reports.read", "reports.manage", "ai.use",
+        + ["units.approve", "leads.convert", "deals.close", "data.import", "data.export", "reports.read", "reports.manage", "ai.use",
            "team.read", "integrations.manage", "phones.reveal", "calls.place"],
     },
     "sales_rep": {

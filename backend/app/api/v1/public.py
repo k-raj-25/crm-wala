@@ -41,6 +41,16 @@ def _workspace_by_token(token: str) -> Workspace:
     return ws
 
 
+@bp.get("/server-mode")
+def server_mode():
+    """Tells open CRM tabs whether to stop background refreshing when idle (set in the admin panel) so a free host can sleep."""
+    from app.services.settings import get_setting
+
+    resp = ok({"allow_sleep": bool(get_setting("allow_sleep", default=False))})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @bp.post("/forms/<token>")
 @limiter.limit("20 per minute")
 def submit_form(token):

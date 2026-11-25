@@ -85,6 +85,9 @@ class Contact(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     last_name: Mapped[str | None] = mapped_column(String(100))
     email: Mapped[str | None] = mapped_column(String(254), index=True)
     phone: Mapped[str | None] = mapped_column(String(40))
+    # More numbers / emails for the same person (a flat owner's second mobile). Reference only: calls and WhatsApp use `phone`. Masked like `phone`.
+    other_phones: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    other_emails: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
     job_title: Mapped[str | None] = mapped_column(String(120))
     company_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("companies.id", ondelete="SET NULL"), index=True)
     owner_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
@@ -504,6 +507,8 @@ class Unit(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     area_sqft: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2))
     facing: Mapped[str | None] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(String(15), default="vacant", server_default="vacant", index=True)
+    # An owner-made status (Settings > Flat statuses). `status` then holds the built-in one it behaves like, so counts and matching stay right.
+    custom_status: Mapped[str | None] = mapped_column(String(40))
     sale_price: Mapped[decimal.Decimal | None] = mapped_column(Numeric(16, 2))
     monthly_rent: Mapped[decimal.Decimal | None] = mapped_column(Numeric(16, 2))
     owner_contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"), index=True)  # who owns the flat
@@ -514,6 +519,10 @@ class Unit(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     status_changed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     notes: Mapped[str | None] = mapped_column(Text)
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    # False = not approved yet: only people who may approve flats (units.approve) see it in the inventory. Spreadsheet imports can set it.
+    is_approved: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)  # the team member looking after this flat / its owner
+    follow_up_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
     @property
     def name(self) -> str:
