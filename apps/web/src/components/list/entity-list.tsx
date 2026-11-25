@@ -83,7 +83,8 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
   const views = useQuery({ queryKey: ["views", cfg.entityType], queryFn: () => api.get<SavedView[]>("/api/v1/views", { entity_type: cfg.entityType }) });
   const rows = list.data?.data ?? []; const meta = list.data?.meta;
 
-  const filterKeys = new Set(cfg.filters.flatMap((f) => (f.kind === "range" ? [f.param + "_min", f.param + "_max"] : f.kind === "date" ? [f.param + "_from", f.param + "_to"] : f.kind === "place" ? [...PLACE_PARAMS] : [f.param])));
+  const defKeys = (f: FilterDef): string[] => (f.kind === "range" ? [f.param + "_min", f.param + "_max"] : f.kind === "date" ? [f.param + "_from", f.param + "_to"] : f.kind === "place" ? [...PLACE_PARAMS] : [f.param]);
+  const filterKeys = new Set(cfg.filters.flatMap(defKeys));
   const specialKeys = ["follow_up", "stale_days", "closing", "status", "owner_id"];
   const activeFilters = [...params.entries()].filter(([k, v]) => (filterKeys.has(k) || specialKeys.includes(k)) && v);
   const activeViewId = params.get("view");
@@ -194,7 +195,13 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
               <div className={cn("overflow-x-auto transition-opacity", list.isFetching && "opacity-60")}>
                 <ColumnsScope prefs={colPrefs}><Table>
                   <THead><TR className="border-b-0"><TH className="w-10 pl-4"><Checkbox checked={allOn ? true : selected.size ? "indeterminate" : false} onCheckedChange={toggleAll} aria-label="Select all" /></TH>
-                    {cfg.columns.map((c) => <TH key={c.key} col={c.key} sortable={!!c.sort} sortDir={sortDir(c.sort)} onSort={() => toggleSort(c.sort!)} className={c.align === "right" ? "text-right" : undefined}>{c.label}</TH>)}</TR></THead>
+                    {cfg.columns.map((c) => {
+                      // Clicking the header opens that column's filters; only the small button at its far right sorts.
+                      const defs = cfg.filters.filter((f) => c.filter?.includes(f.param)); const keys = defs.flatMap(defKeys);
+                      return <TH key={c.key} col={c.key} sortable={!!c.sort} sortDir={sortDir(c.sort)} onSort={() => toggleSort(c.sort!)} className={c.align === "right" ? "text-right" : undefined}
+                        filter={defs.length ? defs.map((f) => <FilterField key={f.param} def={f} params={params} set={setParam} setMany={setParams} />) : undefined}
+                        filterActive={keys.some((k) => !!params.get(k))} onFilterClear={() => setParams(Object.fromEntries(keys.map((k) => [k, null])))}>{c.label}</TH>;
+                    })}</TR></THead>
                   <tbody>{rows.map((r, i) => (
                     <TR key={r.id} data-tour={i === 0 ? "list-row" : undefined} className={cn("group cursor-pointer hover:bg-surface-hover", selected.has(r.id) && "bg-primary-soft/40")} onMouseEnter={() => router.prefetch(cfg.href(r))} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a,input,[role=checkbox],[role=combobox],[role=menuitem]")) return; navigate(router, cfg.href(r)); }}>
                       <TD className="pl-4"><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label="Select row" /></TD>
