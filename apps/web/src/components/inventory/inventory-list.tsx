@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Badge, Button, Card, ColumnsPicker, ColumnsScope, EmptyState, ErrorState, Input, Popover, PopoverContent, PopoverTrigger, SkeletonRows, Table, TD, TH, THead, TR, cn, useColumnPrefs, useDebounce, useMediaQuery, useTheme } from "@crm/ui";
 import { navigate } from "@/components/shell/pending-nav";
+import { useFilterToast } from "@/lib/use-filter-toast";
 import { FilterField, filterPanelWidth } from "@/components/list/entity-list";
 import type { FilterDef } from "@/components/list/types";
 import { FilterPill, LocationPill } from "@/components/places/place-filters";
@@ -175,6 +176,7 @@ export function InventoryList() {
   const list = useQuery({ queryKey: ["units", "inventory", params, page], placeholderData: keepPreviousData, queryFn: () => api.page<Unit>("/api/v1/units", { ...params, page, per_page: PER_PAGE }) });
   const facets = usePlaces(place, { bhks: true }).data;
   const rows = list.data?.data ?? []; const meta = list.data?.meta;
+  useFilterToast([...Object.entries(f).filter(([k, v]) => v && k !== "sort").map(([k, v]) => `${k}=${v}`), ...(dq ? ["q"] : [])]);
   const narrowed = Object.entries(f).some(([k, v]) => v && k !== "sort") || !!dq;
   // The Budget pill and the panel's Price max are one setting; a typed amount shows on the pill too.
   const budgets = BUDGETS.map(String).concat(f.sale_price_max && !BUDGETS.map(String).includes(f.sale_price_max) ? [f.sale_price_max] : []);

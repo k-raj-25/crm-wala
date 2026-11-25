@@ -5,6 +5,7 @@ import { ArrowRight, BarChart3, Building2, Check, ChevronRight, Download, FileTe
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
+import { useFilterToast } from "@/lib/use-filter-toast";
 import { ApiError, Badge, BarsChart, Button, Card, ConfirmDialog, DonutChart, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, Segmented, Skeleton, Tooltip, cn, formatMoneyCompact, useTheme, useToast, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs } from "@crm/ui";
 import { ListingWriter } from "@/components/ai/listing-writer";
 import { SocietyCompareButton } from "@/components/compare/society-compare";
@@ -63,6 +64,8 @@ export function ProjectView() {
   const towerId = towers.find((t) => t.id === (sp.get("tower") ?? unitProbe.data?.tower_id))?.id ?? towers[0]?.id;
   const view = (["building", "list", "analytics"].includes(sp.get("view") ?? "") ? sp.get("view") : "building") as View;
   const building = useQuery({ queryKey: ["building", id, towerId], enabled: !!towerId, queryFn: () => api.get<Building>(`/api/v1/projects/${id}/towers/${towerId}/building`), refetchInterval: 60_000 });
+
+  useFilterToast([...spot.statuses.map((x) => `status=${x}`), ...(spot.bhk ? [`bhk=${spot.bhk}`] : []), ...(spot.q.trim() ? ["q"] : [])], towerId ?? "");
 
   const nav = (patch: Record<string, string | null>) => {
     const q = new URLSearchParams(sp.toString());

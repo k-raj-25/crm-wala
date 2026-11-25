@@ -3694,5 +3694,7 @@
 "Whose numbers to show": "Kiske numbers dikhayein",
 "assigned to {0}": "{0} ko saunpe gaye",
 "Filter this column": "Is column ko filter karein",
-"Sort this column": "Is column ko sort karein"
+"Sort this column": "Is column ko sort karein",
+"Filter applied successfully": "Filter safaltapoorvak laga diya gaya",
+"Filter removed successfully": "Filter safaltapoorvak hata diya gaya"
 }
