@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { ApiError, Button, Drawer, Field, Input, NativeSelect, Skeleton, Textarea, cn, formatDate, timeAgo, useTheme, useToast, WhatsAppIcon } from "@crm/ui";
+import { UnitRemarks } from "./unit-remarks";
 import { ListingWriter } from "@/components/ai/listing-writer";
 import { AsyncSelect, toLocalInput } from "@/components/forms/fields";
 import { isMasked } from "@/components/records/phone-field";
@@ -187,7 +188,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border p-4 text-sm">
                 {[["Size", u.bhk ?? "—"], ["Area", u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : "—"], ["Facing", u.facing ?? "—"], ["Type", UNIT_KINDS.find((k) => k[0] === u.kind)?.[1] ?? u.kind],
                   ["Sale price", money(u.sale_price)], ["Monthly rent", money(u.monthly_rent)], ["Per sq ft", u.sale_price && u.area_sqft ? `₹${Math.round(u.sale_price / u.area_sqft).toLocaleString("en-IN")}` : "—"], ["Asking", priceLine(u)],
-                  ...(u.assigned_to_name ? [["Assigned to", u.assigned_to_name]] : []), ...(u.follow_up_at ? [["Next follow-up", formatDate(u.follow_up_at, "datetime")]] : [])].map(([k, v]) => (
+                  ...(u.assigned_to_name ? [["Assigned to", u.assigned_to_name]] : []), ...(u.follow_up_at ? [["Next follow-up", formatDate(u.follow_up_at)]] : [])].map(([k, v]) => (
                   <div key={k}><dt className="text-xs text-fg-muted">{k}</dt><dd className="mt-0.5 font-medium tabular-nums">{v}</dd></div>))}
                 {u.notes && <div className="col-span-2"><dt className="text-xs text-fg-muted">Notes</dt><dd className="mt-0.5 whitespace-pre-line">{u.notes}</dd></div>}
               </dl>
@@ -204,6 +205,8 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
               ))}
             </section>
           )}
+
+          <UnitRemarks u={u} canEdit={canEdit} onChanged={refresh} />
 
           <section className="flex flex-wrap gap-2" aria-label="Actions">
             {canEdit && <Button variant="secondary" size="sm" onClick={() => setVisit({ lead: null, at: toLocalInput(new Date(Date.now() + 864e5).toISOString().replace(/T.*/, "T11:00:00")) })}><CalendarPlus /> Schedule site visit</Button>}
