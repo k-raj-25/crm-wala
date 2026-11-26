@@ -1,4 +1,5 @@
 import datetime as dt
+import itertools
 from zoneinfo import ZoneInfo
 
 from app.core.tenant import bypass_scope
@@ -26,8 +27,12 @@ def _setup(app, **settings):
     return owner, mgr, rep
 
 
+_phones = itertools.count(9876500100)
+
+
 def _lead(cl, **kw) -> dict:
-    r = cl.post("/api/v1/leads", json={"first_name": "Jasmine", "last_name": "Kaur", "phone": PHONE, **kw})
+    # each lead gets its own number: a phone number can belong to only one lead
+    r = cl.post("/api/v1/leads", json={"first_name": "Jasmine", "last_name": "Kaur", "phone": f"+91{next(_phones)}", **kw})
     assert r.status_code == 201, r.get_json()
     return r.get_json()["data"]
 
