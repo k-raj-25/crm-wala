@@ -1,4 +1,5 @@
 import datetime as dt
+import itertools
 import uuid
 
 from app.core.tenant import bypass_scope
@@ -7,8 +8,12 @@ from app.models import Lead, Meeting, WhatsAppMessage
 from app.models.base import utcnow
 
 
+_phones = itertools.count(9812345678)
+
+
 def _lead(cl, **kw):
-    r = cl.post("/api/v1/leads", json={"first_name": "Meera", "phone": "+919812345678", **kw})
+    # each lead gets its own number: a phone number can belong to only one lead
+    r = cl.post("/api/v1/leads", json={"first_name": "Meera", "phone": f"+91{next(_phones)}", **kw})
     assert r.status_code == 201, r.get_json()
     return r.get_json()["data"]["id"]
 

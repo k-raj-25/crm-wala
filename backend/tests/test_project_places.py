@@ -1,3 +1,4 @@
+import itertools
 import io
 
 from tests.conftest import signup
@@ -79,7 +80,8 @@ def test_projects_list_server_filters_and_sorts(client):
 
 def test_leads_filtered_by_project_place_or_their_areas(client):
     a, b, c, d = _seed(client)
-    lead = lambda **kw: client.post("/api/v1/leads", json={"first_name": "L", "phone": "+919812345678", **kw}).get_json()["data"]["id"]
+    phones = itertools.count(9812345678)  # one lead per phone number
+    lead = lambda **kw: client.post("/api/v1/leads", json={"first_name": "L", "phone": f"+91{next(phones)}", **kw}).get_json()["data"]["id"]
     by_project = lead(project_id=a["id"])
     by_city = lead(locations=["Gurgaon"])
     by_sector = lead(locations=["Sector 79, Golf Course Road"])  # Sector 79 is a Haryana project's sector

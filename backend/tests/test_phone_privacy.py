@@ -26,7 +26,7 @@ def test_mask_keeps_country_code_and_last_two_digits():
 
 def test_sales_rep_sees_masked_numbers_everywhere(app):
     owner, _ = signup(app)
-    lead = owner.post("/api/v1/leads", json={"first_name": "Jasmine", "last_name": "Dhillon", "phone": PHONE, "intent": "buy", "bhk": "3 BHK",
+    lead = owner.post("/api/v1/leads", json={"first_name": "Jasmine", "last_name": "Dhillon", "phone": PHONE, "email": "jasmine@example.com", "intent": "buy", "bhk": "3 BHK",
                                               "budget_max": 22000000}).get_json()["data"]
     contact = owner.post("/api/v1/contacts", json={"first_name": "Ravi", "phone": PHONE}).get_json()["data"]
     assert lead["phone"] == PHONE and "phone_masked" not in lead
@@ -48,7 +48,8 @@ def test_sales_rep_sees_masked_numbers_everywhere(app):
 
     dup = rep.get("/api/v1/duplicates/check", query_string={"entity_type": "lead", "phone": "98765 43210"}).get_json()["data"]
     assert [d["name"] for d in dup] == ["Jasmine Dhillon"] and "43210" not in dup[0]["phone"]
-    owner.post("/api/v1/leads", json={"first_name": "Jas", "phone": "9876543210", "owner_id": _user_id(rep)})
+    # a second lead with the same email (not the same number: one lead per number) forms a duplicate group
+    owner.post("/api/v1/leads", json={"first_name": "Jas", "phone": "9876500000", "email": "jasmine@example.com", "owner_id": _user_id(rep)})
     groups = rep.get("/api/v1/duplicates", query_string={"entity_type": "lead"}).get_json()["data"]
     assert groups and all("43210" not in g["key"] and all("43210" not in (r["phone"] or "") for r in g["records"]) for g in groups)
 

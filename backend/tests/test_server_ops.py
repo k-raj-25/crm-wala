@@ -121,7 +121,7 @@ def test_task_log_follows_offset_and_download(app, ops):
     tmp, _ = ops
     jid = "a" * 32
     (tmp / f"out/jobs/{jid}.json").write_text(json.dumps({"id": jid, "action": "prepare_download", "status": "succeeded", "result": {"file": DUMP}}))
-    (tmp / f"out/jobs/{jid}.log").write_text("line one\nline two\n")
+    (tmp / f"out/jobs/{jid}.log").write_bytes(b"line one\nline two\n")  # bytes: write_text would turn \n into \r\n on Windows
     (tmp / f"out/downloads/{jid}.dump").write_bytes(b"PGDMP-fake")
     adm = admin_login(app, *make_admin(app))
     d = adm.get(f"/admin-api/v1/ops/tasks/{jid}").get_json()["data"]
