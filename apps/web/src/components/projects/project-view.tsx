@@ -21,7 +21,7 @@ import { AVAILABLE, PROJECT_KINDS, PROJECT_STAGES, STATUS, STATUS_ORDER, floorLa
 import type { Building, Project, Summary, UnitMini, UnitStatus } from "@/lib/realestate";
 import { AddFloorsDialog, AddTowerDialog, AddUnitDialog } from "./forms";
 import { EditDetailsDialog, ProjectCover, ProjectDetailsDialog } from "./details";
-import { BuildingView, NO_SPOT, REMOVABLE, Sky, fitsSpot, isSpotting } from "./building";
+import { BuildingView, NO_SPOT, REMOVABLE, Sky, StatusLegend, fitsSpot, isSpotting } from "./building";
 import type { Spot } from "./building";
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import { TowerArt } from "./tower-art";
@@ -215,6 +215,7 @@ export function ProjectView() {
                 )}
               </Card>
 
+              {view === "building" && <StatusLegend className="mb-0 rounded-xl border border-border bg-surface px-3 py-2.5" />}
               {view === "building" && (
                 <Sky className="rounded-2xl border border-border px-2 pb-0 pt-5 sm:px-6">
                   <BuildingView data={b} spot={spot} onOpen={openOrPick} picked={picking ? picked : null} onAddFlat={shaping ? addFlat : undefined} adding={adding} flashFloor={flash} registerFloor={(f, el) => { if (el) floorEls.current.set(f, el); else floorEls.current.delete(f); }} />

@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, u
 import { Check, Minus, Plus } from "lucide-react";
 import * as React from "react";
 import { cn, useTheme } from "@crm/ui";
-import { STATUS, floorLabel, holdLeft, money, priceLine } from "@/lib/realestate";
+import { STATUS, STATUS_ORDER, floorLabel, holdLeft, money, priceLine } from "@/lib/realestate";
 import type { Building, UnitMini, UnitStatus } from "@/lib/realestate";
 
 /* ---- spotlight filter ------------------------------------------------------------------------------------------------ */
@@ -91,7 +91,7 @@ function tileStyle(status: UnitStatus, dark: boolean): React.CSSProperties {
     color: dark ? s.inkDark : s.ink,
     backgroundColor: bg,
     // glass: a light-to-dark wash, and (for lived-in flats) a lamp glowing in the corner
-    backgroundImage: `linear-gradient(160deg, rgba(255,255,255,${status === "vacant" ? 0.45 : 0.22}) 0%, rgba(255,255,255,0) 48%, rgba(0,0,0,.14) 100%)${lamp}`,
+    backgroundImage: `linear-gradient(160deg, rgba(255,255,255,${status === "vacant" ? 0.25 : 0.22}) 0%, rgba(255,255,255,0) 48%, rgba(0,0,0,.14) 100%)${lamp}`,
     ["--st" as string]: bg,
   };
 }
@@ -132,10 +132,11 @@ const UnitTile = React.memo(function UnitTile({ u, dark, dim, hit, delay, animat
       {shaping && !locked && <span aria-hidden className="absolute bottom-0 right-0 z-10 grid size-5 place-items-center rounded-tl-[3.5px] bg-danger text-white"><Minus className="size-3.5" strokeWidth={3} /></span>}
       {picked && <span aria-hidden className="pick-badge absolute bottom-0 right-0 z-10 grid size-5 place-items-center rounded-tl-[3.5px] bg-primary text-primary-fg"><Check className="size-3.5" strokeWidth={3} /></span>}
       <span className="flex items-start justify-between gap-1">
-        <span className="text-[0.8125rem] font-semibold tabular-nums leading-none">{u.number}</span>
+        <span className="text-sm font-semibold tabular-nums leading-none">{u.number}</span>
+        <span className="min-w-0 flex-1 truncate text-right text-xs font-semibold leading-none @max-[110px]/tile:hidden">{s.label}</span>
         <Icon className={cn("size-3.5 shrink-0 opacity-90", `ico-${u.status}`)} aria-hidden />
       </span>
-      <span className={cn("flex items-end justify-between gap-1 text-[0.65625rem] font-medium leading-none opacity-90", (picked || (shaping && !locked)) && "pr-4")}>
+      <span className={cn("flex items-end justify-between gap-1 text-xs font-medium leading-none opacity-95", (picked || (shaping && !locked)) && "pr-4")}>
         <span className="truncate">{left ? <>{left.replace(" left", "")}<span className="@max-[100px]/tile:hidden"> left</span></> : u.bhk?.replace(" BHK", "BHK") ?? ""}</span>
         <span className="truncate @max-[80px]/tile:hidden">{u.status === "vacant" ? "" : priceLine(u).replace("/mo", "")}</span>
       </span>
@@ -262,7 +263,7 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
   const maxW = Math.min(1120, 104 + cols * 132);
   // Flats are never squeezed to fit: every tile keeps its full size and details, and a tower too wide for the space scrolls sideways
   // (floor numbers and the tower's name stay pinned). Narrowest width: label + gap + flats + gaps (12px, the wide-frame gap) + frame padding.
-  const minW = 26 + 8 + cols * 96 + (cols - 1) * 12 + 18, minWsm = 62 + 12 + cols * 96 + (cols - 1) * 12 + 34;
+  const minW = 38 + 8 + cols * 96 + (cols - 1) * 12 + 18, minWsm = 74 + 12 + cols * 96 + (cols - 1) * 12 + 34;
 
   return (
     <div ref={wrap} className="relative" onPointerLeave={calm}>
@@ -277,9 +278,9 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
             const anyHit = !spotting || f.units.some((u) => fitsSpot(u, spot));
             return (
               <div key={f.floor} ref={(el) => registerFloor?.(f.floor, el)} role="listitem" data-floor={f.floor}
-                className={cn("grid grid-cols-[26px_1fr] items-center gap-2 rounded-md border-b-[5px] border-[var(--slab)] sm:grid-cols-[62px_1fr] sm:gap-3", "py-2.5 sm:py-3", flashFloor === f.floor && "floor-flash", !anyHit && "opacity-60")}>
-                <div className="sticky left-0 z-[5] flex items-center justify-end self-stretch bg-[var(--frame)] pr-1 text-right leading-tight text-[color:var(--facade-ink)]">
-                  <div className="text-[0.6875rem] font-semibold sm:text-xs"><span className="sm:hidden">{f.floor === 0 ? "G" : String(f.floor).padStart(2, "0")}</span><span className="hidden sm:inline">{floorLabel(f.floor)}</span></div>
+                className={cn("grid grid-cols-[38px_1fr] items-center gap-2 rounded-md border-b-[5px] border-[var(--slab)] sm:grid-cols-[74px_1fr] sm:gap-3", "py-2.5 sm:py-3", flashFloor === f.floor && "floor-flash", !anyHit && "opacity-60")}>
+                <div className="sticky left-0 z-[5] flex items-center justify-center self-stretch rounded-md border border-[var(--rail-edge)] bg-[var(--rail)] text-center leading-tight text-[color:var(--rail-ink)] shadow-[2px_0_0_0_var(--frame)]">
+                  <div className="text-sm font-bold tabular-nums"><span className="sm:hidden">{f.floor === 0 ? "G" : String(f.floor).padStart(2, "0")}</span><span className="hidden sm:inline">{floorLabel(f.floor)}</span></div>
                 </div>
                 <div className="grid gap-2 @2xl:gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
                   {f.units.map((u) => {
@@ -332,5 +333,22 @@ function HoverCard({ u, hint }: { u: UnitMini; hint: string }) {
       {left && <p className="mt-1 text-xs font-medium text-[#7c3aed] dark:text-[#a78bfa]">Hold · {left}</p>}
       <p className="mt-1.5 text-[0.6875rem] text-fg-subtle">{hint}</p>
     </div>
+  );
+}
+
+/** What each colour means. Dots only on a phone (the name is in the tooltip and read aloud); dot, icon and name from sm up. */
+export function StatusLegend({ className }: { className?: string }) {
+  return (
+    <ul aria-label="Colour key" className={cn("mb-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-fg", className)}>
+      {STATUS_ORDER.map((k) => {
+        const m = STATUS[k]; const Icon = m.icon;
+        return (
+          <li key={k} title={`${m.label}: ${m.hint}`} className="flex items-center gap-1.5">
+            <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-[5px] border border-black/15 dark:border-white/30" style={{ background: m.bg, color: m.ink }}><Icon className="hidden size-3 sm:block" /></span>
+            <span className="sr-only sm:not-sr-only">{m.label}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

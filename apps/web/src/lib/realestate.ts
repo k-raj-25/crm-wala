@@ -1,4 +1,4 @@
-import { BadgeCheck, BookmarkCheck, DoorOpen, Hourglass, Home, KeyRound, Tag } from "lucide-react";
+import { BadgeCheck, BookmarkCheck, DoorOpen, Hourglass, Home, KeyRound, Tag, UserCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { formatMoneyCompact } from "@crm/ui";
 
@@ -7,15 +7,39 @@ export type UnitStatus = "vacant" | "for_sale" | "for_rent" | "on_hold" | "booke
 /** One entry per colour on the building. `bg` is the lit window, `ink` the text on it. Every status also has its own icon
  *  so the meaning never depends on colour alone (red/green is a common colour-blindness pair). */
 export const STATUS: Record<UnitStatus, { label: string; hint: string; bg: string; bgDark: string; ink: string; inkDark: string; icon: LucideIcon; group: "open" | "progress" | "closed" | "lived" }> = {
-  vacant: { label: "Vacant", hint: "Empty, not listed yet", bg: "#dfe5ee", bgDark: "#2b3140", ink: "#3b4558", inkDark: "#b4bccd", icon: DoorOpen, group: "open" },
+  vacant: { label: "Vacant", hint: "Empty, not listed yet", bg: "#d4d4d8", bgDark: "#52525b", ink: "#27272a", inkDark: "#fafafa", icon: DoorOpen, group: "open" },
   for_sale: { label: "For sale", hint: "Listed for sale", bg: "#dc2626", bgDark: "#dc2626", ink: "#ffffff", inkDark: "#ffffff", icon: Tag, group: "open" },
   for_rent: { label: "For rent", hint: "Listed for rent", bg: "#0e7490", bgDark: "#0e7490", ink: "#ffffff", inkDark: "#ffffff", icon: KeyRound, group: "open" },
   on_hold: { label: "On hold", hint: "Held for a client", bg: "#7c3aed", bgDark: "#7c3aed", ink: "#ffffff", inkDark: "#ffffff", icon: Hourglass, group: "progress" },
   booked: { label: "Booked", hint: "Token paid", bg: "#2563eb", bgDark: "#2563eb", ink: "#ffffff", inkDark: "#ffffff", icon: BookmarkCheck, group: "progress" },
-  sold: { label: "Sold", hint: "Sale completed", bg: "#334155", bgDark: "#475569", ink: "#ffffff", inkDark: "#ffffff", icon: BadgeCheck, group: "closed" },
-  rented: { label: "Rented", hint: "Currently on rent", bg: "#15803d", bgDark: "#15803d", ink: "#ffffff", inkDark: "#ffffff", icon: KeyRound, group: "closed" },
+  sold: { label: "Sold", hint: "Sale completed", bg: "#a21caf", bgDark: "#a21caf", ink: "#ffffff", inkDark: "#ffffff", icon: BadgeCheck, group: "closed" },
+  rented: { label: "Rented", hint: "Currently on rent", bg: "#15803d", bgDark: "#15803d", ink: "#ffffff", inkDark: "#ffffff", icon: UserCheck, group: "closed" },
   self_occupied: { label: "Self occupied", hint: "Lived in by the owner", bg: "#f59e0b", bgDark: "#f59e0b", ink: "#3a2100", inkDark: "#3a2100", icon: Home, group: "lived" },
 };
+/** Grey belongs to Vacant alone: no other status may be grey (checked when an owner picks a colour). */
+export const isGreyish = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  return mx === 0 || (mx - mn) / mx < 0.2;
+};
+const lum = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
+export const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+/** Text colour for a tile of this colour: white or near-black, whichever reads better. */
+export const inkFor = (hex: string) => (contrast(hex, "#ffffff") >= contrast(hex, "#18181b") ? "#ffffff" : "#18181b");
+
+type Meta = (typeof STATUS)[UnitStatus];
+export const STATUS_DEFAULTS = Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [k, { ...v }])) as typeof STATUS;
+export type StatusStyle = Partial<Record<UnitStatus, { label?: string; color?: string }>>;
+/** Owner's own names and colours for the built-in statuses (Settings → Flat statuses). Changes STATUS in place, so every screen that
+ *  reads it shows them; the colour is the same in light and dark and the text colour is picked for contrast. Vacant keeps its grey. */
+export function applyStatusStyle(style?: StatusStyle | null) {
+  for (const k of Object.keys(STATUS_DEFAULTS) as UnitStatus[]) {
+    const m: Meta = { ...STATUS_DEFAULTS[k] }; const o = style?.[k];
+    if (o?.label) m.label = o.label;
+    if (o?.color && k !== "vacant" && /^#[0-9a-f]{6}$/i.test(o.color)) { m.bg = m.bgDark = o.color; m.ink = m.inkDark = inkFor(o.color); }
+    Object.assign(STATUS[k], m);
+  }
+}
 export const STATUS_ORDER = Object.keys(STATUS) as UnitStatus[];
 export const AVAILABLE: UnitStatus[] = ["vacant", "for_sale", "for_rent"];
 

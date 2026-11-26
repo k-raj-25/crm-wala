@@ -226,6 +226,60 @@ def put_flat_statuses():
     return ok(out)
 
 
+class StatusStyleItem(Schema):
+    label: str | None = Field(default=None, max_length=24)
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class StatusStyleIn(Schema):
+    style: dict[str, StatusStyleItem] = Field(default_factory=dict)
+
+
+def _greyish(hex_: str) -> bool:
+    r, g, b = (int(hex_[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    mx, mn = max(r, g, b), min(r, g, b)
+    return mx == 0 or (mx - mn) / mx < 0.2
+
+
+@bp.put("/settings/flat-status-style")
+@protect("settings.manage")
+def put_flat_status_style():
+    """The owner's own names and colours for the built-in flat statuses. An empty body resets everything to the defaults."""
+    from app.services import appearance, inventory
+
+    if not appearance.is_owner(g.member):
+        raise forbidden("Only the owner can change flat status names and colours.")
+    d = parse(StatusStyleIn)
+    out, names = {}, {}
+    for key, it in d.style.items():
+        if key not in inventory.STATUSES:
+            raise ApiError(422, "validation_error", "Unknown status", {"style": key})
+        label = " ".join((it.label or "").split())
+        color = it.color.lower() if it.color else None
+        if key == "vacant":
+            color = None  # grey is Vacant's alone
+        elif color and _greyish(color):
+            raise ApiError(422, "validation_error", f"Pick a colour for “{label or key}”", {"style": "Grey is kept for Vacant flats. Choose a colour that isn't grey."})
+        entry = {k: v for k, v in (("label", label), ("color", color)) if v}
+        if entry:
+            out[key] = entry
+        names[key] = (label or inventory.STATUSES[key]["label"]).lower()
+    for key, v in inventory.STATUSES.items():
+        names.setdefault(key, v["label"].lower())
+    if len(set(names.values())) != len(names):
+        raise ApiError(422, "validation_error", "Names must be different", {"style": "Two statuses can't share a name."})
+    taken = {c["label"].lower() for c in inventory.flat_statuses()}
+    if taken & set(names.values()):
+        raise ApiError(422, "validation_error", "Names must be different", {"style": "That name is already one of your own statuses."})
+    colors = [v["color"] for v in out.values() if v.get("color")]
+    if len(set(colors)) != len(colors):
+        raise ApiError(422, "validation_error", "Colours must be different", {"style": "Give each status its own colour."})
+    g.workspace.settings = {**(g.workspace.settings or {}), "status_style": out}
+    audit.record("workspace.status_style_updated", entity_type="workspace", entity_id=g.workspace.id, summary="Flat status names and colours updated")
+    db.session.commit()
+    return ok(out)
+
+
 # ---- saved views ------------------------------------------------------------------------
 
 class ViewIn(Schema):

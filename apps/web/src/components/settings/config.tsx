@@ -7,6 +7,7 @@ import { Badge, Button, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogF
 import { api } from "@/lib/api";
 import { useAccess, useCustomFields, useMe, usePipelines, keys } from "@/lib/queries";
 import type { CustomFieldDef, Me, Pipeline, Stage, Tag } from "@/lib/types";
+import { STATUS_DEFAULTS, STATUS_ORDER, contrast, inkFor, isGreyish, type StatusStyle, type UnitStatus } from "@/lib/realestate";
 import { CompanyEmailSettings } from "./company-email";
 import { Divided, SettingsSection } from "./ui";
 
@@ -67,6 +68,36 @@ export function LeadStatusSettings() {
 }
 
 const FLAT_BASES = [["vacant", "Vacant"], ["for_sale", "For sale"], ["for_rent", "For rent"], ["booked", "Booked"], ["sold", "Sold"], ["rented", "Rented"], ["self_occupied", "Self occupied"]] as const;
+export function BuiltInStatusStyle() {
+  const { data: me } = useMe(); const qc = useQueryClient(); const toast = useToast(); const owner = me?.role?.key === "owner";
+  const saved = (me?.workspace?.status_style ?? {}) as StatusStyle;
+  const [draft, setDraft] = React.useState<Record<string, { label: string; color: string }>>({}); const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState<string | null>(null);
+  React.useEffect(() => { setDraft(Object.fromEntries(STATUS_ORDER.map((k) => [k, { label: saved[k]?.label ?? STATUS_DEFAULTS[k].label, color: saved[k]?.color ?? STATUS_DEFAULTS[k].bg }]))); }, [me?.workspace?.id, me?.workspace?.status_style]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bad = (k: UnitStatus) => (k !== "vacant" && isGreyish(draft[k]?.color ?? "#ffffff") ? "Grey is kept for Vacant flats" : null);
+  const dupe = (k: UnitStatus) => (STATUS_ORDER.some((o) => o !== k && (draft[o]?.label ?? "").trim().toLowerCase() === (draft[k]?.label ?? "").trim().toLowerCase()) ? "Two statuses share this name" : STATUS_ORDER.some((o) => o !== k && o !== "vacant" && k !== "vacant" && draft[o]?.color.toLowerCase() === draft[k]?.color.toLowerCase()) ? "Two statuses share this colour" : null);
+  const problem = STATUS_ORDER.some((k) => bad(k) || dupe(k) || !draft[k]?.label.trim());
+  const send = async (style: StatusStyle, msg: string) => { setBusy(true); setErr(null); try { await api.put("/api/v1/settings/flat-status-style", { style }); await qc.invalidateQueries({ queryKey: keys.me }); toast.success(msg); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+  const save = () => { const style: StatusStyle = {}; for (const k of STATUS_ORDER) { const d = draft[k]; const o: { label?: string; color?: string } = {}; if (d.label.trim() !== STATUS_DEFAULTS[k].label) o.label = d.label.trim(); if (k !== "vacant" && d.color.toLowerCase() !== STATUS_DEFAULTS[k].bg.toLowerCase()) o.color = d.color.toLowerCase(); if (o.label || o.color) style[k] = o; } return send(style, "Flat status colours and names saved"); };
+  if (!owner) return null;
+  return (
+    <SettingsSection title="Built-in flat status names and colours" description="Rename a status or change its colour. It shows that way on the building, the legend, charts and every list. Grey stays with Vacant only, and the text on each colour is chosen to stay easy to read." actions={<><Button variant="secondary" onClick={() => send({}, "Back to the default colours and names")} loading={busy} disabled={!Object.keys(saved).length}>Reset to defaults</Button><Button onClick={save} loading={busy} disabled={problem}>Save</Button></>}>
+      <ul className="space-y-2">{STATUS_ORDER.map((k) => {
+        const d = draft[k]; if (!d) return null; const Icon = STATUS_DEFAULTS[k].icon; const ink = inkFor(k === "vacant" ? STATUS_DEFAULTS[k].bg : d.color); const bg = k === "vacant" ? STATUS_DEFAULTS[k].bg : d.color; const msg = bad(k) ?? dupe(k);
+        return (
+          <li key={k} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2.5">
+            {k === "vacant" ? <span className="grid size-8 place-items-center rounded-md border border-border text-[0.625rem] font-semibold text-fg-muted" title="Vacant is always grey">Grey</span> : <ColorDot value={d.color} onChange={(c) => setDraft({ ...draft, [k]: { ...d, color: c } })} />}
+            <Input value={d.label} maxLength={24} className="h-8 min-w-40 flex-1" aria-label={`Name for ${STATUS_DEFAULTS[k].label}`} onChange={(e) => setDraft({ ...draft, [k]: { ...d, label: e.target.value } })} />
+            <span className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold" style={{ background: isGreyish(bg) && k !== "vacant" ? "transparent" : bg, color: ink }}><Icon className="size-3.5" />{d.label || "…"}</span>
+            <span className="w-20 text-xs tabular-nums text-fg-muted">{contrast(bg, ink).toFixed(1)}:1 text</span>
+            {msg && <span role="alert" className="text-xs text-danger">{msg}</span>}
+          </li>
+        );
+      })}</ul>
+      {err && <p role="alert" className="mt-3 text-sm text-danger">{err}</p>}
+    </SettingsSection>
+  );
+}
+
 export function FlatStatusSettings() {
   const { data: me } = useMe(); const qc = useQueryClient(); const toast = useToast(); const owner = me?.role?.key === "owner";
   const [rows, setRows] = React.useState<{ key?: string; label: string; color: string; base: string }[]>([]); const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState<string | null>(null);
