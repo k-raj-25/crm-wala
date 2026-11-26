@@ -4731,7 +4731,6 @@
 "What did the owner or tenant say?": "मालिक या किराएदार ने क्या कहा?",
 "Saves by itself when you pause or move away. Don't type full phone numbers.": "रुकने या हटने पर अपने-आप सेव हो जाता है। पूरा फ़ोन नंबर न लिखें।",
 "e.g. Owner will think about 2.1 cr, call back after Diwali": "जैसे: मालिक 2.1 करोड़ पर सोचेंगे, दिवाली के बाद फ़ोन करना",
-"Couldn't save. Your text is kept and will be tried again.": "सेव नहीं हो सका। आपका लिखा रखा है, फिर कोशिश होगी।",
 "Next follow-up date (optional)": "अगले फ़ॉलो-अप की तारीख़ (वैकल्पिक)",
 "A reminder pops up that morning at 9 AM.": "उस दिन सुबह 9 बजे रिमाइंडर आएगा।",
 "No remarks yet.": "अभी कोई टिप्पणी नहीं।",
@@ -4739,5 +4738,6 @@
 "Next follow-up saved": "अगला फ़ॉलो-अप सेव हुआ",
 "Next follow-up cleared": "अगला फ़ॉलो-अप हटाया गया",
 "Couldn't save the date. Please try again.": "तारीख़ सेव नहीं हो सकी। कृपया फिर कोशिश करें।",
-"Clear follow-up date": "फ़ॉलो-अप की तारीख़ हटाएँ"
+"Clear follow-up date": "फ़ॉलो-अप की तारीख़ हटाएँ",
+"Couldn't save. Your text is kept.": "सेव नहीं हो सका। आपका लिखा रखा है।"
 }

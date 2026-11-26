@@ -3702,7 +3702,6 @@
 "Saves by itself when you pause or move away. Don't type full phone numbers.": "Rukne ya hatne par apne-aap save ho jaata hai. Poora phone number na likhein.",
 "e.g. Owner will think about 2.1 cr, call back after Diwali": "jaise: Owner 2.1 cr par sochenge, Diwali ke baad phone karna",
 "Saved": "Saved",
-"Couldn't save. Your text is kept and will be tried again.": "Save nahi ho saka. Aapka likha rakha hai, phir koshish hogi.",
 "Next follow-up date (optional)": "Agle follow-up ki tareekh (optional)",
 "A reminder pops up that morning at 9 AM.": "Us din subah 9 baje reminder aayega.",
 "No remarks yet.": "Abhi koi remark nahi.",
@@ -3710,5 +3709,6 @@
 "Next follow-up saved": "Agla follow-up save hua",
 "Next follow-up cleared": "Agla follow-up hata diya",
 "Couldn't save the date. Please try again.": "Tareekh save nahi ho saki. Kripya phir koshish karein.",
-"Clear follow-up date": "Follow-up ki tareekh hatayein"
+"Clear follow-up date": "Follow-up ki tareekh hatayein",
+"Couldn't save. Your text is kept.": "Save nahi ho saka. Aapka likha rakha hai."
 }
