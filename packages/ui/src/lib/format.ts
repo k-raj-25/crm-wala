@@ -8,10 +8,10 @@ export function formatMoney(value: number | string | null | undefined, currency 
 }
 
 /** Compact amount: ₹18.5L, ₹2.4Cr, $1.2M. With `exact`, falls back to the full figure whenever the short form would round the value. */
-export function formatMoneyCompact(value: number | string | null | undefined, currency = "INR", opts: { exact?: boolean } = {}) {
+export function formatMoneyCompact(value: number | string | null | undefined, currency = "INR", opts: { exact?: boolean } = {}): string {
   const n = Number(value ?? 0);
   if (opts.exact) {
-    const short = formatMoneyCompact(n, currency);
+    const short: string = formatMoneyCompact(n, currency);
     const m = /([\d.]+)(Cr|L|K|M|B)?$/.exec(short);
     const unit = ({ Cr: 1e7, L: 1e5, K: 1e3, M: 1e6, B: 1e9 } as Record<string, number>)[m?.[2] ?? ""] ?? 1;
     if (!m || Math.round(Number(m[1]) * unit * 100) !== Math.round(Math.abs(n) * 100)) return formatMoney(n, currency, { decimals: Number.isInteger(n) ? 0 : 2 });
