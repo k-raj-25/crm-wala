@@ -2,7 +2,7 @@ def test_phone_rejects_letters_and_symbols(client):
     for bad in ("98765abcde", "+91 98765 43210!", "98+76543210", "123"):
         r = client.post("/api/v1/leads", json={"first_name": "Meera", "phone": bad})
         assert r.status_code == 422, (bad, r.get_json())
-    for good in ("+91 98765 43210", "98765-43210", "(022) 2345 6789"):
+    for good in ("+91 98765 43210", "98765-43211", "(022) 2345 6789"):
         r = client.post("/api/v1/leads", json={"first_name": "Meera", "phone": good})
         assert r.status_code == 201, (good, r.get_json())
     lid = r.get_json()["data"]["id"]

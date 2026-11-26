@@ -55,11 +55,11 @@ def test_lead_export_has_all_columns_and_can_be_imported_again(app):
     cl, _ = signup(app)
     pid, _ = _seed(cl)
     me = cl.get("/api/v1/auth/me").get_json()["data"]["user"]
-    cl.post("/api/v1/leads", json={
+    first = cl.post("/api/v1/leads", json={
         "first_name": "Asha", "last_name": "Rao", "email": "asha@example.com", "phone": PHONE, "company_name": "Infosys", "job_title": "Engineer", "source": "99acres",
         "status": "contacted", "location": "Baner; Wakad", "tags": ["hot", "nri"], "description": "Wants ready flat", "intent": "buy", "property_type": "apartment",
         "bhk": "3 BHK", "budget_min": 8000000, "budget_max": 12000000, "project_id": pid, "next_follow_up_at": "2030-01-05T11:00:00+00:00",
-        "last_contacted_at": "2030-01-01T09:00:00+00:00", "custom": {"facing": "East"}})
+        "last_contacted_at": "2030-01-01T09:00:00+00:00", "custom": {"facing": "East"}}).get_json()["data"]
     text = cl.get("/api/v1/leads/export").get_data(as_text=True)
     row = _rows(text)[0]
     assert row["Owner email"] == me["email"] and row["Looking to"] == "buy" and row["Budget up to"] == "12000000" and row["Project"] == "Ireo Victory Valley"
@@ -70,13 +70,17 @@ def test_lead_export_has_all_columns_and_can_be_imported_again(app):
     assert {"owner", "project", "budget_min", "budget_max", "intent", "next_follow_up_at", "custom.facing", "location"} <= set(d["suggested_mapping"])
     body = {"entity_type": "leads", "mapping": d["suggested_mapping"], "rows": d["rows"]}
     v = cl.post("/api/v1/import/validate", json=body).get_json()["data"]
-    assert [e["field"] for e in v["errors"]] == ["email"] and v["errors"][0]["severity"] == "warning"  # same email as the lead already in the CRM
+    # the number and the email are both already on the lead in the CRM, so both are flagged
+    assert {e["field"] for e in v["errors"]} == {"phone", "email"}
+    # give the lead already in the CRM another number and email, so the exported sheet can come back in as a second one
+    assert cl.patch(f"/api/v1/leads/{first['id']}", json={"phone": "+919000000001", "email": "other@example.com"}).status_code == 200
     c = cl.post("/api/v1/import/commit", json={**body, "skip_duplicates": False})
     assert c.status_code == 200 and c.get_json()["data"]["created"] == 1, c.get_json()
     leads = cl.get("/api/v1/leads", query_string={"per_page": 10}).get_json()["data"]
     assert len(leads) == 2
     a, b = leads
-    for k in ("first_name", "email", "phone", "company_name", "status", "intent", "bhk", "project_id", "owner_id", "tags", "locations", "description", "custom"):
+    assert PHONE in (a["phone"], b["phone"]) and "asha@example.com" in (a["email"], b["email"])
+    for k in ("first_name", "company_name", "status", "intent", "bhk", "project_id", "owner_id", "tags", "locations", "description", "custom"):
         assert a[k] == b[k], k
     assert float(b["budget_max"]) == 12000000 and b["next_follow_up_at"].startswith("2030-01-05")
 

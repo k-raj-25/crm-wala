@@ -939,5 +939,15 @@
 "Pick what you want to see, for example tick two statuses or type a minimum budget. The list updates at once. Press Clear in the box to remove that column's filter, or click outside to close it.": "ਜੋ ਦੇਖਣਾ ਹੈ ਉਹ ਚੁਣੋ, ਜਿਵੇਂ ਦੋ ਸਟੇਟਸ ਟਿੱਕ ਕਰੋ ਜਾਂ ਘੱਟੋ-ਘੱਟ ਬਜਟ ਲਿਖੋ। ਸੂਚੀ ਉਸੇ ਵੇਲੇ ਬਦਲ ਜਾਂਦੀ ਹੈ। ਉਸ ਕਾਲਮ ਦਾ ਫ਼ਿਲਟਰ ਹਟਾਉਣ ਲਈ ਬਾਕਸ ਵਿੱਚ Clear ਦਬਾਓ, ਜਾਂ ਬਾਹਰ ਕਲਿੱਕ ਕਰਕੇ ਬੰਦ ਕਰੋ।",
 "A column with a filter in use shows a small dot next to its name, and the filter also appears as a chip above the list.": "ਜਿਸ ਕਾਲਮ ਦਾ ਫ਼ਿਲਟਰ ਚੱਲ ਰਿਹਾ ਹੈ ਉਸਦੇ ਨਾਂ ਕੋਲ ਇੱਕ ਛੋਟਾ ਬਿੰਦੂ ਦਿਸਦਾ ਹੈ, ਅਤੇ ਉਹੀ ਫ਼ਿਲਟਰ ਸੂਚੀ ਦੇ ਉੱਪਰ ਚਿੱਪ ਵਿੱਚ ਵੀ ਦਿਸਦਾ ਹੈ।",
 "To sort, press the small up and down arrows at the far right of the heading. Pressing them again flips the order, and once more removes the sort. Clicking the heading itself never sorts.": "ਛਾਂਟਣ ਲਈ ਹੈਡਿੰਗ ਦੇ ਸਭ ਤੋਂ ਸੱਜੇ ਛੋਟੇ ਉੱਪਰ-ਹੇਠਾਂ ਤੀਰ ਦਬਾਓ। ਦੁਬਾਰਾ ਦਬਾਉਣ ਨਾਲ ਕ੍ਰਮ ਉਲਟ ਜਾਂਦਾ ਹੈ, ਅਤੇ ਇੱਕ ਵਾਰ ਹੋਰ ਦਬਾਉਣ ਨਾਲ ਛਾਂਟੀ ਹਟ ਜਾਂਦੀ ਹੈ। ਹੈਡਿੰਗ ਤੇ ਕਲਿੱਕ ਕਰਨ ਨਾਲ ਕਦੇ ਛਾਂਟੀ ਨਹੀਂ ਹੁੰਦੀ।",
-"Columns with nothing to filter (like Name) only have the sort arrows. For anything else, use the Filters button above the table.": "ਜਿਨ੍ਹਾਂ ਕਾਲਮਾਂ ਵਿੱਚ ਫ਼ਿਲਟਰ ਕਰਨ ਲਈ ਕੁਝ ਨਹੀਂ (ਜਿਵੇਂ ਨਾਂ) ਉਨ੍ਹਾਂ ਵਿੱਚ ਸਿਰਫ਼ ਛਾਂਟਣ ਦੇ ਤੀਰ ਹੁੰਦੇ ਹਨ। ਬਾਕੀ ਸਭ ਲਈ ਟੇਬਲ ਦੇ ਉੱਪਰ ਦਾ Filters ਬਟਨ ਵਰਤੋ।"
+"Columns with nothing to filter (like Name) only have the sort arrows. For anything else, use the Filters button above the table.": "ਜਿਨ੍ਹਾਂ ਕਾਲਮਾਂ ਵਿੱਚ ਫ਼ਿਲਟਰ ਕਰਨ ਲਈ ਕੁਝ ਨਹੀਂ (ਜਿਵੇਂ ਨਾਂ) ਉਨ੍ਹਾਂ ਵਿੱਚ ਸਿਰਫ਼ ਛਾਂਟਣ ਦੇ ਤੀਰ ਹੁੰਦੇ ਹਨ। ਬਾਕੀ ਸਭ ਲਈ ਟੇਬਲ ਦੇ ਉੱਪਰ ਦਾ Filters ਬਟਨ ਵਰਤੋ।",
+"Bring an old list in with a check before anything is saved. Works the same for clients, companies, deals, projects, flats and rental agreements.": "ਕੁਝ ਵੀ ਸੇਵ ਹੋਣ ਤੋਂ ਪਹਿਲਾਂ ਜਾਂਚ ਨਾਲ ਪੁਰਾਣੀ ਲਿਸਟ ਲੈ ਆਓ। ਕਲਾਇੰਟ, ਕੰਪਨੀ, ਡੀਲ, ਪ੍ਰੋਜੈਕਟ, ਫ਼ਲੈਟ ਅਤੇ ਰੈਂਟ ਐਗਰੀਮੈਂਟ ਲਈ ਵੀ ਇਹੀ ਤਰੀਕਾ ਹੈ।",
+"Import flats, owners and rental agreements": "ਫ਼ਲੈਟ, ਮਾਲਕ ਅਤੇ ਰੈਂਟ ਐਗਰੀਮੈਂਟ ਇੰਪੋਰਟ ਕਰੋ",
+"Add many flats (with their owners) or many rent agreements from a sheet. It can create the projects and towers too.": "ਇੱਕ ਸ਼ੀਟ ਤੋਂ ਕਈ ਫ਼ਲੈਟ (ਉਨ੍ਹਾਂ ਦੇ ਮਾਲਕਾਂ ਸਮੇਤ) ਜਾਂ ਕਈ ਰੈਂਟ ਐਗਰੀਮੈਂਟ ਜੋੜੋ। ਇਹ ਪ੍ਰੋਜੈਕਟ ਅਤੇ ਟਾਵਰ ਵੀ ਬਣਾ ਸਕਦਾ ਹੈ।",
+"Make your own flat statuses": "ਆਪਣੇ ਫ਼ਲੈਟ ਸਟੇਟਸ ਬਣਾਓ",
+"Add statuses like Interested in calling next to Vacant, For sale and the rest.": "ਖਾਲੀ, ਵਿਕਰੀ ਲਈ ਅਤੇ ਬਾਕੀਆਂ ਦੇ ਨਾਲ \"ਕਾਲ ਵਿੱਚ ਦਿਲਚਸਪੀ\" ਵਰਗੇ ਸਟੇਟਸ ਜੋੜੋ।",
+"Flats that aren't approved yet": "ਜੋ ਫ਼ਲੈਟ ਅਜੇ ਅਪਰੂਵ ਨਹੀਂ ਹੋਏ",
+"A flat can be hidden until the owner approves it, then it shows to the person it is assigned to.": "ਓਨਰ ਦੇ ਅਪਰੂਵ ਕਰਨ ਤੱਕ ਫ਼ਲੈਟ ਲੁਕਿਆ ਰਹਿ ਸਕਦਾ ਹੈ, ਫਿਰ ਉਹ ਉਸੇ ਨੂੰ ਦਿਸਦਾ ਹੈ ਜਿਸ ਨੂੰ ਅਸਾਈਨ ਹੈ।",
+"Read floors on the small tower drawing": "ਛੋਟੇ ਟਾਵਰ ਚਿੱਤਰ ਉੱਤੇ ਫ਼ਲੋਰ ਪੜ੍ਹੋ",
+"The small tower picture beside the building is a map of the floors.": "ਇਮਾਰਤ ਦੇ ਕੋਲ ਦੀ ਛੋਟੀ ਟਾਵਰ ਤਸਵੀਰ ਫ਼ਲੋਰਾਂ ਦਾ ਨਕਸ਼ਾ ਹੈ।",
+"Download leads, clients, companies, deals, tasks, projects, flats and rental agreements, with every column.": "ਲੀਡ, ਕਲਾਇੰਟ, ਕੰਪਨੀ, ਡੀਲ, ਟਾਸਕ, ਪ੍ਰੋਜੈਕਟ, ਫ਼ਲੈਟ ਅਤੇ ਰੈਂਟ ਐਗਰੀਮੈਂਟ ਹਰ ਕਾਲਮ ਸਮੇਤ ਡਾਊਨਲੋਡ ਕਰੋ।"
 }
