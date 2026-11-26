@@ -604,7 +604,7 @@ ARTICLES: list[dict] = [
        "Keep what the owner or tenant said about a flat, with the date, day and time added for you, and pick when to follow up next.",
        ["Click a flat on the building (or in Inventory) to open it. Find Conversation remarks under Details.",
         "Type what was said in the box. There is no Save button: it saves by itself when you stop typing for a few seconds or tap away, and a small Saved tick appears. If it can't save, your text stays in the box and is tried again.",
-        "Each remark is kept below with its date, day, time and who wrote it, newest first. Press Show older remarks for more. A remark can't be changed or deleted once saved, so write a new one to correct it.",
+        "Each remark is kept below with its date, day, time and who wrote it, newest first. Only the 2 newest show at first; each press of Show more adds 3 more, and Show less folds them again. A remark can't be changed or deleted once saved, so write a new one to correct it.",
         "Next follow-up date (optional): pick a day and it saves at once. Press Clear to take it off. At 9 AM that day a reminder pops up for the person looking after the flat, or for you if nobody is assigned, and it shows in Tasks.",
         "Inventory has a Next follow-up column on a computer (a date older than yesterday shows in red). Press Columns to hide it.",
         "Anyone who can see the flat can read its remarks and anyone who can edit flats can add one. Don't type full phone numbers in a remark; the owner's number is already kept private on the flat."],

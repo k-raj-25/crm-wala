@@ -8,6 +8,7 @@ import { useAccess } from "@/lib/queries";
 import type { Unit, UnitRemark } from "@/lib/realestate";
 
 const MAX_TRIES = 3; // a failing save is tried 3 times in all, then it waits for the Retry button
+const SHOWN = 2, STEP = 3; // 2 newest at first, then 3 more on each Show more
 const IDLE_MS = 3000; // a pause this long (or leaving the box) saves what was typed
 type Save = "idle" | "saving" | "saved" | "error";
 
@@ -36,7 +37,11 @@ export function UnitRemarks({ u, canEdit, onChanged }: { u: Unit; canEdit: boole
     queryFn: async ({ pageParam }) => { const r = await api.page<UnitRemark>(`/api/v1/units/${u.id}/remarks`, { page: pageParam }); return { rows: r.data, more: !!(r.meta as { has_more?: boolean }).has_more }; },
     getNextPageParam: (last, all) => (last.more ? all.length + 1 : undefined),
   });
-  const rows = list.data?.pages.flatMap((p) => p.rows) ?? [];
+  const all = list.data?.pages.flatMap((p) => p.rows) ?? [];
+  const [shown, setShown] = React.useState(SHOWN);
+  React.useEffect(() => setShown(SHOWN), [u.id]);
+  const rows = all.slice(0, shown);
+  const more = async () => { const want = shown + STEP; setShown(want); if (all.length < want && list.hasNextPage) await list.fetchNextPage(); };
 
   const flush = React.useCallback(async (unitId: string) => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
@@ -105,7 +110,8 @@ export function UnitRemarks({ u, canEdit, onChanged }: { u: Unit; canEdit: boole
           ))}
         </ul>
       )}
-      {list.hasNextPage && <Button variant="ghost" size="sm" loading={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>Show older remarks</Button>}
+      {(all.length > shown || list.hasNextPage) && <Button variant="ghost" size="sm" loading={list.isFetchingNextPage} onClick={more}>Show more</Button>}
+      {shown > SHOWN && <Button variant="ghost" size="sm" onClick={() => setShown(SHOWN)}>Show less</Button>}
     </section>
   );
 }
