@@ -128,7 +128,11 @@ class UnitPatchIn(Schema):
     tags: list[str] | None = Field(default=None, max_length=25)
     is_approved: bool | None = None
     assigned_to_id: uuid.UUID | None = None
-    follow_up_at: dt.datetime | None = None
+    follow_up_at: dt.date | dt.datetime | None = None  # the app sends a date; the server turns it into 9 AM in the workspace time zone
+
+
+class UnitRemarkIn(Schema):
+    body: str = Field(min_length=1, max_length=2000)
 
 
 class StatusIn(Schema):

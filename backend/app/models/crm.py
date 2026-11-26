@@ -274,6 +274,7 @@ class Task(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializable):
     completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     reminder_sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     position: Mapped[float] = mapped_column(Numeric(20, 6), default=0, server_default="0")
+    unit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("units.id", ondelete="CASCADE"), index=True)  # the flat a follow-up reminder is about
 
 
 class Note(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializable):
@@ -527,6 +528,19 @@ class Unit(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     @property
     def name(self) -> str:
         return f"Unit {self.number}"
+
+
+class UnitRemark(Base, UUIDPk, Tenant, Serializable):
+    """What was said in a conversation about a flat (with the owner or tenant). Add-only: a remark is never edited or removed.
+    `created_at` is stamped by the server; the app shows it as date, day and time in the workspace's time zone."""
+
+    __tablename__ = "unit_remarks"
+    __table_args__ = (Index("ix_unit_remarks_unit_created", "unit_id", "created_at"),)
+
+    unit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("units.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
 
 class UnitEvent(Base, UUIDPk, Tenant, Serializable):
