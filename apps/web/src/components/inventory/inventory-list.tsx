@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, DoorOpen, Filter, Search, X } from "lucide-r
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Badge, Button, Card, ColumnsPicker, ColumnsScope, EmptyState, ErrorState, Input, Popover, PopoverContent, PopoverTrigger, SkeletonRows, Table, TD, TH, THead, TR, cn, useColumnPrefs, useDebounce, useMediaQuery, useTheme } from "@crm/ui";
+import { Badge, Button, Card, ColumnsPicker, ColumnsScope, EmptyState, ErrorState, Input, Popover, PopoverContent, PopoverTrigger, SkeletonRows, Table, TD, TH, THead, TR, cn, formatDate, useColumnPrefs, useDebounce, useMediaQuery, useTheme } from "@crm/ui";
 import { navigate } from "@/components/shell/pending-nav";
 import { useFilterToast } from "@/lib/use-filter-toast";
 import { FilterField, filterPanelWidth } from "@/components/list/entity-list";
@@ -70,7 +70,7 @@ const COLUMNS = [
   { key: "flat", label: "Flat", locked: true }, { key: "floor", label: "Floor" }, { key: "project", label: "Project" }, { key: "tower", label: "Tower" },
   { key: "where", label: "Location" }, { key: "bhk", label: "Size" }, { key: "area", label: "Area" }, { key: "facing", label: "Facing", off: true },
   { key: "kind", label: "Unit type", off: true }, { key: "price", label: "Price" }, { key: "rent", label: "Rent a month", off: true },
-  { key: "status", label: "Status" }, { key: "days", label: "Days in status" }, { key: "held", label: "Held for", off: true },
+  { key: "status", label: "Status" }, { key: "days", label: "Days in status" }, { key: "followup", label: "Next follow-up" }, { key: "held", label: "Held for", off: true },
 ];
 const sqft = (n: number | null | undefined) => (n ? `${Math.round(n).toLocaleString("en-IN")} sq ft` : "—");
 
@@ -93,6 +93,7 @@ function FlatTableRow({ u }: { u: Unit }) {
       <TD col="rent" className="whitespace-nowrap text-right tabular-nums">{u.monthly_rent ? `${money(u.monthly_rent)}/mo` : "—"}</TD>
       <TD col="status"><StatusChip s={u.status} /></TD>
       <TD col="days" className="whitespace-nowrap text-right text-xs text-fg-subtle">{u.days_in_status != null ? `${u.days_in_status}d` : "—"}</TD>
+      <TD col="followup" className={cn("whitespace-nowrap text-xs", u.follow_up_at && new Date(u.follow_up_at).getTime() < Date.now() - 864e5 ? "font-medium text-danger" : "text-fg-subtle")}>{u.follow_up_at ? formatDate(u.follow_up_at) : "—"}</TD>
       <TD col="held" className="max-w-[12rem] truncate text-xs" translate="no">{u.hold_lead?.name ?? "—"}</TD>
     </TR>
   );

@@ -51,6 +51,7 @@ export type Unit = UnitMini & {
   owner_contact_id: string | null; tags: string[]; status_label?: string | null; status_color?: string | null; custom_status?: string | null; is_approved: boolean; assigned_to_id: string | null; assigned_to_name?: string | null; follow_up_at: string | null; match?: { score: number; reasons: string[] };
 };
 export type UnitEvent = { id: string; type: string; from_status: UnitStatus | null; to_status: UnitStatus | null; note: string | null; user_name: string | null; created_at: string };
+export type UnitRemark = { id: string; body: string; created_at: string; author_id: string | null; author_name: string | null };
 export type MatchLead = { id: string; name: string; phone: string | null; intent: string | null; bhk: string | null; budget_min: number | null; budget_max: number | null; status: string; score: number; reasons: string[] };
 
 export const floorLabel = (f: number) => (f === 0 ? "Ground" : `Floor ${String(f).padStart(2, "0")}`);
