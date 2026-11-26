@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { ApiError, Button, Checkbox, Dialog, DialogContent, DialogFooter, Field, Input, NativeSelect, cn, useToast } from "@crm/ui";
+import { ApiError, Button, Checkbox, Dialog, DialogContent, DialogFooter, Field, Input, NativeSelect, PriceInput, cn, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { BHK_OPTIONS, PROJECT_KINDS, PROJECT_STAGES, UNIT_KINDS } from "@/lib/realestate";
 import type { Project } from "@/lib/realestate";
@@ -90,7 +90,7 @@ function TowerFields({ v, onChange, errors }: { v: TowerForm; onChange: (v: Towe
         <Field label="Type of unit"><NativeSelect value={v.kind} onChange={(e) => set("kind", e.target.value)}>{UNIT_KINDS.map(([a, b]) => <option key={a} value={a}>{b}</option>)}</NativeSelect></Field>
         <Field label="Usual size"><NativeSelect value={v.bhk} onChange={(e) => set("bhk", e.target.value)}><option value="">Mixed / not sure</option>{BHK_OPTIONS.map((b) => <option key={b}>{b}</option>)}</NativeSelect></Field>
         <Field label="Usual area (sq ft)" hint="You can change each flat later"><Input type="number" min={0} value={v.area} onChange={(e) => set("area", e.target.value)} placeholder="1800" /></Field>
-        <Field label="Usual price (₹)"><Input type="number" min={0} value={v.price} onChange={(e) => set("price", e.target.value)} placeholder="24000000" /></Field>
+        <Field label="Usual price (₹)"><PriceInput value={v.price} onValueChange={(x) => set("price", x)} placeholder="2,40,00,000" /></Field>
         <OddFloors v={v} onChange={(odd) => set("odd", odd)} />
       </div>
       <GridPreview floors={v.floors} perFloor={v.per_floor} ground={v.ground} odd={v.odd} />
@@ -251,7 +251,7 @@ export function AddUnitDialog({ open, onOpenChange, towerId, floors, hasGround, 
           <Field label="Flat number" required error={err}><Input autoFocus value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} placeholder="1005" maxLength={20} /></Field>
           <Field label="Size"><NativeSelect value={f.bhk} onChange={(e) => setF({ ...f, bhk: e.target.value })}><option value="">—</option>{BHK_OPTIONS.map((b) => <option key={b}>{b}</option>)}</NativeSelect></Field>
           <Field label="Area (sq ft)"><Input type="number" min={0} value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} /></Field>
-          <div className="col-span-2"><Field label="Price (₹)"><Input type="number" min={0} value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field></div>
+          <div className="col-span-2"><Field label="Price (₹)"><PriceInput value={f.price} onValueChange={(x) => setF({ ...f, price: x })} /></Field></div>
         </div>
         <DialogFooter><Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button loading={busy} disabled={!f.number.trim()} onClick={save}>Add flat</Button></DialogFooter>
       </DialogContent>

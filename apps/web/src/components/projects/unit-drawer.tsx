@@ -5,7 +5,7 @@ import { CalendarPlus, Check, EyeOff, Handshake, History, Pencil, Phone, Scale, 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { ApiError, Button, Drawer, Field, Input, NativeSelect, Skeleton, Textarea, cn, formatDate, timeAgo, useTheme, useToast, WhatsAppIcon } from "@crm/ui";
+import { ApiError, Button, Drawer, Field, Input, NativeSelect, PriceInput, Skeleton, Textarea, cn, formatDate, timeAgo, useTheme, useToast, WhatsAppIcon } from "@crm/ui";
 import { UnitRemarks } from "./unit-remarks";
 import { ListingWriter } from "@/components/ai/listing-writer";
 import { AsyncSelect, toLocalInput } from "@/components/forms/fields";
@@ -319,8 +319,8 @@ function EditUnit({ u, onDone, onError }: { u: Unit; onDone: () => void; onError
       <Field label="Area (sq ft)"><Input type="number" min={0} value={f.area_sqft} onChange={set("area_sqft")} /></Field>
       <Field label="Facing"><NativeSelect value={f.facing} onChange={set("facing")}><option value="">—</option>{FACINGS.map((b) => <option key={b}>{b}</option>)}</NativeSelect></Field>
       <Field label="Owner"><AsyncSelect value={f.owner_contact_id} onChange={(id) => setF({ ...f, owner_contact_id: id })} endpoint="/api/v1/contacts" initialLabel={u.owner_contact?.name} placeholder="Search contacts…" /></Field>
-      <Field label="Sale price (₹)"><Input type="number" min={0} value={f.sale_price} onChange={set("sale_price")} /></Field>
-      <Field label="Monthly rent (₹)"><Input type="number" min={0} value={f.monthly_rent} onChange={set("monthly_rent")} /></Field>
+      <Field label="Sale price (₹)"><PriceInput value={f.sale_price} onValueChange={(x) => setF((p) => ({ ...p, sale_price: x }))} /></Field>
+      <Field label="Monthly rent (₹)"><PriceInput value={f.monthly_rent} onValueChange={(x) => setF((p) => ({ ...p, monthly_rent: x }))} /></Field>
       <div className="col-span-2"><Field label="Notes"><Textarea rows={3} value={f.notes} onChange={set("notes")} maxLength={5000} /></Field></div>
       <div className="col-span-2 flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={onDone}>Cancel</Button><Button size="sm" loading={busy} onClick={save}>Save details</Button></div>
     </div>

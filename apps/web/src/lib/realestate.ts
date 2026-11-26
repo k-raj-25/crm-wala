@@ -55,7 +55,7 @@ export type UnitRemark = { id: string; body: string; created_at: string; author_
 export type MatchLead = { id: string; name: string; phone: string | null; intent: string | null; bhk: string | null; budget_min: number | null; budget_max: number | null; status: string; score: number; reasons: string[] };
 
 export const floorLabel = (f: number) => (f === 0 ? "Ground" : `Floor ${String(f).padStart(2, "0")}`);
-export const money = (v: number | null | undefined) => (v == null ? "—" : formatMoneyCompact(v));
+export const money = (v: number | null | undefined) => (v == null ? "—" : formatMoneyCompact(v, "INR", { exact: true }));
 /** What a flat costs, in the way a broker says it: the sale price, or rent per month. */
 export const priceLine = (u: Pick<UnitMini, "status" | "sale_price" | "monthly_rent">) =>
   u.status === "for_rent" || u.status === "rented" ? (u.monthly_rent ? `${money(u.monthly_rent)}/mo` : "—") : u.sale_price ? money(u.sale_price) : u.monthly_rent ? `${money(u.monthly_rent)}/mo` : "—";

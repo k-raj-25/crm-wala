@@ -98,12 +98,9 @@ def _tz():
 def money(v) -> str | None:
     if v in (None, ""):
         return None
-    v = float(v)
-    if v >= 1e7:
-        return f"₹{v / 1e7:.2f}".rstrip("0").rstrip(".") + " Cr"
-    if v >= 1e5:
-        return f"₹{v / 1e5:.2f}".rstrip("0").rstrip(".") + " L"
-    return f"₹{v:,.0f}"
+    from app.services.comparison import inr
+
+    return inr(v)
 
 
 def parse_when(v) -> dt.datetime | None:

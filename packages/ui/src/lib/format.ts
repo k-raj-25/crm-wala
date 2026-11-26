@@ -7,9 +7,16 @@ export function formatMoney(value: number | string | null | undefined, currency 
   return `${SYMBOLS[currency] ?? currency + " "}${n.toLocaleString(locale, { maximumFractionDigits: opts.decimals ?? 0, minimumFractionDigits: opts.decimals ?? 0 })}`;
 }
 
-/** Compact amount: ₹18.5L, ₹2.4Cr, $1.2M. */
-export function formatMoneyCompact(value: number | string | null | undefined, currency = "INR") {
+/** Compact amount: ₹18.5L, ₹2.4Cr, $1.2M. With `exact`, falls back to the full figure whenever the short form would round the value. */
+export function formatMoneyCompact(value: number | string | null | undefined, currency = "INR", opts: { exact?: boolean } = {}): string {
   const n = Number(value ?? 0);
+  if (opts.exact) {
+    const short: string = formatMoneyCompact(n, currency);
+    const m = /([\d.]+)(Cr|L|K|M|B)?$/.exec(short);
+    const unit = ({ Cr: 1e7, L: 1e5, K: 1e3, M: 1e6, B: 1e9 } as Record<string, number>)[m?.[2] ?? ""] ?? 1;
+    if (!m || Math.round(Number(m[1]) * unit * 100) !== Math.round(Math.abs(n) * 100)) return formatMoney(n, currency, { decimals: Number.isInteger(n) ? 0 : 2 });
+    return short;
+  }
   const sym = SYMBOLS[currency] ?? currency + " ";
   const abs = Math.abs(n);
   const sign = n < 0 ? "-" : "";
@@ -82,4 +89,20 @@ export function humanDuration(seconds: number) {
   if (s >= 3600) { const h = Math.floor(s / 3600); return `${h} hour${h === 1 ? "" : "s"}`; }
   const m = Math.max(1, Math.floor(s / 60));
   return `${m} minute${m === 1 ? "" : "s"}`;
+}
+
+
+/** Keeps only what an amount can hold: digits and one dot, at most 2 decimals. `"₹ 12,34,567.505"` -> `"1234567.50"`. */
+export function cleanAmount(v: string): string {
+  const t = v.replace(/[^\d.]/g, "");
+  const i = t.indexOf(".");
+  if (i < 0) return t.replace(/^0+(?=\d)/, "");
+  return `${t.slice(0, i).replace(/^0+(?=\d)/, "") || "0"}.${t.slice(i + 1).replace(/\./g, "").slice(0, 2)}`;
+}
+
+/** Raw digits -> Indian grouping, keeping a typed trailing dot or decimals: `"1234567.5"` -> `"12,34,567.5"`. Never rounds. */
+export function groupIndian(raw: string): string {
+  const [int, dec] = raw.split(".");
+  const g = int.length > 3 ? `${int.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${int.slice(-3)}` : int;
+  return dec === undefined ? g : `${g}.${dec}`;
 }

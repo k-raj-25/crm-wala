@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import {
   Avatar, Badge, Button, Card, ConfirmDialog, Dialog, DialogContent, DialogFooter, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger,
-  EmptyState, ErrorState, Field, Input, NativeSelect, Segmented, Skeleton, Switch, Textarea, cn, formatMoney, useDebounce, useToast,
+  EmptyState, ErrorState, Field, Input, NativeSelect, PriceInput, Segmented, Skeleton, Switch, Textarea, cn, formatMoney, useDebounce, useToast,
 } from "@crm/ui";
 import { AsyncSelect, MemberSelect } from "@/components/forms/fields";
 import { PageContainer, PageHeader } from "@/components/shell/page";
@@ -113,8 +113,8 @@ export function RentalDialog({ open, onOpenChange, rental, prefill, onSaved }: {
               <Input type="date" value={f.end_date} min={f.start_date || undefined} onChange={(e) => set({ end_date: e.target.value })} invalid={!!errors.end_date} /></Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Monthly rent (₹)"><Input inputMode="numeric" value={f.monthly_rent} placeholder="45,000" onChange={(e) => set({ monthly_rent: e.target.value.replace(/[^\d.,]/g, "") })} /></Field>
-            <Field label="Deposit (₹)" hint="Optional"><Input inputMode="numeric" value={f.deposit} onChange={(e) => set({ deposit: e.target.value.replace(/[^\d.,]/g, "") })} /></Field>
+            <Field label="Monthly rent (₹)"><PriceInput value={f.monthly_rent} placeholder="45,000" onValueChange={(x) => set({ monthly_rent: x })} /></Field>
+            <Field label="Deposit (₹)" hint="Optional"><PriceInput value={f.deposit} onValueChange={(x) => set({ deposit: x })} /></Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Landlord" hint="Optional"><Input value={f.landlord_name} maxLength={160} placeholder="Name" onChange={(e) => set({ landlord_name: e.target.value })} /></Field>
@@ -149,7 +149,7 @@ function RenewDialog({ rental, onClose }: { rental: Rental | null; onClose: () =
       <DialogContent size="sm" title={`Renew for ${rental.tenant_name}`} description={`The new agreement starts ${dateLabel(start)}, the day after this one ends.`}>
         <div className="space-y-4">
           <Field label="New end date" required><Input type="date" value={f.end_date} min={addDays(start, 1)} onChange={(e) => setF({ ...f, end_date: e.target.value })} /></Field>
-          <Field label="New monthly rent (₹)" hint={rental.monthly_rent ? `Now ${formatMoney(rental.monthly_rent)}` : undefined}><Input inputMode="numeric" value={f.monthly_rent} onChange={(e) => setF({ ...f, monthly_rent: e.target.value.replace(/[^\d.,]/g, "") })} /></Field>
+          <Field label="New monthly rent (₹)" hint={rental.monthly_rent ? `Now ${formatMoney(rental.monthly_rent)}` : undefined}><PriceInput value={f.monthly_rent} onValueChange={(x) => setF({ ...f, monthly_rent: x })} /></Field>
           <Field label="Note" hint="Optional"><Input value={f.note} maxLength={300} placeholder="e.g. 5% increase agreed" onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
         </div>
         <DialogFooter><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={go} loading={busy} disabled={!f.end_date}><RefreshCcw /> Renew</Button></DialogFooter>

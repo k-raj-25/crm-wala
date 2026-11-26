@@ -4,7 +4,7 @@ export type Row = Record<string, any>; // eslint-disable-line @typescript-eslint
 export type Column = { key: string; label: string; sort?: string; /** filter params (from `filters`) shown in this column's header popup */ filter?: string[]; render: (r: Row, ctx: { update: (id: string, patch: Record<string, unknown>) => void; canEdit: boolean }) => React.ReactNode; defaultVisible?: boolean; className?: string; align?: "right" };
 export type FilterDef =
   | { kind: "multi"; param: string; label: string; options?: { value: string; label: string }[]; from?: "members" | "tags" | "statuses" | "sources" | "stages" }
-  | { kind: "range"; param: string; label: string; unit?: string }
+  | { kind: "range"; param: string; label: string; unit?: string; money?: boolean }
   | { kind: "date"; param: string; label: string }
   | { kind: "select"; param: string; label: string; options: { value: string; label: string }[] }
   | { kind: "place"; param: "place"; label: string }; // country → sector boxes + project (see lib/places)
