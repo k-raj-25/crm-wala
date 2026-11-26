@@ -2,7 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown } from "lucide-react";
 import * as React from "react";
-import { ApiError, Button, Field, Input, NativeSelect, Select, Textarea, Checkbox, cn, useToast } from "@crm/ui";
+import { ApiError, Button, Field, Input, NativeSelect, PriceInput, Select, Textarea, Checkbox, cn, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { CALL_OUTCOMES, INTENTS, PRIORITIES, PROPERTY_TYPES, SOURCES, label as pretty } from "@/lib/constants";
 import { BHK_OPTIONS } from "@/lib/realestate";
@@ -129,8 +129,8 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
       case "priority": return <Select {...common} value={(v as string) ?? "medium"} onValueChange={(x) => set(f.key, x)} options={PRIORITIES.map(([a, b]) => ({ value: a, label: b }))} />;
       case "source": return <Select {...common} value={(v as string) ?? undefined} onValueChange={(x) => set(f.key, x)} placeholder="Select source" options={SOURCES.map((s) => ({ value: s, label: pretty(s) }))} />;
       case "stage": return <Select {...common} value={(v as string) ?? undefined} onValueChange={(x) => set(f.key, x)} options={stageOptions} placeholder="Select stage" />;
-      case "money": if (f.key !== "value") return <Input {...common} type="number" min={0} inputMode="decimal" value={(v as string | number) ?? ""} onChange={(e) => set(f.key, e.target.value)} placeholder="e.g. 25000000" />;
-        return <div className="flex gap-2"><Input {...common} type="number" min={0} inputMode="decimal" value={(v as string | number) ?? ""} onChange={(e) => set(f.key, e.target.value)} placeholder="0" /><NativeSelect className="w-24" value={(values.currency as string) ?? me?.workspace?.currency ?? "INR"} onChange={(e) => set("currency", e.target.value)} aria-label="Currency">{["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD"].map((c) => <option key={c}>{c}</option>)}</NativeSelect></div>;
+      case "money": if (f.key !== "value") return <PriceInput {...common} value={(v as string | number) ?? ""} onValueChange={(x) => set(f.key, x)} placeholder="e.g. 2,50,00,000" />;
+        return <div className="flex gap-2">{((values.currency as string) ?? me?.workspace?.currency ?? "INR") === "INR" ? <PriceInput {...common} value={(v as string | number) ?? ""} onValueChange={(x) => set(f.key, x)} placeholder="0" /> : <Input {...common} type="number" min={0} inputMode="decimal" value={(v as string | number) ?? ""} onChange={(e) => set(f.key, e.target.value)} placeholder="0" />}<NativeSelect className="w-24" value={(values.currency as string) ?? me?.workspace?.currency ?? "INR"} onChange={(e) => set("currency", e.target.value)} aria-label="Currency">{["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD"].map((c) => <option key={c}>{c}</option>)}</NativeSelect></div>;
       case "number": return <Input {...common} type="number" min={0} value={(v as string | number) ?? ""} onChange={(e) => set(f.key, e.target.value)} />;
       case "date": return <Input {...common} type="date" value={(v as string) ?? ""} onChange={(e) => set(f.key, e.target.value)} />;
       case "datetime": return <Input {...common} type="datetime-local" value={toLocalInput(v as string)} onChange={(e) => set(f.key, fromLocalInput(e.target.value))} />;

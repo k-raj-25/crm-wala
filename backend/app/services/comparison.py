@@ -35,14 +35,26 @@ def _indian_digits(n: int) -> str:
 
 
 def inr(v, rupee: str = "₹") -> str:
-    """₹1.25 Cr / ₹85 L / ₹45,000, the way brokers quote prices."""
-    n = float(v)
+    """₹1.25 Cr / ₹85 L / ₹45,000, the way brokers quote prices.
+
+    Short forms are used only when they are exact; otherwise the full Indian-grouped
+    figure is shown (₹1,23,45,678), so a price is never silently rounded."""
+    from decimal import Decimal
+
+    d = Decimal(str(v))
+    n = float(d)
     trim = lambda x: f"{x:.2f}".rstrip("0").rstrip(".")  # noqa: E731
-    if n >= 1e7:
-        return f"{rupee}{trim(n / 1e7)} Cr"
-    if n >= 1e5:
-        return f"{rupee}{trim(n / 1e5)} L"
-    return f"{rupee}{_indian_digits(round(n))}"
+    for unit, label in ((10_000_000, "Cr"), (100_000, "L")):
+        if abs(d) >= unit:
+            short = Decimal(trim(n / unit))
+            if short * unit == d:
+                return f"{'-' if d < 0 else ''}{rupee}{short.normalize():f} {label}"
+            break
+    whole, frac = divmod(abs(d), 1)
+    text = _indian_digits(int(whole))
+    if frac:
+        text += f"{frac.quantize(Decimal('0.01')):f}"[1:]
+    return f"{'-' if d < 0 else ''}{rupee}{text}"
 
 
 def _floor(f: int) -> str:

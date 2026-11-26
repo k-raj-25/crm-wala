@@ -6,7 +6,7 @@ import { ArrowLeft, Building2, Calendar, CheckSquare, ChevronRight, Copy, Handsh
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Avatar, Badge, Button, Card, CardBody, CardHeader, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, Drawer, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, ErrorState, Field, Input, Skeleton, Switch, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
+import { Avatar, Badge, Button, Card, CardBody, CardHeader, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, Drawer, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, ErrorState, Field, Input, PriceInput, Skeleton, Switch, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
 import { WA_CHAT_EVENT } from "@/lib/wa-chat";
 import { celebrateDeal, useMotivationPrefs } from "@/components/motivation/celebration";
@@ -61,7 +61,7 @@ function ConvertDialog({ lead, open, onOpenChange }: { lead: Lead; open: boolean
         <div className="space-y-4">
           {lead.company_name && <label className="flex items-center justify-between gap-4 rounded-lg border border-border p-3.5 text-sm"><span><span className="block font-medium">Create company “{lead.company_name}”</span><span className="text-xs text-fg-muted">Reuses an existing company with the same name</span></span><Switch checked={company} onCheckedChange={setCompany} aria-label="Create company" /></label>}
           {can("deals.create") && <label className="flex items-center justify-between gap-4 rounded-lg border border-border p-3.5 text-sm"><span><span className="block font-medium">Create a deal</span><span className="text-xs text-fg-muted">Starts in {pipelines.data?.find((p) => p.is_default)?.stages[0]?.name ?? "the first stage"}</span></span><Switch checked={deal} onCheckedChange={setDeal} aria-label="Create deal" /></label>}
-          {deal && <div className="animate-fade-in space-y-3"><Field label="Deal name"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field><Field label="Deal value"><Input type="number" min={0} value={value} onChange={(e) => setValue(e.target.value)} placeholder="0" /></Field></div>}
+          {deal && <div className="animate-fade-in space-y-3"><Field label="Deal name"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field><Field label="Deal value"><PriceInput value={value} onValueChange={setValue} placeholder="0" /></Field></div>}
           {err && <p role="alert" className="text-sm text-danger">{err}</p>}
         </div>
         <DialogFooter><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={go} loading={busy}><UserCheck /> Convert to client</Button></DialogFooter>
@@ -257,12 +257,12 @@ export function RecordPage({ entity }: { entity: Entity }) {
               <InlineField label="Industry" value={company.industry} onSave={(v) => save({ industry: v })} editable={canEdit} />
               <InlineField label="Size" value={company.size} onSave={(v) => save({ size: v })} editable={canEdit} />
               <InlineField label="Location" value={company.location} onSave={(v) => save({ location: v })} editable={canEdit} />
-              <InlineField label="Revenue" type="number" value={company.annual_revenue} display={company.annual_revenue ? formatMoney(company.annual_revenue) : undefined} onSave={(v) => save({ annual_revenue: v === null ? null : Number(v) })} editable={canEdit} mono />
+              <InlineField label="Revenue" type="money" value={company.annual_revenue} display={company.annual_revenue ? formatMoney(company.annual_revenue) : undefined} onSave={(v) => save({ annual_revenue: v === null ? null : Number(v) })} editable={canEdit} mono />
               <PhoneField plural="companies" id={id} value={company.phone} onSave={(v) => save({ phone: v })} editable={canEdit} />
               <Row label="Contacts">{company.contacts_count}</Row><Row label="Open deals">{company.open_deals_count} · {formatMoney(company.open_deals_value)}</Row>
             </>}
             {entity === "deal" && <>
-              <InlineField label="Value" type="number" value={deal.value} display={formatMoney(deal.value, deal.currency)} onSave={(v) => save({ value: Number(v ?? 0) })} editable={canEdit} mono />
+              <InlineField label="Value" type="money" value={deal.value} display={formatMoney(deal.value, deal.currency)} onSave={(v) => save({ value: Number(v ?? 0) })} editable={canEdit} mono />
               <InlineField label="Probability" type="number" value={deal.probability} display={`${deal.probability}%`} onSave={(v) => save({ probability: Number(v ?? 0) })} editable={canEdit && deal.status === "open"} mono />
               <Row label="Weighted">{formatMoney(deal.weighted_value, deal.currency)}</Row>
               <InlineField label="Expected close" type="date" value={deal.expected_close_date} display={deal.expected_close_date && formatDate(deal.expected_close_date + "T00:00:00", "long")} onSave={(v) => save({ expected_close_date: v })} editable={canEdit} placeholder="Set date…" />

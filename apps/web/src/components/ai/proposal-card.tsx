@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowRight, Check, Download, ExternalLink, Pencil, Spark
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { Badge, Button, Input, NativeSelect, Textarea, cn, useToast } from "@crm/ui";
+import { Badge, Button, Input, NativeSelect, PriceInput, Textarea, cn, useToast } from "@crm/ui";
 import { type AiChange, type AiProposal, fillText, proposalControls, reportOutcome, runProposal, runUndo } from "@/lib/ai";
 
 const show = (v: unknown) => v === null || v === undefined || v === "" ? "—" : Array.isArray(v) ? v.join(", ") || "—" : String(v);
@@ -19,7 +19,8 @@ function Editor({ c, value, onChange }: { c: AiChange; value: unknown; onChange:
   switch (c.input) {
     case "select": return <NativeSelect id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)}>{opts(c).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect>;
     case "textarea": return <Textarea id={id} rows={3} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />;
-    case "number": case "money": return <Input id={id} type="number" inputMode="decimal" value={value === null || value === undefined ? "" : String(value)} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} />;
+    case "money": return <PriceInput id={id} value={value === null || value === undefined ? "" : String(value)} onValueChange={(x) => onChange(x === "" ? null : Number(x))} />;
+    case "number": return <Input id={id} type="number" inputMode="decimal" value={value === null || value === undefined ? "" : String(value)} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} />;
     case "datetime": return <Input id={id} type="datetime-local" value={toLocal(value)} onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : null)} />;
     case "date": return <Input id={id} type="date" value={String(value ?? "").slice(0, 10)} onChange={(e) => onChange(e.target.value || null)} />;
     case "tags": return <Input id={id} value={Array.isArray(value) ? value.join(", ") : String(value ?? "")} onChange={(e) => onChange(e.target.value.split(",").map((s) => s.trim()).filter(Boolean))} />;

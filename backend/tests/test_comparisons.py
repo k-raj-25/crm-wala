@@ -197,3 +197,12 @@ def test_society_pdf_photos_are_shrunk_to_their_box():
         assert im.format == "PNG" and im.mode == "RGBA" and im.width <= 780 / 72 * 200
     small = img("JPEG", (800, 600))
     assert _fit_image(small, 380, 250) is small  # already small enough: left untouched
+
+
+def test_inr_never_rounds_a_price():
+    from app.services.comparison import inr
+
+    assert inr(12000000) == "₹1.2 Cr" and inr(125000) == "₹1.25 L" and inr(45000) == "₹45,000"
+    assert inr(12345678) == "₹1,23,45,678"
+    assert inr(1234567.5) == "₹12,34,567.50"
+    assert inr(99999999.99) == "₹9,99,99,999.99"
