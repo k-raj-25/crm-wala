@@ -47,8 +47,8 @@ export function ProjectView() {
   const strip = React.useRef<HTMLDivElement>(null);
   // the tower row scrolls sideways like the Reports tabs: hidden scrollbar, an arrow button at each end
   const [edge, setEdge] = React.useState({ start: true, end: true });
-  const updateEdge = React.useCallback(() => { const el = strip.current; if (el) setEdge({ start: el.scrollLeft <= 1, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 }); }, []);
-  React.useEffect(() => { updateEdge(); const el = strip.current; if (!el) return; const ro = new ResizeObserver(updateEdge); ro.observe(el); return () => ro.disconnect(); });
+  // only store a change: a fresh object every time would re-render the page in a loop and block switching towers
+  const updateEdge = React.useCallback(() => { const el = strip.current; if (!el) return; const start = el.scrollLeft <= 1, end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1; setEdge((e) => (e.start === start && e.end === end ? e : { start, end })); }, []);
   const scrollBy = (dir: 1 | -1) => strip.current?.scrollBy({ left: dir * strip.current.clientWidth * 0.7, behavior: "smooth" });
   const arrowCls = "grid size-8 shrink-0 place-items-center rounded-full border border-border bg-surface text-fg-muted shadow-xs transition-opacity hover:text-fg disabled:pointer-events-none disabled:opacity-30";
   const titleEnd = React.useRef<HTMLDivElement>(null); const [scrolledPast, setScrolledPast] = React.useState(false);
@@ -61,7 +61,7 @@ export function ProjectView() {
     const el = titleEnd.current; if (!el) return;
     const io = new IntersectionObserver(([e]) => setScrolledPast(!e.isIntersecting && e.boundingClientRect.top < 120), { rootMargin: "-120px 0px 0px 0px" });
     io.observe(el); return () => io.disconnect();
-  });
+  }, []);
   const [picking, setPicking] = React.useState(false);
   const cmpList = useCompare();
   const picked = React.useMemo(() => new Set(cmpList.map((f) => f.id)), [cmpList]);
@@ -110,6 +110,7 @@ export function ProjectView() {
     const box = strip.current; const on = box?.querySelector<HTMLElement>("[data-on]"); if (!box || !on) return;
     if (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollTo({ left: on.offsetLeft - 8 });
   }, [towerId, project.data?.towers]);
+  React.useEffect(() => { updateEdge(); const el = strip.current; if (!el) return; const ro = new ResizeObserver(updateEdge); ro.observe(el); return () => ro.disconnect(); }, [updateEdge, towers.length, !!p]);
   // Compare mode: a tap picks the flat for the comparison instead of opening it
   const pickUnit = (uid: string) => {
     const u = b?.floors.flatMap((f) => f.units).find((x) => x.id === uid);
