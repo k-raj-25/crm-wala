@@ -44,6 +44,7 @@ export function ProjectView() {
   const [flash, setFlash] = React.useState<number | null>(null);
   const writer = useAiFeature("writer"); const [writing, setWriting] = React.useState(false);
   const floorEls = React.useRef(new Map<number, HTMLElement>());
+  const strip = React.useRef<HTMLDivElement>(null);
   const titleEnd = React.useRef<HTMLDivElement>(null); const [scrolledPast, setScrolledPast] = React.useState(false);
   React.useEffect(() => {
     const el = titleEnd.current; if (!el) return;
@@ -66,7 +67,8 @@ export function ProjectView() {
 
   const unitProbe = useQuery({ queryKey: ["unit", sp.get("unit")], enabled: !!sp.get("unit") && !sp.get("tower"), queryFn: () => api.get<{ tower_id: string }>(`/api/v1/units/${sp.get("unit")}`) });
   const project = useQuery({ queryKey: ["project", id], queryFn: () => api.get<Project>(`/api/v1/projects/${id}`) });
-  const towers = project.data?.towers ?? [];
+  // natural order: Tower A, Tower B, … Tower D-02 before Tower D-10
+  const towers = React.useMemo(() => [...(project.data?.towers ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })), [project.data?.towers]);
   const towerId = towers.find((t) => t.id === (sp.get("tower") ?? unitProbe.data?.tower_id))?.id ?? towers[0]?.id;
   const view = (["building", "list", "analytics"].includes(sp.get("view") ?? "") ? sp.get("view") : "building") as View;
   const building = useQuery({ queryKey: ["building", id, towerId], enabled: !!towerId, queryFn: () => api.get<Building>(`/api/v1/projects/${id}/towers/${towerId}/building`), refetchInterval: 60_000 });
@@ -93,6 +95,10 @@ export function ProjectView() {
   const bhks = b ? [...new Set(b.floors.flatMap((f) => f.units.map((u) => u.bhk)).filter(Boolean) as string[])].sort() : [];
   const counts = b?.summary.counts ?? {};
   const tower = towers.find((t) => t.id === towerId);
+  React.useEffect(() => { // bring the chosen tower into view in the sideways row, without moving the page
+    const box = strip.current; const on = box?.querySelector<HTMLElement>("[data-on]"); if (!box || !on) return;
+    if (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollTo({ left: on.offsetLeft - 8 });
+  }, [towerId, project.data?.towers]);
   // Compare mode: a tap picks the flat for the comparison instead of opening it
   const pickUnit = (uid: string) => {
     const u = b?.floors.flatMap((f) => f.units).find((x) => x.id === uid);
@@ -167,14 +173,18 @@ export function ProjectView() {
         )}
       </div>
 
-      {p && towers.length > 1 && (
-        <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Towers">
-          {towers.map((t) => (
-            <button key={t.id} role="tab" aria-selected={t.id === towerId} onClick={() => { setSpot(NO_SPOT); nav({ tower: t.id }); }}
-              className={cn("relative h-10 rounded-full border px-4 text-sm font-medium transition-colors", t.id === towerId ? "border-primary bg-primary-soft text-primary" : "border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg")}>
-              {t.name}<span className="ml-2 text-xs opacity-70">{t.summary.available} free</span>
-            </button>
-          ))}
+      {p && tower && towers.length > 1 && (
+        // one tidy row: a searchable tower picker, then the towers in order (scrolls sideways when there are many)
+        <div className="mb-5 flex items-center gap-2">
+          {towers.length > 6 && <TowerSwitcher towers={towers} current={tower} onPick={(t) => { setSpot(NO_SPOT); nav({ tower: t }); }} label={`${towers.length} towers`} />}
+          <div ref={strip} className="relative -my-1 flex min-w-0 flex-1 gap-2 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:thin]" role="tablist" aria-label="Towers">
+            {towers.map((t) => (
+              <button key={t.id} role="tab" aria-selected={t.id === towerId} data-on={t.id === towerId ? "1" : undefined} onClick={() => { setSpot(NO_SPOT); nav({ tower: t.id }); }}
+                className={cn("relative h-10 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors", t.id === towerId ? "border-primary bg-primary-soft text-primary" : "border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg")}>
+                {t.name}<span className="ml-2 text-xs opacity-70">{t.summary.available} free</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -229,7 +239,7 @@ export function ProjectView() {
                   {scrolledPast && p && tower && (
                     <div className={cn("flex min-w-0 items-center gap-2 md:hidden", view === "building" && "mb-2 border-b border-border pb-2")}>
                       <span className="min-w-0 truncate text-[0.9375rem] font-semibold">{p.name}</span>
-                      <TowerSwitcher towers={towers} current={tower} onPick={(t) => { setSpot(NO_SPOT); nav({ tower: t }); }} />
+                      <TowerSwitcher className="ml-auto h-9 max-w-[55%]" towers={towers} current={tower} onPick={(t) => { setSpot(NO_SPOT); nav({ tower: t }); }} />
                     </div>
                   )}
                   {view === "building" && <StatusLegend className="mb-0" />}
@@ -408,15 +418,15 @@ function Analytics({ project, b }: { project: Project; b: Building }) {
 
 
 /** Phones: the tower name in the sticky bar opens a searchable list of the society's towers. */
-function TowerSwitcher({ towers, current, onPick }: { towers: Project["towers"]; current: Project["towers"][number]; onPick: (id: string) => void }) {
+function TowerSwitcher({ towers, current, onPick, label, className }: { towers: Project["towers"]; current: Project["towers"][number]; onPick: (id: string) => void; label?: string; className?: string }) {
   const [open, setOpen] = React.useState(false); const [q, setQ] = React.useState("");
   const list = towers.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()));
   if (towers.length < 2) return <span className="ml-auto shrink-0 rounded-full bg-primary-soft px-3 py-1 text-sm font-semibold text-primary">{current.name}</span>;
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQ(""); }}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={`Tower ${current.name}. Change tower`} className="ml-auto inline-flex h-9 max-w-[55%] shrink-0 items-center gap-1 rounded-full border border-primary bg-primary-soft px-3 text-sm font-semibold text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary">
-          <Building2 className="size-4 shrink-0" /><span className="truncate">{current.name}</span><ChevronDown className="size-4 shrink-0" />
+        <button type="button" aria-label={`Tower ${current.name}. Change tower`} className={cn("inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-primary bg-primary-soft px-3.5 text-sm font-semibold text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary", className)}>
+          {label ? <><Search className="size-4 shrink-0" /><span className="whitespace-nowrap">{label}</span></> : <><Building2 className="size-4 shrink-0" /><span className="truncate">{current.name}</span></>}<ChevronDown className="size-4 shrink-0" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(18rem,calc(100vw-2rem))] p-2">
