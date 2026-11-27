@@ -1,12 +1,12 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ArrowRight, BarChart3, Building2, Check, ChevronRight, Download, FileText, Info, Layers, LayoutGrid, List, MapPin, MoreHorizontal, Pencil, Plus, Rows3, Scale, Search, Trash2, Wand2 } from "lucide-react";
+import { ArrowRight, BarChart3, Building2, Check, ChevronDown, ChevronRight, Download, FileText, Info, Layers, LayoutGrid, List, MapPin, MoreHorizontal, Pencil, Plus, Rows3, Scale, Search, Trash2, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { useFilterToast } from "@/lib/use-filter-toast";
-import { ApiError, Badge, BarsChart, Button, Card, ConfirmDialog, DonutChart, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, Segmented, Skeleton, Tooltip, cn, formatMoneyCompact, useTheme, useToast, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs } from "@crm/ui";
+import { ApiError, Badge, Popover, PopoverContent, PopoverTrigger, BarsChart, Button, Card, ConfirmDialog, DonutChart, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, Segmented, Skeleton, Tooltip, cn, formatMoneyCompact, useTheme, useToast, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs } from "@crm/ui";
 import { ListingWriter } from "@/components/ai/listing-writer";
 import { SocietyCompareButton } from "@/components/compare/society-compare";
 import { ShareSocietyButton } from "@/components/society/share-society";
@@ -44,6 +44,12 @@ export function ProjectView() {
   const [flash, setFlash] = React.useState<number | null>(null);
   const writer = useAiFeature("writer"); const [writing, setWriting] = React.useState(false);
   const floorEls = React.useRef(new Map<number, HTMLElement>());
+  const titleEnd = React.useRef<HTMLDivElement>(null); const [scrolledPast, setScrolledPast] = React.useState(false);
+  React.useEffect(() => {
+    const el = titleEnd.current; if (!el) return;
+    const io = new IntersectionObserver(([e]) => setScrolledPast(!e.isIntersecting && e.boundingClientRect.top < 120), { rootMargin: "-120px 0px 0px 0px" });
+    io.observe(el); return () => io.disconnect();
+  });
   const [picking, setPicking] = React.useState(false);
   const cmpList = useCompare();
   const picked = React.useMemo(() => new Set(cmpList.map((f) => f.id)), [cmpList]);
@@ -172,6 +178,9 @@ export function ProjectView() {
         </div>
       )}
 
+      {/* once the title has scrolled away, the sticky bar shows the society and tower on phones */}
+      <div ref={titleEnd} aria-hidden />
+
       {project.isLoading || (towerId && building.isLoading) ? <div className="grid gap-5 lg:grid-cols-[260px_1fr_300px]"><Skeleton className="h-96" /><Skeleton className="h-[560px]" /><Skeleton className="h-96" /></div>
         : !towers.length ? <Card><EmptyState icon={<Building2 />} title="No towers yet" description="Add a tower and we'll draw the whole building, floor by floor, so you can see every flat at a glance." action={canEdit ? <Button onClick={() => setDialog("tower")}><Plus /> Add the first tower</Button> : undefined} /></Card>
         : building.isError || !b ? <ErrorState kind="unavailable" onRetry={() => building.refetch()} />
@@ -215,7 +224,17 @@ export function ProjectView() {
                 )}
               </Card>
 
-              {view === "building" && <StatusLegend className="glass-pop sticky top-[calc(4.75rem+env(safe-area-inset-top))] z-20 mb-0 rounded-xl border border-border px-3 py-2.5 shadow-sm" />}
+              {(view === "building" || scrolledPast) && (
+                <div className="glass-pop sticky top-[calc(4.75rem+env(safe-area-inset-top))] z-20 rounded-xl border border-border px-3 py-2.5 shadow-sm">
+                  {scrolledPast && p && tower && (
+                    <div className={cn("flex min-w-0 items-center gap-2 md:hidden", view === "building" && "mb-2 border-b border-border pb-2")}>
+                      <span className="min-w-0 truncate text-[0.9375rem] font-semibold">{p.name}</span>
+                      <TowerSwitcher towers={towers} current={tower} onPick={(t) => { setSpot(NO_SPOT); nav({ tower: t }); }} />
+                    </div>
+                  )}
+                  {view === "building" && <StatusLegend className="mb-0" />}
+                </div>
+              )}
               {view === "building" && (
                 <Sky className="rounded-2xl border border-border px-2 pb-0 pt-5 sm:px-6">
                   <BuildingView data={b} spot={spot} onOpen={openOrPick} picked={picking ? picked : null} onAddFlat={shaping ? addFlat : undefined} adding={adding} flashFloor={flash} registerFloor={(f, el) => { if (el) floorEls.current.set(f, el); else floorEls.current.delete(f); }} />
@@ -387,3 +406,33 @@ function Analytics({ project, b }: { project: Project; b: Building }) {
   );
 }
 
+
+/** Phones: the tower name in the sticky bar opens a searchable list of the society's towers. */
+function TowerSwitcher({ towers, current, onPick }: { towers: Project["towers"]; current: Project["towers"][number]; onPick: (id: string) => void }) {
+  const [open, setOpen] = React.useState(false); const [q, setQ] = React.useState("");
+  const list = towers.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()));
+  if (towers.length < 2) return <span className="ml-auto shrink-0 rounded-full bg-primary-soft px-3 py-1 text-sm font-semibold text-primary">{current.name}</span>;
+  return (
+    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQ(""); }}>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label={`Tower ${current.name}. Change tower`} className="ml-auto inline-flex h-9 max-w-[55%] shrink-0 items-center gap-1 rounded-full border border-primary bg-primary-soft px-3 text-sm font-semibold text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <Building2 className="size-4 shrink-0" /><span className="truncate">{current.name}</span><ChevronDown className="size-4 shrink-0" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[min(18rem,calc(100vw-2rem))] p-2">
+        <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search towers" aria-label="Search towers" className="mb-2 h-10" />
+        <ul role="listbox" aria-label="Towers" className="max-h-72 overflow-y-auto">
+          {list.map((t) => (
+            <li key={t.id}>
+              <button type="button" role="option" aria-selected={t.id === current.id} onClick={() => { setOpen(false); setQ(""); onPick(t.id); }}
+                className={cn("flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-[0.9375rem] hover:bg-surface-2", t.id === current.id && "bg-primary-soft font-semibold text-primary")}>
+                <span className="truncate">{t.name}</span><span className="shrink-0 text-xs text-fg-muted">{t.summary.available} free</span>
+              </button>
+            </li>
+          ))}
+          {!list.length && <li className="px-3 py-3 text-sm text-fg-muted">No tower matches “{q}”</li>}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}
