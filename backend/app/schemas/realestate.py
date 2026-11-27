@@ -112,6 +112,7 @@ class UnitIn(Schema):
     is_approved: bool = True
     assigned_to_id: uuid.UUID | None = None
     follow_up_at: dt.datetime | None = None
+    custom: dict[str, Any] = Field(default_factory=dict)
 
 
 class UnitPatchIn(Schema):
@@ -129,6 +130,7 @@ class UnitPatchIn(Schema):
     is_approved: bool | None = None
     assigned_to_id: uuid.UUID | None = None
     follow_up_at: dt.date | dt.datetime | None = None  # the app sends a date; the server turns it into 9 AM in the workspace time zone
+    custom: dict[str, Any] | None = None
 
 
 class UnitRemarkIn(Schema):

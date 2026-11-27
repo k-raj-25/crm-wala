@@ -11,7 +11,7 @@ from app.models import CustomFieldDef
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _URL = re.compile(r"^https?://[^\s]+$", re.I)
 _PHONE = re.compile(r"^[+\d][\d\s().-]{5,}$")
-TYPES = ["text", "number", "currency", "date", "dropdown", "multi_select", "checkbox", "url", "email", "phone"]
+TYPES = ["text", "number", "currency", "date", "dropdown", "radio", "multi_select", "checkbox", "url", "email", "phone"]
 
 
 def definitions(workspace_id, entity_type: str) -> list[CustomFieldDef]:
@@ -31,7 +31,7 @@ def _coerce(d: CustomFieldDef, v: Any) -> Any:
     if t == "date":
         dt.date.fromisoformat(str(v)[:10])
         return str(v)[:10]
-    if t == "dropdown":
+    if t in ("dropdown", "radio"):
         if v not in d.options:
             raise ValueError("choose one of the listed options")
         return v
@@ -81,17 +81,17 @@ def validate(workspace_id, entity_type: str, values: dict | None, existing: dict
     return merged
 
 
-FILTERABLE = ("dropdown", "multi_select", "checkbox")
+FILTERABLE = ("dropdown", "radio", "multi_select", "checkbox")
 
 
-def filter_conditions(workspace_id, entity_type: str, column, args) -> list:
+def filter_conditions(workspace_id, entity_type: str, column, args, prefix: str = "cf_") -> list:
     """`?cf_<key>=A,B` filters a list by a dropdown, multi-select or checkbox field (`cf_<key>=true` for a ticked box).
     Uses JSONB containment, so the GIN index on `custom` serves it."""
     from sqlalchemy import or_
 
     out = []
     for d in definitions(workspace_id, entity_type):
-        raw = args.get(f"cf_{d.key}")
+        raw = args.get(f"{prefix}{d.key}")
         if not raw or d.field_type not in FILTERABLE:
             continue
         if d.field_type == "checkbox":
@@ -120,7 +120,7 @@ def from_text(d: CustomFieldDef, raw: str) -> Any:
             raise ValueError("must be a number")
         return float(cleaned)
     by_lower = {o.lower(): o for o in d.options}
-    if d.field_type == "dropdown":
+    if d.field_type in ("dropdown", "radio"):
         return by_lower.get(s.lower(), s)
     if d.field_type == "multi_select":
         return [by_lower.get(p.strip().lower(), p.strip()) for p in re.split(r"[,;|]", s) if p.strip()]
@@ -128,3 +128,23 @@ def from_text(d: CustomFieldDef, raw: str) -> Any:
         m = re.fullmatch(r"(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})", s)
         return f"{m[3]}-{int(m[2]):02d}-{int(m[1]):02d}" if m else s
     return s
+
+
+def unit_applies(d: CustomFieldDef, kind: str | None, bhk: str | None) -> bool:
+    """Does this flat field show for a flat of this type and size? A field with no sizes or types picked shows for every flat."""
+    from app.services import inventory
+
+    if d.applies_kinds and (kind or "") not in d.applies_kinds:
+        return False
+    if d.applies_sizes:
+        return bool(bhk) and any(re.search(inventory.bhk_regex(z), bhk, re.I) for z in d.applies_sizes)
+    return True
+
+
+def prune_unit(workspace_id, custom: dict | None, kind: str | None, bhk: str | None) -> dict:
+    """Drop saved values of flat fields that don't belong to the flat's current type and size, so a changed size never keeps stale answers."""
+    out = dict(custom or {})
+    for d in definitions(workspace_id, "unit"):
+        if d.key in out and not unit_applies(d, kind, bhk):
+            out.pop(d.key)
+    return out

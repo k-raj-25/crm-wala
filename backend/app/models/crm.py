@@ -411,7 +411,7 @@ class CustomFieldDef(Base, UUIDPk, Timestamps, Tenant, Serializable):
     __tablename__ = "custom_field_defs"
     __table_args__ = (UniqueConstraint("workspace_id", "entity_type", "key", name="uq_cf_ws_entity_key"),)
 
-    entity_type: Mapped[str] = mapped_column(String(20))  # lead|contact|company|deal|project
+    entity_type: Mapped[str] = mapped_column(String(20))  # lead|contact|company|deal|project|unit
     key: Mapped[str] = mapped_column(String(60))
     label: Mapped[str] = mapped_column(String(100))
     field_type: Mapped[str] = mapped_column(String(20))
@@ -419,6 +419,9 @@ class CustomFieldDef(Base, UUIDPk, Timestamps, Tenant, Serializable):
     options: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
     required: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Flat fields only: which sizes (1 BHK, Studio, ...) and types (apartment, shop, ...) show this field. Empty = every one.
+    applies_sizes: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    applies_kinds: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
 
 
 class SavedView(Base, UUIDPk, Timestamps, Tenant, Serializable):
@@ -524,6 +527,7 @@ class Unit(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     is_approved: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)  # the team member looking after this flat / its owner
     follow_up_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    custom: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))  # owner-defined fields (Settings > Custom fields > Flats)
 
     @property
     def name(self) -> str:

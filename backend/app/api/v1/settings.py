@@ -86,11 +86,21 @@ def delete_tag(tid):
 # ---- custom fields ----------------------------------------------------------------------
 
 class CustomFieldIn(Schema):
-    entity_type: Literal["lead", "contact", "company", "deal", "project"]
+    entity_type: Literal["lead", "contact", "company", "deal", "project", "unit"]
     label: str = Field(min_length=1, max_length=100)
-    field_type: Literal["text", "number", "currency", "date", "dropdown", "multi_select", "checkbox", "url", "email", "phone"]
+    field_type: Literal["text", "number", "currency", "date", "dropdown", "radio", "multi_select", "checkbox", "url", "email", "phone"]
     options: list[str] = Field(default_factory=list, max_length=50)
     required: bool = False
+    applies_sizes: list[str] = Field(default_factory=list, max_length=20)
+    applies_kinds: list[Literal["apartment", "villa", "shop", "office", "plot"]] = Field(default_factory=list, max_length=5)
+
+
+def _owner_only_flat_fields() -> None:
+    """Flat fields (what each flat size offers) are the owner's to set, not admins'."""
+    from app.services import appearance
+
+    if not appearance.is_owner(g.member):
+        raise forbidden("Only the owner can change flat fields.")
 
 
 @bp.get("/custom-fields")
@@ -104,7 +114,11 @@ def list_custom_fields():
 @protect("settings.manage", feature="custom_fields")
 def create_custom_field():
     d = parse(CustomFieldIn)
-    if d.field_type in ("dropdown", "multi_select") and not d.options:
+    if d.entity_type == "unit":
+        _owner_only_flat_fields()
+    if d.entity_type != "unit" and (d.applies_sizes or d.applies_kinds):
+        raise ApiError(422, "validation_error", "Sizes and types are for flat fields only", {"applies_sizes": "Not allowed"})
+    if d.field_type in ("dropdown", "radio", "multi_select") and not d.options:
         raise ApiError(422, "validation_error", "Add at least one option", {"options": "Required"})
     key = re.sub(r"[^a-z0-9]+", "_", d.label.lower()).strip("_")[:50] or "field"
     base, n = key, 1
@@ -112,7 +126,7 @@ def create_custom_field():
         n += 1
         key = f"{base}_{n}"
     pos = db.session.query(CustomFieldDef).filter_by(workspace_id=g.workspace.id, entity_type=d.entity_type).count()
-    f = CustomFieldDef(workspace_id=g.workspace.id, key=key, position=pos, **d.model_dump())
+    f = CustomFieldDef(workspace_id=g.workspace.id, key=key, position=pos, **{**d.model_dump(), "required": d.required and d.entity_type != "unit"})  # a flat field only shows for some flats, so it can't be required
     db.session.add(f)
     audit.record("custom_field.created", entity_type="custom_field", entity_id=f.id, summary=f"Created custom field “{f.label}” on {f.entity_type}s")
     db.session.commit()
@@ -125,13 +139,21 @@ def update_custom_field(fid):
     f = db.session.query(CustomFieldDef).filter_by(id=fid, workspace_id=g.workspace.id).one_or_none()
     if f is None:
         raise not_found("Custom field")
+    if f.entity_type == "unit":
+        _owner_only_flat_fields()
 
     class In(Schema):
         label: str | None = Field(default=None, max_length=100)
         options: list[str] | None = None
         required: bool | None = None
+        applies_sizes: list[str] | None = Field(default=None, max_length=20)
+        applies_kinds: list[Literal["apartment", "villa", "shop", "office", "plot"]] | None = Field(default=None, max_length=5)
 
     ch = provided(parse(In))
+    if f.entity_type != "unit":
+        ch.pop("applies_sizes", None), ch.pop("applies_kinds", None)
+    if f.field_type in ("dropdown", "radio", "multi_select") and "options" in ch and not ch["options"]:
+        raise ApiError(422, "validation_error", "Add at least one option", {"options": "Required"})
     for k, v in ch.items():
         if v is not None:
             setattr(f, k, v)
@@ -145,6 +167,8 @@ def delete_custom_field(fid):
     f = db.session.query(CustomFieldDef).filter_by(id=fid, workspace_id=g.workspace.id).one_or_none()
     if f is None:
         raise not_found("Custom field")
+    if f.entity_type == "unit":
+        _owner_only_flat_fields()
     audit.record("custom_field.deleted", entity_type="custom_field", entity_id=f.id, summary=f"Deleted custom field “{f.label}”")
     db.session.delete(f)  # values remain in records' JSON but are no longer shown/validated
     db.session.commit()
