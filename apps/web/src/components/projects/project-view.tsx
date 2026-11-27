@@ -54,7 +54,9 @@ export function ProjectView() {
   const titleEnd = React.useRef<HTMLDivElement>(null); const [scrolledPast, setScrolledPast] = React.useState(false);
   // Hide on the sticky bar lasts until you scroll back up to the title; coming down again shows it
   const [barHidden, setBarHidden] = React.useState(false);
+  const [switching, setSwitching] = React.useState(false); // the tower list is open: keep the bar up even if the page shifts under it
   React.useEffect(() => { if (!scrolledPast) setBarHidden(false); }, [scrolledPast]);
+  const showBar = scrolledPast || switching;
   React.useEffect(() => {
     const el = titleEnd.current; if (!el) return;
     const io = new IntersectionObserver(([e]) => setScrolledPast(!e.isIntersecting && e.boundingClientRect.top < 120), { rootMargin: "-120px 0px 0px 0px" });
@@ -245,18 +247,18 @@ export function ProjectView() {
                 )}
               </Card>
 
-              {(view === "building" || scrolledPast) && !(scrolledPast && barHidden) && (
+              {(view === "building" || showBar) && !(showBar && barHidden) && (
                 <div className="glass-pop sticky top-[calc(4.75rem+env(safe-area-inset-top))] z-20 rounded-xl border border-border px-3 py-2.5 shadow-sm">
-                  {scrolledPast && <button type="button" onClick={() => setBarHidden(true)} aria-label="Hide this bar until you scroll back up" title="Hide (it comes back when you scroll up and down again)"
+                  {showBar && <button type="button" onClick={() => setBarHidden(true)} aria-label="Hide this bar until you scroll back up" title="Hide (it comes back when you scroll up and down again)"
                     className="absolute right-2 top-2 z-[1] hidden size-8 place-items-center rounded-full text-fg-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:ring-2 focus-visible:ring-primary md:grid"><EyeOff className="size-4" /></button>}
-                  {scrolledPast && p && tower && (
+                  {showBar && p && tower && (
                     <div className={cn("flex min-w-0 items-center gap-2 md:hidden", view === "building" && "mb-2 border-b border-border pb-2")}>
                       <span className="min-w-0 truncate text-[0.9375rem] font-semibold">{p.name}</span>
-                      <TowerSwitcher className="ml-auto h-9 max-w-[50%]" towers={towers} current={tower} onPick={(t) => { setSpot(NO_SPOT); nav({ tower: t }); }} />
+                      <TowerSwitcher onOpenChange={setSwitching} className="ml-auto h-9 max-w-[50%]" towers={towers} current={tower} onPick={(t) => { setSpot(NO_SPOT); nav({ tower: t }); }} />
                       <button type="button" onClick={() => setBarHidden(true)} aria-label="Hide this bar until you scroll back up" className="grid size-9 shrink-0 place-items-center rounded-full text-fg-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:ring-2 focus-visible:ring-primary"><EyeOff className="size-[18px]" /></button>
                     </div>
                   )}
-                  {view === "building" && <StatusLegend className={cn("mb-0", scrolledPast && "md:pr-8")} />}
+                  {view === "building" && <StatusLegend className={cn("mb-0", showBar && "md:pr-8")} />}
                 </div>
               )}
               {view === "building" && (
@@ -432,8 +434,9 @@ function Analytics({ project, b }: { project: Project; b: Building }) {
 
 
 /** Phones: the tower name in the sticky bar opens a searchable list of the society's towers. */
-function TowerSwitcher({ towers, current, onPick, label, className }: { towers: Project["towers"]; current: Project["towers"][number]; onPick: (id: string) => void; label?: string; className?: string }) {
-  const [open, setOpen] = React.useState(false); const [q, setQ] = React.useState("");
+function TowerSwitcher({ towers, current, onPick, label, className, onOpenChange }: { towers: Project["towers"]; current: Project["towers"][number]; onPick: (id: string) => void; label?: string; className?: string; onOpenChange?: (open: boolean) => void }) {
+  const [open, setOpenState] = React.useState(false);
+  const setOpen = (o: boolean) => { setOpenState(o); onOpenChange?.(o); }; const [q, setQ] = React.useState("");
   const list = towers.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()));
   if (towers.length < 2) return <span className="ml-auto shrink-0 rounded-full bg-primary-soft px-3 py-1 text-sm font-semibold text-primary">{current.name}</span>;
   return (
@@ -444,11 +447,14 @@ function TowerSwitcher({ towers, current, onPick, label, className }: { towers: 
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(18rem,calc(100vw-2rem))] p-2">
-        <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search towers" aria-label="Search towers" className="mb-2 h-10" />
+        <Input autoFocus={typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search towers" aria-label="Search towers" className="mb-2 h-10" />
         <ul role="listbox" aria-label="Towers" className="max-h-72 overflow-y-auto">
           {list.map((t) => (
             <li key={t.id}>
-              <button type="button" role="option" aria-selected={t.id === current.id} onClick={() => { setOpen(false); setQ(""); onPick(t.id); }}
+              <button type="button" role="option" aria-selected={t.id === current.id}
+                // keep focus (and a phone's keyboard) where it is until the tap lands, so the list can't jump out from under the finger
+                onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { onPick(t.id); setOpen(false); setQ(""); }}
                 className={cn("flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-[0.9375rem] hover:bg-surface-2", t.id === current.id && "bg-primary-soft font-semibold text-primary")}>
                 <span className="truncate">{t.name}</span><span className="shrink-0 text-xs text-fg-muted">{t.summary.available} free</span>
               </button>
