@@ -187,6 +187,7 @@ class UnitResource(CrudResource):
             self._unique(unit.tower_id, changes["number"], unit.id)
             inventory.free_number(unit.tower_id, changes["number"])
         g.unit_status = changes.pop("status", None)
+        g.unit_custom_in = dict(changes.get("custom") or {})  # what Edit details sent, before it's merged
         if changes.get("follow_up_at") is not None:  # a date: the reminder is 9 AM that day in the workspace time zone
             v = changes["follow_up_at"]
             if isinstance(v, dt.datetime):
@@ -198,7 +199,11 @@ class UnitResource(CrudResource):
     def after_update(self, unit, before, changes):
         if "custom" in changes or "bhk" in changes or "kind" in changes:  # a changed size or type drops answers that no longer apply
             unit.custom = custom_fields.prune_unit(g.workspace.id, unit.custom, unit.kind, unit.bhk)
-            custom_fields.fill_size_defaults(db.session.get(Project, unit.project_id), [unit])  # a flat that became 3 BHK gets 3 BHK's defaults where it has no answer
+            project = db.session.get(Project, unit.project_id)
+            if "bhk" in changes or "kind" in changes:  # hand-set answers for fields the flat no longer has are forgotten
+                unit.custom_manual = [k for k in (unit.custom_manual or []) if k in (unit.custom or {})]
+            custom_fields.mark_manual(unit, project, g.pop("unit_custom_in", {}))
+            custom_fields.fill_size_defaults(project, [unit])  # a flat that became 3 BHK gets 3 BHK's defaults where it has no answer
         st = g.pop("unit_status", None)
         if st and st != unit.status:
             inventory.apply_status(unit, st)

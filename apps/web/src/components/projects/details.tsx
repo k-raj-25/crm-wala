@@ -205,7 +205,10 @@ export async function saveDetails(projectId: string, v: DetailsDraft, before?: D
   if (cover && v.photos.length > 1 && cover !== before?.photos[0]?.stored?.id) await api.post(`/api/v1/projects/${projectId}/cover`, { file_id: cover }).catch(() => undefined);
   const sizes: ProjectSize[] = v.sizes.filter((z) => z.label.trim()).map((z) => ({ label: z.label.trim(), area_sqft: z.area ? Number(z.area) : null, floor_plan_file_id: z.plan ? (z.plan.stored?.id ?? ids.get(z.plan.key) ?? null) : null,
     defaults: Object.fromEntries(Object.entries(z.defaults).filter(([, x]) => x !== null && x !== undefined && x !== "" && !(Array.isArray(x) && !x.length))) }));
-  await api.patch(`/api/v1/projects/${projectId}`, { ...extra, rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, amenities: v.amenities, sizes });
+  const saved = await api.patch<Project>(`/api/v1/projects/${projectId}`, { ...extra, rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, amenities: v.amenities, sizes });
+  // An API that predates size defaults drops them without an error: say so instead of looking saved.
+  if (sizes.some((z) => Object.keys(z.defaults ?? {}).length) && !(saved?.sizes ?? []).some((z) => z.defaults && Object.keys(z.defaults).length))
+    throw new Error("The server didn't keep the default extras. It may be running an older version: restart it and try again.");
   return failed;
 }
 
@@ -224,12 +227,25 @@ export function EditDetailsDialog({ open, onOpenChange, project }: { open: boole
   const [busy, setBusy] = React.useState<string | null>(null);
   React.useEffect(() => { if (!open) { setV(null); setBefore(null); } else if (media.data && !v) { const d = draftFrom(project, media.data); setV(d); setBefore(d); } }, [open, media.data, project, v]);
   React.useEffect(() => { if (open) { setBasics({ name: project.name, developer: project.developer ?? "" }); setPlace(placeOf(project)); setCustom(project.custom ?? {}); setErr({}); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = async () => {
+  // Changed default extras on a size whose flats have answers set by hand: ask whether to update those too.
+  const [ask, setAsk] = React.useState<{ label: string; flats: number; by_hand: number }[] | null>(null);
+  const save = async (apply?: "all" | "keep_manual") => {
     if (!v || !basics.name.trim()) return;
-    setBusy("Saving…"); setErr({});
+    setErr({});
+    if (!apply) {
+      const was = new Map((before?.sizes ?? []).map((z) => [z.label.trim(), JSON.stringify(clean(z.defaults))]));
+      const changed = v.sizes.filter((z) => z.label.trim() && (was.get(z.label.trim()) ?? "{}") !== JSON.stringify(clean(z.defaults))).map((z) => z.label.trim());
+      if (changed.length) {
+        const counts = await api.get<Record<string, { flats: number; by_hand: number }>>(`/api/v1/projects/${project.id}/size-flats`).catch(() => ({} as Record<string, { flats: number; by_hand: number }>));
+        const hit = changed.map((label) => ({ label, ...(counts[label] ?? { flats: 0, by_hand: 0 }) })).filter((c) => c.by_hand > 0);
+        if (hit.length) { setAsk(hit); return; }
+      }
+    }
+    setAsk(null); setBusy("Saving…");
     try {
       const failed = await saveDetails(project.id, v, before ?? undefined, (d, t) => t && setBusy(`Uploading ${Math.min(d + 1, t)} of ${t}…`),
-        { name: basics.name.trim(), developer: basics.developer.trim() || null, ...placeBody(place), custom: customBody(custom) });
+        { name: basics.name.trim(), developer: basics.developer.trim() || null, ...placeBody(place), custom: customBody(custom), ...(apply ? { apply_defaults: apply } : {}) });
+      qc.invalidateQueries({ queryKey: ["unit"] }); qc.invalidateQueries({ queryKey: ["units"] });
       qc.invalidateQueries({ queryKey: ["project", project.id] }); qc.invalidateQueries({ queryKey: ["projects"] });
       if (failed.length) toast.error("Some files couldn't be uploaded", failed.join(", ")); else toast.success("Project details saved");
       onOpenChange(false);
@@ -252,11 +268,24 @@ export function EditDetailsDialog({ open, onOpenChange, project }: { open: boole
             <ProjectCustomFields values={custom} onChange={setCustom} errors={err} />
           </div>
         )}
-        <DialogFooter><Button variant="ghost" disabled={!!busy} onClick={() => onOpenChange(false)}>Cancel</Button><Button loading={!!busy} disabled={!v || !basics.name.trim()} onClick={save}>{busy ?? "Save details"}</Button></DialogFooter>
+        <DialogFooter><Button variant="ghost" disabled={!!busy} onClick={() => onOpenChange(false)}>Cancel</Button><Button loading={!!busy} disabled={!v || !basics.name.trim()} onClick={() => save()}>{busy ?? "Save details"}</Button></DialogFooter>
       </DialogContent>
+      <Dialog open={!!ask} onOpenChange={(o) => !o && setAsk(null)}>
+        <DialogContent size="sm" title="Update flats with the new defaults?" description="You changed the default extras of a size that already has flats.">
+          <ul className="space-y-1 text-sm">{ask?.map((c) => <li key={c.label}><b>{c.label}</b>: {c.flats} flat{c.flats === 1 ? "" : "s"}, {c.by_hand} with answers changed by hand</li>)}</ul>
+          <p className="mt-3 text-xs text-fg-muted">Flats that still follow the defaults are always updated. Choose what happens to answers someone changed on a flat.</p>
+          <DialogFooter className="flex-wrap">
+            <Button variant="ghost" onClick={() => setAsk(null)}>Cancel</Button>
+            <Button variant="secondary" onClick={() => save("all")}>Update all flats</Button>
+            <Button onClick={() => save("keep_manual")}>Keep hand-changed answers</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }
+
+const clean = (d: Record<string, unknown>) => Object.fromEntries(Object.entries(d ?? {}).filter(([, x]) => x !== null && x !== undefined && x !== "" && !(Array.isArray(x) && !x.length)).sort(([a], [b]) => a.localeCompare(b)));
 
 /** A custom field's value as words: ticks become Yes, several options are joined, money is in lakh/crore. Blank stays blank. */
 const customText = (type: string, v: unknown): string => {

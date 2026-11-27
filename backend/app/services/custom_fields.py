@@ -183,8 +183,84 @@ def fill_size_defaults(project, units=None) -> int:
         if not z:
             continue
         cur = dict(u.custom or {})
-        add = {d.key: z["defaults"][d.key] for d in defs if d.key in z["defaults"] and d.key not in cur and unit_applies(d, u.kind, u.bhk)}
+        manual = set(u.custom_manual or [])
+        add = {d.key: z["defaults"][d.key] for d in defs if d.key in z["defaults"] and d.key not in cur and d.key not in manual and unit_applies(d, u.kind, u.bhk)}
         if add:
             u.custom = {**cur, **add}
+            n += 1
+    return n
+
+
+def defaults_for(project, bhk: str | None) -> dict:
+    """The default flat-field answers of the project size this flat belongs to ({} when none)."""
+    z = next((z for z in (project.sizes or []) if size_matches(z.get("label", ""), bhk)), None) if project else None
+    return dict((z or {}).get("defaults") or {})
+
+
+def mark_manual(unit, project, submitted: dict) -> None:
+    """After a flat is saved from Edit details: an answer that differs from its size's default (or clears one) is the flat's own;
+    one equal to the default follows the default again."""
+    defaults = defaults_for(project, unit.bhk)
+    manual = set(unit.custom_manual or [])
+    for k, v in submitted.items():
+        blank = v in (None, "", [])
+        if (blank and k in defaults) or (not blank and defaults.get(k, None) != v):
+            manual.add(k)
+        else:
+            manual.discard(k)
+    manual &= set((unit.custom or {}).keys()) | set(defaults.keys())
+    unit.custom_manual = sorted(manual)
+
+
+def size_flats(project) -> dict[str, dict]:
+    """Per project size: how many flats it has and how many have an answer set by hand. For the "update flats?" question."""
+    from app.models import Unit
+
+    out = {z["label"]: {"flats": 0, "by_hand": 0} for z in (project.sizes or []) if z.get("label")}
+    for bhk, manual in db.session.query(Unit.bhk, Unit.custom_manual).filter(Unit.project_id == project.id, Unit.deleted_at.is_(None), Unit.bhk.isnot(None)):
+        label = next((lb for lb in out if size_matches(lb, bhk)), None)
+        if label:
+            out[label]["flats"] += 1
+            out[label]["by_hand"] += 1 if manual else 0
+    return out
+
+
+def apply_changed_defaults(project, before_sizes: list[dict], mode: str) -> int:
+    """A size's defaults changed: give its flats the new answers. mode "keep_manual" skips answers set by hand on a flat;
+    "all" overwrites them too (and they follow the default again). A default that was removed is cleared where it came from the default."""
+    from app.models import Unit
+
+    old = {z.get("label"): dict(z.get("defaults") or {}) for z in before_sizes or []}
+    defs = {d.key: d for d in definitions(project.workspace_id, "unit")}
+    changed = {}
+    for z in project.sizes or []:
+        new, prev = dict(z.get("defaults") or {}), old.get(z["label"], {})
+        diff = {k: new.get(k) for k in set(new) | set(prev) if new.get(k) != prev.get(k)}
+        if diff:
+            changed[z["label"]] = diff
+    if not changed:
+        return 0
+    n = 0
+    for u in db.session.query(Unit).filter(Unit.project_id == project.id, Unit.deleted_at.is_(None), Unit.bhk.isnot(None)).all():
+        label = next((lb for lb in changed if size_matches(lb, u.bhk)), None)
+        if not label:
+            continue
+        cur, manual = dict(u.custom or {}), set(u.custom_manual or [])
+        touched = False
+        for k, v in changed[label].items():
+            if k in manual and mode != "all":
+                continue
+            d = defs.get(k)
+            if d is None or not unit_applies(d, u.kind, u.bhk):
+                continue
+            if v is None:
+                if k not in manual:
+                    cur.pop(k, None)
+            else:
+                cur[k] = v
+            manual.discard(k)
+            touched = True
+        if touched:
+            u.custom, u.custom_manual = cur, sorted(manual)
             n += 1
     return n

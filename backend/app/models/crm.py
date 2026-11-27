@@ -528,6 +528,8 @@ class Unit(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)  # the team member looking after this flat / its owner
     follow_up_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     custom: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))  # owner-defined fields (Settings > Custom fields > Flats)
+    # Flat-field keys answered by hand on this flat (not from its project size's defaults). A changed default can skip these.
+    custom_manual: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
 
     @property
     def name(self) -> str:

@@ -99,3 +99,24 @@ def test_project_size_defaults_fill_blank_answers_only(client):
     assert get(c) == {"servant_room": True, "terrace": "Side"}
     bad = client.patch(f"/api/v1/projects/{pid}", json={"sizes": [{"label": "4 BHK", "defaults": {"terrace": "Roof"}}]})
     assert bad.status_code == 422
+
+
+def test_changed_defaults_skip_hand_set_answers_unless_told(client):
+    a, b, c = _flat(client)
+    pid = a["project_id"]
+    _field(client, label="Terrace", field_type="radio", options=["Front", "Side", "None"])
+    for u in (a, b, c):
+        client.patch(f"/api/v1/units/{u['id']}", json={"bhk": "3 BHK"})
+    client.patch(f"/api/v1/projects/{pid}", json={"sizes": [{"label": "3 BHK", "defaults": {"terrace": "Side"}}]})
+    get = lambda u: client.get(f"/api/v1/units/{u['id']}").get_json()["data"]  # noqa: E731
+    client.patch(f"/api/v1/units/{a['id']}", json={"custom": {"terrace": "Front"}})  # set by hand
+    client.patch(f"/api/v1/units/{b['id']}", json={"custom": {"terrace": "Side"}})  # same as the default: still follows it
+    assert get(a)["custom_manual"] == ["terrace"] and get(b)["custom_manual"] == []
+    sf = client.get(f"/api/v1/projects/{pid}/size-flats").get_json()["data"]
+    assert sf == {"3 BHK": {"flats": 3, "by_hand": 1}}
+    client.patch(f"/api/v1/projects/{pid}", json={"sizes": [{"label": "3 BHK", "defaults": {"terrace": "None"}}]})
+    assert [get(u)["custom"]["terrace"] for u in (a, b, c)] == ["Front", "None", "None"]  # hand-set kept
+    client.patch(f"/api/v1/projects/{pid}", json={"apply_defaults": "all", "sizes": [{"label": "3 BHK", "defaults": {"terrace": "Front"}}]})
+    assert [get(u)["custom"]["terrace"] for u in (a, b, c)] == ["Front", "Front", "Front"] and get(a)["custom_manual"] == []
+    client.patch(f"/api/v1/projects/{pid}", json={"sizes": [{"label": "3 BHK"}]})  # default removed: answers that came from it go
+    assert [get(u)["custom"] for u in (a, b, c)] == [{}, {}, {}]

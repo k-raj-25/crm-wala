@@ -136,13 +136,17 @@ class ProjectResource(CrudResource):
             if k in changes:
                 changes[k] = places.tidy(changes[k])
         if "sizes" in changes:
+            g.sizes_before = [dict(z) for z in (obj.sizes or [])]
             changes["sizes"] = _sizes(changes["sizes"], obj.id)
         if "video_url" in changes:
             changes["video_url"] = _video(changes["video_url"])
         return changes
 
     def after_update(self, p, before, changes):
-        if "sizes" in changes:  # new or changed size defaults reach the flats that have no answer yet
+        if "sizes" in changes:
+            # Changed size defaults: the app asks "all flats" or "skip ones changed by hand" (the default); then blanks are filled.
+            mode = "all" if (request.get_json(silent=True) or {}).get("apply_defaults") == "all" else "keep_manual"
+            custom_fields.apply_changed_defaults(p, g.pop("sizes_before", []), mode)
             custom_fields.fill_size_defaults(p)
 
     def after_delete(self, p):
@@ -188,6 +192,13 @@ def _uuid(v: str) -> bool:
 
 res = ProjectResource()
 res.register(bp)
+
+
+@bp.get("/<uuid:pid>/size-flats")
+@protect("projects.read")
+def size_flats(pid):
+    """Per size: how many flats and how many with answers set by hand, so the app can ask before changing their defaults."""
+    return ok(custom_fields.size_flats(res.get_or_404(pid)))
 
 
 @bp.get("/places")
