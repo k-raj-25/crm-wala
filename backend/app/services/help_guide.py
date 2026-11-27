@@ -260,7 +260,7 @@ ARTICLES: list[dict] = [
        "/app/settings/flat-statuses", keywords="flat status colour color name rename change vacant grey sold legend key building settings owner", roles=["owner"]),
     _a("building-colours", "projects", "Read the building: floor numbers and colours",
        "Every floor has its own numbered strip, and every colour means one status.",
-       ["The floor number sits in a separate strip on the left of each floor (G is the ground floor). It stays in view when you scroll a wide tower sideways.",
+       ["The floor number stands outside the building, on the left, with a short line pointing at its floor (G is the ground floor on phones). It stays in view when you scroll a wide tower sideways.",
         "The colour key above the building shows what each colour means. On a phone it shows colour squares only; touch and hold one for its name.",
         "Grey with a dashed line inside is Vacant, and no other status is grey. Each status also has its own picture on the flat, and wide flats show the status name as well."],
        "/app/projects", keywords="building tower floor number label colour legend key vacant grey sold colours meaning dashed read"),
