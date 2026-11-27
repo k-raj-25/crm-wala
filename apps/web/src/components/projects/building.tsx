@@ -263,7 +263,7 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
   const maxW = Math.min(1120, 104 + cols * 132);
   // Flats are never squeezed to fit: every tile keeps its full size and details, and a tower too wide for the space scrolls sideways
   // (floor numbers and the tower's name stay pinned). Narrowest width: label + gap + flats + gaps (12px, the wide-frame gap) + frame padding.
-  const minW = 38 + 8 + cols * 96 + (cols - 1) * 12 + 18, minWsm = 74 + 12 + cols * 96 + (cols - 1) * 12 + 34;
+  const minW = 38 + 14 + cols * 96 + (cols - 1) * 12 + 18, minWsm = 74 + 22 + cols * 96 + (cols - 1) * 12 + 34;
 
   return (
     <div ref={wrap} className="relative" onPointerLeave={calm}>
@@ -278,8 +278,8 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
             const anyHit = !spotting || f.units.some((u) => fitsSpot(u, spot));
             return (
               <div key={f.floor} ref={(el) => registerFloor?.(f.floor, el)} role="listitem" data-floor={f.floor}
-                className={cn("grid grid-cols-[38px_1fr] items-center gap-2 rounded-md border-b-[5px] border-[var(--slab)] sm:grid-cols-[74px_1fr] sm:gap-3", "py-2.5 sm:py-3", flashFloor === f.floor && "floor-flash", !anyHit && "opacity-60")}>
-                <div className="sticky left-0 z-[5] flex items-center justify-center self-stretch rounded-md border border-[var(--rail-edge)] bg-[var(--rail)] text-center leading-tight text-[color:var(--rail-ink)] shadow-[2px_0_0_0_var(--frame)]">
+                className={cn("grid grid-cols-[38px_1fr] items-center gap-3.5 rounded-md border-b-[5px] border-[var(--slab)] sm:grid-cols-[74px_1fr] sm:gap-[22px]", "py-2.5 sm:py-3", flashFloor === f.floor && "floor-flash", !anyHit && "opacity-60")}>
+                <div className="sticky left-0 z-[5] flex items-center justify-center self-stretch rounded-md border border-r-[4px] border-[var(--rail-edge)] bg-[var(--rail)] text-center leading-tight text-[color:var(--rail-ink)]">
                   <div className="text-sm font-bold tabular-nums"><span className="sm:hidden">{f.floor === 0 ? "G" : String(f.floor).padStart(2, "0")}</span><span className="hidden sm:inline">{floorLabel(f.floor)}</span></div>
                 </div>
                 <div className="grid gap-2 @2xl:gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
