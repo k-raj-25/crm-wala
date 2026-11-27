@@ -281,7 +281,7 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
             return (
               <div key={f.floor} ref={(el) => registerFloor?.(f.floor, el)} role="listitem" data-floor={f.floor}
                 className={cn("grid grid-cols-[44px_1fr] items-stretch sm:grid-cols-[84px_1fr]", !anyHit && "opacity-60")}>
-                <div className="floor-tag sticky left-0 z-[5] flex items-center justify-end pr-3.5 leading-tight text-[color:var(--rail-ink)]">
+                <div className="floor-tag sticky left-0 z-[5] flex items-center justify-end pr-3.5 backdrop-blur-[3px] leading-tight text-[color:var(--rail-ink)]">
                   <div className="text-sm font-bold tabular-nums"><span className="sm:hidden">{f.floor === 0 ? "G" : String(f.floor).padStart(2, "0")}</span><span className="hidden sm:inline">{floorLabel(f.floor)}</span></div>
                 </div>
                 <div className={cn("border-x border-b-[5px] border-[var(--frame-edge)] border-b-[var(--slab)] bg-[var(--frame)] px-2 py-2.5 sm:px-4 sm:py-3", ri === 0 && "pt-3 sm:pt-4", flashFloor === f.floor && "floor-flash")}>

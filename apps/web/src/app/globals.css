@@ -42,7 +42,8 @@
 .facade-sky[data-sky="night"] .unit-vacant { outline-color: rgba(250, 250, 250, 0.6); }
 .facade-sky[data-sky="night"] .unit-tile { border: 1px solid rgba(255, 255, 255, 0.3); }
 /* floor numbers outside the building: readable on the sky, with a tick pointing at the floor */
-.floor-tag { position: relative; text-shadow: 0 0 6px rgba(255, 255, 255, 0.9); }
+/* no `position` here: the element is sticky (Tailwind), which already anchors the tick */
+.floor-tag { text-shadow: 0 0 6px rgba(255, 255, 255, 0.9); }
 .facade-sky[data-sky="night"] .floor-tag { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
 .floor-tag::after { content: ""; position: absolute; right: 0; top: 50%; width: 10px; border-top: 2px solid currentColor; opacity: 0.6; }
 .unit-tile.tile-hit { animation: hit-glow 1.6s ease-in-out infinite; }
