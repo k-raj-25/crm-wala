@@ -1,7 +1,7 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ArrowRight, BarChart3, Building2, Check, ChevronDown, ChevronRight, Download, FileText, Info, Layers, LayoutGrid, List, MapPin, MoreHorizontal, Pencil, Plus, Rows3, Scale, Search, Trash2, Wand2 } from "lucide-react";
+import { ArrowRight, BarChart3, Building2, Check, ChevronDown, EyeOff, ChevronRight, Download, FileText, Info, Layers, LayoutGrid, List, MapPin, MoreHorizontal, Pencil, Plus, Rows3, Scale, Search, Trash2, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -46,6 +46,9 @@ export function ProjectView() {
   const floorEls = React.useRef(new Map<number, HTMLElement>());
   const strip = React.useRef<HTMLDivElement>(null);
   const titleEnd = React.useRef<HTMLDivElement>(null); const [scrolledPast, setScrolledPast] = React.useState(false);
+  // Hide on the sticky bar lasts until you scroll back up to the title; coming down again shows it
+  const [barHidden, setBarHidden] = React.useState(false);
+  React.useEffect(() => { if (!scrolledPast) setBarHidden(false); }, [scrolledPast]);
   React.useEffect(() => {
     const el = titleEnd.current; if (!el) return;
     const io = new IntersectionObserver(([e]) => setScrolledPast(!e.isIntersecting && e.boundingClientRect.top < 120), { rootMargin: "-120px 0px 0px 0px" });
@@ -234,15 +237,18 @@ export function ProjectView() {
                 )}
               </Card>
 
-              {(view === "building" || scrolledPast) && (
+              {(view === "building" || scrolledPast) && !(scrolledPast && barHidden) && (
                 <div className="glass-pop sticky top-[calc(4.75rem+env(safe-area-inset-top))] z-20 rounded-xl border border-border px-3 py-2.5 shadow-sm">
+                  {scrolledPast && <button type="button" onClick={() => setBarHidden(true)} aria-label="Hide this bar until you scroll back up" title="Hide (it comes back when you scroll up and down again)"
+                    className="absolute right-2 top-2 z-[1] hidden size-8 place-items-center rounded-full text-fg-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:ring-2 focus-visible:ring-primary md:grid"><EyeOff className="size-4" /></button>}
                   {scrolledPast && p && tower && (
                     <div className={cn("flex min-w-0 items-center gap-2 md:hidden", view === "building" && "mb-2 border-b border-border pb-2")}>
                       <span className="min-w-0 truncate text-[0.9375rem] font-semibold">{p.name}</span>
-                      <TowerSwitcher className="ml-auto h-9 max-w-[55%]" towers={towers} current={tower} onPick={(t) => { setSpot(NO_SPOT); nav({ tower: t }); }} />
+                      <TowerSwitcher className="ml-auto h-9 max-w-[50%]" towers={towers} current={tower} onPick={(t) => { setSpot(NO_SPOT); nav({ tower: t }); }} />
+                      <button type="button" onClick={() => setBarHidden(true)} aria-label="Hide this bar until you scroll back up" className="grid size-9 shrink-0 place-items-center rounded-full text-fg-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:ring-2 focus-visible:ring-primary"><EyeOff className="size-[18px]" /></button>
                     </div>
                   )}
-                  {view === "building" && <StatusLegend className="mb-0" />}
+                  {view === "building" && <StatusLegend className={cn("mb-0", scrolledPast && "md:pr-8")} />}
                 </div>
               )}
               {view === "building" && (
