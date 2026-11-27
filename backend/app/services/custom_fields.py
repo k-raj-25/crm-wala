@@ -148,3 +148,43 @@ def prune_unit(workspace_id, custom: dict | None, kind: str | None, bhk: str | N
         if d.key in out and not unit_applies(d, kind, bhk):
             out.pop(d.key)
     return out
+
+
+def size_matches(label: str, bhk: str | None) -> bool:
+    """Is a flat of size `bhk` one of a project's "3 BHK" size? Same reading as the Inventory size filter."""
+    from app.services import inventory
+
+    return bool(bhk and label) and re.search(inventory.bhk_regex(label.strip()), bhk, re.I) is not None
+
+
+def clean_size_defaults(workspace_id, label: str, values: dict | None) -> dict:
+    """A project size's default flat-field answers, checked like a flat's own and kept only for fields that show for that size."""
+    if not values:
+        return {}
+    checked = validate(workspace_id, "unit", values, partial=True)
+    defs = {d.key: d for d in definitions(workspace_id, "unit")}
+    return {k: v for k, v in checked.items() if k in defs and (not defs[k].applies_sizes or any(z.strip().lower() == label.strip().lower() or size_matches(z, label) for z in defs[k].applies_sizes))}
+
+
+def fill_size_defaults(project, units=None) -> int:
+    """Give flats the default answers of their project size, only where a flat has no answer yet: a flat's own answer (even No) always wins.
+    Returns how many flats changed."""
+    from app.models import Unit
+
+    sizes = [z for z in (project.sizes or []) if z.get("defaults")]
+    if not sizes:
+        return 0
+    defs = definitions(project.workspace_id, "unit")
+    if units is None:
+        units = db.session.query(Unit).filter(Unit.project_id == project.id, Unit.deleted_at.is_(None), Unit.bhk.isnot(None)).all()
+    n = 0
+    for u in units:
+        z = next((z for z in sizes if size_matches(z["label"], u.bhk)), None)
+        if not z:
+            continue
+        cur = dict(u.custom or {})
+        add = {d.key: z["defaults"][d.key] for d in defs if d.key in z["defaults"] and d.key not in cur and unit_applies(d, u.kind, u.bhk)}
+        if add:
+            u.custom = {**cur, **add}
+            n += 1
+    return n

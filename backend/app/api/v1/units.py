@@ -173,6 +173,7 @@ class UnitResource(CrudResource):
         if st != "vacant":
             inventory.apply_status(u, st, note="Created")
         u.custom = custom_fields.prune_unit(g.workspace.id, u.custom, u.kind, u.bhk)
+        custom_fields.fill_size_defaults(db.session.get(Project, u.project_id), [u])
 
     def before_delete(self, unit):
         if unit.status not in inventory.REMOVABLE:
@@ -197,6 +198,7 @@ class UnitResource(CrudResource):
     def after_update(self, unit, before, changes):
         if "custom" in changes or "bhk" in changes or "kind" in changes:  # a changed size or type drops answers that no longer apply
             unit.custom = custom_fields.prune_unit(g.workspace.id, unit.custom, unit.kind, unit.bhk)
+            custom_fields.fill_size_defaults(db.session.get(Project, unit.project_id), [unit])  # a flat that became 3 BHK gets 3 BHK's defaults where it has no answer
         st = g.pop("unit_status", None)
         if st and st != unit.status:
             inventory.apply_status(unit, st)

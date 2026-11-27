@@ -14,13 +14,13 @@ import { UnitRental } from "@/components/rentals/rentals";
 import { UnitDocuments } from "@/components/whatsapp/whatsapp";
 import { useAiFeature } from "@/lib/ai";
 import { useAccess, useCustomFields } from "@/lib/queries";
-import { CustomInput } from "@/components/forms/record-form";
+import { FlatFieldInput, flatFieldText } from "@/components/forms/record-form";
 import { useOpenWaChat } from "@/lib/wa-chat";
 import { api } from "@/lib/api";
 import { MAX_COMPARE, compare, useCompare } from "@/lib/compare";
 import { celebrate, useMotivationPrefs } from "@/components/motivation/celebration";
-import { BHK_OPTIONS, FACINGS, STATUS, STATUS_ORDER, UNIT_KINDS, holdLeft, money, priceLine, unitFieldsFor } from "@/lib/realestate";
-import type { MatchLead, Unit, UnitEvent, UnitStatus } from "@/lib/realestate";
+import { BHK_OPTIONS, FACINGS, STATUS, STATUS_ORDER, UNIT_KINDS, holdLeft, money, priceLine, sizeMatches, unitFieldsFor } from "@/lib/realestate";
+import type { MatchLead, Project, Unit, UnitEvent, UnitStatus } from "@/lib/realestate";
 import { CallButton, useCanCall } from "@/components/calls/calling";
 
 const HOLDS = [[24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]] as const;
@@ -192,7 +192,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
                 {[["Size", u.bhk ?? "—"], ["Area", u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : "—"], ["Facing", u.facing ?? "—"], ["Type", UNIT_KINDS.find((k) => k[0] === u.kind)?.[1] ?? u.kind],
                   ["Sale price", money(u.sale_price)], ["Monthly rent", money(u.monthly_rent)], ["Per sq ft", u.sale_price && u.area_sqft ? `₹${Math.round(u.sale_price / u.area_sqft).toLocaleString("en-IN")}` : "—"], ["Asking", priceLine(u)],
                   ...(u.assigned_to_name ? [["Assigned to", u.assigned_to_name]] : []), ...(u.follow_up_at ? [["Next follow-up", formatDate(u.follow_up_at)]] : []),
-                  ...extras.map((d): [string, string] => [d.label, extraText(d.field_type, u.custom?.[d.key])])].map(([k, v]) => (
+                  ...extras.map((d): [string, string] => [d.label, flatFieldText(d.field_type, u.custom?.[d.key], money)])].map(([k, v]) => (
                   <div key={k}><dt className="text-xs text-fg-muted">{k}</dt><dd className="mt-0.5 font-medium tabular-nums">{v}</dd></div>))}
                 {u.notes && <div className="col-span-2"><dt className="text-xs text-fg-muted">Notes</dt><dd className="mt-0.5 whitespace-pre-line">{u.notes}</dd></div>}
               </dl>
@@ -303,26 +303,24 @@ function CompareButton({ u }: { u: Unit }) {
   );
 }
 
-/** A flat field's answer as words: a ticked box is Yes, an unticked one No, several options are joined; blank is a dash. */
-function extraText(type: string, v: unknown): string {
-  if (type === "checkbox") return v ? "Yes" : "No";
-  if (v == null || v === "" || (Array.isArray(v) && !v.length)) return "—";
-  if (type === "currency") return money(Number(v));
-  return Array.isArray(v) ? v.join(", ") : String(v);
-}
-
 function EditUnit({ u, onDone, onError }: { u: Unit; onDone: () => void; onError: (e: unknown) => void }) {
   const [f, setF] = React.useState({ number: u.number, kind: u.kind, bhk: u.bhk ?? "", area_sqft: u.area_sqft?.toString() ?? "", facing: u.facing ?? "", sale_price: u.sale_price?.toString() ?? "", monthly_rent: u.monthly_rent?.toString() ?? "", notes: u.notes ?? "", owner_contact_id: u.owner_contact_id });
   const { has } = useAccess();
   const [custom, setCustom] = React.useState<Record<string, unknown>>(u.custom ?? {});
   const defs = useCustomFields("unit").data ?? [];
   const fields = has("custom_fields") ? unitFieldsFor(defs, f.kind, f.bhk) : [];
+  // The project's size defaults (Project details › Sizes) fill fields this flat hasn't answered, as soon as its size is picked.
+  const sizes = useQuery({ queryKey: ["project", u.project_id], queryFn: () => api.get<Project>(`/api/v1/projects/${u.project_id}`), staleTime: 60_000 }).data?.sizes;
+  React.useEffect(() => {
+    const z = sizes?.find((x) => x.defaults && sizeMatches(f.bhk, x.label));
+    if (z?.defaults) setCustom((c) => ({ ...Object.fromEntries(Object.entries(z.defaults!).filter(([k]) => c[k] === undefined || c[k] === null)), ...Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined && v !== null)) }));
+  }, [f.bhk, sizes]); // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = React.useState(false);
   const num = (v: string) => (v.trim() === "" ? null : Number(v));
   const save = async () => {
     setBusy(true);
     try {
-      await api.patch(`/api/v1/units/${u.id}`, { number: f.number, kind: f.kind, bhk: f.bhk || null, area_sqft: num(f.area_sqft), facing: f.facing || null, sale_price: num(f.sale_price), monthly_rent: num(f.monthly_rent), notes: f.notes || null, owner_contact_id: f.owner_contact_id, custom: Object.fromEntries(fields.map((d) => [d.key, custom[d.key] === "" || custom[d.key] === false || (Array.isArray(custom[d.key]) && !(custom[d.key] as unknown[]).length) ? null : custom[d.key] ?? null])) });
+      await api.patch(`/api/v1/units/${u.id}`, { number: f.number, kind: f.kind, bhk: f.bhk || null, area_sqft: num(f.area_sqft), facing: f.facing || null, sale_price: num(f.sale_price), monthly_rent: num(f.monthly_rent), notes: f.notes || null, owner_contact_id: f.owner_contact_id, custom: Object.fromEntries(fields.map((d) => [d.key, custom[d.key] === "" || (Array.isArray(custom[d.key]) && !(custom[d.key] as unknown[]).length) ? null : custom[d.key] ?? null])) });
       onDone();
     } catch (e) { onError(e); } finally { setBusy(false); }
   };
@@ -342,9 +340,7 @@ function EditUnit({ u, onDone, onError }: { u: Unit; onDone: () => void; onError
           <p className="col-span-full text-xs font-medium text-fg-muted">Extras{f.bhk ? ` for ${f.bhk}` : ""}</p>
           {fields.map((d) => (
             <Field key={d.id} label={d.label} className={cn(["multi_select", "radio", "checkbox"].includes(d.field_type) && "sm:col-span-2")}>
-              {d.field_type === "checkbox"
-                ? <div className="flex gap-2">{[["Yes", true], ["No", false]].map(([l, val]) => <button type="button" key={String(l)} role="radio" aria-checked={!!custom[d.key] === val} onClick={() => setCustom((c) => ({ ...c, [d.key]: val }))} className={cn("rounded-full border px-4 py-1 text-xs font-medium", !!custom[d.key] === val ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{l}</button>)}</div>
-                : <CustomInput def={d} value={custom[d.key]} onChange={(x) => setCustom((c) => ({ ...c, [d.key]: x }))} />}
+              <FlatFieldInput def={d} value={custom[d.key]} onChange={(x) => setCustom((c) => ({ ...c, [d.key]: x }))} />
             </Field>
           ))}
         </div>

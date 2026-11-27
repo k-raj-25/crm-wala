@@ -76,3 +76,26 @@ def test_only_the_owner_sets_flat_fields(app):
     assert admin.patch(f"/api/v1/custom-fields/{f['id']}", json={"label": "X"}).status_code == 403
     assert admin.delete(f"/api/v1/custom-fields/{f['id']}").status_code == 403
     assert admin.post("/api/v1/custom-fields", json={**body, "entity_type": "lead"}).status_code == 201  # other records unchanged
+
+
+def test_project_size_defaults_fill_blank_answers_only(client):
+    a, b, c = _flat(client)
+    pid = a["project_id"]
+    _field(client, label="Servant room", field_type="checkbox", applies_sizes=["4 BHK"])
+    _field(client, label="Terrace", field_type="radio", options=["Front", "Side"])
+    for u in (a, b):
+        client.patch(f"/api/v1/units/{u['id']}", json={"bhk": "4 BHK"})
+    client.patch(f"/api/v1/units/{b['id']}", json={"custom": {"servant_room": False}})  # an explicit No stays
+    r = client.patch(f"/api/v1/projects/{pid}", json={"sizes": [{"label": "4 BHK", "defaults": {"servant_room": True, "terrace": "Side"}},
+                                                               {"label": "2 BHK", "defaults": {"servant_room": True}}]})
+    assert r.status_code == 200, r.get_json()
+    sizes = r.get_json()["data"]["sizes"]
+    assert sizes[0]["defaults"] == {"servant_room": True, "terrace": "Side"} and "defaults" not in sizes[1]  # Servant room isn't a 2 BHK field
+    get = lambda u: client.get(f"/api/v1/units/{u['id']}").get_json()["data"]["custom"]  # noqa: E731
+    assert get(a) == {"servant_room": True, "terrace": "Side"}
+    assert get(b) == {"servant_room": False, "terrace": "Side"}
+    assert get(c) == {}  # no size: no defaults
+    client.patch(f"/api/v1/units/{c['id']}", json={"bhk": "4BHK"})  # becomes 4 BHK: gets 4 BHK's defaults
+    assert get(c) == {"servant_room": True, "terrace": "Side"}
+    bad = client.patch(f"/api/v1/projects/{pid}", json={"sizes": [{"label": "4 BHK", "defaults": {"terrace": "Roof"}}]})
+    assert bad.status_code == 422

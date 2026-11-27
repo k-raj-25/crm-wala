@@ -69,7 +69,7 @@ export type Project = {
   rera_id: string | null; amenities: string[]; description: string | null; owner_id: string | null; tags: string[]; possession_date: string | null;
   summary: Summary; towers: TowerLite[]; starting_price: number | null; available_bhks?: string[]; cover_url?: string | null; created_at: string; sizes: ProjectSize[]; video_url: string | null;
 };
-export type ProjectSize = { label: string; area_sqft: number | null; floor_plan_file_id: string | null };
+export type ProjectSize = { label: string; area_sqft: number | null; floor_plan_file_id: string | null; defaults?: Record<string, unknown> };
 export type StoredFile = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; url: string };
 export type ProjectMedia = { brochures: StoredFile[]; photos: StoredFile[]; floor_plans: StoredFile[]; max_photos: number };
 export type UnitMini = { id: string; number: string; floor: number; position: number; status: UnitStatus; kind: string; bhk: string | null; area_sqft: number | null; facing: string | null; sale_price: number | null; monthly_rent: number | null; hold_until: string | null };

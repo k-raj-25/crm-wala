@@ -263,3 +263,24 @@ export function CustomInput({ def, value, onChange, disabled }: { def: CustomFie
     default: return <Input type={def.field_type === "email" ? "email" : def.field_type === "url" ? "url" : def.field_type === "phone" ? "tel" : "text"} disabled={disabled} value={(v as string) ?? ""} onChange={(e) => onChange(e.target.value)} />;
   }
 }
+
+/** A flat field's input. A yes/no field is two chips, Yes and No, with neither picked until someone answers, so an explicit No is kept. */
+export function FlatFieldInput({ def, value, onChange }: { def: CustomFieldDef; value: unknown; onChange: (v: unknown) => void }) {
+  if (def.field_type !== "checkbox") return <CustomInput def={def} value={value} onChange={onChange} />;
+  return (
+    <div role="radiogroup" aria-label={def.label} className="flex gap-2">
+      {([["Yes", true], ["No", false]] as const).map(([l, val]) => (
+        <button type="button" key={l} role="radio" aria-checked={value === val} onClick={() => onChange(value === val ? null : val)}
+          className={cn("rounded-full border px-4 py-1 text-xs font-medium", value === val ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{l}</button>
+      ))}
+    </div>
+  );
+}
+
+/** A flat field's answer as words: Yes or No for a yes/no field, several options joined; blank is a dash. */
+export function flatFieldText(type: string, v: unknown, money?: (n: number) => string): string {
+  if (v == null || v === "" || (Array.isArray(v) && !v.length)) return "—";
+  if (type === "checkbox") return v ? "Yes" : "No";
+  if (type === "currency" && money) return money(Number(v));
+  return Array.isArray(v) ? v.join(", ") : String(v);
+}

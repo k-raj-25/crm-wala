@@ -22,6 +22,7 @@ class ProjectSize(Schema):
     label: str = Field(min_length=1, max_length=40)
     area_sqft: float | None = Field(default=None, ge=0, le=9999999)
     floor_plan_file_id: uuid.UUID | None = None
+    defaults: dict[str, Any] = Field(default_factory=dict)  # default answers of the owner's flat fields for flats of this size
 
 
 class ProjectIn(Schema):
