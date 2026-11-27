@@ -273,7 +273,8 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
         {/* floor numbers stand outside the building, on the sky, each with a tick pointing at its floor */}
         <div className="ml-11 sm:ml-[84px]"><Roof name={data.tower.name} building={data.project.stage !== "ready"} /></div>
         <div ref={frame} onPointerMove={magnify} className="@container relative overflow-clip" role="list" aria-label={`${data.tower.name}, ${rows} floors`}>
-          {!reduce && <div aria-hidden className="glare pointer-events-none absolute inset-y-0 left-11 z-20 w-[40%] sm:left-[84px]" />}
+          {/* the shine sweeps across the building only, never over the floor numbers outside it */}
+          {!reduce && <div aria-hidden className="pointer-events-none absolute inset-y-0 left-11 right-0 z-20 overflow-hidden sm:left-[84px]"><div className="glare absolute inset-y-0 left-0 w-[40%]" /></div>}
           {data.floors.map((f, ri) => {
             const fromBottom = rows - 1 - ri;
             const anyHit = !spotting || f.units.some((u) => fitsSpot(u, spot));
