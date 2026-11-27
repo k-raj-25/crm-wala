@@ -40,8 +40,8 @@ export function SocietyKnowledgePage() {
       {can("projects.read") && (
         <section aria-label="Societies and projects" className="mb-8">
           <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <h2 className="text-sm font-semibold sm:flex-1">Societies and projects{projects.data ? <span className="font-normal text-fg-subtle"> · {projects.data.meta.total}</span> : null}</h2>
-            <Input icon={<Search />} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search by name, builder or area" className="sm:max-w-xs" aria-label="Search societies" />
+            <h2 className="whitespace-nowrap text-sm font-semibold sm:mr-auto">Societies and projects{projects.data ? <span className="font-normal text-fg-subtle"> · {projects.data.meta.total}</span> : null}</h2>
+            <div className="w-full sm:w-80 sm:shrink-0"><Input icon={<Search />} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search by name, builder or area" aria-label="Search societies" /></div>
           </div>
           {projects.error ? <ErrorState compact onRetry={() => projects.refetch()} />
             : !projects.data ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}</div>
