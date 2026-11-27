@@ -45,6 +45,8 @@
 /* no `position` here: the element is sticky (Tailwind), which already anchors the tick */
 .floor-tag { text-shadow: 0 0 6px rgba(255, 255, 255, 0.9); }
 .facade-sky[data-sky="night"] .floor-tag { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+/* once a wide tower is slid sideways, the floor numbers get a solid backing so flats pass cleanly underneath */
+[data-slid="1"] .floor-tag { background: var(--frame); box-shadow: 1px 0 0 var(--frame-edge), 6px 0 8px -4px rgba(0, 0, 0, 0.35); }
 .floor-tag::after { content: ""; position: absolute; right: 0; top: 50%; width: 10px; border-top: 2px solid currentColor; opacity: 0.6; }
 .unit-tile.tile-hit { animation: hit-glow 1.6s ease-in-out infinite; }
 /* compare mode: picked flats get a ring and a tick */

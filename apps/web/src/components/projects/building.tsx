@@ -268,7 +268,7 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
   return (
     <div ref={wrap} className="relative" onPointerLeave={calm}>
       {/* -mt/pt: room above the roof for the crane, which the scroller would otherwise clip */}
-      <div className="@container/scroll mx-auto -mt-12 w-full overflow-x-auto overscroll-x-contain pt-12" style={{ maxWidth: maxW }}>
+      <div onScroll={(e) => { const el = e.currentTarget; const on = el.scrollLeft > 2; if ((el.dataset.slid === "1") !== on) el.dataset.slid = on ? "1" : ""; }} className="@container/scroll mx-auto -mt-12 w-full overflow-x-auto overscroll-x-contain pt-12" style={{ maxWidth: maxW }}>
       <div className="min-w-[var(--tower-min)] sm:min-w-[var(--tower-min-sm)]" style={{ ["--tower-min" as string]: `${minW}px`, ["--tower-min-sm" as string]: `${minWsm}px` }}>
         {/* floor numbers stand outside the building, on the sky, each with a tick pointing at its floor */}
         <div className="ml-11 sm:ml-[84px]"><Roof name={data.tower.name} building={data.project.stage !== "ready"} /></div>
@@ -281,7 +281,7 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
             return (
               <div key={f.floor} ref={(el) => registerFloor?.(f.floor, el)} role="listitem" data-floor={f.floor}
                 className={cn("grid grid-cols-[44px_1fr] items-stretch sm:grid-cols-[84px_1fr]", !anyHit && "opacity-60")}>
-                <div className="floor-tag sticky left-0 z-[5] flex items-center justify-end pr-3.5 backdrop-blur-[3px] leading-tight text-[color:var(--rail-ink)]">
+                <div className="floor-tag sticky left-0 z-[5] flex items-center justify-end pr-3.5 leading-tight text-[color:var(--rail-ink)]">
                   <div className="text-sm font-bold tabular-nums"><span className="sm:hidden">{f.floor === 0 ? "G" : String(f.floor).padStart(2, "0")}</span><span className="hidden sm:inline">{floorLabel(f.floor)}</span></div>
                 </div>
                 <div className={cn("border-x border-b-[5px] border-[var(--frame-edge)] border-b-[var(--slab)] bg-[var(--frame)] px-2 py-2.5 sm:px-4 sm:py-3", ri === 0 && "pt-3 sm:pt-4", flashFloor === f.floor && "floor-flash")}>
