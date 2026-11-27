@@ -89,7 +89,8 @@ def test_leave_request_approval_and_balance(app):
     # those days show as leave in the month, and asking for more than is left is refused
     month = rep.get("/api/v1/attendance/month", query_string={"month": start.strftime("%Y-%m")}).get_json()["data"]
     assert next(x for x in month["days"] if x["date"] == start.isoformat())["status"] == "leave"
-    far = dt.date(start.year, 12, 1) if start.month < 12 else start + dt.timedelta(days=10)
+    # well clear of the approved days above (they can touch 1 December when the test runs in late November)
+    far = dt.date(start.year, 12, 1) if start.month < 11 else start + dt.timedelta(days=10)
     big = rep.post("/api/v1/attendance/leave", json={"kind": "sick", "start_date": far.isoformat(), "end_date": (far + dt.timedelta(days=9)).isoformat()})
     assert big.status_code == 422 and big.get_json()["error"]["code"] == "not_enough_leave"
     # approved leave that hasn't started can still be cancelled by the person

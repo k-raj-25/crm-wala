@@ -6,14 +6,14 @@
 /* Two skies: day (light theme) and night (dark theme). `data-sky` on .facade-sky switches every colour below, and the transitions make it glide. */
 .facade-sky {
   --sky-top: #7cc4ff; --sky-bot: #eaf6ff; --slab: #c4cad8; --slab-edge: #a9b0c2; --frame: #e9ecf3; --frame-edge: #cfd4e0; --ground: #d9dee9;
-  --facade-ink: #565a72; --cloud: #ffffff; --sun: #fde047; --lamp: 0; --stars: 0; --haze: rgba(255, 255, 255, 0.0);
+  --rail: #cdd3e2; --rail-edge: #aab2c8; --rail-ink: #1e293b; --facade-ink: #565a72; --cloud: #ffffff; --sun: #fde047; --lamp: 0; --stars: 0; --haze: rgba(255, 255, 255, 0.0);
   background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bot) 78%);
   overflow: clip; /* clouds drift past the edge; `clip` (unlike `hidden`) can never be scrolled into view by focus */
   transition: --sky-top 600ms;
 }
 .facade-sky[data-sky="night"] {
   --sky-top: #060a1d; --sky-bot: #1b2352; --slab: #2d3450; --slab-edge: #3b4466; --frame: #151a2c; --frame-edge: #262d48; --ground: #11141f;
-  --facade-ink: #a6a9c2; --cloud: #2a3470; --lamp: 1; --stars: 1; --haze: rgba(40, 60, 160, 0.12);
+  --rail: #262d48; --rail-edge: #4a5478; --rail-ink: #f1f5f9; --facade-ink: #a6a9c2; --cloud: #2a3470; --lamp: 1; --stars: 1; --haze: rgba(40, 60, 160, 0.12);
 }
 .sky-body { transition: opacity 600ms; }
 .sky-stars { opacity: var(--stars); transition: opacity 700ms; }
@@ -37,6 +37,17 @@
 .unit-tile.tile-wave { animation: tile-wave 1100ms ease-out backwards; animation-delay: var(--d, 0s); }
 .facade-sky[data-sky="dusk"] .unit-tile:not(.unit-vacant) { box-shadow: 0 0 12px -4px var(--st); }
 .facade-sky[data-sky="night"] .unit-tile:not(.unit-vacant) { box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.18), 0 0 18px -3px var(--st); }
+/* Vacant is the only grey flat; a dashed inner line says "empty" even for someone who can't tell the colours apart */
+.unit-vacant { outline: 1.5px dashed rgba(39, 39, 42, 0.5); outline-offset: -4px; }
+.facade-sky[data-sky="night"] .unit-vacant { outline-color: rgba(250, 250, 250, 0.6); }
+.facade-sky[data-sky="night"] .unit-tile { border: 1px solid rgba(255, 255, 255, 0.3); }
+/* floor numbers outside the building: readable on the sky, with a tick pointing at the floor */
+/* no `position` here: the element is sticky (Tailwind), which already anchors the tick */
+.floor-tag { text-shadow: 0 0 6px rgba(255, 255, 255, 0.9); }
+.facade-sky[data-sky="night"] .floor-tag { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+/* once a wide tower is slid sideways, the floor numbers get a solid backing so flats pass cleanly underneath */
+[data-slid="1"] .floor-tag { background: var(--frame); box-shadow: 1px 0 0 var(--frame-edge), 6px 0 8px -4px rgba(0, 0, 0, 0.35); }
+.floor-tag::after { content: ""; position: absolute; right: 0; top: 50%; width: 10px; border-top: 2px solid currentColor; opacity: 0.6; }
 .unit-tile.tile-hit { animation: hit-glow 1.6s ease-in-out infinite; }
 /* compare mode: picked flats get a ring and a tick */
 .unit-tile.tile-picked { outline: 3px solid var(--primary); outline-offset: 2px; }
@@ -67,7 +78,7 @@
 @keyframes hour-flip { 0%, 70% { transform: rotate(0deg); } 85%, 100% { transform: rotate(180deg); } }
 @keyframes mark-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @keyframes beacon { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
-@keyframes floor-flash { 0% { background-color: rgba(255, 255, 255, 0); } 20% { background-color: rgba(250, 204, 21, 0.45); } 100% { background-color: rgba(255, 255, 255, 0); } }
+@keyframes floor-flash { 0% { box-shadow: inset 0 0 0 999px rgba(250, 204, 21, 0); } 20% { box-shadow: inset 0 0 0 999px rgba(250, 204, 21, 0.45); } 100% { box-shadow: inset 0 0 0 999px rgba(250, 204, 21, 0); } }
 @keyframes sun-breathe { 0%, 100% { opacity: 0.9; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .facade-sky *, .facade-sky { animation: none !important; transition: none !important; }

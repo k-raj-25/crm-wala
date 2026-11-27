@@ -82,6 +82,7 @@ def build_me() -> dict:
             **ws.to_dict(exclude=("settings",)),
             "lead_statuses": (ws.settings or {}).get("lead_statuses", []),
             "flat_statuses": (ws.settings or {}).get("flat_statuses", []),
+            "status_style": (ws.settings or {}).get("status_style", {}),
             "branding": (ws.settings or {}).get("branding", {}),
             "hide_phones": (ws.settings or {}).get("hide_phones", True),
         }

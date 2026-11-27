@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, u
 import { Check, Minus, Plus } from "lucide-react";
 import * as React from "react";
 import { cn, useTheme } from "@crm/ui";
-import { STATUS, floorLabel, holdLeft, money, priceLine } from "@/lib/realestate";
+import { STATUS, STATUS_ORDER, floorLabel, holdLeft, money, priceLine } from "@/lib/realestate";
 import type { Building, UnitMini, UnitStatus } from "@/lib/realestate";
 
 /* ---- spotlight filter ------------------------------------------------------------------------------------------------ */
@@ -91,7 +91,7 @@ function tileStyle(status: UnitStatus, dark: boolean): React.CSSProperties {
     color: dark ? s.inkDark : s.ink,
     backgroundColor: bg,
     // glass: a light-to-dark wash, and (for lived-in flats) a lamp glowing in the corner
-    backgroundImage: `linear-gradient(160deg, rgba(255,255,255,${status === "vacant" ? 0.45 : 0.22}) 0%, rgba(255,255,255,0) 48%, rgba(0,0,0,.14) 100%)${lamp}`,
+    backgroundImage: `linear-gradient(160deg, rgba(255,255,255,${status === "vacant" ? 0.25 : 0.22}) 0%, rgba(255,255,255,0) 48%, rgba(0,0,0,.14) 100%)${lamp}`,
     ["--st" as string]: bg,
   };
 }
@@ -132,10 +132,11 @@ const UnitTile = React.memo(function UnitTile({ u, dark, dim, hit, delay, animat
       {shaping && !locked && <span aria-hidden className="absolute bottom-0 right-0 z-10 grid size-5 place-items-center rounded-tl-[3.5px] bg-danger text-white"><Minus className="size-3.5" strokeWidth={3} /></span>}
       {picked && <span aria-hidden className="pick-badge absolute bottom-0 right-0 z-10 grid size-5 place-items-center rounded-tl-[3.5px] bg-primary text-primary-fg"><Check className="size-3.5" strokeWidth={3} /></span>}
       <span className="flex items-start justify-between gap-1">
-        <span className="text-[0.8125rem] font-semibold tabular-nums leading-none">{u.number}</span>
+        <span className="text-sm font-semibold tabular-nums leading-none">{u.number}</span>
+        <span className="min-w-0 flex-1 truncate text-right text-xs font-semibold leading-none @max-[110px]/tile:hidden">{s.label}</span>
         <Icon className={cn("size-3.5 shrink-0 opacity-90", `ico-${u.status}`)} aria-hidden />
       </span>
-      <span className={cn("flex items-end justify-between gap-1 text-[0.65625rem] font-medium leading-none opacity-90", (picked || (shaping && !locked)) && "pr-4")}>
+      <span className={cn("flex items-end justify-between gap-1 text-xs font-medium leading-none opacity-95", (picked || (shaping && !locked)) && "pr-4")}>
         <span className="truncate">{left ? <>{left.replace(" left", "")}<span className="@max-[100px]/tile:hidden"> left</span></> : u.bhk?.replace(" BHK", "BHK") ?? ""}</span>
         <span className="truncate @max-[80px]/tile:hidden">{u.status === "vacant" ? "" : priceLine(u).replace("/mo", "")}</span>
       </span>
@@ -262,25 +263,28 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
   const maxW = Math.min(1120, 104 + cols * 132);
   // Flats are never squeezed to fit: every tile keeps its full size and details, and a tower too wide for the space scrolls sideways
   // (floor numbers and the tower's name stay pinned). Narrowest width: label + gap + flats + gaps (12px, the wide-frame gap) + frame padding.
-  const minW = 26 + 8 + cols * 96 + (cols - 1) * 12 + 18, minWsm = 62 + 12 + cols * 96 + (cols - 1) * 12 + 34;
+  const minW = 44 + cols * 96 + (cols - 1) * 12 + 18, minWsm = 84 + cols * 96 + (cols - 1) * 12 + 34;
 
   return (
     <div ref={wrap} className="relative" onPointerLeave={calm}>
       {/* -mt/pt: room above the roof for the crane, which the scroller would otherwise clip */}
-      <div className="@container/scroll mx-auto -mt-12 w-full overflow-x-auto overscroll-x-contain pt-12" style={{ maxWidth: maxW }}>
+      <div onScroll={(e) => { const el = e.currentTarget; const on = el.scrollLeft > 2; if ((el.dataset.slid === "1") !== on) el.dataset.slid = on ? "1" : ""; }} className="@container/scroll mx-auto -mt-12 w-full overflow-x-auto overscroll-x-contain pt-12" style={{ maxWidth: maxW }}>
       <div className="min-w-[var(--tower-min)] sm:min-w-[var(--tower-min-sm)]" style={{ ["--tower-min" as string]: `${minW}px`, ["--tower-min-sm" as string]: `${minWsm}px` }}>
-        <Roof name={data.tower.name} building={data.project.stage !== "ready"} />
-        <div ref={frame} onPointerMove={magnify} className="@container relative overflow-clip border-x border-[var(--frame-edge)] bg-[var(--frame)] px-2 py-2 sm:px-4 sm:py-3" role="list" aria-label={`${data.tower.name}, ${rows} floors`}>
-          {!reduce && <div aria-hidden className="glare pointer-events-none absolute inset-y-0 left-0 z-20 w-[40%]" />}
+        {/* floor numbers stand outside the building, on the sky, each with a tick pointing at its floor */}
+        <div className="ml-11 sm:ml-[84px]"><Roof name={data.tower.name} building={data.project.stage !== "ready"} /></div>
+        <div ref={frame} onPointerMove={magnify} className="@container relative overflow-clip" role="list" aria-label={`${data.tower.name}, ${rows} floors`}>
+          {/* the shine sweeps across the building only, never over the floor numbers outside it */}
+          {!reduce && <div aria-hidden className="pointer-events-none absolute inset-y-0 left-11 right-0 z-20 overflow-hidden sm:left-[84px]"><div className="glare absolute inset-y-0 left-0 w-[40%]" /></div>}
           {data.floors.map((f, ri) => {
             const fromBottom = rows - 1 - ri;
             const anyHit = !spotting || f.units.some((u) => fitsSpot(u, spot));
             return (
               <div key={f.floor} ref={(el) => registerFloor?.(f.floor, el)} role="listitem" data-floor={f.floor}
-                className={cn("grid grid-cols-[26px_1fr] items-center gap-2 rounded-md border-b-[5px] border-[var(--slab)] sm:grid-cols-[62px_1fr] sm:gap-3", "py-2.5 sm:py-3", flashFloor === f.floor && "floor-flash", !anyHit && "opacity-60")}>
-                <div className="sticky left-0 z-[5] flex items-center justify-end self-stretch bg-[var(--frame)] pr-1 text-right leading-tight text-[color:var(--facade-ink)]">
-                  <div className="text-[0.6875rem] font-semibold sm:text-xs"><span className="sm:hidden">{f.floor === 0 ? "G" : String(f.floor).padStart(2, "0")}</span><span className="hidden sm:inline">{floorLabel(f.floor)}</span></div>
+                className={cn("grid grid-cols-[44px_1fr] items-stretch sm:grid-cols-[84px_1fr]", !anyHit && "opacity-60")}>
+                <div className="floor-tag sticky left-0 z-[5] flex items-center justify-end pr-3.5 leading-tight text-[color:var(--rail-ink)]">
+                  <div className="text-sm font-bold tabular-nums"><span className="sm:hidden">{f.floor === 0 ? "G" : String(f.floor).padStart(2, "0")}</span><span className="hidden sm:inline">{floorLabel(f.floor)}</span></div>
                 </div>
+                <div className={cn("border-x border-b-[5px] border-[var(--frame-edge)] border-b-[var(--slab)] bg-[var(--frame)] px-2 py-2.5 sm:px-4 sm:py-3", ri === 0 && "pt-3 sm:pt-4", flashFloor === f.floor && "floor-flash")}>
                 <div className="grid gap-2 @2xl:gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
                   {f.units.map((u) => {
                     const hit = spotting && fitsSpot(u, spot);
@@ -294,11 +298,12 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
                   )}
                   {f.units.length === 0 && !shaping && <div className="col-span-full rounded-md border border-dashed border-border-strong py-3 text-center text-xs text-fg-subtle">No flats on this floor yet</div>}
                 </div>
+                </div>
               </div>
             );
           })}
         </div>
-        <Street />
+        <div className="ml-11 sm:ml-[84px]"><Street /></div>
       </div>
       </div>
 
@@ -332,5 +337,22 @@ function HoverCard({ u, hint }: { u: UnitMini; hint: string }) {
       {left && <p className="mt-1 text-xs font-medium text-[#7c3aed] dark:text-[#a78bfa]">Hold · {left}</p>}
       <p className="mt-1.5 text-[0.6875rem] text-fg-subtle">{hint}</p>
     </div>
+  );
+}
+
+/** What each colour means: a swatch with its name, in one line that scrolls sideways on a phone; the status icon shows from sm up. */
+export function StatusLegend({ className }: { className?: string }) {
+  return (
+    <ul aria-label="Colour key" className={cn("hide-scrollbar mb-3 flex items-center gap-x-4 overflow-x-auto overscroll-x-contain whitespace-nowrap text-sm text-fg sm:flex-wrap sm:justify-center sm:overflow-visible", className)}>
+      {STATUS_ORDER.map((k) => {
+        const m = STATUS[k]; const Icon = m.icon;
+        return (
+          <li key={k} title={`${m.label}: ${m.hint}`} className="flex shrink-0 items-center gap-1.5">
+            <span aria-hidden className="grid size-4 shrink-0 place-items-center sm:size-5 rounded-[5px] border border-black/15 dark:border-white/30" style={{ background: m.bg, color: m.ink }}><Icon className="hidden size-3 sm:block" /></span>
+            <span className="min-w-0">{m.label}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

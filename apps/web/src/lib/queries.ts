@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useTheme } from "@crm/ui";
 import { api } from "./api";
+import { applyStatusStyle, type StatusStyle } from "./realestate";
 import type { AppearanceView, CustomFieldDef, Me, Member, NotificationItem, Pipeline, Role, Tag } from "./types";
 
 export const keys = {
@@ -47,6 +48,7 @@ export function useAppearance(): AppearanceView | undefined {
 export function useMe() {
   return useQuery({ queryKey: keys.me, queryFn: async () => {
     const asked = Date.now(); const me = await api.get<Me>("/api/v1/auth/me");
+    applyStatusStyle((me.workspace?.status_style ?? null) as StatusStyle | null);
     if (localView && me.workspace && (pendingWrites > 0 || lastWriteAt >= asked)) return { ...me, workspace: { ...me.workspace, appearance: localView } };
     return me;
   }, staleTime: 60_000, retry: false });
