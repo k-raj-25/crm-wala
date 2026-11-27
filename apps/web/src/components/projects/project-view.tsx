@@ -1,7 +1,7 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ArrowRight, BarChart3, Building2, Check, ChevronDown, EyeOff, ChevronRight, Download, FileText, Info, Layers, LayoutGrid, List, MapPin, MoreHorizontal, Pencil, Plus, Rows3, Scale, Search, Trash2, Wand2 } from "lucide-react";
+import { ArrowRight, BarChart3, Building2, Check, ChevronDown, ChevronLeft, EyeOff, ChevronRight, Download, FileText, Info, Layers, LayoutGrid, List, MapPin, MoreHorizontal, Pencil, Plus, Rows3, Scale, Search, Trash2, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -45,6 +45,12 @@ export function ProjectView() {
   const writer = useAiFeature("writer"); const [writing, setWriting] = React.useState(false);
   const floorEls = React.useRef(new Map<number, HTMLElement>());
   const strip = React.useRef<HTMLDivElement>(null);
+  // the tower row scrolls sideways like the Reports tabs: hidden scrollbar, an arrow button at each end
+  const [edge, setEdge] = React.useState({ start: true, end: true });
+  const updateEdge = React.useCallback(() => { const el = strip.current; if (el) setEdge({ start: el.scrollLeft <= 1, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 }); }, []);
+  React.useEffect(() => { updateEdge(); const el = strip.current; if (!el) return; const ro = new ResizeObserver(updateEdge); ro.observe(el); return () => ro.disconnect(); });
+  const scrollBy = (dir: 1 | -1) => strip.current?.scrollBy({ left: dir * strip.current.clientWidth * 0.7, behavior: "smooth" });
+  const arrowCls = "grid size-8 shrink-0 place-items-center rounded-full border border-border bg-surface text-fg-muted shadow-xs transition-opacity hover:text-fg disabled:pointer-events-none disabled:opacity-30";
   const titleEnd = React.useRef<HTMLDivElement>(null); const [scrolledPast, setScrolledPast] = React.useState(false);
   // Hide on the sticky bar lasts until you scroll back up to the title; coming down again shows it
   const [barHidden, setBarHidden] = React.useState(false);
@@ -180,7 +186,8 @@ export function ProjectView() {
         // one tidy row: a searchable tower picker, then the towers in order (scrolls sideways when there are many)
         <div className="mb-5 flex items-center gap-2">
           {towers.length > 6 && <TowerSwitcher towers={towers} current={tower} onPick={(t) => { setSpot(NO_SPOT); nav({ tower: t }); }} label={`${towers.length} towers`} />}
-          <div ref={strip} className="relative -my-1 flex min-w-0 flex-1 gap-2 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:thin]" role="tablist" aria-label="Towers">
+          <button type="button" aria-label="Scroll towers left" className={arrowCls} disabled={edge.start} onClick={() => scrollBy(-1)}><ChevronLeft className="size-4" /></button>
+          <div ref={strip} onScroll={updateEdge} className="hide-scrollbar relative -my-1 flex min-w-0 flex-1 gap-2 overflow-x-auto overscroll-x-contain px-0.5 py-1" role="tablist" aria-label="Towers">
             {towers.map((t) => (
               <button key={t.id} role="tab" aria-selected={t.id === towerId} data-on={t.id === towerId ? "1" : undefined} onClick={() => { setSpot(NO_SPOT); nav({ tower: t.id }); }}
                 className={cn("relative h-10 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors", t.id === towerId ? "border-primary bg-primary-soft text-primary" : "border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg")}>
@@ -188,6 +195,7 @@ export function ProjectView() {
               </button>
             ))}
           </div>
+          <button type="button" aria-label="Scroll towers right" className={arrowCls} disabled={edge.end} onClick={() => scrollBy(1)}><ChevronRight className="size-4" /></button>
         </div>
       )}
 
