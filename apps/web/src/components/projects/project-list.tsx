@@ -167,7 +167,7 @@ export function ProjectList() {
   const total = list.data?.pages[0]?.meta.total ?? 0;
   const facets = usePlaces(place, { bhks: true }).data;
   const bhks = facets?.bhks ?? [];
-  const customDefs = (useCustomFields("project").data ?? []).filter((d) => has("custom_fields") && ["dropdown", "multi_select", "checkbox"].includes(d.field_type));
+  const customDefs = (useCustomFields("project").data ?? []).filter((d) => has("custom_fields") && ["dropdown", "radio", "multi_select", "checkbox"].includes(d.field_type));
 
   const active = Object.entries(f).filter(([k, v]) => v && k !== "sort").length;
   const narrowed = active > 0 || !!dq;

@@ -258,7 +258,29 @@ export function CustomInput({ def, value, onChange, disabled }: { def: CustomFie
     case "date": return <Input type="date" value={(v as string) ?? ""} onChange={(e) => onChange(e.target.value)} />;
     case "checkbox": return <div className="flex h-9 items-center"><Checkbox checked={!!v} onCheckedChange={onChange} /></div>;
     case "dropdown": return <NativeSelect value={(v as string) ?? ""} onChange={(e) => onChange(e.target.value)}><option value="">—</option>{def.options.map((o) => <option key={o}>{o}</option>)}</NativeSelect>;
+    case "radio": return <div role="radiogroup" aria-label={def.label} className="flex flex-wrap gap-2">{def.options.map((o) => <button type="button" role="radio" aria-checked={v === o} key={o} onClick={() => onChange(v === o ? null : o)} className={cn("rounded-full border px-3 py-1 text-xs font-medium", v === o ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{o}</button>)}</div>;
     case "multi_select": { const cur = (v as string[]) ?? []; return <div className="flex flex-wrap gap-2">{def.options.map((o) => <button type="button" key={o} onClick={() => onChange(cur.includes(o) ? cur.filter((x) => x !== o) : [...cur, o])} className={cn("rounded-full border px-3 py-1 text-xs font-medium", cur.includes(o) ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{o}</button>)}</div>; }
     default: return <Input type={def.field_type === "email" ? "email" : def.field_type === "url" ? "url" : def.field_type === "phone" ? "tel" : "text"} disabled={disabled} value={(v as string) ?? ""} onChange={(e) => onChange(e.target.value)} />;
   }
+}
+
+/** A flat field's input. A yes/no field is two chips, Yes and No, with neither picked until someone answers, so an explicit No is kept. */
+export function FlatFieldInput({ def, value, onChange }: { def: CustomFieldDef; value: unknown; onChange: (v: unknown) => void }) {
+  if (def.field_type !== "checkbox") return <CustomInput def={def} value={value} onChange={onChange} />;
+  return (
+    <div role="radiogroup" aria-label={def.label} className="flex gap-2">
+      {([["Yes", true], ["No", false]] as const).map(([l, val]) => (
+        <button type="button" key={l} role="radio" aria-checked={value === val} onClick={() => onChange(value === val ? null : val)}
+          className={cn("rounded-full border px-4 py-1 text-xs font-medium", value === val ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{l}</button>
+      ))}
+    </div>
+  );
+}
+
+/** A flat field's answer as words: Yes or No for a yes/no field, several options joined; blank is a dash. */
+export function flatFieldText(type: string, v: unknown, money?: (n: number) => string): string {
+  if (v == null || v === "" || (Array.isArray(v) && !v.length)) return "—";
+  if (type === "checkbox") return v ? "Yes" : "No";
+  if (type === "currency" && money) return money(Number(v));
+  return Array.isArray(v) ? v.join(", ") : String(v);
 }

@@ -127,11 +127,13 @@ export function InventoryList() {
   const { has } = useAccess();
   const isMobile = useMediaQuery("(max-width: 767px)");
   const colPrefs = useColumnPrefs("inventory", COLUMNS);
-  const customDefs = (useCustomFields("project").data ?? []).filter((d) => has("custom_fields") && ["dropdown", "multi_select", "checkbox"].includes(d.field_type));
+  const FILTER_TYPES = ["dropdown", "radio", "multi_select", "checkbox"];
+  const customDefs = (useCustomFields("project").data ?? []).filter((d) => has("custom_fields") && FILTER_TYPES.includes(d.field_type));
+  const flatDefs = (useCustomFields("unit").data ?? []).filter((d) => has("custom_fields") && FILTER_TYPES.includes(d.field_type)); // the owner's own flat fields, sent as ucf_<key>
   // Every filter lives in the address bar. An old link's ?budget= is the same as the Price max.
   const [f, setF] = React.useState<Record<string, string>>(() => {
     const known = new Set<string>([...PILL_KEYS, ...PANEL.flatMap(paramsOf), "tower_id"]);
-    const out = Object.fromEntries([...sp.entries()].filter(([k, v]) => v && (known.has(k) || k.startsWith("cf_"))));
+    const out = Object.fromEntries([...sp.entries()].filter(([k, v]) => v && (known.has(k) || k.startsWith("cf_") || k.startsWith("ucf_"))));
     if (sp.get("budget") && !out.sale_price_max) out.sale_price_max = sp.get("budget")!;
     return out;
   });
@@ -152,6 +154,9 @@ export function InventoryList() {
     ...customDefs.map((d): FilterDef => d.field_type === "checkbox"
       ? { kind: "select", param: `cf_${d.key}`, label: d.label, options: [{ value: "true", label: "Yes" }, { value: "false", label: "No" }] }
       : { kind: "multi", param: `cf_${d.key}`, label: d.label, options: d.options.map((o) => ({ value: o, label: o })) }),
+    ...flatDefs.map((d): FilterDef => d.field_type === "checkbox"
+      ? { kind: "select", param: `ucf_${d.key}`, label: d.label, options: [{ value: "true", label: "Yes" }, { value: "false", label: "No" }] }
+      : { kind: "multi", param: `ucf_${d.key}`, label: d.label, options: d.options.map((o) => ({ value: o, label: o })) }),
   ];
   const panelOn = panel.filter((d) => paramsOf(d).some((k) => f[k]));
 

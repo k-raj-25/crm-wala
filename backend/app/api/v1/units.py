@@ -41,6 +41,7 @@ class UnitResource(CrudResource):
         "follow_up_at": ("date", Unit.follow_up_at),
     }
     refs = {"owner_contact_id": Contact}
+    custom_fields = True  # the owner's own flat fields (Settings > Custom fields > Flats); the export gets a column each
     bulk_fields = {"status"}
     export_columns = [("Project", lambda o: o._project), ("Tower", lambda o: o._tower), ("Unit number", lambda o: o.number), ("Floor", lambda o: o.floor),
                       ("Type", lambda o: o.kind), ("Size (BHK)", lambda o: o.bhk), ("Area (sq ft)", lambda o: o.area_sqft), ("Facing", lambda o: o.facing),
@@ -114,6 +115,8 @@ class UnitResource(CrudResource):
         # The Inventory page's Filters: the project's stage, type and custom fields, a floor range, and how long a flat has sat in its status.
         project = [Project.stage.in_(v) for v in [csv_list("project_stage")] if v] + [Project.kind.in_(v) for v in [csv_list("project_kind")] if v]
         project += custom_fields.filter_conditions(g.workspace.id, "project", Project.custom, request.args)
+        for cond in custom_fields.filter_conditions(g.workspace.id, "unit", Unit.custom, request.args, "ucf_"):
+            q = q.where(cond)
         if project:
             q = q.where(Unit.project_id.in_(select(Project.id).where(Project.workspace_id == g.workspace.id, *project)))
         for suffix, op in (("_min", lambda c, v: c >= v), ("_max", lambda c, v: c <= v)):
@@ -169,6 +172,8 @@ class UnitResource(CrudResource):
         st = g.pop("unit_status", "vacant")
         if st != "vacant":
             inventory.apply_status(u, st, note="Created")
+        u.custom = custom_fields.prune_unit(g.workspace.id, u.custom, u.kind, u.bhk)
+        custom_fields.fill_size_defaults(db.session.get(Project, u.project_id), [u])
 
     def before_delete(self, unit):
         if unit.status not in inventory.REMOVABLE:
@@ -182,6 +187,7 @@ class UnitResource(CrudResource):
             self._unique(unit.tower_id, changes["number"], unit.id)
             inventory.free_number(unit.tower_id, changes["number"])
         g.unit_status = changes.pop("status", None)
+        g.unit_custom_in = dict(changes.get("custom") or {})  # what Edit details sent, before it's merged
         if changes.get("follow_up_at") is not None:  # a date: the reminder is 9 AM that day in the workspace time zone
             v = changes["follow_up_at"]
             if isinstance(v, dt.datetime):
@@ -191,6 +197,13 @@ class UnitResource(CrudResource):
         return changes
 
     def after_update(self, unit, before, changes):
+        if "custom" in changes or "bhk" in changes or "kind" in changes:  # a changed size or type drops answers that no longer apply
+            unit.custom = custom_fields.prune_unit(g.workspace.id, unit.custom, unit.kind, unit.bhk)
+            project = db.session.get(Project, unit.project_id)
+            if "bhk" in changes or "kind" in changes:  # hand-set answers for fields the flat no longer has are forgotten
+                unit.custom_manual = [k for k in (unit.custom_manual or []) if k in (unit.custom or {})]
+            custom_fields.mark_manual(unit, project, g.pop("unit_custom_in", {}))
+            custom_fields.fill_size_defaults(project, [unit])  # a flat that became 3 BHK gets 3 BHK's defaults where it has no answer
         st = g.pop("unit_status", None)
         if st and st != unit.status:
             inventory.apply_status(unit, st)

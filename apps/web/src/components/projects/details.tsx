@@ -5,7 +5,8 @@ import * as React from "react";
 import { ApiError, Button, Card, Dialog, DialogContent, DialogFooter, Field, Input, Skeleton, cn, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess, useCustomFields } from "@/lib/queries";
-import { BHK_OPTIONS, money } from "@/lib/realestate";
+import { BHK_OPTIONS, money, sizeMatches } from "@/lib/realestate";
+import { FlatFieldInput } from "@/components/forms/record-form";
 import type { Project, ProjectMedia, ProjectSize, StoredFile } from "@/lib/realestate";
 import { PlaceInputs, ProjectCustomFields, customBody, placeBody, placeOf } from "./place-fields";
 import type { PlaceDraft } from "./place-fields";
@@ -16,7 +17,7 @@ const AMENITY_IDEAS = ["Clubhouse", "Swimming pool", "Gym", "Kids' play area", "
 
 /** A file picked on this screen (not uploaded yet), or one the project already has. */
 type Picked = { key: string; file?: File; stored?: StoredFile; preview?: string };
-type SizeDraft = { key: string; label: string; area: string; plan: Picked | null };
+type SizeDraft = { key: string; label: string; area: string; plan: Picked | null; defaults: Record<string, unknown> };
 export type DetailsDraft = { rera: string; video: string; amenities: string[]; sizes: SizeDraft[]; brochure: Picked | null; photos: Picked[] };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -30,7 +31,7 @@ export function draftFrom(p: Project, m: ProjectMedia): DetailsDraft {
   const plans = new Map(m.floor_plans.map((f) => [f.id, f]));
   return {
     rera: p.rera_id ?? "", video: p.video_url ?? "", amenities: p.amenities ?? [], brochure: m.brochures.length ? stored(m.brochures[m.brochures.length - 1]) : null, photos: m.photos.map(stored),
-    sizes: (p.sizes ?? []).map((z) => ({ key: uid(), label: z.label, area: z.area_sqft != null ? String(z.area_sqft) : "", plan: z.floor_plan_file_id && plans.get(z.floor_plan_file_id) ? stored(plans.get(z.floor_plan_file_id)!) : null })),
+    sizes: (p.sizes ?? []).map((z) => ({ key: uid(), label: z.label, area: z.area_sqft != null ? String(z.area_sqft) : "", plan: z.floor_plan_file_id && plans.get(z.floor_plan_file_id) ? stored(plans.get(z.floor_plan_file_id)!) : null, defaults: z.defaults ?? {} })),
   };
 }
 
@@ -59,7 +60,7 @@ export function DetailsFields({ v, onChange }: { v: DetailsDraft; onChange: (v: 
     if (brochureInput.current) brochureInput.current.value = "";
   };
   const setSize = (i: number, patch: Partial<SizeDraft>) => set("sizes", v.sizes.map((z, j) => (j === i ? { ...z, ...patch } : z)));
-  const addSize = () => { const used = new Set(v.sizes.map((z) => z.label)); set("sizes", [...v.sizes, { key: uid(), label: BHK_OPTIONS.find((b) => !used.has(b)) ?? "", area: "", plan: null }]); };
+  const addSize = () => { const used = new Set(v.sizes.map((z) => z.label)); set("sizes", [...v.sizes, { key: uid(), label: BHK_OPTIONS.find((b) => !used.has(b)) ?? "", area: "", plan: null, defaults: {} }]); };
 
   return (
     <div className="space-y-6">
@@ -137,8 +138,15 @@ function SizeRow({ z, onChange, onRemove }: { z: SizeDraft; onChange: (patch: Pa
     onChange({ plan: picked(f) });
     if (input.current) input.current.value = "";
   };
+  const { has } = useAccess();
+  const flatDefs = useCustomFields("unit").data ?? [];
+  // The owner's flat fields that show for this size: their default answers fill every flat of this size that has no answer yet.
+  const fields = has("custom_fields") && z.label.trim() ? flatDefs.filter((d) => !d.applies_sizes?.length || d.applies_sizes.some((s) => s.toLowerCase() === z.label.trim().toLowerCase() || sizeMatches(z.label, s))) : [];
+  const set = Object.values(z.defaults).filter((x) => x !== null && x !== undefined && x !== "" && !(Array.isArray(x) && !x.length)).length;
+  const [open, setOpen] = React.useState(false);
   return (
-    <div className="grid grid-cols-[1fr_auto] gap-2 rounded-xl border border-border bg-surface-2/60 p-2 sm:grid-cols-[minmax(0,1fr)_120px_minmax(0,1.2fr)_auto] sm:items-center">
+    <div className="rounded-xl border border-border bg-surface-2/60 p-2">
+    <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_120px_minmax(0,1.2fr)_auto] sm:items-center">
       <Input aria-label="Size" list="size-options" value={z.label} onChange={(e) => onChange({ label: e.target.value })} maxLength={40} placeholder="3 BHK" />
       <button type="button" aria-label={`Remove ${z.label || "size"}`} onClick={onRemove} className="grid size-9 place-items-center rounded-md text-fg-subtle hover:bg-surface-hover hover:text-fg sm:order-last"><X className="size-4" /></button>
       <div className="relative"><Input aria-label="Area in sq ft" type="number" min={0} value={z.area} onChange={(e) => onChange({ area: e.target.value })} placeholder="1800" className="pr-12" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-fg-subtle">sq ft</span></div>
@@ -152,6 +160,24 @@ function SizeRow({ z, onChange, onRemove }: { z: SizeDraft; onChange: (patch: Pa
         ) : <Button type="button" variant="ghost" className="w-full justify-start border border-dashed border-border" onClick={() => input.current?.click()}><Upload /> Floor plan</Button>}
         <input ref={input} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden onChange={(e) => pick(e.target.files?.[0])} />
       </div>
+    </div>
+    {fields.length > 0 && (
+      <div className="mt-2">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-primary hover:bg-surface-hover">
+          <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} />Default extras for {z.label.trim()}{set ? ` · ${set} set` : ""}
+        </button>
+        {open && (
+          <div className="mt-2 grid gap-3 rounded-lg bg-bg-subtle p-3 sm:grid-cols-2" aria-label={`Default extras for ${z.label}`}>
+            <p className="col-span-full text-xs text-fg-muted">Every {z.label.trim()} flat in this project starts with these answers. A flat&apos;s own answer always wins.</p>
+            {fields.map((d) => (
+              <Field key={d.id} label={d.label} className={cn(["multi_select", "radio"].includes(d.field_type) && "sm:col-span-2")}>
+                <FlatFieldInput def={d} value={z.defaults[d.key]} onChange={(x) => onChange({ defaults: { ...z.defaults, [d.key]: x } })} />
+              </Field>
+            ))}
+          </div>
+        )}
+      </div>
+    )}
     </div>
   );
 }
@@ -177,8 +203,12 @@ export async function saveDetails(projectId: string, v: DetailsDraft, before?: D
   // The cover is the first photo. Tell the server when the owner picked a different one.
   const cover = v.photos[0] && (v.photos[0].stored?.id ?? ids.get(v.photos[0].key));
   if (cover && v.photos.length > 1 && cover !== before?.photos[0]?.stored?.id) await api.post(`/api/v1/projects/${projectId}/cover`, { file_id: cover }).catch(() => undefined);
-  const sizes: ProjectSize[] = v.sizes.filter((z) => z.label.trim()).map((z) => ({ label: z.label.trim(), area_sqft: z.area ? Number(z.area) : null, floor_plan_file_id: z.plan ? (z.plan.stored?.id ?? ids.get(z.plan.key) ?? null) : null }));
-  await api.patch(`/api/v1/projects/${projectId}`, { ...extra, rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, amenities: v.amenities, sizes });
+  const sizes: ProjectSize[] = v.sizes.filter((z) => z.label.trim()).map((z) => ({ label: z.label.trim(), area_sqft: z.area ? Number(z.area) : null, floor_plan_file_id: z.plan ? (z.plan.stored?.id ?? ids.get(z.plan.key) ?? null) : null,
+    defaults: Object.fromEntries(Object.entries(z.defaults).filter(([, x]) => x !== null && x !== undefined && x !== "" && !(Array.isArray(x) && !x.length))) }));
+  const saved = await api.patch<Project>(`/api/v1/projects/${projectId}`, { ...extra, rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, amenities: v.amenities, sizes });
+  // An API that predates size defaults drops them without an error: say so instead of looking saved.
+  if (sizes.some((z) => Object.keys(z.defaults ?? {}).length) && !(saved?.sizes ?? []).some((z) => z.defaults && Object.keys(z.defaults).length))
+    throw new Error("The server didn't keep the default extras. It may be running an older version: restart it and try again.");
   return failed;
 }
 
@@ -197,12 +227,25 @@ export function EditDetailsDialog({ open, onOpenChange, project }: { open: boole
   const [busy, setBusy] = React.useState<string | null>(null);
   React.useEffect(() => { if (!open) { setV(null); setBefore(null); } else if (media.data && !v) { const d = draftFrom(project, media.data); setV(d); setBefore(d); } }, [open, media.data, project, v]);
   React.useEffect(() => { if (open) { setBasics({ name: project.name, developer: project.developer ?? "" }); setPlace(placeOf(project)); setCustom(project.custom ?? {}); setErr({}); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = async () => {
+  // Changed default extras on a size whose flats have answers set by hand: ask whether to update those too.
+  const [ask, setAsk] = React.useState<{ label: string; flats: number; by_hand: number }[] | null>(null);
+  const save = async (apply?: "all" | "keep_manual") => {
     if (!v || !basics.name.trim()) return;
-    setBusy("Saving…"); setErr({});
+    setErr({});
+    if (!apply) {
+      const was = new Map((before?.sizes ?? []).map((z) => [z.label.trim(), JSON.stringify(clean(z.defaults))]));
+      const changed = v.sizes.filter((z) => z.label.trim() && (was.get(z.label.trim()) ?? "{}") !== JSON.stringify(clean(z.defaults))).map((z) => z.label.trim());
+      if (changed.length) {
+        const counts = await api.get<Record<string, { flats: number; by_hand: number }>>(`/api/v1/projects/${project.id}/size-flats`).catch(() => ({} as Record<string, { flats: number; by_hand: number }>));
+        const hit = changed.map((label) => ({ label, ...(counts[label] ?? { flats: 0, by_hand: 0 }) })).filter((c) => c.by_hand > 0);
+        if (hit.length) { setAsk(hit); return; }
+      }
+    }
+    setAsk(null); setBusy("Saving…");
     try {
       const failed = await saveDetails(project.id, v, before ?? undefined, (d, t) => t && setBusy(`Uploading ${Math.min(d + 1, t)} of ${t}…`),
-        { name: basics.name.trim(), developer: basics.developer.trim() || null, ...placeBody(place), custom: customBody(custom) });
+        { name: basics.name.trim(), developer: basics.developer.trim() || null, ...placeBody(place), custom: customBody(custom), ...(apply ? { apply_defaults: apply } : {}) });
+      qc.invalidateQueries({ queryKey: ["unit"] }); qc.invalidateQueries({ queryKey: ["units"] });
       qc.invalidateQueries({ queryKey: ["project", project.id] }); qc.invalidateQueries({ queryKey: ["projects"] });
       if (failed.length) toast.error("Some files couldn't be uploaded", failed.join(", ")); else toast.success("Project details saved");
       onOpenChange(false);
@@ -225,11 +268,24 @@ export function EditDetailsDialog({ open, onOpenChange, project }: { open: boole
             <ProjectCustomFields values={custom} onChange={setCustom} errors={err} />
           </div>
         )}
-        <DialogFooter><Button variant="ghost" disabled={!!busy} onClick={() => onOpenChange(false)}>Cancel</Button><Button loading={!!busy} disabled={!v || !basics.name.trim()} onClick={save}>{busy ?? "Save details"}</Button></DialogFooter>
+        <DialogFooter><Button variant="ghost" disabled={!!busy} onClick={() => onOpenChange(false)}>Cancel</Button><Button loading={!!busy} disabled={!v || !basics.name.trim()} onClick={() => save()}>{busy ?? "Save details"}</Button></DialogFooter>
       </DialogContent>
+      <Dialog open={!!ask} onOpenChange={(o) => !o && setAsk(null)}>
+        <DialogContent size="sm" title="Update flats with the new defaults?" description="You changed the default extras of a size that already has flats.">
+          <ul className="space-y-1 text-sm">{ask?.map((c) => <li key={c.label}><b>{c.label}</b>: {c.flats} flat{c.flats === 1 ? "" : "s"}, {c.by_hand} with answers changed by hand</li>)}</ul>
+          <p className="mt-3 text-xs text-fg-muted">Flats that still follow the defaults are always updated. Choose what happens to answers someone changed on a flat.</p>
+          <div className="mt-5 grid gap-2">
+            <Button className="w-full" onClick={() => save("keep_manual")}>Keep hand-changed answers</Button>
+            <Button className="w-full" variant="secondary" onClick={() => save("all")}>Update all flats</Button>
+            <Button className="w-full" variant="ghost" onClick={() => setAsk(null)}>Cancel</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }
+
+const clean = (d: Record<string, unknown>) => Object.fromEntries(Object.entries(d ?? {}).filter(([, x]) => x !== null && x !== undefined && x !== "" && !(Array.isArray(x) && !x.length)).sort(([a], [b]) => a.localeCompare(b)));
 
 /** A custom field's value as words: ticks become Yes, several options are joined, money is in lakh/crore. Blank stays blank. */
 const customText = (type: string, v: unknown): string => {

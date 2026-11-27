@@ -684,6 +684,19 @@ ARTICLES: list[dict] = [
        "/app/settings/custom-fields", keywords="custom fields projects own field add extra column land parcel approvals facing park",
        tips=["Custom fields depend on your plan. If Add field is greyed out, see Plan and billing."], perm="settings.manage"),
 
+    _a("flat-custom-fields", "projects", "Add your own details to flats, different for each size",
+       "The owner makes fields like Servant room, Store room, Terrace or Garden area and picks which flat sizes show them.",
+       ["Only the owner can do this: Settings, Custom fields, then the Flats tab. Press Add field and name it, for example Servant room.",
+        "Pick how it is answered: yes/no, dropdown, radio buttons, multi-select, text, number, money, date, link, email or phone. For dropdown, radio and multi-select, type the choices separated by commas.",
+        "Under Flat sizes pick the sizes that should show it (1 BHK, 4 BHK, Studio, Penthouse and so on), and under Property types the types (flat, villa, shop, office, plot). All (the default) shows it for every size or type. Press the pencil to change a field later.",
+        "Open a flat in a project's tower and press Edit under Details. Below Size, an Extras box shows only the fields for that flat's size and type. Answer them and press Save details; they show in the flat's Details every time it is opened.",
+        "Default answers per project: open the project, press Edit details, and under Sizes and floor plans press Default extras for 3 BHK (or any size). Every flat of that size in the project gets those answers where it has none yet, including new flats and flats changed to that size. A flat's own answer, even No, always wins.",
+        "If you later change a size's default extras and some of its flats have answers changed by hand, Save asks: Keep hand-changed answers (only flats that still follow the defaults change) or Update all flats (every flat of that size takes the new answer).",
+        "If you change a flat's size or type, answers that don't belong to the new size are removed.",
+        "Yes/no, dropdown, radio and multi-select fields become filters on Inventory, and every field is a column in the flats export."],
+       "/app/settings/custom-fields", keywords="custom fields flats units size bhk default defaults project sizes floor plans servant room store room terrace side terrace garden area extras options yes no radio dropdown 4 bhk penthouse studio edit details",
+       tips=["Custom fields depend on your plan. If Add field is greyed out, see Plan and billing.", "A flat with no size picked only shows fields that are not limited to a size."], perm="settings.manage"),
+
     # ---- Sharing with buyers ----------------------------------------------------------------------------------------------
     _a("suggestions", "sharing", "Flats and societies to suggest",
        "From a lead's needs, the CRM suggests what fits.",
@@ -990,7 +1003,7 @@ ARTICLES: list[dict] = [
        "Shape the CRM to how your company sells.",
        ["Settings, Lead statuses: rename, recolour or add statuses.",
         "Settings, Pipelines & stages: rename stages and set their percentages.",
-        "Settings, Custom fields and Tags: add your own fields (for leads, contacts, companies, deals and projects) and labels."],
+        "Settings, Custom fields and Tags: add your own fields (for leads, contacts, companies, deals, projects and flats) and labels."],
        "/app/settings/lead-statuses", keywords="custom fields tags statuses stages pipeline configure", roles=MANAGERS),
     _a("integrations", "settings", "Integrations",
        "Connect the services you use.",

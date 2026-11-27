@@ -47,6 +47,17 @@ export const BHK_OPTIONS = ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "5 BHK", "Studio
 export const FACINGS = ["North", "North-East", "East", "South-East", "South", "South-West", "West", "North-West"];
 export const PROJECT_KINDS = [["residential", "Residential"], ["commercial", "Commercial"], ["villa", "Villas"], ["plotted", "Plots"], ["mixed", "Mixed use"]] as const;
 export const PROJECT_STAGES = [["ready", "Ready to move"], ["under_construction", "Under construction"], ["upcoming", "Upcoming"]] as const;
+/** Does a flat of this size count as "4 BHK"? Same reading as the Inventory size filter: "4BHK" and "4 BHK + study" both match. */
+export const sizeMatches = (bhk: string | null | undefined, size: string) => {
+  if (!bhk) return false;
+  const m = /^(\d+(?:\.\d)?) BHK$/.exec(size);
+  if (m) return new RegExp(`(^|[^0-9.])${m[1].replace(".", "\\.")}\\s*bhk`, "i").test(bhk);
+  if (size === "Studio" || size === "Penthouse") return bhk.toLowerCase().includes(size.toLowerCase());
+  return bhk.trim().toLowerCase() === size.trim().toLowerCase();
+};
+/** Which of the owner's flat fields belong to a flat of this type and size. A field with no sizes or types picked belongs to every flat. */
+export const unitFieldsFor = <T extends { applies_sizes?: string[]; applies_kinds?: string[] }>(defs: T[], kind: string, bhk: string | null | undefined) =>
+  defs.filter((d) => (!d.applies_kinds?.length || d.applies_kinds.includes(kind)) && (!d.applies_sizes?.length || d.applies_sizes.some((s) => sizeMatches(bhk, s))));
 export const UNIT_KINDS = [["apartment", "Flat"], ["villa", "Villa"], ["shop", "Shop"], ["office", "Office"], ["plot", "Plot"]] as const;
 
 export type CountMap = Partial<Record<UnitStatus, number>>;
@@ -58,7 +69,7 @@ export type Project = {
   rera_id: string | null; amenities: string[]; description: string | null; owner_id: string | null; tags: string[]; possession_date: string | null;
   summary: Summary; towers: TowerLite[]; starting_price: number | null; available_bhks?: string[]; cover_url?: string | null; created_at: string; sizes: ProjectSize[]; video_url: string | null;
 };
-export type ProjectSize = { label: string; area_sqft: number | null; floor_plan_file_id: string | null };
+export type ProjectSize = { label: string; area_sqft: number | null; floor_plan_file_id: string | null; defaults?: Record<string, unknown> };
 export type StoredFile = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; url: string };
 export type ProjectMedia = { brochures: StoredFile[]; photos: StoredFile[]; floor_plans: StoredFile[]; max_photos: number };
 export type UnitMini = { id: string; number: string; floor: number; position: number; status: UnitStatus; kind: string; bhk: string | null; area_sqft: number | null; facing: string | null; sale_price: number | null; monthly_rent: number | null; hold_until: string | null };
@@ -72,7 +83,7 @@ export type Person = { id: string; name: string; phone: string | null };
 export type Unit = UnitMini & {
   name: string; project_id: string; tower_id: string; tower_name: string | null; project_name: string | null; project_city: string | null; project_where?: string | null; floor_label: string; notes: string | null;
   owner_contact: Person | null; occupant_contact: Person | null; hold_lead: { id: string; name: string } | null; held_by_name: string | null; days_in_status: number | null;
-  owner_contact_id: string | null; tags: string[]; status_label?: string | null; status_color?: string | null; custom_status?: string | null; is_approved: boolean; assigned_to_id: string | null; assigned_to_name?: string | null; follow_up_at: string | null; match?: { score: number; reasons: string[] };
+  owner_contact_id: string | null; tags: string[]; status_label?: string | null; status_color?: string | null; custom_status?: string | null; custom?: Record<string, unknown>; is_approved: boolean; assigned_to_id: string | null; assigned_to_name?: string | null; follow_up_at: string | null; match?: { score: number; reasons: string[] };
 };
 export type UnitEvent = { id: string; type: string; from_status: UnitStatus | null; to_status: UnitStatus | null; note: string | null; user_name: string | null; created_at: string };
 export type UnitRemark = { id: string; body: string; created_at: string; author_id: string | null; author_name: string | null };
