@@ -688,7 +688,7 @@ ARTICLES: list[dict] = [
        "The owner makes fields like Servant room, Store room, Terrace or Garden area and picks which flat sizes show them.",
        ["Only the owner can do this: Settings, Custom fields, then the Flats tab. Press Add field and name it, for example Servant room.",
         "Pick how it is answered: yes/no, dropdown, radio buttons, multi-select, text, number, money, date, link, email or phone. For dropdown, radio and multi-select, type the choices separated by commas.",
-        "Under Flat sizes pick the sizes that should show it (1 BHK, 4 BHK, Studio, Penthouse and so on), and under Property types the types (flat, villa, shop, office, plot). Leave them all unpicked and the field shows for every flat. Press the pencil to change a field later.",
+        "Under Flat sizes pick the sizes that should show it (1 BHK, 4 BHK, Studio, Penthouse and so on), and under Property types the types (flat, villa, shop, office, plot). All (the default) shows it for every size or type. Press the pencil to change a field later.",
         "Open a flat in a project's tower and press Edit under Details. Below Size, an Extras box shows only the fields for that flat's size and type. Answer them and press Save details; they show in the flat's Details every time it is opened.",
         "If you change a flat's size or type, answers that don't belong to the new size are removed.",
         "Yes/no, dropdown, radio and multi-select fields become filters on Inventory, and every field is a column in the flats export."],

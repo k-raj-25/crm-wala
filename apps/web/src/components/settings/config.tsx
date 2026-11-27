@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Badge, Button, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, EmptyState, Field, Input, NativeSelect, Select, Skeleton, Switch, Tabs, TabsList, TabsTrigger, Textarea, cn, useToast } from "@crm/ui";
+import { ApiError, Badge, Button, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, EmptyState, Field, Input, NativeSelect, Select, Skeleton, Switch, Tabs, TabsList, TabsTrigger, Textarea, cn, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess, useCustomFields, useMe, usePipelines, keys } from "@/lib/queries";
 import type { CustomFieldDef, Me, Pipeline, Stage, Tag } from "@/lib/types";
@@ -124,11 +124,12 @@ const ENTITY_TABS = [["lead", "Leads"], ["contact", "Contacts"], ["company", "Co
 const EMPTY_FIELD = { label: "", field_type: "text", options: "", required: false, sizes: [] as string[], kinds: [] as string[] };
 const CHOICE_TYPES = ["dropdown", "radio", "multi_select"];
 
-/** Pick several of a short list as chips. Nothing picked means "all". */
+/** Pick several of a short list as chips. "All" (nothing picked) is the default; picking every one also folds back to All. */
 function ChipPicker({ options, value, onChange, label }: { options: readonly (readonly [string, string])[]; value: string[]; onChange: (v: string[]) => void; label: string }) {
   return (
     <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-      {options.map(([k, l]) => { const on = value.includes(k); return <button type="button" key={k} aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== k) : [...value, k])} className={cn("rounded-full border px-3 py-1 text-xs font-medium", on ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{l}</button>; })}
+      <button type="button" aria-pressed={!value.length} onClick={() => onChange([])} className={cn("rounded-full border px-3 py-1 text-xs font-medium", !value.length ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>All</button>
+      {options.map(([k, l]) => { const on = value.includes(k); return <button type="button" key={k} aria-pressed={on} onClick={() => { const next = on ? value.filter((x) => x !== k) : [...value, k]; onChange(next.length === options.length ? [] : next); }} className={cn("rounded-full border px-3 py-1 text-xs font-medium", on ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{l}</button>; })}
     </div>
   );
 }
@@ -149,9 +150,9 @@ export function CustomFieldSettings() {
       if (editing) await api.patch(`/api/v1/custom-fields/${editing.id}`, { label: f.label, ...(CHOICE_TYPES.includes(editing.field_type) ? { options: opts() } : {}), ...(flat ? {} : { required: f.required }), ...scope });
       else await api.post("/api/v1/custom-fields", { entity_type: ent, label: f.label, field_type: f.field_type, options: opts(), required: f.required, ...scope });
       qc.invalidateQueries({ queryKey: keys.customFields }); setOpen(false); toast.success(editing ? "Field saved" : "Custom field added");
-    } catch (e) { setErr((e as Error).message); }
+    } catch (e) { const d = (e as ApiError).details; setErr([(e as Error).message, ...Object.entries(d ?? {}).map(([k, v]) => `${k}: ${v}`)].join(" · ")); } // say which field the server refused
   };
-  const scopeText = (d: CustomFieldDef) => (d.applies_sizes?.length || d.applies_kinds?.length) ? `Shows for ${[...(d.applies_kinds ?? []).map((k) => UNIT_KINDS.find((x) => x[0] === k)?.[1] ?? k), ...(d.applies_sizes ?? [])].join(", ")}` : "Shows for every flat";
+  const scopeText = (d: CustomFieldDef) => (d.applies_sizes?.length || d.applies_kinds?.length) ? `Shows for ${[...(d.applies_kinds ?? []).map((k) => UNIT_KINDS.find((x) => x[0] === k)?.[1] ?? k), ...(d.applies_sizes ?? [])].join(", ")}` : "Shows for all sizes and types";
   return (
     <SettingsSection title="Custom fields" description="Capture the details unique to your business. Fields appear in forms and on record pages." actions={<Button onClick={openNew} disabled={!manage}><Plus /> Add field</Button>}>
       {!has("custom_fields") && <p className="mb-4 rounded-lg bg-warning-soft p-3 text-sm text-warning">Custom fields aren't in your plan. <Link href="/app/billing" className="font-medium underline">Upgrade</Link></p>}
@@ -161,8 +162,8 @@ export function CustomFieldSettings() {
         <div className="space-y-4"><Field label="Label" error={err ?? undefined}><Input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} autoFocus /></Field>
           {!editing && <Field label="Type"><NativeSelect value={f.field_type} onChange={(e) => setF({ ...f, field_type: e.target.value })}>{FT.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</NativeSelect></Field>}
           {CHOICE_TYPES.includes(f.field_type) && <Field label="Options" hint="Comma separated"><Input value={f.options} onChange={(e) => setF({ ...f, options: e.target.value })} placeholder={flat ? "Attached, Separate" : "English, Hindi, Tamil"} /></Field>}
-          {flat && <Field label="Flat sizes" hint="Leave all unpicked to show it for every size"><ChipPicker label="Flat sizes" options={BHK_OPTIONS.map((b) => [b, b] as const)} value={f.sizes} onChange={(sizes) => setF({ ...f, sizes })} /></Field>}
-          {flat && <Field label="Property types" hint="Leave all unpicked to show it for every type"><ChipPicker label="Property types" options={UNIT_KINDS} value={f.kinds} onChange={(kinds) => setF({ ...f, kinds })} /></Field>}
+          {flat && <Field label="Flat sizes" hint="All shows it for every size"><ChipPicker label="Flat sizes" options={BHK_OPTIONS.map((b) => [b, b] as const)} value={f.sizes} onChange={(sizes) => setF({ ...f, sizes })} /></Field>}
+          {flat && <Field label="Property types" hint="All shows it for every type"><ChipPicker label="Property types" options={UNIT_KINDS} value={f.kinds} onChange={(kinds) => setF({ ...f, kinds })} /></Field>}
           {!flat && <label className="flex items-center gap-3 text-sm"><Switch checked={f.required} onCheckedChange={(c) => setF({ ...f, required: c })} aria-label="Required" />Required when creating records</label>}</div>
         <DialogFooter><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save} disabled={!f.label.trim()}>{editing ? "Save" : "Add field"}</Button></DialogFooter></DialogContent></Dialog>
       <ConfirmDialog open={!!del} onOpenChange={(o) => !o && setDel(null)} title={`Delete “${del?.label}”?`} description="Values already saved on records stay in the database but are hidden." confirmLabel="Delete field" onConfirm={async () => { await api.delete(`/api/v1/custom-fields/${del!.id}`); qc.invalidateQueries({ queryKey: keys.customFields }); }} />
