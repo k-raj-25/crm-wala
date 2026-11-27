@@ -340,14 +340,14 @@ function HoverCard({ u, hint }: { u: UnitMini; hint: string }) {
   );
 }
 
-/** What each colour means: a swatch with its name (four to a row on a phone), plus the status icon from sm up. */
+/** What each colour means: a swatch with its name, in one line that scrolls sideways on a phone; the status icon shows from sm up. */
 export function StatusLegend({ className }: { className?: string }) {
   return (
-    <ul aria-label="Colour key" className={cn("mb-3 grid grid-cols-4 gap-x-2 gap-y-2 text-xs leading-tight text-fg sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-4 sm:text-sm", className)}>
+    <ul aria-label="Colour key" className={cn("hide-scrollbar mb-3 flex items-center gap-x-4 overflow-x-auto overscroll-x-contain whitespace-nowrap text-sm text-fg sm:flex-wrap sm:justify-center sm:overflow-visible", className)}>
       {STATUS_ORDER.map((k) => {
         const m = STATUS[k]; const Icon = m.icon;
         return (
-          <li key={k} title={`${m.label}: ${m.hint}`} className="flex items-center gap-1.5">
+          <li key={k} title={`${m.label}: ${m.hint}`} className="flex shrink-0 items-center gap-1.5">
             <span aria-hidden className="grid size-4 shrink-0 place-items-center sm:size-5 rounded-[5px] border border-black/15 dark:border-white/30" style={{ background: m.bg, color: m.ink }}><Icon className="hidden size-3 sm:block" /></span>
             <span className="min-w-0">{m.label}</span>
           </li>
