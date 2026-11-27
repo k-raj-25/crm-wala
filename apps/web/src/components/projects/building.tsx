@@ -279,7 +279,7 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
             return (
               <div key={f.floor} ref={(el) => registerFloor?.(f.floor, el)} role="listitem" data-floor={f.floor}
                 className={cn("grid grid-cols-[38px_1fr] items-center gap-3.5 rounded-md border-b-[5px] border-[var(--slab)] sm:grid-cols-[74px_1fr] sm:gap-[22px]", "py-2.5 sm:py-3", flashFloor === f.floor && "floor-flash", !anyHit && "opacity-60")}>
-                <div className="sticky left-0 z-[5] flex items-center justify-center self-stretch rounded-md border border-r-[4px] border-[var(--rail-edge)] bg-[var(--rail)] text-center leading-tight text-[color:var(--rail-ink)]">
+                <div className="sticky left-0 z-[5] flex items-center justify-center self-stretch border-r-2 border-[var(--rail-edge)] bg-[var(--frame)] pr-2 text-center leading-tight text-[color:var(--rail-ink)]">
                   <div className="text-sm font-bold tabular-nums"><span className="sm:hidden">{f.floor === 0 ? "G" : String(f.floor).padStart(2, "0")}</span><span className="hidden sm:inline">{floorLabel(f.floor)}</span></div>
                 </div>
                 <div className="grid gap-2 @2xl:gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
