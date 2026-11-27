@@ -263,25 +263,27 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
   const maxW = Math.min(1120, 104 + cols * 132);
   // Flats are never squeezed to fit: every tile keeps its full size and details, and a tower too wide for the space scrolls sideways
   // (floor numbers and the tower's name stay pinned). Narrowest width: label + gap + flats + gaps (12px, the wide-frame gap) + frame padding.
-  const minW = 38 + 14 + cols * 96 + (cols - 1) * 12 + 18, minWsm = 74 + 22 + cols * 96 + (cols - 1) * 12 + 34;
+  const minW = 44 + cols * 96 + (cols - 1) * 12 + 18, minWsm = 84 + cols * 96 + (cols - 1) * 12 + 34;
 
   return (
     <div ref={wrap} className="relative" onPointerLeave={calm}>
       {/* -mt/pt: room above the roof for the crane, which the scroller would otherwise clip */}
       <div className="@container/scroll mx-auto -mt-12 w-full overflow-x-auto overscroll-x-contain pt-12" style={{ maxWidth: maxW }}>
       <div className="min-w-[var(--tower-min)] sm:min-w-[var(--tower-min-sm)]" style={{ ["--tower-min" as string]: `${minW}px`, ["--tower-min-sm" as string]: `${minWsm}px` }}>
-        <Roof name={data.tower.name} building={data.project.stage !== "ready"} />
-        <div ref={frame} onPointerMove={magnify} className="@container relative overflow-clip border-x border-[var(--frame-edge)] bg-[var(--frame)] px-2 py-2 sm:px-4 sm:py-3" role="list" aria-label={`${data.tower.name}, ${rows} floors`}>
-          {!reduce && <div aria-hidden className="glare pointer-events-none absolute inset-y-0 left-0 z-20 w-[40%]" />}
+        {/* floor numbers stand outside the building, on the sky, each with a tick pointing at its floor */}
+        <div className="ml-11 sm:ml-[84px]"><Roof name={data.tower.name} building={data.project.stage !== "ready"} /></div>
+        <div ref={frame} onPointerMove={magnify} className="@container relative overflow-clip" role="list" aria-label={`${data.tower.name}, ${rows} floors`}>
+          {!reduce && <div aria-hidden className="glare pointer-events-none absolute inset-y-0 left-11 z-20 w-[40%] sm:left-[84px]" />}
           {data.floors.map((f, ri) => {
             const fromBottom = rows - 1 - ri;
             const anyHit = !spotting || f.units.some((u) => fitsSpot(u, spot));
             return (
               <div key={f.floor} ref={(el) => registerFloor?.(f.floor, el)} role="listitem" data-floor={f.floor}
-                className={cn("grid grid-cols-[38px_1fr] items-center gap-3.5 rounded-md border-b-[5px] border-[var(--slab)] sm:grid-cols-[74px_1fr] sm:gap-[22px]", "py-2.5 sm:py-3", flashFloor === f.floor && "floor-flash", !anyHit && "opacity-60")}>
-                <div className="sticky left-0 z-[5] flex items-center justify-center self-stretch border-r-2 border-[var(--rail-edge)] bg-[var(--frame)] pr-2 text-center leading-tight text-[color:var(--rail-ink)]">
+                className={cn("grid grid-cols-[44px_1fr] items-stretch sm:grid-cols-[84px_1fr]", !anyHit && "opacity-60")}>
+                <div className="floor-tag sticky left-0 z-[5] flex items-center justify-end pr-3.5 leading-tight text-[color:var(--rail-ink)]">
                   <div className="text-sm font-bold tabular-nums"><span className="sm:hidden">{f.floor === 0 ? "G" : String(f.floor).padStart(2, "0")}</span><span className="hidden sm:inline">{floorLabel(f.floor)}</span></div>
                 </div>
+                <div className={cn("border-x border-b-[5px] border-[var(--frame-edge)] border-b-[var(--slab)] bg-[var(--frame)] px-2 py-2.5 sm:px-4 sm:py-3", ri === 0 && "pt-3 sm:pt-4", flashFloor === f.floor && "floor-flash")}>
                 <div className="grid gap-2 @2xl:gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
                   {f.units.map((u) => {
                     const hit = spotting && fitsSpot(u, spot);
@@ -295,11 +297,12 @@ export function BuildingView({ data, spot, onOpen, flashFloor, registerFloor, pi
                   )}
                   {f.units.length === 0 && !shaping && <div className="col-span-full rounded-md border border-dashed border-border-strong py-3 text-center text-xs text-fg-subtle">No flats on this floor yet</div>}
                 </div>
+                </div>
               </div>
             );
           })}
         </div>
-        <Street />
+        <div className="ml-11 sm:ml-[84px]"><Street /></div>
       </div>
       </div>
 
