@@ -274,11 +274,11 @@ export function EditDetailsDialog({ open, onOpenChange, project }: { open: boole
         <DialogContent size="sm" title="Update flats with the new defaults?" description="You changed the default extras of a size that already has flats.">
           <ul className="space-y-1 text-sm">{ask?.map((c) => <li key={c.label}><b>{c.label}</b>: {c.flats} flat{c.flats === 1 ? "" : "s"}, {c.by_hand} with answers changed by hand</li>)}</ul>
           <p className="mt-3 text-xs text-fg-muted">Flats that still follow the defaults are always updated. Choose what happens to answers someone changed on a flat.</p>
-          <DialogFooter className="flex-wrap">
-            <Button variant="ghost" onClick={() => setAsk(null)}>Cancel</Button>
-            <Button variant="secondary" onClick={() => save("all")}>Update all flats</Button>
-            <Button onClick={() => save("keep_manual")}>Keep hand-changed answers</Button>
-          </DialogFooter>
+          <div className="mt-5 grid gap-2">
+            <Button className="w-full" onClick={() => save("keep_manual")}>Keep hand-changed answers</Button>
+            <Button className="w-full" variant="secondary" onClick={() => save("all")}>Update all flats</Button>
+            <Button className="w-full" variant="ghost" onClick={() => setAsk(null)}>Cancel</Button>
+          </div>
         </DialogContent>
       </Dialog>
     </Dialog>
