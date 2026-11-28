@@ -6,10 +6,15 @@ export type LearnKind = "video" | "link" | "article" | "file";
 export type LearnItem = {
   id: string; section: LearnSection; category: string | null; title: string; description: string | null; kind: LearnKind;
   url: string | null; body: string | null; project_id: string | null; project_name: string | null; audience: string[]; minutes: number | null; position: number;
-  file: { id: string; name: string; mime: string; size: number } | null; done: boolean; done_count: number | null; created_by_name: string | null; created_at: string; updated_at: string;
+  file: { id: string; name: string; mime: string; size: number } | null; done: boolean; done_count: number | null; starter?: boolean; created_by_name: string | null; created_at: string; updated_at: string;
 };
 export type LearnMeta = { categories: string[]; can_manage: boolean; members: number | null };
-export type LearnOverview = { sections: Record<LearnSection, { total: number; done: number }>; can_manage: boolean };
+export type SectionStats = { total: number; done: number; minutes: number; minutes_left: number };
+export type TeamRow = { user_id: string; name: string; role: string; training_done: number; training_total: number; library_done: number; library_total: number; last_at: string | null };
+export type LearnOverview = {
+  sections: Record<LearnSection, SectionStats>; can_manage: boolean; up_next: LearnItem[]; recent: LearnItem[];
+  library_categories: { name: string; total: number; done: number }[]; society_notes: number; team?: TeamRow[];
+};
 
 export const learnKey = (section: LearnSection, projectId?: string) => ["learn", section, projectId ?? "all"];
 
@@ -68,9 +73,12 @@ export function uploadLearnFile(id: string, file: File, onProgress: (pct: number
 }
 
 export const SECTION_INFO: Record<LearnSection, { title: string; blurb: string; href: string; add: string; empty: string; doneWord: string }> = {
-  training: { title: "Employee Training", blurb: "JJ's training videos for assistants, employees and sales reps, plus the CRM tutorials.", href: "/app/learn/training", add: "Add training video", empty: "No training videos yet", doneWord: "watched" },
-  library: { title: "Real Estate Learning", blurb: "Sales training, property knowledge, home loans, legal basics and other useful reading.", href: "/app/learn/library", add: "Add resource", empty: "Nothing in the library yet", doneWord: "done" },
+  training: { title: "Employee Training", blurb: "JJ's training videos for assistants, employees and sales reps.", href: "/app/learn/training", add: "Add training video", empty: "No training videos yet", doneWord: "watched" },
+  library: { title: "Real Estate Learning", blurb: "Sales training, property knowledge, real estate information and other useful resources.", href: "/app/learn/library", add: "Add resource", empty: "Nothing in the library yet", doneWord: "done" },
   society: { title: "Society Knowledge", blurb: "Every residential society and project you sell, with its details, plus the team's notes.", href: "/app/learn/societies", add: "Add society note", empty: "No society notes yet", doneWord: "read" },
 };
 
 export const KIND_LABEL: Record<LearnKind, string> = { video: "Video", link: "Link", article: "Article", file: "Document" };
+
+/** How long, in words: 95 → "1 h 35 min". */
+export const minutesText = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`);

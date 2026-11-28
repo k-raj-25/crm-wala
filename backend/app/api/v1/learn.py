@@ -19,9 +19,9 @@ from app.core.errors import ApiError, bad_request, forbidden, not_found
 from app.core.responses import created, ok
 from app.core.tenant import bypass_scope
 from app.extensions import db, limiter
-from app.models import FileAsset, LearnItem, LearnProgress, Project, User, WorkspaceMember
+from app.models import FileAsset, LearnItem, LearnProgress, Project, Role, User, WorkspaceMember
 from app.schemas.common import Schema, parse
-from app.services import audit, storage
+from app.services import audit, learn_library, storage
 
 bp = Blueprint("learn", __name__, url_prefix="/api/v1/learn")
 
@@ -30,8 +30,8 @@ KINDS = ("video", "link", "article", "file")
 VIDEO_MIME = {"video/mp4", "video/webm", "video/quicktime", "video/x-m4v", "audio/mpeg", "audio/mp4", "audio/x-m4a"}
 # Suggested categories; the owner can type any other.
 CATEGORIES = {
-    "training": ["Getting started", "Calling and follow-ups", "Site visits", "Closing deals", "Using the CRM", "For assistants"],
-    "library": ["Sales training", "Property knowledge", "Home loans and finance", "Legal and RERA", "Market updates", "Negotiation"],
+    "training": ["Getting started", "Calling and follow-ups", "Site visits", "Closing deals", "Using the CRM", "For assistants"],  # videos only
+    "library": list(learn_library.CATEGORIES),
     "society": ["How to judge a society", "Locations and areas", "Society notes"],
 }
 
@@ -59,6 +59,7 @@ class ItemPatch(Schema):
     project_id: uuid.UUID | None = None
     audience: list[str] | None = Field(default=None, max_length=20)
     minutes: int | None = Field(default=None, ge=0, le=1000)
+    remove_file: bool = False  # e.g. a video that was uploaded is now a YouTube link
 
 
 class OrderIn(Schema):
@@ -140,7 +141,7 @@ def _views(rows: list[LearnItem]) -> list[dict]:
             "audience": r.audience or [], "minutes": r.minutes, "position": r.position,
             "file": {"id": str(f.id), "name": f.filename, "mime": f.mime_type, "size": f.size_bytes} if f else None,
             "done": r.id in mine, "done_count": counts.get(r.id, 0) if manage else None,
-            "created_by_name": names.get(r.created_by), "created_at": r.created_at.isoformat(), "updated_at": r.updated_at.isoformat(),
+            "starter": r.created_by is None and r.section == "library", "created_by_name": names.get(r.created_by), "created_at": r.created_at.isoformat(), "updated_at": r.updated_at.isoformat(),
         })
     return out
 
@@ -155,15 +156,63 @@ def _active_members() -> int:
 @bp.get("/overview")
 @protect()
 def overview():
-    """What the Learn & Grow front page shows: how much is in each section and how much of it this person has finished."""
+    """The Learn & Grow front page: progress in each section, the next videos to watch, what was added lately, the
+    categories of Real Estate Learning, and (for people who manage the content) how far each person in the team has got."""
+    learn_library.ensure_starter(g.workspace)
+    home = _home_id()
     with bypass_scope():
-        rows = _query().with_entities(LearnItem.section, LearnItem.id).all()
-        mine = {i for (i,) in db.session.query(LearnProgress.item_id).filter(LearnProgress.workspace_id == _home_id(), LearnProgress.user_id == g.user.id)}
-    out = {s: {"total": 0, "done": 0} for s in SECTIONS}
-    for s, i in rows:
-        out[s]["total"] += 1
-        out[s]["done"] += 1 if i in mine else 0
-    return ok({"sections": out, "can_manage": _can_manage()})
+        rows = _query().order_by(LearnItem.position, LearnItem.created_at).all()
+        mine = {i for (i,) in db.session.query(LearnProgress.item_id).filter(LearnProgress.workspace_id == home, LearnProgress.user_id == g.user.id)}
+    out = {s_: {"total": 0, "done": 0, "minutes": 0, "minutes_left": 0} for s_ in SECTIONS}
+    cats: dict[str, dict] = {}
+    for r in rows:
+        o = out[r.section]
+        o["total"] += 1
+        o["minutes"] += r.minutes or 0
+        if r.id in mine:
+            o["done"] += 1
+        else:
+            o["minutes_left"] += r.minutes or 0
+        if r.section == "library":
+            c = cats.setdefault(r.category or "Other", {"name": r.category or "Other", "total": 0, "done": 0})
+            c["total"] += 1
+            c["done"] += 1 if r.id in mine else 0
+    order = {c: n for n, c in enumerate(CATEGORIES["library"])}
+    up_next = [r for r in rows if r.section == "training" and r.id not in mine][:4]
+    recent = sorted([r for r in rows if r.created_by is not None], key=lambda r: r.created_at, reverse=True)[:6]
+    views = {v["id"]: v for v in _views(list({r.id: r for r in up_next + recent}.values()))}
+    data = {
+        "sections": out, "can_manage": _can_manage(),
+        "up_next": [views[str(r.id)] for r in up_next], "recent": [views[str(r.id)] for r in recent],
+        "library_categories": sorted(cats.values(), key=lambda c: (order.get(c["name"], 99), c["name"])),
+        "society_notes": out["society"]["total"],
+    }
+    if _can_manage():
+        data["team"] = _team_progress(rows)
+    return ok(data)
+
+
+def _team_progress(rows: list[LearnItem]) -> list[dict]:
+    """Each active member: training videos and learning items finished, out of what their role can see, and when they last finished one."""
+    members = (db.session.query(User.id, User.name, Role.key, Role.name).join(WorkspaceMember, WorkspaceMember.user_id == User.id)
+               .join(Role, Role.id == WorkspaceMember.role_id)
+               .filter(WorkspaceMember.workspace_id == g.workspace.id, WorkspaceMember.status == "active").order_by(User.name).all())
+    done: dict = {}
+    last: dict = {}
+    for uid, iid, at in db.session.query(LearnProgress.user_id, LearnProgress.item_id, LearnProgress.completed_at).filter(LearnProgress.workspace_id == g.workspace.id):
+        done.setdefault(uid, set()).add(iid)
+        last[uid] = max(last.get(uid, at), at)
+    out = []
+    for uid, name, role_key, role_name in members:
+        seen = [r for r in rows if r.section in ("training", "library") and (role_key == "owner" or not r.audience or role_key in r.audience)]
+        mine = done.get(uid, set())
+        t = [r for r in seen if r.section == "training"]
+        lib = [r for r in seen if r.section == "library"]
+        out.append({"user_id": str(uid), "name": name, "role": role_name,
+                    "training_done": sum(1 for r in t if r.id in mine), "training_total": len(t),
+                    "library_done": sum(1 for r in lib if r.id in mine), "library_total": len(lib),
+                    "last_at": last[uid].isoformat() if uid in last else None})
+    return out
 
 
 @bp.get("/items")
@@ -173,6 +222,8 @@ def items():
     section = request.args.get("section")
     if section not in SECTIONS:
         raise bad_request("Choose a section: training, library or society")
+    if section == "library":
+        learn_library.ensure_starter(g.workspace)
     with bypass_scope():
         q = _query(section)
         if request.args.get("project_id"):
@@ -231,6 +282,12 @@ def mark_done(iid):
 
 # ---- managing ---------------------------------------------------------------------------
 
+def _check_kind(section: str, kind: str) -> None:
+    """Employee Training holds videos only: a link (YouTube, Vimeo, Loom, Drive) or an uploaded video."""
+    if section == "training" and kind != "video":
+        raise bad_request("Employee Training holds videos only. Paste a video link or upload a video; put articles and documents in Real Estate Learning.", "videos_only")
+
+
 def _check_refs(section: str, project_id: uuid.UUID | None) -> None:
     if project_id is None:
         return
@@ -245,6 +302,7 @@ def _check_refs(section: str, project_id: uuid.UUID | None) -> None:
 def create_item():
     _manager_only()
     d = parse(ItemIn)
+    _check_kind(d.section, d.kind)
     _check_refs(d.section, d.project_id)
     last = db.session.query(func.max(LearnItem.position)).filter(LearnItem.workspace_id == g.workspace.id, LearnItem.section == d.section).scalar()
     it = LearnItem(workspace_id=g.workspace.id, section=d.section, title=d.title.strip(), kind=d.kind, category=(d.category or "").strip() or None,
@@ -270,6 +328,7 @@ def update_item(iid):
     if d.title is not None:
         it.title = d.title.strip()
     if d.kind is not None:
+        _check_kind(it.section, d.kind)
         it.kind = d.kind
     if "minutes" in sent:
         it.minutes = d.minutes
@@ -280,6 +339,11 @@ def update_item(iid):
         it.url = _clean_url(d.url)
     if "audience" in sent and d.audience is not None:
         it.audience = _clean_audience(d.audience)
+    if d.remove_file and it.file_id:
+        fa = db.session.get(FileAsset, it.file_id)
+        if fa is not None:
+            fa.deleted_at = func.now()
+        it.file_id = None
     audit.record("learn.item_changed", entity_type="learn_item", entity_id=it.id, summary=f"Changed “{it.title}” in Learn & Grow")
     db.session.commit()
     return ok(_views([it])[0])
@@ -326,6 +390,8 @@ def upload_file(iid):
     if f is None or not f.filename:
         raise bad_request("Choose a file to upload", "no_file")
     mime = (f.mimetype or "").split(";")[0].lower()
+    if it.section == "training" and mime not in VIDEO_MIME:
+        raise ApiError(415, "unsupported_file_type", "Employee Training holds videos only. Upload an MP4, WebM or MOV video.")
     if mime not in current_app.config["ALLOWED_UPLOAD_MIME"] | VIDEO_MIME:
         raise ApiError(415, "unsupported_file_type", "Upload a video (MP4, WebM or MOV), a PDF, an image or an Office document.")
     f.stream.seek(0, 2)

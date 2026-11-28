@@ -1,4 +1,5 @@
 "use client";
-import { LearnSectionPage } from "@/components/learn/learn";
+import { Suspense } from "react";
+import { LibraryPage } from "@/components/learn/library";
 
-export default function Page() { return <LearnSectionPage section="library" />; }
+export default function Page() { return <Suspense><LibraryPage /></Suspense>; }

@@ -22,8 +22,15 @@ const PER_PAGE = [25, 50, 100];
 
 function useFilterOptions(def: Extract<FilterDef, { kind: "multi" }>) {
   const members = useMembers(); const tags = useTags(); const { data: me } = useMe(); const pipelines = usePipelines();
+  // Builders: the industries, sizes and locations already in use, with how many builders have each
+  const facets = useQuery({ queryKey: ["companies", "facets"], enabled: !!def.from?.startsWith("builder_"), staleTime: 60_000,
+    queryFn: () => api.get<Record<"industries" | "sizes" | "locations", { value: string; count: number }[]>>("/api/v1/companies/facets") });
+  const facet = (k: "industries" | "sizes" | "locations") => (facets.data?.[k] ?? []).map((f) => ({ value: f.value, label: `${f.value} (${f.count})` }));
   if (def.options) return def.options;
   switch (def.from) {
+    case "builder_industries": return facet("industries");
+    case "builder_sizes": return facet("sizes");
+    case "builder_locations": return facet("locations");
     case "members": return [{ value: "me", label: "Me" }, ...(members.data ?? []).map((m) => ({ value: m.user_id, label: m.name })), { value: "none", label: "Unassigned" }];
     case "tags": return (tags.data ?? []).map((t) => ({ value: t.name, label: t.name }));
     case "statuses": return (me?.workspace?.lead_statuses ?? []).map((s) => ({ value: s.key, label: s.label }));
