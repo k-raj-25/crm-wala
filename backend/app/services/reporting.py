@@ -9,7 +9,7 @@ from flask import g
 from sqlalchemy import and_, case, func, or_
 
 from app.extensions import db
-from app.models import Activity, Company, Contact, Deal, Lead, Meeting, PipelineStage, Project, Task, User, WorkspaceMember
+from app.models import TASK_OPEN, Activity, Company, Contact, Deal, Lead, Meeting, PipelineStage, Project, Task, User, WorkspaceMember
 from app.models.base import utcnow
 from app.services import lead_visibility
 
@@ -121,7 +121,7 @@ def headline_metrics(ws, start, end, owner=None) -> dict:
     conv = round(won_n / (won_n + lost_n) * 100, 1) if (won_n + lost_n) else 0.0
     pconv = round(prev_won / (prev_won + prev_lost) * 100, 1) if (prev_won + prev_lost) else 0.0
     now = utcnow()
-    due_today = s.query(func.count()).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.status != "completed", Task.due_at >= day_start(now),
+    due_today = s.query(func.count()).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.status.in_(TASK_OPEN), Task.due_at >= day_start(now),
                                              Task.due_at < day_start(now) + dt.timedelta(days=1), *task_who).scalar()
     return {
         "revenue": {"value": rev, "delta": _delta(rev, prev_rev)},
@@ -210,7 +210,7 @@ def todays_focus(ws, user_id=None) -> dict:
     def mine(q, col):
         return q.filter(col == user_id) if user_id else q
 
-    follow_tasks = mine(s.query(Task).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.status != "completed", Task.kind == "follow_up",
+    follow_tasks = mine(s.query(Task).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.status.in_(TASK_OPEN), Task.kind == "follow_up",
                                              Task.due_at >= start, Task.due_at < end), Task.assignee_id).all()
     follow_leads = mine(s.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), Lead.status.in_(("new", "contacted", "qualified")),
                                              Lead.next_follow_up_at >= start, Lead.next_follow_up_at < end), Lead.owner_id).all()
@@ -220,7 +220,7 @@ def todays_focus(ws, user_id=None) -> dict:
     attention = mine(s.query(Deal).filter(Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "open",
                                           or_(Deal.last_activity_at < stale, Deal.last_activity_at.is_(None), Deal.expected_close_date < now.date())),
                      Deal.owner_id).order_by(Deal.value.desc()).limit(20).all()
-    overdue = mine(s.query(Task).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.status != "completed", Task.due_at < start), Task.assignee_id).order_by(Task.due_at).all()
+    overdue = mine(s.query(Task).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.status.in_(TASK_OPEN), Task.due_at < start), Task.assignee_id).order_by(Task.due_at).all()
     from app.models import Unit
 
     holds = mine(s.query(Unit).filter(Unit.workspace_id == ws, Unit.deleted_at.is_(None), Unit.status == "on_hold", Unit.hold_until.isnot(None),

@@ -260,8 +260,14 @@ class Deal(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
 Index("ix_deals_ws_stage_pos", Deal.workspace_id, Deal.stage_id, Deal.position)
 
 
+# A task still to do. `missed` is a mandatory daily task from the owner that wasn't done on its day (see services/daily_plan.py).
+TASK_OPEN = ("todo", "in_progress")
+
+
 class Task(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializable):
     __tablename__ = "tasks"
+    __table_args__ = (UniqueConstraint("routine_id", "assignee_id", "routine_day", name="uq_tasks_routine_person_day"),
+                      Index("ix_tasks_ws_assignee_due", "workspace_id", "assignee_id", "due_at"))
 
     title: Mapped[str] = mapped_column(String(240), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
@@ -269,12 +275,47 @@ class Task(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializable):
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     due_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     priority: Mapped[str] = mapped_column(String(10), default="medium", server_default="medium")
-    status: Mapped[str] = mapped_column(String(15), default="todo", server_default="todo", index=True)
+    status: Mapped[str] = mapped_column(String(15), default="todo", server_default="todo", index=True)  # todo|in_progress|completed|missed
     kind: Mapped[str] = mapped_column(String(20), default="task", server_default="task")  # task|follow_up|deadline
     completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     reminder_sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     position: Mapped[float] = mapped_column(Numeric(20, 6), default=0, server_default="0")
     unit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("units.id", ondelete="CASCADE"), index=True)  # the flat a follow-up reminder is about
+    # A mandatory daily task: made from the owner's routine for one person and one day. They can't delete or change it.
+    routine_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("task_routines.id", ondelete="SET NULL"), index=True)
+    routine_day: Mapped[dt.date | None] = mapped_column(Date)  # the day it is for, in the workspace's time zone
+    mandatory: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    # Its clock: runs while it is In progress, stops on pause or done. Time spent = time_spent_seconds + (now - timer_started_at).
+    started_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))  # the first time it was started
+    timer_started_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))  # set while the clock is running
+    time_spent_seconds: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    target_minutes: Mapped[int | None] = mapped_column(Integer)  # time to spend on it, e.g. 30 minutes on 99acres
+    link: Mapped[str | None] = mapped_column(String(500))  # a page or site to open for it
+
+
+class TaskRoutine(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
+    """A mandatory task the owner (or an admin) sets once, which lands in people's Today's Plan on its days.
+
+    Every day services/daily_plan.py makes one Task from it for each person it is for (`Task.routine_id` + `routine_day`),
+    labelled Mandatory. They start it, pause it and mark it done, but can't delete or change it; one still open when its day
+    ends becomes `missed`. `assign_mode`: everyone (all but the owner) | roles (`role_keys`) | people (`user_ids`)."""
+
+    __tablename__ = "task_routines"
+
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    assign_mode: Mapped[str] = mapped_column(String(10), default="everyone", server_default="everyone")
+    role_keys: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    user_ids: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    days: Mapped[list[str]] = mapped_column(ARRAY(String), default=lambda: ["mon", "tue", "wed", "thu", "fri", "sat"],
+                                            server_default=text("'{mon,tue,wed,thu,fri,sat}'"))
+    due_time: Mapped[str] = mapped_column(String(5), default="11:00", server_default="11:00")  # the deadline, local time HH:MM
+    target_minutes: Mapped[int | None] = mapped_column(Integer)
+    priority: Mapped[str] = mapped_column(String(10), default="high", server_default="high")
+    link: Mapped[str | None] = mapped_column(String(500))
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class Note(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializable):

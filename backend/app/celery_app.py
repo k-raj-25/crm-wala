@@ -20,6 +20,7 @@ celery.conf.update(
         "first-call-summaries": {"task": "jobs.send_first_call_summaries", "schedule": crontab(minute="*/15")},
         "rental-expiry": {"task": "jobs.check_rentals", "schedule": crontab(minute=20, hour="*")},
         "reminders": {"task": "jobs.send_reminders", "schedule": crontab(minute="*/5")},
+        "daily-plan": {"task": "jobs.daily_plan", "schedule": crontab(minute="*/15")},
         "scheduled-reports": {"task": "jobs.send_scheduled_reports", "schedule": crontab(minute=5, hour="*")},
         "release-expired-holds": {"task": "jobs.release_expired_holds", "schedule": crontab(minute="*/10")},
         "sync-99acres": {"task": "jobs.sync_99acres", "schedule": crontab(minute="*/15")},

@@ -15,7 +15,7 @@ from sqlalchemy import func, or_
 from app.core import search_expr
 from app.core.permissions import has_permission
 from app.extensions import db
-from app.models import Company, Contact, Deal, Lead, Task, User, WorkspaceMember
+from app.models import TASK_OPEN, Company, Contact, Deal, Lead, Task, User, WorkspaceMember
 from app.services import lead_visibility
 from app.models.base import utcnow
 from app.services import reporting
@@ -83,7 +83,7 @@ def list_tasks(view: str = "today", mine: bool = True, limit: int = 10) -> dict:
         return {"error": "You don't have permission to view tasks."}
     now = utcnow()
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    q = lead_visibility.apply_to_lead_id(db.session.query(Task).filter(Task.workspace_id == g.workspace.id, Task.deleted_at.is_(None), Task.status != "completed"), Task.lead_id)
+    q = lead_visibility.apply_to_lead_id(db.session.query(Task).filter(Task.workspace_id == g.workspace.id, Task.deleted_at.is_(None), Task.status.in_(TASK_OPEN)), Task.lead_id)
     if mine:
         q = q.filter(Task.assignee_id == g.user.id)
     if view == "today":
