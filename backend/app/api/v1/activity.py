@@ -116,7 +116,8 @@ def timeline():
 @protect("files.read")
 def list_files():
     q = lv.apply_to_lead_id(db.session.query(FileAsset).filter(FileAsset.workspace_id == g.workspace.id, FileAsset.deleted_at.is_(None),
-                                                               FileAsset.doc_kind.is_distinct_from("team_chat")), FileAsset.lead_id)  # chat files: members only
+                                                               FileAsset.doc_kind.is_distinct_from("team_chat"),
+                                                               FileAsset.doc_kind.is_distinct_from("learn")), FileAsset.lead_id)  # chat files: members only; Learn & Grow files show there
     for k in ("lead_id", "contact_id", "company_id", "deal_id", "task_id", "project_id", "unit_id"):
         if request.args.get(k):
             q = q.filter(getattr(FileAsset, k) == request.args[k])

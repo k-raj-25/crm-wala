@@ -446,6 +446,9 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
             _demo_locations(ws, users, rnd, now)
             _demo_first_calls(ws, users, leads, rnd, now)
             _demo_rentals(ws, users, all_units, rnd, now)
+            from app.seeds.learn_demo import seed_learn
+
+            seed_learn(ws, users[0], [users[1], users[2], users[0], users[3], users[4]], projects, rnd, now)  # Learn & Grow
             ws.last_activity_at = now
             db.session.commit()
             counts = {"projects": len(projects), "units": len(all_units), "leads": len(leads), "contacts": len(contacts), "deals": db.session.query(Deal).count()}

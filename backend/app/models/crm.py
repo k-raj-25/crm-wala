@@ -877,3 +877,38 @@ class WhatsAppCampaignRecipient(Base, UUIDPk, Timestamps, Tenant, Serializable):
     delivered_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     read_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     replied_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LearnItem(Base, UUIDPk, Timestamps, Tenant, Serializable):
+    """One thing to learn in Learn & Grow: a training video, a link, a short article or an uploaded file.
+
+    `section` says where it shows: training (Employee Training, e.g. JJ's videos), library (Real Estate Learning) or society
+    (Society Knowledge; `project_id` ties a note to one society). `audience` holds role keys; empty means everyone."""
+
+    __tablename__ = "learn_items"
+    __table_args__ = (Index("ix_learn_items_ws_section_pos", "workspace_id", "section", "position"),)
+
+    section: Mapped[str] = mapped_column(String(12), nullable=False)  # training|library|society
+    category: Mapped[str | None] = mapped_column(String(80))
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(10), default="video", server_default="video")  # video|link|article|file
+    url: Mapped[str | None] = mapped_column(String(1000))
+    body: Mapped[str | None] = mapped_column(Text)  # the article's text
+    file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("files.id", ondelete="SET NULL"))
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    audience: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    minutes: Mapped[int | None] = mapped_column(Integer)
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class LearnProgress(Base, UUIDPk, Tenant, Serializable):
+    """Someone finished (watched or read) a Learn & Grow item. Lives in the company's workspace, even when marked from a training workspace."""
+
+    __tablename__ = "learn_progress"
+    __table_args__ = (UniqueConstraint("item_id", "user_id", name="uq_learn_progress_item_user"),)
+
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("learn_items.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    completed_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=text("now()"))

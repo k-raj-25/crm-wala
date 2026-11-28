@@ -44,6 +44,7 @@ PERMISSIONS.update(
         "calls.place": ("calls", "Call clients through the company number"),
         "calls.transfer_any": ("calls", "Hand a live call to anyone in the team (others can only hand it to their manager)"),
         "campaigns.manage": ("campaigns", "Send WhatsApp campaigns (bulk messages) and write WhatsApp templates"),
+        "learn.manage": ("learn", "Add and organise Learn & Grow videos, articles and society notes (everyone can watch and read them)"),
     }
 )
 

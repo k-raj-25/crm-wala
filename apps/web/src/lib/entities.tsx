@@ -70,6 +70,7 @@ export const CONTACTS: EntityConfig = {
   mobile: (r) => ({ title: r.name, subtitle: [r.job_title, r.company?.name].filter(Boolean).join(" · ") || r.email }),
 };
 
+const YES_NO = (yes: string, no: string) => [{ value: "yes", label: yes }, { value: "no", label: no }];
 export const COMPANIES: EntityConfig = {
   key: "companies", title: "Builders", singular: "builder", entityType: "company", endpoint: "/api/v1/companies", perm: "companies.read", createKind: "company", importAs: "companies", defaultSort: "name", bulk: ["assign", "tags", "delete"],
   searchPlaceholder: "Search builders and developers…", href: (r) => `/app/companies/${r.id}`,
@@ -77,14 +78,22 @@ export const COMPANIES: EntityConfig = {
   columns: [
     { key: "name", label: "Builder", sort: "name", render: (r) => <span className="flex items-center gap-1.5"><NameCell name={r.name} sub={r.website?.replace(/^https?:\/\//, "")} href={`/app/companies/${r.id}`} square /><AiMarkBadge ai={r.ai} compact /></span> },
     { key: "industry", label: "Industry", sort: "industry", render: (r) => <Muted>{r.industry}</Muted> }, { key: "size", label: "Size", sort: "size", render: (r) => <Muted>{r.size}</Muted> },
-    { key: "location", label: "Location", render: (r) => <Muted>{r.location}</Muted> },
+    { key: "location", label: "Location", filter: ["location"], render: (r) => <Muted>{r.location}</Muted> },
+    { key: "projects", label: "Projects", filter: ["has_projects"], render: (r) => r.projects_count ? <span className="tabular text-[0.8125rem]">{r.projects_count}</span> : <Muted /> },
     { key: "contacts", label: "Clients", render: (r) => <span className="tabular text-[0.8125rem]">{r.contacts_count}</span> },
     { key: "deals", label: "Open deals", render: (r) => r.open_deals_count ? <span className="text-[0.8125rem]"><span className="tabular font-medium">{formatMoneyCompact(r.open_deals_value)}</span> <span className="text-fg-subtle">· {r.open_deals_count}</span></span> : <Muted /> },
     owner, { key: "tags", label: "Tags", filter: ["tags"], render: (r) => <TagList tags={r.tags} />, defaultVisible: false }, { key: "last_activity_at", label: "Last activity", sort: "last_activity_at", render: (r) => <Ago iso={r.last_activity_at} /> },
   ],
-  filters: [{ kind: "multi", param: "owner_id", label: "Owner", from: "members" }, { kind: "multi", param: "tags", label: "Tags", from: "tags" }, { kind: "date", param: "created_at", label: "Created" }],
-  defaultViews: [{ id: "all", name: "All builders", params: {} }, { id: "mine", name: "My builders", params: { owner_id: "me" } }],
-  mobile: (r) => ({ title: r.name, subtitle: [r.industry, r.location].filter(Boolean).join(" · "), meta: r.open_deals_count ? <Badge tone="primary">{formatMoneyCompact(r.open_deals_value)}</Badge> : null }),
+  filters: [
+    { kind: "multi", param: "industry", label: "Industry", from: "builder_industries" }, { kind: "multi", param: "size", label: "Size", from: "builder_sizes" },
+    { kind: "multi", param: "location", label: "Location", from: "builder_locations" }, { kind: "select", param: "has_projects", label: "Projects in the CRM", options: YES_NO("Has projects", "No projects yet") },
+    { kind: "select", param: "has_deals", label: "Open deals", options: YES_NO("Has open deals", "No open deals") }, { kind: "select", param: "has_clients", label: "Clients", options: YES_NO("Has clients", "No clients") },
+    { kind: "select", param: "has_website", label: "Website", options: YES_NO("Has a website", "No website") },
+    { kind: "multi", param: "owner_id", label: "Owner", from: "members" }, { kind: "multi", param: "tags", label: "Tags", from: "tags" },
+    { kind: "range", param: "annual_revenue", label: "Annual revenue (₹)", money: true }, { kind: "date", param: "last_activity_at", label: "Last activity" }, { kind: "date", param: "created_at", label: "Added" },
+  ],
+  defaultViews: [{ id: "all", name: "All builders", params: {} }, { id: "mine", name: "My builders", params: { owner_id: "me" } }, { id: "projects", name: "With projects", params: { has_projects: "yes" } }, { id: "deals", name: "With open deals", params: { has_deals: "yes" } }],
+  mobile: (r) => ({ title: r.name, subtitle: [r.industry, r.location, r.projects_count ? `${r.projects_count} project${r.projects_count === 1 ? "" : "s"}` : null].filter(Boolean).join(" · "), meta: r.open_deals_count ? <Badge tone="primary">{formatMoneyCompact(r.open_deals_value)}</Badge> : null }),
 };
 
 const PRIO: Record<string, "neutral" | "info" | "warning" | "danger"> = { low: "neutral", medium: "info", high: "warning", urgent: "danger" };
