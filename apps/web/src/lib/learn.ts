@@ -30,15 +30,15 @@ export const useLearnItems = (section: LearnSection, projectId?: string) =>
 
 export const useLearnOverview = () => useQuery({ queryKey: ["learn", "overview"], queryFn: () => api.get<LearnOverview>("/api/v1/learn/overview"), staleTime: 30_000 });
 
-/** The player address for a YouTube, Vimeo, Loom or Google Drive link, so the video plays inside the CRM. */
+/** The player address for a YouTube, Vimeo, Loom or Google Drive link, so the video plays inside the CRM. It starts playing on open (Drive can't autoplay). */
 export function embedUrl(url: string | null): string | null {
   if (!url) return null;
   const yt = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/.exec(url);
-  if (yt) return `https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0`;
+  if (yt) return `https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0&autoplay=1`;
   const vimeo = /vimeo\.com\/(?:video\/)?(\d+)/.exec(url);
-  if (vimeo) return `https://player.vimeo.com/video/${vimeo[1]}`;
+  if (vimeo) return `https://player.vimeo.com/video/${vimeo[1]}?autoplay=1`;
   const loom = /loom\.com\/(?:share|embed)\/([\w-]+)/.exec(url);
-  if (loom) return `https://www.loom.com/embed/${loom[1]}`;
+  if (loom) return `https://www.loom.com/embed/${loom[1]}?autoplay=1`;
   const drive = /drive\.google\.com\/file\/d\/([\w-]+)/.exec(url);
   if (drive) return `https://drive.google.com/file/d/${drive[1]}/preview`;
   return null;

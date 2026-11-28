@@ -241,7 +241,7 @@ export function Viewer({ it, list, onOpen, onClose }: { it: LearnItem; list?: Le
         <div className="space-y-4">
           {it.file && (file.isLoading ? <Skeleton className="aspect-video w-full rounded-xl" />
             : file.error ? <ErrorState compact title="This file can't be opened" description={(file.error as Error).message} />
-            : isVideo ? <video key={file.data!.url} src={file.data!.url} controls playsInline preload="metadata" className="aspect-video w-full rounded-xl bg-black" onEnded={() => !it.done && mark(true)} />
+            : isVideo ? <video key={file.data!.url} src={file.data!.url} controls autoPlay playsInline preload="auto" className="aspect-video w-full rounded-xl bg-black" onEnded={() => !it.done && mark(true)} />
             : file.data!.mime.startsWith("image/") ? <img src={file.data!.url} alt={it.title} className="max-h-[60vh] w-full rounded-xl object-contain" />
             : file.data!.mime === "application/pdf" ? <iframe src={file.data!.url} title={it.title} className="h-[60vh] w-full rounded-xl border border-border bg-white" />
             : null)}
