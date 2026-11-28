@@ -279,8 +279,9 @@ Tax rules change most years. Suggest a CA for exact figures.
 ]
 
 
-def ensure_starter(ws: Workspace) -> bool:
-    """Adds the starter guides to a company once. Returns True when it added them. Never inside a training workspace."""
+def ensure_starter(ws: Workspace, commit: bool = True) -> bool:
+    """Adds the starter guides to a company once. Returns True when it added them. Never inside a training workspace.
+    `commit=False` leaves the commit to the caller (the demo seed adds everything in one transaction)."""
     if ws.sandbox_of or (ws.settings or {}).get("learn", {}).get("starter") == VERSION:
         return False
     with bypass_scope():
@@ -296,5 +297,8 @@ def ensure_starter(ws: Workspace) -> bool:
         settings = dict(locked.settings or {})
         settings["learn"] = {**settings.get("learn", {}), "starter": VERSION}
         locked.settings = settings
-        db.session.commit()
+        if commit:
+            db.session.commit()
+        else:
+            db.session.flush()
     return True

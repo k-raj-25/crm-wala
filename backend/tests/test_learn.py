@@ -129,3 +129,27 @@ def test_builders_filters(app, client):
     f = client.get("/api/v1/companies/facets").get_json()["data"]
     assert {x["value"] for x in f["locations"]} == {"Gurugram", "Noida"} and f["industries"][0]["count"] == 1
     assert acme["id"]
+
+
+def test_demo_learn_content_is_added_once(app):
+    owner, _ = signup(app)
+    rep = _member(app, owner, "sales_rep", "ravi@acme.io")
+    _project(owner)
+    owner.post("/api/v1/companies", json={"name": "DLF"})
+    slug = owner.get("/api/v1/workspace").get_json()["data"]["slug"]
+    run = lambda: app.test_cli_runner().invoke(args=["seed-learn-demo", "--workspace", slug])
+    r = run()
+    assert r.exit_code == 0, r.output
+    vids = owner.get("/api/v1/learn/items?section=training").get_json()["data"]
+    assert len(vids) == 7 and all(v["kind"] == "video" and v["file"] for v in vids)
+    assert owner.get(f"/api/v1/learn/items/{vids[0]['id']}/file").get_json()["data"]["url"]
+    assert len(rep.get("/api/v1/learn/items?section=training").get_json()["data"]) == 5  # manager- and assistant-only clips hidden
+    assert any(not i["starter"] for i in owner.get("/api/v1/learn/items?section=library").get_json()["data"])
+    assert len(owner.get("/api/v1/learn/items?section=society").get_json()["data"]) >= 3
+    team = {t["name"]: t for t in owner.get("/api/v1/learn/overview").get_json()["data"]["team"]}
+    assert team["Ravi"]["training_done"] > 0
+    names = sorted(c["name"] for c in owner.get("/api/v1/companies?has_projects=no").get_json()["data"])
+    assert "Signature Global" in names  # builders with no project yet, for the Builders filters
+    assert next(c for c in owner.get("/api/v1/companies").get_json()["data"] if c["name"] == "DLF")["size"] == "Large"
+    # running it again adds nothing
+    assert run().exit_code == 0 and len(owner.get("/api/v1/learn/items?section=training").get_json()["data"]) == 7
