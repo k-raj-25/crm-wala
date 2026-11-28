@@ -31,6 +31,8 @@ PERMISSIONS.update(
         "data.export": ("data", "Export data"),
         "reports.read": ("reports", "View reports"),
         "reports.manage": ("reports", "Save and schedule reports"),
+        "marketing.read": ("reports", "See ad spend, budgets and returns (Reports › Marketing & ROI)"),
+        "marketing.manage": ("reports", "Add ad spend and budgets, import ad reports and connect ad accounts"),
         "ai.use": ("ai", "Use the AI assistant"),
         "integrations.manage": ("integrations", "Manage integrations"),
         "team.read": ("team", "View team members"),
