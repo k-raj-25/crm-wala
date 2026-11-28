@@ -221,6 +221,13 @@ def sync_99acres():
     return portal_leads.sync_due()
 
 
+@job("sync_marketing_feeds")
+def sync_marketing_feeds():
+    from app.services import marketing_feeds
+
+    return marketing_feeds.sync_due()
+
+
 @job("cleanup_training_workspaces")
 def cleanup_training_workspaces():
     from app.services import sandbox

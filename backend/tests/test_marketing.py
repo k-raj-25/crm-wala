@@ -218,3 +218,85 @@ def test_parsers():
     assert marketing.parse_count("12,345") == 12345
     cols = marketing.map_columns(["Day", "Campaign", "Cost", "Cost / conv.", "Impr.", "Clicks"])
     assert cols == {"start_date": 0, "campaign": 1, "amount": 2, "impressions": 4, "clicks": 5}
+
+
+class _Resp:
+    def __init__(self, status, body):
+        self.status_code, self._b, self.text = status, body, str(body)
+        self.headers = {"content-type": "application/json"}
+
+    def json(self):
+        return self._b
+
+
+def test_meta_ads_connection_brings_in_campaign_days(app, monkeypatch):
+    from app.services import marketing_feeds
+
+    owner, _ = signup(app)
+    calls = []
+
+    def fake_get(url, params=None, timeout=None):
+        calls.append(url)
+        if url.endswith("/act_123456789"):
+            if params["access_token"] == "bad" * 10:
+                return _Resp(400, {"error": {"code": 190, "message": "Invalid OAuth access token"}})
+            return _Resp(200, {"name": "Acme Realty", "currency": "INR", "account_status": 1})
+        if url.endswith("/act_123456789/insights"):
+            return _Resp(200, {"data": [
+                {"campaign_name": "Diwali launch", "spend": "1520.75", "impressions": "40000", "inline_link_clicks": "610", "date_start": MONTH.isoformat(), "date_stop": MONTH.isoformat(),
+                 "actions": [{"action_type": "lead", "value": "11"}, {"action_type": "onsite_conversion.messaging_conversation_started_7d", "value": "7"}]},
+            ], "paging": {"next": "https://graph.facebook.com/next-page"}})
+        if url == "https://graph.facebook.com/next-page":
+            return _Resp(200, {"data": [{"campaign_name": "Plots", "spend": "300", "impressions": "9000", "date_start": MONTH.isoformat(), "date_stop": MONTH.isoformat()}]})
+        raise AssertionError(url)
+
+    monkeypatch.setattr(marketing_feeds.httpx, "get", fake_get)
+    bad = owner.post("/api/v1/marketing/connections/meta_ads", json={"ad_account_id": "act_123456789", "access_token": "bad" * 10})
+    assert bad.status_code == 422 and "expired" in bad.get_json()["error"]["message"]
+    r = owner.post("/api/v1/marketing/connections/meta_ads", json={"ad_account_id": "act_123456789", "access_token": "EAAG" + "x" * 30})
+    assert r.status_code == 200, r.get_json()
+    d = r.get_json()["data"]
+    assert d["result"]["rows"] == 2 and d["connection"]["status"] == "connected" and "Acme Realty" in d["connection"]["account"]
+    meta = {x["key"]: x for x in _ov(owner)["platforms"]}["meta_ads"]
+    assert (meta["spend"], meta["impressions"], meta["clicks"], meta["platform_leads"], meta["messages"]) == (1820.75, 49000, 610, 11, 7)
+    assert meta["spend_feed"]["status"] == "connected"
+    # the token never comes back out, and Integrations sends people to Reports to set it up
+    assert "EAAG" not in str(owner.get("/api/v1/marketing/connections").get_json())
+    assert owner.post("/api/v1/integrations/meta_ads/connect", json={}).status_code == 409
+    # a later sync with an expired token asks to reconnect but keeps what came in
+    monkeypatch.setattr(marketing_feeds.httpx, "get", lambda url, params=None, timeout=None: _Resp(400, {"error": {"code": 190}}))
+    s = owner.post("/api/v1/marketing/connections/meta_ads/sync")
+    assert s.status_code == 502
+    c = next(x for x in owner.get("/api/v1/marketing/connections").get_json()["data"]["connections"] if x["provider"] == "meta_ads")
+    assert c["status"] == "reconnect" and _ov(owner)["totals"]["spend"] == 1820.75
+    assert owner.delete("/api/v1/marketing/connections/meta_ads").status_code == 204
+
+
+def test_google_analytics_organic_visits_become_seo_clicks(app, monkeypatch):
+    import time
+
+    from app.core.tenant import tenant_scope
+    from app.models import Integration
+    from app.services import integrations as integ, marketing_feeds
+
+    owner, me = signup(app)
+    wid = me["workspace"]["id"]
+    app.config["GOOGLE_CLIENT_ID"] = "cid"
+    try:
+        start = owner.post("/api/v1/marketing/connections/google_analytics").get_json()["data"]
+        assert "analytics.readonly" in start["auth_url"]
+    finally:
+        app.config["GOOGLE_CLIENT_ID"] = ""
+    with app.app_context(), tenant_scope(wid):  # what the Google callback leaves behind
+        i = Integration(workspace_id=wid, provider="google_analytics", status="connected", mode="live", account_label="owner@acme.io")
+        integ.set_creds(i, {"access_token": "tok", "refresh_token": "r", "expires_at": time.time() + 3600})
+        db.session.add(i)
+        db.session.commit()
+    day = MONTH.strftime("%Y%m%d")
+    monkeypatch.setattr(marketing_feeds.httpx, "post", lambda url, json=None, headers=None, timeout=None: _Resp(200, {"rows": [{"dimensionValues": [{"value": day}], "metricValues": [{"value": "321"}]}]})
+                        if url.endswith("/properties/412345678:runReport") and headers["Authorization"] == "Bearer tok" else _Resp(403, {}))
+    assert owner.put("/api/v1/marketing/connections/google_analytics", json={"property_id": "999999"}).status_code == 422
+    r = owner.put("/api/v1/marketing/connections/google_analytics", json={"property_id": "412345678"})
+    assert r.status_code == 200 and r.get_json()["data"]["result"]["rows"] == 1
+    seo = {x["key"]: x for x in _ov(owner)["platforms"]}["seo"]
+    assert seo["clicks"] == 321 and seo["spend"] is None  # visits, not money: SEO cost is still "not added"

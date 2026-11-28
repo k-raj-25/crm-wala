@@ -412,3 +412,95 @@ def delete_budget(bid):
     db.session.delete(row)
     db.session.commit()
     return no_content()
+
+
+# ---- connections (Meta Ads, Google Analytics) ----------------------------------------------------------------------
+
+class MetaIn(Schema):
+    ad_account_id: str = Field(min_length=1, max_length=40)
+    access_token: str = Field(min_length=20, max_length=1000)
+
+
+class GaIn(Schema):
+    property_id: str = Field(pattern=r"^\d{5,15}$")
+
+
+def _feed(provider: str):
+    from app.services import marketing_feeds
+
+    if provider not in marketing_feeds.PROVIDERS:
+        raise not_found("Connection")
+    return marketing_feeds
+
+
+@bp.get("/connections")
+@protect("marketing.read")
+def list_connections():
+    from app.services import marketing_feeds
+
+    return ok({"connections": marketing_feeds.view(g.workspace.id)})
+
+
+@bp.post("/connections/<provider>")
+@protect("marketing.manage")
+def connect_feed(provider):
+    from flask import current_app
+
+    from app.services import accounts, integrations as integ
+
+    feeds = _feed(provider)
+    if provider == feeds.GA:
+        if not current_app.config.get("GOOGLE_CLIENT_ID"):
+            raise ApiError(409, "not_configured", "Google sign-in isn't set up on this server yet. Import the Google Analytics report as a file for now.")
+        state = accounts.signed_token("integ_oauth", f"{g.workspace.id}:{provider}:{g.user.id}", 15)
+        return ok({"auth_url": integ.google_auth_url(provider, state)})
+    d = parse(MetaIn)
+    i = integ.upsert(g.workspace.id, provider, g.user.id)
+    result = feeds.meta_connect(i, g.workspace, d.ad_account_id, d.access_token, g.user.id)
+    audit.record("integration.connected", entity_type="integration", entity_id=i.id, summary=f"Connected Meta Ads ({i.account_label})")
+    db.session.commit()
+    return ok({"connection": next(c for c in feeds.view(g.workspace.id) if c["provider"] == provider), "result": result})
+
+
+@bp.put("/connections/<provider>")
+@protect("marketing.manage")
+def set_property(provider):
+    feeds = _feed(provider)
+    if provider != feeds.GA:
+        raise not_found("Connection")
+    i = feeds.get(g.workspace.id, provider)
+    if i is None or i.mode != "live" or i.status == "not_connected":
+        raise ApiError(409, "not_connected", "Sign in with Google first.")
+    d = parse(GaIn)
+    i.config = {**(i.config or {}), "property_id": d.property_id}
+    result = feeds.ga_sync(i, g.workspace, feeds.FIRST_DAYS)
+    db.session.commit()
+    if result.get("error"):
+        raise ApiError(422, "google_analytics_failed", result["error"], {"property_id": result["error"]})
+    return ok({"connection": next(c for c in feeds.view(g.workspace.id) if c["provider"] == provider), "result": result})
+
+
+@bp.post("/connections/<provider>/sync")
+@protect("marketing.manage")
+def sync_feed(provider):
+    feeds = _feed(provider)
+    i = feeds.get(g.workspace.id, provider)
+    if i is None or i.mode != "live" or i.status == "not_connected":
+        raise ApiError(409, "not_connected", "Connect it first.")
+    result = (feeds.meta_sync if provider == feeds.META else feeds.ga_sync)(i, g.workspace)
+    db.session.commit()
+    if result.get("error"):
+        raise ApiError(502, "sync_failed", result["error"])
+    return ok({"connection": next(c for c in feeds.view(g.workspace.id) if c["provider"] == provider), "result": result})
+
+
+@bp.delete("/connections/<provider>")
+@protect("marketing.manage")
+def disconnect_feed(provider):
+    feeds = _feed(provider)
+    i = feeds.get(g.workspace.id, provider)
+    if i is not None:
+        i.status, i.credentials_enc, i.last_error, i.account_label, i.config = "not_connected", None, None, None, {}
+        audit.record("integration.disconnected", entity_type="integration", entity_id=i.id, summary=f"Disconnected {feeds.PROVIDERS[provider]}")
+        db.session.commit()
+    return no_content()

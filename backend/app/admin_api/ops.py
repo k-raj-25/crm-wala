@@ -213,7 +213,7 @@ DESCRIPTIONS = {
     "send_scheduled_emails": "Sends emails scheduled for later", "check_first_calls": "First-call timers for new leads (SLA)",
     "send_first_call_summaries": "First-call summaries to managers", "check_rentals": "Rental agreement expiry reminders",
     "send_reminders": "Task and follow-up reminders", "send_scheduled_reports": "Scheduled report emails", "release_expired_holds": "Frees unit holds that ran out",
-    "sync_99acres": "Pulls new 99acres leads", "housekeeping": "Deletes old logs, sessions and temporary data", "cleanup_training_workspaces": "Removes expired training workspaces",
+    "sync_99acres": "Pulls new 99acres leads", "sync_marketing_feeds": "Brings in Meta Ads and Google Analytics figures for Marketing & ROI", "housekeeping": "Deletes old logs, sessions and temporary data", "cleanup_training_workspaces": "Removes expired training workspaces",
     "ops_alerts": "Emails superadmins when the server needs a look", "fetch_whatsapp_media": "Downloads WhatsApp photos and files (on demand)",
 }
 
