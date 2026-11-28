@@ -134,14 +134,25 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
   const defaultsKey = `crm.views.defaults.${cfg.entityType}`;
   React.useEffect(() => { try { if (localStorage.getItem(defaultsKey) === "1") setShowDefaultsState(true); } catch { /* private window */ } }, [defaultsKey]);
   const setShowDefaults = (v: boolean) => { setShowDefaultsState(v); try { localStorage.setItem(defaultsKey, v ? "1" : "0"); } catch { /* private window */ } };
-  const defaultTabs = defaultViews.map((v) => ({ ...v, saved: false, sort: null as string | null }));
-  const savedTabs = saved.map((v) => ({ id: v.id, name: v.name, params: v.filters as Record<string, string>, saved: true, sort: v.sort }));
+  const defaultTabs = defaultViews.map((v) => ({ ...v, saved: false, sort: null as string | null, canDelete: false }));
+  const savedTabs = saved.map((v) => ({ id: v.id, name: v.name, params: v.filters as Record<string, string>, saved: true, sort: v.sort, canDelete: v.owner_id === me?.user.id || can("settings.manage") }));
+  const [viewToDelete, setViewToDelete] = React.useState<{ id: string; name: string } | null>(null);
+  const deleteView = async () => {
+    if (!viewToDelete) return;
+    try { await api.delete(`/api/v1/views/${viewToDelete.id}`); } catch { toast.error("Couldn't delete the view"); return; }
+    qc.invalidateQueries({ queryKey: ["views", cfg.entityType] });
+    toast.success("View deleted");
+    if (activeViewId === viewToDelete.id) applyView("all", {});
+    setViewToDelete(null);
+  };
   const otherDefaults = defaultTabs.slice(1);
   const tabsEl = (
           <div className="hide-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1">
             {[...defaultTabs.slice(0, 1), ...savedTabs, ...(showDefaults ? otherDefaults : otherDefaults.filter((v) => v.id === activeViewId))].map((v) => {
               const active = activeViewId ? activeViewId === v.id : v.id === "all" && !hasFilters;
-              return <button key={v.id} onClick={() => applyView(v.id, v.params, v.sort)} className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors", v.saved ? (active ? "border-primary bg-primary text-primary-fg" : "border-primary/25 bg-primary/10 text-primary hover:bg-primary/20") : active ? "border-transparent bg-fg text-bg" : "border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg")}>{v.saved && <Bookmark className="size-3 fill-current" />}{v.name}</button>;
+              const pill = <button key={v.id} onClick={() => applyView(v.id, v.params, v.sort)} className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors", v.saved ? (active ? "border-primary bg-primary text-primary-fg" : "border-primary/25 bg-primary/10 text-primary hover:bg-primary/20") : active ? "border-transparent bg-fg text-bg" : "border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg", v.saved && v.canDelete && "pr-8")}>{v.saved && <Bookmark className="size-3 fill-current" />}{v.name}</button>;
+              if (!v.saved || !v.canDelete) return pill;
+              return <span key={v.id} className="relative flex shrink-0 items-center">{pill}<button type="button" onClick={() => setViewToDelete({ id: v.id, name: v.name })} title={`Delete view “${v.name}”`} aria-label={`Delete saved view ${v.name}`} className={cn("absolute right-1.5 grid size-5 place-items-center rounded-full transition-colors", active ? "text-primary-fg/80 hover:bg-primary-fg/20 hover:text-primary-fg" : "text-primary/70 hover:bg-primary/20 hover:text-primary")}><X className="size-3" /></button></span>;
             })}
             {otherDefaults.length > 0 && <button onClick={() => setShowDefaults(!showDefaults)} aria-expanded={showDefaults} title={showDefaults ? "Hide default views" : "Show default views"} aria-label={showDefaults ? "Hide default views" : "Show default views"} className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[0.75rem] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg">{showDefaults ? <ChevronLeft className="size-3.5" /> : <><span>{otherDefaults.length} more</span><ChevronRight className="size-3.5" /></>}</button>}
           </div>
@@ -250,6 +261,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
           </motion.div>
         )}
       </AnimatePresence>
+      <ConfirmDialog open={!!viewToDelete} onOpenChange={(o) => { if (!o) setViewToDelete(null); }} title={`Delete the view “${viewToDelete?.name ?? ""}”?`} description="Only the saved view is removed. Your leads and their details stay exactly as they are." confirmLabel="Delete view" onConfirm={deleteView} />
       <ConfirmDialog open={confirmDelete} onOpenChange={setConfirmDelete} title={`Delete ${selected.size} ${selected.size === 1 ? cfg.singular : cfg.title.toLowerCase()}?`} description="They'll be removed from your workspace. This is recorded in the audit log." confirmLabel="Delete" onConfirm={() => bulk.mutateAsync({ action: "delete" })} />
     </Wrap>
   );
