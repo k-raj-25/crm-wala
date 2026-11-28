@@ -3,15 +3,15 @@ from __future__ import annotations
 import re
 import uuid
 
-from flask import Blueprint, g
-from sqlalchemy import func
+from flask import Blueprint, g, request
+from sqlalchemy import and_, exists, func
 
 from app.core import search_expr
 from app.core.auth import protect
 from app.core.crud import CrudResource
 from app.core.responses import ok
 from app.extensions import db
-from app.models import Company, Contact, Deal
+from app.models import Company, Contact, Deal, Project
 from app.schemas.crm import CompanyIn, CompanyPatch
 from app.services import activities
 from app.services.tags import ensure_tags
@@ -36,7 +36,8 @@ class CompanyResource(CrudResource):
     }
     filters = {
         "owner_id": ("in", Company.owner_id), "industry": ("in", Company.industry), "size": ("in", Company.size),
-        "tags": ("array", Company.tags), "created_at": ("date", Company.created_at),
+        "tags": ("array", Company.tags), "created_at": ("date", Company.created_at), "location": ("in", Company.location),
+        "annual_revenue": ("num", Company.annual_revenue), "last_activity_at": ("date", Company.last_activity_at),
     }
     refs = {"owner_id": "member"}
     custom_fields = True
@@ -47,6 +48,24 @@ class CompanyResource(CrudResource):
         ("Last activity", (lambda o: o.last_activity_at.isoformat() if o.last_activity_at else "")), ("Created", lambda o: o.created_at.isoformat()),
     ]
 
+    def extra_filters(self, q):
+        """Yes/no filters: builders with (or without) projects in the CRM, open deals, clients or a website."""
+        checks = {
+            # a project belongs to a builder when its Builder / developer name is the builder's name
+            "has_projects": exists().where(Project.workspace_id == Company.workspace_id, Project.deleted_at.is_(None),
+                                           func.lower(func.trim(Project.developer)) == func.lower(func.trim(Company.name))),
+            "has_deals": exists().where(Deal.company_id == Company.id, Deal.deleted_at.is_(None), Deal.status == "open"),
+            "has_clients": exists().where(Contact.company_id == Company.id, Contact.deleted_at.is_(None)),
+            "has_website": and_(Company.website.is_not(None), Company.website != ""),
+        }
+        for param, cond in checks.items():
+            v = request.args.get(param)
+            if v == "yes":
+                q = q.where(cond)
+            elif v == "no":
+                q = q.where(~cond)
+        return q
+
     def serialize_many(self, objs):
         out = super().serialize_many(objs)
         if not objs:
@@ -55,8 +74,13 @@ class CompanyResource(CrudResource):
         contacts = dict(db.session.query(Contact.company_id, func.count()).filter(Contact.company_id.in_(ids), Contact.deleted_at.is_(None)).group_by(Contact.company_id).all())
         deals = {r[0]: (r[1], float(r[2] or 0)) for r in db.session.query(Deal.company_id, func.count(), func.sum(Deal.value)).filter(
             Deal.company_id.in_(ids), Deal.deleted_at.is_(None), Deal.status == "open").group_by(Deal.company_id).all()}
+        names = {o.id: o.name.strip().lower() for o in objs}
+        projects = dict(db.session.query(func.lower(func.trim(Project.developer)), func.count()).filter(
+            Project.workspace_id == g.workspace.id, Project.deleted_at.is_(None), func.lower(func.trim(Project.developer)).in_(set(names.values())))
+            .group_by(func.lower(func.trim(Project.developer))).all())
         for d in out:
             cid = uuid.UUID(d["id"])
+            d["projects_count"] = projects.get(names.get(cid), 0)
             d["contacts_count"] = contacts.get(cid, 0)
             d["open_deals_count"], d["open_deals_value"] = deals.get(cid, (0, 0.0))
         return out
@@ -82,6 +106,18 @@ class CompanyResource(CrudResource):
 
 res = CompanyResource()
 res.register(bp)
+
+
+@bp.get("/facets")
+@protect("companies.read")
+def facets():
+    """The industries, sizes and locations your builders use, with how many builders have each, for the list's filters."""
+    out = {}
+    for key, col in (("industries", Company.industry), ("sizes", Company.size), ("locations", Company.location)):
+        rows = (db.session.query(col, func.count()).filter(Company.workspace_id == g.workspace.id, Company.deleted_at.is_(None), col.is_not(None), col != "")
+                .group_by(col).order_by(func.count().desc(), col).limit(200).all())
+        out[key] = [{"value": v, "count": n} for v, n in rows]
+    return ok(out)
 
 
 @bp.get("/<uuid:ident>/summary")

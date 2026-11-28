@@ -1,14 +1,14 @@
 """Marketing platforms, budgets and spend for Reports › Marketing & ROI.
 
 Revision ID: 0035_marketing_spend
-Revises: 0033_unit_custom_manual
+Revises: 0034_learn_grow
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql as pg
 
 revision = "0035_marketing_spend"
-down_revision = "0033_unit_custom_manual"
+down_revision = "0034_learn_grow"
 branch_labels = None
 depends_on = None
 PREDICATE = (

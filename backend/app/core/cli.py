@@ -169,6 +169,36 @@ def register_cli(app: Flask) -> None:
                 raise
         click.echo(f"Added sample details to {n} project{'' if n == 1 else 's'}.")
 
+    @app.cli.command("seed-learn-demo")
+    @click.option("--workspace", "slug", default=None, help="Workspace slug (default: the demo workspace)")
+    @click.option("--force", is_flag=True, help="Allow in production (not recommended)")
+    def seed_learn_demo_cmd(slug, force):
+        """Add demo Learn & Grow content (training videos, guides, society notes, progress) to a workspace, once."""
+        from app.config import Config
+
+        if Config.ENV == "production" and not force:
+            raise click.ClickException("Refusing to add demo content in production. Use --force if you really mean it.")
+        from app.core.tenant import bypass_scope, tenant_scope
+        from app.extensions import db
+        from app.models import Project, Role, User, Workspace, WorkspaceMember
+        from app.seeds.demo import SLUG
+        from app.seeds.learn_demo import seed_learn
+
+        with bypass_scope():
+            ws = db.session.query(Workspace).filter_by(slug=slug or SLUG).first()
+            if not ws:
+                raise click.ClickException(f"No workspace with slug {slug or SLUG!r}. Run `flask seed-demo` first or pass --workspace.")
+            owner = db.session.get(User, ws.owner_id)
+            rows = (db.session.query(User, Role.key).join(WorkspaceMember, WorkspaceMember.user_id == User.id).join(Role, Role.id == WorkspaceMember.role_id)
+                    .filter(WorkspaceMember.workspace_id == ws.id, WorkspaceMember.status == "active").all())
+            order = {"manager": 0, "sales_rep": 1, "owner": 2, "admin": 3}
+            team = [u for u, _ in sorted(rows, key=lambda r: order.get(r[1], 4))]
+            with tenant_scope(ws.id):
+                projects = db.session.query(Project).filter(Project.workspace_id == ws.id, Project.deleted_at.is_(None)).order_by(Project.created_at).all()
+                info = seed_learn(ws, owner, team, projects)
+                db.session.commit()
+        click.echo(f"{ws.name}: {info}")
+
     @app.cli.command("seed-demo")
     @click.option("--reset", is_flag=True, help="Delete and recreate the demo workspace")
     @click.option("--plan", default="trial", help="trial (default) or a paid plan key such as growth")
