@@ -1,12 +1,13 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { animate, motion, useReducedMotion } from "framer-motion";
-import { BarChart3, ArrowDownRight, ChevronLeft, ChevronRight, ArrowUpRight, Bookmark, Building2, CalendarClock, CalendarCheck, Download, FileText, Filter, Gauge, Handshake, IndianRupee, Landmark, Lock, Magnet, Minus, Sparkles, Table2, Target, TrendingUp, Trash2, UserPlus, Users, Zap } from "lucide-react";
+import { BarChart3, ArrowDownRight, ChevronLeft, ChevronRight, ArrowUpRight, Bookmark, Building2, CalendarClock, CalendarCheck, Download, FileText, Filter, Gauge, Handshake, IndianRupee, Landmark, Lock, Magnet, Megaphone, Minus, Sparkles, Table2, Target, TrendingUp, Trash2, UserPlus, Users, Zap } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { AreaTrend, Avatar, BarsChart, Button, Card, CardBody, CardHeader, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Field, FunnelBars, Input, LineTrend, NativeSelect, Segmented, Skeleton, Sparkline, cn, formatMoney, formatMoneyCompact, formatNumber, formatPercent, useTheme, useToast, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs } from "@crm/ui";
 import { MemberSelect } from "@/components/forms/fields";
+import { MarketingDashboard } from "@/components/reports/marketing";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
 import { useAccess, usePipelines } from "@/lib/queries";
@@ -20,6 +21,7 @@ type Saved = { id: string; name: string; report_type: string; params: Record<str
 
 /** One pill per report: an icon and a colour (series colours, so it follows the theme), plus the plain question it answers. */
 const META: Record<string, { label: string; ask: string; icon: LucideIcon; tone: number }> = {
+  marketing: { label: "Marketing & ROI", ask: "Where is my money going, and what is it bringing back?", icon: Megaphone, tone: 3 },
   revenue: { label: "Revenue", ask: "How much have we earned?", icon: IndianRupee, tone: 3 },
   sales: { label: "Sales by agent", ask: "Who is closing deals?", icon: Handshake, tone: 1 },
   leads: { label: "New leads", ask: "Where do our leads come from?", icon: Magnet, tone: 2 },
@@ -34,7 +36,7 @@ const META: Record<string, { label: string; ask: string; icon: LucideIcon; tone:
   customer_acquisition: { label: "New clients", ask: "How fast are we adding clients?", icon: UserPlus, tone: 6 },
   activity: { label: "Activity", ask: "How much work is happening?", icon: Zap, tone: 4 },
 };
-const ORDER = ["revenue", "sales", "leads", "site_visits", "projects", "pipeline", "inventory", "conversion", "forecast", "team_performance", "deal_velocity", "customer_acquisition", "activity"];
+const ORDER = ["marketing", "revenue", "sales", "leads", "site_visits", "projects", "pipeline", "inventory", "conversion", "forecast", "team_performance", "deal_velocity", "customer_acquisition", "activity"];
 const ADVANCED = new Set(["team_performance", "deal_velocity", "forecast", "customer_acquisition", "activity", "conversion"]);
 const RANGES = [{ value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "3 months" }, { value: "365", label: "12 months" }, { value: "custom", label: "Custom" }];
 /** Small trend line on a headline number: summary label → the row key it is drawn from. */
@@ -86,11 +88,13 @@ function ScrollRow({ label, active, children }: { label: string; active: string;
 
 export default function ReportsPage() {
   const { can, has, me } = useAccess(); const toast = useToast(); const qc = useQueryClient(); const pipelines = usePipelines(); const { resolved } = useTheme();
-  const [type, setType] = React.useState("revenue"); const [days, setDays] = React.useState("30"); const [from, setFrom] = React.useState(""); const [to, setTo] = React.useState("");
+  const [picked, setType] = React.useState<string | null>(null); const [days, setDays] = React.useState("30"); const [from, setFrom] = React.useState(""); const [to, setTo] = React.useState("");
   const [owner, setOwner] = React.useState<string | null>(null); const [pipeline, setPipeline] = React.useState(""); const [tableView, setTableView] = React.useState(false); const [saveOpen, setSaveOpen] = React.useState(false);
+  const seesMarketing = can("marketing.read");
+  const type = picked ?? (seesMarketing ? "marketing" : "revenue"); const marketing = type === "marketing";
   const locked = ADVANCED.has(type) && !has("advanced_reports");
   const params = { ...(days === "custom" ? { from, to } : { days }), owner_id: owner, pipeline_id: pipeline || undefined };
-  const q = useQuery({ queryKey: ["report", type, params], enabled: !locked && (days !== "custom" || (!!from && !!to)), queryFn: () => api.get<Report>(`/api/v1/reports/${type}`, params) });
+  const q = useQuery({ queryKey: ["report", type, params], enabled: !marketing && !locked && (days !== "custom" || (!!from && !!to)), queryFn: () => api.get<Report>(`/api/v1/reports/${type}`, params) });
   const saved = useQuery({ queryKey: ["saved-reports"], queryFn: () => api.get<Saved[]>("/api/v1/saved-reports") });
   const del = useMutation({ mutationFn: (id: string) => api.delete(`/api/v1/saved-reports/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: ["saved-reports"] }) });
   const r = q.data; const cur = me?.workspace?.currency ?? "INR"; const meta = META[type]; const dark = resolved === "dark"; const HeroIcon = meta.icon;
@@ -108,12 +112,12 @@ export default function ReportsPage() {
   return (
     <PageContainer>
       <PageHeader title="Reports"
-        more={can("data.export") ? <><Button variant="secondary" onClick={() => download("csv")} disabled={!r}><Download /> CSV</Button><Button variant="secondary" onClick={() => download("pdf")} disabled={!r}><FileText /> PDF</Button></> : undefined}
-        actions={can("reports.manage") ? <Button onClick={() => setSaveOpen(true)} disabled={!r}><Bookmark /> Save / schedule</Button> : undefined} />
+        more={can("data.export") && !marketing ? <><Button variant="secondary" onClick={() => download("csv")} disabled={!r}><Download /> CSV</Button><Button variant="secondary" onClick={() => download("pdf")} disabled={!r}><FileText /> PDF</Button></> : undefined}
+        actions={can("reports.manage") && !marketing ? <Button onClick={() => setSaveOpen(true)} disabled={!r}><Bookmark /> Save / schedule</Button> : undefined} />
 
       {/* 1 — what do you want to know? */}
       <ScrollRow label="Report types" active={type}>
-        {ORDER.map((k) => {
+        {ORDER.filter((k) => k !== "marketing" || seesMarketing).map((k) => {
           const m = META[k]; const on = type === k; const Icon = m.icon; const lockedTile = ADVANCED.has(k) && !has("advanced_reports");
           return (
             <button key={k} onClick={() => setType(k)} aria-pressed={on} title={m.ask} data-key={k}
@@ -137,6 +141,7 @@ export default function ReportsPage() {
         </section>
       )}
 
+      {marketing ? <div className="mt-5"><MarketingDashboard /></div> : <>
       {/* 2 — the question, and for when / for whom */}
       <motion.section key={`hero-${type}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-5 overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4 sm:p-5" style={{ background: `linear-gradient(110deg, ${tint(meta.tone, 13)}, transparent 70%)` }}>
@@ -200,6 +205,7 @@ export default function ReportsPage() {
               {r.breakdown && r.breakdown.rows.length > 0 && <Card><CardHeader title={r.breakdown.title} /><CardBody><Breakdown rows={r.breakdown.rows} tone={meta.tone} dark={dark} cur={cur} /></CardBody></Card>}
             </>)}
       </div>
+      </>}
       <SaveDialog open={saveOpen} onOpenChange={setSaveOpen} type={type} params={params as Record<string, string>} />
     </PageContainer>
   );
