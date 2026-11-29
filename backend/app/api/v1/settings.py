@@ -321,9 +321,44 @@ def list_views():
     from flask import request
 
     q = db.session.query(SavedView).filter(SavedView.workspace_id == g.workspace.id, or_(SavedView.owner_id == g.user.id, SavedView.shared.is_(True)))
-    if request.args.get("entity_type"):
-        q = q.filter(SavedView.entity_type == request.args["entity_type"])
-    return ok([v.to_dict() for v in q.order_by(SavedView.created_at)])
+    entity = request.args.get("entity_type")
+    if entity:
+        q = q.filter(SavedView.entity_type == entity)
+    views = list(q.order_by(SavedView.created_at))
+    if entity:
+        # Each person can drag their saved views into their own order; views not yet placed (new ones) go at the end.
+        rank = {vid: i for i, vid in enumerate(_view_order(entity))}
+        views.sort(key=lambda v: rank.get(str(v.id), len(rank)))
+    return ok([v.to_dict() for v in views])
+
+
+def _view_order_key(entity: str) -> str:
+    return f"{g.workspace.id}:{entity}"
+
+
+def _view_order(entity: str) -> list[str]:
+    return list(((g.user.preferences or {}).get("view_order") or {}).get(_view_order_key(entity)) or [])
+
+
+class ViewOrderIn(Schema):
+    entity_type: Literal["lead", "contact", "company", "deal", "task"]
+    ids: list[uuid.UUID] = Field(max_length=200)
+
+
+@bp.put("/views/order")
+@protect("leads.read")
+def order_views():
+    """Save the order of the saved-view pills for this person (press and hold a pill, then drag it)."""
+    d = parse(ViewOrderIn)
+    visible = {str(i) for (i,) in db.session.query(SavedView.id).filter(
+        SavedView.workspace_id == g.workspace.id, SavedView.entity_type == d.entity_type,
+        or_(SavedView.owner_id == g.user.id, SavedView.shared.is_(True)))}
+    ids = list(dict.fromkeys(str(i) for i in d.ids if str(i) in visible))
+    prefs = dict(g.user.preferences or {})
+    prefs["view_order"] = {**(prefs.get("view_order") or {}), _view_order_key(d.entity_type): ids}
+    g.user.preferences = prefs
+    db.session.commit()
+    return ok({"ids": ids})
 
 
 @bp.post("/views")
