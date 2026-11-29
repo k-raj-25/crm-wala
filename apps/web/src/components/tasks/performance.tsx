@@ -73,13 +73,10 @@ function Tiles({ c }: { c: Counts }) {
   );
 }
 
-type SortKey = "name" | "done" | "missed" | "spent" | "score";
+/** Team table: people in name order. Column headings don't sort (Kamal, 2026-11-29). */
 function TeamView({ r, onPerson }: { r: TeamReport; onPerson: (id: string) => void }) {
-  const [sort, setSort] = React.useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "name", dir: "asc" });
   const single = r.from === r.to;
-  const val = (p: TeamRow): number | string => sort.key === "name" ? p.name.toLowerCase() : sort.key === "done" ? (p.total ? p.done / p.total : -1) : sort.key === "missed" ? p.missed + p.overdue : sort.key === "spent" ? p.spent_seconds : p.score ?? -1;
-  const rows = [...r.people].sort((a, b) => { const x = val(a), y = val(b); const c = x < y ? -1 : x > y ? 1 : 0; return sort.dir === "asc" ? c : -c; });
-  const by = (key: SortKey) => ({ sortable: true, sortDir: sort.key === key ? sort.dir : null, onSort: () => setSort((s) => ({ key, dir: s.key === key && s.dir === (key === "name" ? "asc" : "desc") ? (key === "name" ? "desc" : "asc") : key === "name" ? "asc" : "desc" })) });
+  const rows = [...r.people].sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="space-y-5">
       <Tiles c={r.totals} />
@@ -90,8 +87,8 @@ function TeamView({ r, onPerson }: { r: TeamReport; onPerson: (id: string) => vo
           <div className="hidden overflow-x-auto sm:block">
             <Table className="min-w-[860px]">
               <THead><tr>
-                <TH {...by("name")}>Person</TH>{single && <TH>Attendance</TH>}<TH {...by("done")}>Done</TH><TH className="text-right">On time</TH><TH className="text-right">Late</TH>
-                <TH className="text-right" {...by("missed")}>Missed / overdue</TH><TH className="text-right">Mandatory</TH><TH className="text-right" {...by("spent")}>Time</TH><TH className="text-right" {...by("score")}>Score</TH>
+                <TH>Person</TH>{single && <TH>Attendance</TH>}<TH>Done</TH><TH className="text-right">On time</TH><TH className="text-right">Late</TH>
+                <TH className="text-right">Missed / overdue</TH><TH className="text-right">Mandatory</TH><TH className="text-right">Time</TH><TH className="text-right">Score</TH>
               </tr></THead>
               <TBody>{rows.map((p) => (
                 <TR key={p.user_id} className="cursor-pointer hover:bg-surface-hover" onClick={() => onPerson(p.user_id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onPerson(p.user_id); }}>

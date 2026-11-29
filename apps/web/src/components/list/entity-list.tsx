@@ -131,8 +131,6 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
   const applyAi = (p: Record<string, string>, label: string) => { const n = new URLSearchParams(); for (const k of ["sort", "per_page"]) { const v = params.get(k); if (v) n.set(k, v); } for (const [k, v] of Object.entries(p)) n.set(k, v); n.set("ai", label); setSearch(p.q ?? ""); push(n); };
   const clearAi = () => { const n = new URLSearchParams(); for (const k of ["sort", "per_page"]) { const v = params.get(k); if (v) n.set(k, v); } setSearch(""); push(n); };
   const hasFilters = activeFilters.length > 0 || !!params.get("q") || !!aiLabel;
-  const sortDir = (s?: string) => (!s ? null : sort === s ? "asc" : sort === `-${s}` ? "desc" : null);
-  const toggleSort = (s: string) => setParam("sort", sort === s ? `-${s}` : sort === `-${s}` ? null : s);
 
   const defaultViews = cfg.defaultViews.map((v) => ({ ...v, params: Object.fromEntries(Object.entries(v.params).map(([k, val]) => [k, val.startsWith("date:") ? new Date(Date.now() - Number(val.slice(5)) * 864e5).toISOString().slice(0, 10) : val])) }));
   const saved = views.data ?? [];
@@ -237,9 +235,9 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
                 <ColumnsScope prefs={colPrefs}><Table>
                   <THead><TR className="border-b-0"><TH className="w-10 pl-4"><Checkbox checked={allOn ? true : selected.size ? "indeterminate" : false} onCheckedChange={toggleAll} aria-label="Select all" /></TH>
                     {cfg.columns.map((c) => {
-                      // Clicking the header opens that column's filters; only the small button at its far right sorts.
+                      // Clicking the header opens that column's filters. Headings never sort; the list keeps its set order.
                       const defs = cfg.filters.filter((f) => c.filter?.includes(f.param)); const keys = defs.flatMap(defKeys);
-                      return <TH key={c.key} col={c.key} sortable={!!c.sort} sortDir={sortDir(c.sort)} onSort={() => toggleSort(c.sort!)} className={c.align === "right" ? "text-right" : undefined}
+                      return <TH key={c.key} col={c.key} className={c.align === "right" ? "text-right" : undefined}
                         filter={defs.length ? defs.map((f) => <FilterField key={f.param} def={f} params={params} set={setParam} setMany={setParams} />) : undefined}
                         filterActive={keys.some((k) => !!params.get(k))} onFilterClear={() => setParams(Object.fromEntries(keys.map((k) => [k, null])))}>{c.label}</TH>;
                     })}</TR></THead>
