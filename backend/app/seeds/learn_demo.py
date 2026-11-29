@@ -150,10 +150,14 @@ def seed_learn(ws: Workspace, owner: User, team: list[User], projects: list[Proj
     library = db.session.query(LearnItem).filter(LearnItem.workspace_id == ws.id, LearnItem.section == "library").order_by(LearnItem.position).all()
     share = [(0.9, 0.5), (0.7, 0.35), (0.45, 0.2), (0.15, 0.05), (0.0, 0.0)]
     done = 0
+    had = set(db.session.query(LearnProgress.item_id, LearnProgress.user_id).filter(LearnProgress.workspace_id == ws.id))  # e.g. guides read before a re-seed
     for i, u in enumerate(team):
         t_share, l_share = share[min(i, len(share) - 1)]
         for items, frac in ((training, t_share), (library, l_share)):
             for it in items[: round(len(items) * frac)]:
+                if (it.id, u.id) in had:
+                    continue
+                had.add((it.id, u.id))
                 db.session.add(LearnProgress(workspace_id=ws.id, item_id=it.id, user_id=u.id, completed_at=now - dt.timedelta(days=rnd.randint(0, 20), hours=rnd.randint(0, 10))))
                 done += 1
 

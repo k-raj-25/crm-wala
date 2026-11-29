@@ -199,6 +199,52 @@ def register_cli(app: Flask) -> None:
                 db.session.commit()
         click.echo(f"{ws.name}: {info}")
 
+    @app.cli.command("demo-data")
+    @click.option("--workspace", "targets", default=None,
+                  help="Workspace slug, or the email of its owner; several comma-separated. Default: the demo workspace")
+    @click.option("--only", default=None, help="Some of: marketing, plan, learn (comma-separated). Default: all three")
+    @click.option("--remove", is_flag=True, help="Take the demo data out again")
+    @click.option("--refresh", is_flag=True, help="Take it out and add it again, dated from today")
+    @click.option("--force", is_flag=True, help="Allow in production (not recommended)")
+    def demo_data_cmd(targets, only, remove, refresh, force):
+        """Demo data for Reports › Marketing & ROI, Today's Plan (with Performance) and Learn & Grow in a workspace that
+        already exists. Each part is added once, so running it again (on every deploy, say) changes nothing."""
+        from app.config import Config
+
+        if Config.ENV == "production" and not force:
+            raise click.ClickException("Refusing to add demo data in production. Use --force if you really mean it.")
+        from app.core.tenant import bypass_scope, tenant_scope
+        from app.extensions import db
+        from app.models import User, Workspace
+        from app.seeds import feature_demo
+        from app.seeds.demo import SLUG
+
+        parts = tuple(p.strip() for p in (only or ",".join(feature_demo.PARTS)).split(",") if p.strip())
+        bad = set(parts) - set(feature_demo.PARTS)
+        if bad:
+            raise click.ClickException(f"Unknown part {', '.join(sorted(bad))}. Use marketing, plan or learn.")
+        with bypass_scope():
+            found: list = []
+            for t in [x.strip() for x in (targets or SLUG).split(",") if x.strip()]:
+                if "@" in t:
+                    u = db.session.query(User).filter(User.email.ilike(t)).first()
+                    rows = db.session.query(Workspace).filter(Workspace.owner_id == u.id, Workspace.deleted_at.is_(None)).all() if u else []
+                else:
+                    rows = db.session.query(Workspace).filter(Workspace.slug == t, Workspace.deleted_at.is_(None)).all()
+                if not rows:
+                    raise click.ClickException(f"No workspace found for {t!r}. Pass its slug or its owner's email.")
+                found += [w for w in rows if w.id not in {f.id for f in found}]
+            for ws in found:
+                with tenant_scope(ws.id):
+                    if remove or refresh:
+                        info = feature_demo.remove(ws, parts)
+                        db.session.commit()
+                        click.echo(f"{ws.name} ({ws.slug}): removed {info}")
+                    if not remove:
+                        info = feature_demo.seed(ws, parts)
+                        db.session.commit()
+                        click.echo(f"{ws.name} ({ws.slug}): {info}")
+
     @app.cli.command("seed-demo")
     @click.option("--reset", is_flag=True, help="Delete and recreate the demo workspace")
     @click.option("--plan", default="trial", help="trial (default) or a paid plan key such as growth")
