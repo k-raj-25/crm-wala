@@ -618,7 +618,7 @@ def propose_schedule_visit(lead: str | dict, starts_at: str, duration_minutes: i
 
 def find_task(ref):
     """An open task by id, or by words from its title (the person's own tasks first)."""
-    from app.models import Task
+    from app.models import TASK_OPEN, Task
 
     base = lead_visibility.apply_to_lead_id(db.session.query(Task).filter(Task.workspace_id == g.workspace.id, Task.deleted_at.is_(None)), Task.lead_id)
     rid = _uuid(ref)
@@ -630,7 +630,7 @@ def find_task(ref):
     s = str(ref or "").strip().lower()
     if not s:
         raise ActionError("Which task? Tell me a few words from it.")
-    q = base.filter(Task.status != "completed", func.lower(Task.title).like(f"%{s}%")).order_by(Task.due_at.asc().nullslast())
+    q = base.filter(Task.status.in_(TASK_OPEN), func.lower(Task.title).like(f"%{s}%")).order_by(Task.due_at.asc().nullslast())
     rows = q.filter(Task.assignee_id == g.user.id).limit(6).all() or q.limit(6).all()
     if not rows:
         raise ActionError(f"I couldn't find an open task about “{s}”. Use list_tasks to see the open ones.")

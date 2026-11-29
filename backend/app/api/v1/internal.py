@@ -25,7 +25,7 @@ def run_jobs():
     from app.jobs import tasks
 
     fns = [tasks.billing_lifecycle, tasks.resume_automations, tasks.send_scheduled_emails, tasks.send_reminders, tasks.send_scheduled_reports, tasks.release_expired_holds, tasks.sync_99acres,
-           tasks.send_welcome_messages, tasks.send_wa_campaigns, tasks.check_rentals]
+           tasks.send_welcome_messages, tasks.send_wa_campaigns, tasks.check_rentals, tasks.daily_plan]
     if utcnow().hour == 3:
         fns += [tasks.housekeeping, tasks.cleanup_training_workspaces]
     results = {}

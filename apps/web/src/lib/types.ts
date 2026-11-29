@@ -42,9 +42,20 @@ export type Deal = {
   unit_id?: Id | null; project_id?: Id | null; unit?: { id: Id; label: string | null } | null; project?: { id: Id; name: string | null } | null;
   lead_score: number; days_in_stage: number | null; created_at: string; closed_at: string | null; last_activity_at: string | null; lost_reason: string | null; position: number;
 };
+/** on time / late / done (no deadline) / pending (deadline ahead) / overdue / missed (a mandatory task not done on its day). */
+export type TaskOutcome = "on_time" | "late" | "done" | "pending" | "overdue" | "missed" | null;
 export type Task = {
-  id: Id; title: string; description: string | null; assignee_id: Id | null; assignee: PersonRef | null; due_at: string | null; priority: "low" | "medium" | "high" | "urgent"; status: "todo" | "in_progress" | "completed";
+  id: Id; title: string; description: string | null; assignee_id: Id | null; assignee: PersonRef | null; due_at: string | null; priority: "low" | "medium" | "high" | "urgent"; status: "todo" | "in_progress" | "completed" | "missed";
   kind: "task" | "follow_up" | "deadline"; related: Related[]; lead_id: Id | null; contact_id: Id | null; company_id: Id | null; deal_id: Id | null; completed_at: string | null; created_at: string;
+  /** mandatory = the owner's daily task (can't be deleted or changed by the person); own = they made it; assigned = someone gave it. */
+  source?: "mandatory" | "own" | "assigned"; mandatory?: boolean; routine_id?: Id | null; routine_day?: string | null; created_by?: Id | null; created_by_name?: string | null;
+  started_at?: string | null; timer_started_at?: string | null; spent_seconds?: number; running?: boolean; target_minutes?: number | null; link?: string | null;
+  late_seconds?: number | null; outcome?: TaskOutcome;
+};
+export type TaskRoutine = {
+  id: Id; title: string; description: string | null; assign_mode: "everyone" | "roles" | "people"; role_keys: string[]; user_ids: Id[]; people: { id: Id; name: string }[];
+  days: string[]; due_time: string; target_minutes: number | null; priority: Task["priority"]; link: string | null; active: boolean; next_on: string | null;
+  today: { total: number; done: number }; created_by_name: string | null; created_at: string; made_today?: number;
 };
 export type Note = { id: Id; body: string; author: PersonRef | null; pinned: boolean; created_at: string; related: Related[] };
 export type Call = { id: Id; direction: string; status: string; outcome: string | null; phone: string | null; scheduled_at: string | null; occurred_at: string | null; duration_seconds: number | null; notes: string | null; owner: PersonRef | null; created_at: string; related: Related[]; has_recording?: boolean; data?: { ai?: import("./team-chat").AiNotes | null } };

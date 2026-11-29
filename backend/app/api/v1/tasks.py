@@ -1,28 +1,38 @@
 from __future__ import annotations
 
 import datetime as dt
+import uuid
+from typing import Literal
 
 from flask import Blueprint, g, request
-from sqlalchemy import func
+from sqlalchemy import and_, or_
 
 from app.core import search_expr
 from app.core.auth import protect
-from app.core.crud import CrudResource
+from app.core.crud import CrudResource, users_map
+from app.core.errors import ApiError
 from app.core.responses import ok
 from app.extensions import db
 from app.models import Company, Contact, Deal, Lead, Task
 from app.models.base import utcnow
+from app.models.crm import TASK_OPEN
+from app.schemas.common import Schema, parse
 from app.schemas.crm import TaskIn, TaskPatch
-from app.services import activities, events, notifications
+from app.services import activities, audit, daily_plan, events, notifications
 from app.services.related import attach_related
 
 bp = Blueprint("tasks", __name__, url_prefix="/api/v1/tasks")
 
 
 def _day_bounds():
+    """Now, and the start and end of today in the workspace's own time zone (an Indian team's "today" starts at midnight IST)."""
     now = utcnow()
-    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    return now, start, start + dt.timedelta(days=1)
+    start, end = daily_plan.day_bounds(g.workspace, daily_plan.today(g.workspace, now))
+    return now, start, end
+
+
+def _minutes(seconds) -> int | str:
+    return round(seconds / 60) if seconds else ""
 
 
 class TaskResource(CrudResource):
@@ -44,6 +54,8 @@ class TaskResource(CrudResource):
         ("Lead", lambda o: o._related.get(("lead", o.lead_id))), ("Contact", lambda o: o._related.get(("contact", o.contact_id))),
         ("Company", lambda o: o._related.get(("company", o.company_id))), ("Deal", lambda o: o._related.get(("deal", o.deal_id))),
         ("Completed on", (lambda o: o.completed_at.isoformat() if o.completed_at else "")), ("Created by", lambda o: o._creator), ("Created", lambda o: o.created_at.isoformat()),
+        ("Mandatory", lambda o: o.mandatory), ("Started", (lambda o: o.started_at.isoformat() if o.started_at else "")),
+        ("Time spent (minutes)", lambda o: _minutes(daily_plan.spent(o))), ("Late by (minutes)", lambda o: _minutes(daily_plan.timing(o, utcnow())["late_seconds"])),
     ]
 
     def export_prepare(self, rows):
@@ -64,13 +76,13 @@ class TaskResource(CrudResource):
             o._related, o._creator = related, (creators.get(o.created_by) or {}).get("name")
 
     def extra_filters(self, q):
-        now, start, end = _day_bounds()
+        now, _start, end = _day_bounds()
         view = request.args.get("view")
-        open_ = Task.status != "completed"
-        if view == "today":
-            q = q.where(open_, Task.due_at >= start, Task.due_at < end)
+        open_ = Task.status.in_(TASK_OPEN)
+        if view == "today":  # still to come today; one whose deadline has passed is overdue, as its label says
+            q = q.where(open_, Task.due_at >= now, Task.due_at < end)
         elif view == "overdue":
-            q = q.where(open_, Task.due_at < start)
+            q = q.where(open_, Task.due_at < now)
         elif view == "upcoming":
             q = q.where(open_, Task.due_at >= end)
         elif view == "no_date":
@@ -84,8 +96,12 @@ class TaskResource(CrudResource):
 
     def serialize_many(self, objs):
         out = super().serialize_many(objs)
-        for d in out:
+        now = utcnow()
+        creators = users_map({o.created_by for o in objs})
+        for o, d in zip(objs, out):
             d["assignee"] = d.pop("owner")
+            d.update(daily_plan.timing(o, now))  # time spent, how late, on time / late / overdue / missed, mandatory / own / assigned
+            d["created_by_name"] = (creators.get(o.created_by) or {}).get("name")
         attach_related(objs, out)
         return out
 
@@ -95,8 +111,11 @@ class TaskResource(CrudResource):
     def prepare_create(self, data):
         data["assignee_id"] = data.get("assignee_id") or g.user.id
         data["created_by"] = g.user.id
+        now = utcnow()
         if data["status"] == "completed":
-            data["completed_at"] = utcnow()
+            data["completed_at"] = now
+        elif data["status"] == "in_progress":
+            data["started_at"] = data["timer_started_at"] = now
         return data
 
     def after_create(self, t, data):
@@ -107,14 +126,30 @@ class TaskResource(CrudResource):
                                  "/app/tasks", exclude_user_id=g.user.id)
 
     def prepare_update(self, t, changes):
-        if "status" in changes:
-            if changes["status"] == "completed" and t.status != "completed":
-                changes["completed_at"] = utcnow()
-            elif changes["status"] != "completed":
-                changes["completed_at"] = None
+        daily_plan.guard(t, changes)  # a mandatory task: its person can only start it and mark it done
+        if t.routine_id and changes.get("assignee_id") and changes["assignee_id"] != t.assignee_id and db.session.query(Task.id).filter(
+                Task.routine_id == t.routine_id, Task.routine_day == t.routine_day, Task.assignee_id == changes["assignee_id"]).first():
+            raise ApiError(409, "already_has_it", "They already have this mandatory task for that day.")
+        if "status" in changes and changes["status"] != t.status:
+            changes.update(daily_plan.status_changes(t, changes["status"], utcnow()))  # the clock and the time it was done
         if "due_at" in changes:
             changes["reminder_sent_at"] = None
         return changes
+
+    def before_delete(self, t):
+        daily_plan.guard(t, deleting=True)
+
+    def bulk(self):
+        """Mandatory tasks can't be handed to someone else or deleted in bulk either, except by the owner and admins."""
+        body = request.get_json(silent=True) or {}
+        if body.get("action") in ("assign", "delete") and isinstance(body.get("ids"), list) and not daily_plan.is_ceo():
+            try:
+                ids = [uuid.UUID(str(i)) for i in body["ids"][:500]]
+            except ValueError:
+                ids = []
+            if ids and db.session.query(Task.id).filter(Task.workspace_id == g.workspace.id, Task.id.in_(ids), Task.mandatory.is_(True), Task.deleted_at.is_(None)).first():
+                raise ApiError(403, "mandatory_task", "Mandatory tasks from the owner can't be deleted or given to someone else. Leave them out and try again.")
+        return super().bulk()
 
     def after_update(self, t, before, changes):
         if "status" in changes and before["status"] != "completed" and t.status == "completed":
@@ -133,15 +168,73 @@ res.register(bp)
 @bp.get("/summary")
 @protect("tasks.read")
 def summary():
+    _ensure_today()
     now, start, end = _day_bounds()
     base = db.session.query(Task).filter(Task.workspace_id == g.workspace.id, Task.deleted_at.is_(None))
     if request.args.get("mine") == "true":
         base = base.filter(Task.assignee_id == g.user.id)
-    open_ = base.filter(Task.status != "completed")
+    open_ = base.filter(Task.status.in_(TASK_OPEN))
     return ok({
-        "today": open_.filter(Task.due_at >= start, Task.due_at < end).count(),
-        "overdue": open_.filter(Task.due_at < start).count(),
+        "today": open_.filter(Task.due_at >= now, Task.due_at < end).count(),
+        "overdue": open_.filter(Task.due_at < now).count(),
         "upcoming": open_.filter(Task.due_at >= end).count(),
         "no_date": open_.filter(Task.due_at.is_(None)).count(),
         "completed": base.filter(Task.status == "completed").count(),
+        "missed": base.filter(Task.status == "missed", Task.due_at >= start - dt.timedelta(days=7)).count(),
     })
+
+
+def _ensure_today() -> None:
+    """Hand out today's mandatory tasks (and close yesterday's) if the background job hasn't yet. Cheap: once per 10 minutes."""
+    r = daily_plan.ensure_day(g.workspace)
+    if r["created"] or r["missed"]:
+        db.session.commit()
+
+
+@bp.get("/day")
+@protect("tasks.read")
+def day_board():
+    """One day of Today's Plan for the board: tasks due that day and tasks finished that day. Today also brings what is
+    still open from earlier days (overdue), open tasks with no date and anything in progress. `assignee_id` as in the list."""
+    _ensure_today()
+    ws, now = g.workspace, utcnow()
+    t = daily_plan.today(ws, now)
+    try:
+        day = dt.date.fromisoformat(request.args["date"]) if request.args.get("date") else t
+    except ValueError:
+        raise ApiError(422, "validation_error", "Pick a date like 2026-11-28.", {"date": "Invalid"})
+    start, end = daily_plan.day_bounds(ws, day)
+    conds = [and_(Task.due_at >= start, Task.due_at < end), and_(Task.completed_at >= start, Task.completed_at < end)]
+    if day == t:
+        conds += [and_(Task.status.in_(TASK_OPEN), Task.due_at < start), and_(Task.status.in_(TASK_OPEN), Task.due_at.is_(None)), Task.status == "in_progress"]
+    q = res.apply_filters(res.base_query()).where(or_(*conds)).order_by(Task.mandatory.desc(), Task.due_at.asc().nulls_last(), Task.created_at, Task.id)
+    rows = db.session.scalars(q.limit(600)).unique().all()
+    return ok(res.serialize_many(list(rows)), {"date": day.isoformat(), "today": t.isoformat(), "timezone": ws.timezone, "can_manage": daily_plan.is_ceo()})
+
+
+class TimerIn(Schema):
+    action: Literal["start", "pause"]
+
+
+@bp.post("/<uuid:ident>/timer")
+@protect("tasks.update")
+def timer(ident):
+    """Start (or resume) a task's clock, which also moves it to In progress, or pause it. Done stops it for good."""
+    t = res.get_or_404(ident)
+    action = parse(TimerIn).action
+    daily_plan.guard(t, {"status": "in_progress"})
+    if t.status in ("completed", "missed"):
+        raise ApiError(409, "task_closed", "This task is already finished. Reopen it first.")
+    now = utcnow()
+    before = {"status": t.status, "time_spent_seconds": t.time_spent_seconds}
+    if action == "start":  # a paused task is still In progress, so resuming only restarts its clock
+        ch = daily_plan.start_clock(t, now) if t.status == "in_progress" else daily_plan.status_changes(t, "in_progress", now)
+    else:
+        ch = daily_plan.stop_clock(t, now)
+    for k, v in ch.items():
+        setattr(t, k, v)
+    if ch:
+        audit.record("task.timer", entity_type="task", entity_id=t.id, summary=f"{'Started' if action == 'start' else 'Paused'} task “{t.title}”",
+                     before=before, after={"status": t.status, "time_spent_seconds": t.time_spent_seconds})
+    db.session.commit()
+    return ok(res.serialize(t))

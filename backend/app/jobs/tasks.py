@@ -122,6 +122,7 @@ def send_reminders():
     from app.core.tenant import tenant_scope
     from app.models import Meeting, Task, User
     from app.models.base import utcnow
+    from app.models.crm import TASK_OPEN
     from app.services import email as email_service
     from app.services.notifications import notify
 
@@ -138,19 +139,27 @@ def send_reminders():
             m.reminder_sent_at = now
             db.session.commit()
             n += 1
-    for tid, wid in [(t.id, t.workspace_id) for t in db.session.query(Task).filter(Task.status != "completed", Task.deleted_at.is_(None), Task.reminder_sent_at.is_(None), Task.due_at.isnot(None),
+    for tid, wid in [(t.id, t.workspace_id) for t in db.session.query(Task).filter(Task.status.in_(TASK_OPEN), Task.deleted_at.is_(None), Task.reminder_sent_at.is_(None), Task.due_at.isnot(None),
                                                                                     Task.due_at <= now + dt.timedelta(hours=1), Task.due_at > now - dt.timedelta(days=1)).limit(500)]:
         with tenant_scope(wid):
             t = db.session.get(Task, tid)
             if t.assignee_id:
                 u = db.session.get(User, t.assignee_id)
                 notify(wid, [t.assignee_id], "task_assigned", f"Task due soon: {t.title}", f"Due {t.due_at:%d %b %I:%M %p UTC}", "/app/tasks")
-                if u:
+                if u and not t.mandatory:  # a mandatory daily task comes every day: the bell and the pop-up remind, not an email each time
                     email_service.send_template("task_reminder", u.email, {"name": u.name, "title": t.title, "due": t.due_at.strftime("%d %b, %I:%M %p UTC"), "link": "/app/tasks"}, workspace_id=wid)
             t.reminder_sent_at = now
             db.session.commit()
             n += 1
     return {"reminders": n}
+
+
+@job("daily_plan")
+def daily_plan():
+    """Today's Plan: hand out the day's mandatory tasks from the owner, and close yesterday's unfinished ones as missed."""
+    from app.services import daily_plan as svc
+
+    return svc.run_all()
 
 
 @job("check_first_calls")

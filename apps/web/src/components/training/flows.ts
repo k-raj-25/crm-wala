@@ -74,7 +74,7 @@ const FLOWS: Record<string, (w: Who) => Omit<Flow, "key">> = {
     steps: [
       { target: "nav-tasks", click: true, title: "Open Today's Plan", body: "Press Today's Plan in the menu." },
       { target: "tasks-summary", title: "Your day at a glance", body: "What's overdue, due today and coming up. Clear the red ones first." },
-      { target: "tasks-list", optional: true, title: "Tick them off", body: "Each follow-up and to-do is here. Tick one when it's done." },
+      { target: "tasks-list", optional: true, title: "Work the board", body: "Your day as a board. Tasks marked Mandatory come from the owner: press Start when you begin and Done when you finish. They can't be deleted, and one not done today counts as missed." },
       { target: "create", click: true, perm: "tasks.create", title: "Add a to-do", body: "Press + to open the create menu." },
       { target: "create-task", click: true, perm: "tasks.create", title: "Choose To-do", body: "Press the to-do option." },
       { target: "dialog", practice: true, perm: "tasks.create", title: "Practise", body: "Give it a title and a due date, then save. This is practice: nothing will be saved." },
