@@ -72,7 +72,7 @@ function NotesFollowUps({ id, lead, name, setTab }: { id: string; lead: Rec; nam
   const { can } = useAccess(); const ui = useUI(); const toggle = useToggleTask(); const qc = useQueryClient(); const toast = useToast();
   const tasks = useQuery({ queryKey: ["tasks", "lead", id, { sort: "due_at" }], queryFn: () => api.page<Task>("/api/v1/tasks", { lead_id: id, per_page: 50, sort: "due_at" }) });
   const notes = useQuery({ queryKey: ["notes", "lead", id, { sort: "-created_at" }], enabled: can("notes.read"), queryFn: () => api.page<Note>("/api/v1/notes", { lead_id: id, per_page: 50, sort: "-created_at" }) });
-  const open = (tasks.data?.data ?? []).filter((t) => t.status !== "completed");
+  const open = (tasks.data?.data ?? []).filter((t) => t.status === "todo" || t.status === "in_progress");
   const recent = [...(notes.data?.data ?? [])].sort((a, b) => Number(b.pinned) - Number(a.pinned)).slice(0, 2);
   const next = lead.next_follow_up_at; const late = next && new Date(next) < new Date();
   const [text, setText] = React.useState("");

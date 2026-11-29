@@ -14,7 +14,7 @@ import datetime as dt
 import uuid
 
 from app.extensions import db
-from app.models import Call, Meeting, Project, ReminderLog, Task, Unit, User, Workspace, WorkspaceMember
+from app.models import TASK_OPEN, Call, Meeting, Project, ReminderLog, Task, Unit, User, Workspace, WorkspaceMember
 from app.models.base import utcnow
 from app.services.related import attach_related
 
@@ -73,7 +73,7 @@ def _candidates(ws: Workspace, user_id, now: dt.datetime, cfg: dict) -> list[tup
     tk = [k for k in ("follow_up", "task") if k in kinds]
     if tk:
         for t in db.session.query(Task).filter(Task.workspace_id == ws.id, Task.assignee_id == user_id, Task.deleted_at.is_(None),
-                                               Task.status != "completed", Task.due_at >= lo, Task.due_at <= hi):
+                                               Task.status.in_(TASK_OPEN), Task.due_at >= lo, Task.due_at <= hi):
             kind = "follow_up" if t.kind == "follow_up" else "task"
             if kind in tk:
                 out.append((kind, t, t.due_at))

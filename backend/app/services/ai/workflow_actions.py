@@ -18,7 +18,7 @@ from sqlalchemy import func, or_
 
 from app.core.errors import ApiError
 from app.extensions import db
-from app.models import Company, FileAsset, Task, Unit, WhatsAppFlow, WhatsAppTemplate
+from app.models import TASK_OPEN, Company, FileAsset, Task, Unit, WhatsAppFlow, WhatsAppTemplate
 from app.services.ai.actions import (MAX_BULK, ActionError, _add, _jsonable, _member_options, _need, _uuid, change, find_lead, find_member,
                                      find_project, find_unit, parse_when, proposal, record_ref, status_key, unit_label, when_label)
 
@@ -502,7 +502,7 @@ def _bulk_rows(what: str, records: list, task_view: str | None):
     from app.models.base import utcnow
 
     if what == "task" and task_view and not records:
-        q = db.session.query(Task).filter(Task.workspace_id == g.workspace.id, Task.deleted_at.is_(None), Task.assignee_id == g.user.id, Task.status != "completed")
+        q = db.session.query(Task).filter(Task.workspace_id == g.workspace.id, Task.deleted_at.is_(None), Task.assignee_id == g.user.id, Task.status.in_(TASK_OPEN))
         now = utcnow()
         if task_view == "overdue":
             q = q.filter(Task.due_at < now)
