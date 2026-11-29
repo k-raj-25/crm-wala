@@ -92,7 +92,9 @@ function DayGlance({ tasks, meta, onOpen }: { tasks: Task[]; meta: DayMeta; onOp
   const open = tasks.filter((t) => t.status === "todo" || t.status === "in_progress").sort((a, b) => (a.due_at ?? "9").localeCompare(b.due_at ?? "9"));
   const late = open.filter((t) => t.due_at && new Date(t.due_at).getTime() < now);
   const ahead = open.filter((t) => !t.due_at || new Date(t.due_at).getTime() >= now);
-  const next = ahead[0];
+  const next = ahead[0]; // the nearest deadline still ahead
+  const RANK: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
+  const rest = [...ahead].sort((a, b) => Number(b.mandatory) - Number(a.mandatory) || (RANK[a.priority] ?? 2) - (RANK[b.priority] ?? 2)); // mandatory, then by priority; same rank keeps deadline order
   const must = tasks.filter((t) => t.mandatory); const mustDone = must.filter((t) => t.status === "completed").length;
   const spent = tasks.reduce((a, t) => a + liveSpent(t), 0);
   const time = (t: Task) => !t.due_at ? "—" : dayOf(t.due_at, meta.timezone) === meta.date ? formatDate(t.due_at, "time", meta.timezone)
@@ -126,7 +128,7 @@ function DayGlance({ tasks, meta, onOpen }: { tasks: Task[]; meta: DayMeta; onOp
         </div>)}
       <div className="rounded-2xl border border-border bg-board-card p-3 shadow-xs">
         <p className="flex items-center gap-1.5 px-2 text-xs font-semibold uppercase tracking-wide text-fg-subtle"><CalendarClock className="size-3.5" /><span>Rest of the day</span></p>
-        {ahead.length ? <ul className="mt-1.5">{ahead.slice(0, 8).map((t) => <Row key={t.id} t={t} />)}</ul> : <p className="px-2 pt-2 text-[0.8125rem] text-fg-muted">No deadlines left today.</p>}
+        {rest.length ? <ul className="mt-1.5">{rest.slice(0, 8).map((t) => <Row key={t.id} t={t} />)}</ul> : <p className="px-2 pt-2 text-[0.8125rem] text-fg-muted">No deadlines left today.</p>}
       </div>
     </aside>
   );
