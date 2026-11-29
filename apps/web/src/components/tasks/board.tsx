@@ -4,15 +4,15 @@
  *  Dragging moves a task the way its buttons would; a mandatory task only moves for its own person, on its own day. */
 import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, ChevronLeft, ChevronRight, Lock } from "lucide-react";
+import { AlarmClock, CalendarClock, ChevronLeft, ChevronRight, CircleAlert, Lock, Timer } from "lucide-react";
 import * as React from "react";
-import { Avatar, Badge, Button, ErrorState, Progress, Skeleton, cn, useToast, type Page } from "@crm/ui";
+import { Avatar, Badge, Button, ErrorState, Progress, Skeleton, cn, formatDate, useToast, type Page } from "@crm/ui";
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import type { AiMark } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { label } from "@/lib/constants";
 import type { Task } from "@/lib/types";
-import { OutcomeBadge, SourceBadge, TaskButtons, TaskLink, TimeSpent, addDays, dayTitle, deadlineLabel, setStatus, useRefreshTasks, useTaskRights } from "./plan-kit";
+import { OutcomeBadge, SourceBadge, TaskButtons, TaskLink, TimeSpent, addDays, dayTitle, deadlineLabel, dayOf, durationLabel, liveSpent, setStatus, useRefreshTasks, useTaskRights, useTick } from "./plan-kit";
 
 export type DayMeta = { date: string; today: string; timezone: string; can_manage: boolean };
 const COLS = [["todo", "To do"], ["in_progress", "In progress"], ["completed", "Completed"], ["missed", "Missed"]] as const;
@@ -57,7 +57,7 @@ function Column({ id, title, tasks, children }: { id: string; title: string; tas
   const { setNodeRef, isOver } = useDroppable({ id, disabled: id === "missed" });
   const locked = tasks.filter((t) => t.mandatory).length;
   return (
-    <section aria-label={title} data-column={id} className="flex w-[300px] shrink-0 flex-col rounded-2xl bg-board-col sm:w-[320px]">
+    <section aria-label={title} data-column={id} className="flex w-[300px] shrink-0 flex-col rounded-2xl bg-board-col sm:w-[320px] xl:w-auto xl:min-w-[260px] xl:max-w-[360px] xl:flex-1">
       <h3 className={cn("flex items-center justify-between gap-2 px-4 pb-2 pt-3.5 text-[0.8125rem] font-semibold", id === "missed" && "text-danger")}>
         <span>{title}</span>
         <span className="flex items-center gap-1.5">
@@ -81,6 +81,54 @@ function DayProgress({ tasks }: { tasks: Task[] }) {
       <span className="whitespace-nowrap text-xs font-medium text-fg-muted tabular">{`${done} of ${tasks.length} done`}</span>
       {mustLeft > 0 && <Badge tone="warning"><Lock className="size-3" /><span>{`${mustLeft} mandatory left`}</span></Badge>}
     </div>
+  );
+}
+
+/** The space beside the columns on a wide screen: what's next, what's late, the rest of the day's deadlines in order, and the
+ *  time on the clock. Each line opens its task. */
+function DayGlance({ tasks, meta, onOpen }: { tasks: Task[]; meta: DayMeta; onOpen: (t: Task) => void }) {
+  useTick(tasks.some((t) => t.running));
+  const now = Date.now();
+  const open = tasks.filter((t) => t.status === "todo" || t.status === "in_progress").sort((a, b) => (a.due_at ?? "9").localeCompare(b.due_at ?? "9"));
+  const late = open.filter((t) => t.due_at && new Date(t.due_at).getTime() < now);
+  const ahead = open.filter((t) => !t.due_at || new Date(t.due_at).getTime() >= now);
+  const next = ahead[0];
+  const must = tasks.filter((t) => t.mandatory); const mustDone = must.filter((t) => t.status === "completed").length;
+  const spent = tasks.reduce((a, t) => a + liveSpent(t), 0);
+  const time = (t: Task) => !t.due_at ? "—" : dayOf(t.due_at, meta.timezone) === meta.date ? formatDate(t.due_at, "time", meta.timezone)
+    : new Date(t.due_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: meta.timezone }); // an earlier day: just its date
+  const Row = ({ t, danger }: { t: Task; danger?: boolean }) => (
+    <li><button type="button" onClick={() => onOpen(t)} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[0.8125rem] hover:bg-surface-hover">
+      <span className={cn("w-16 shrink-0 tabular text-xs", danger ? "font-medium text-danger" : "text-fg-muted")}>{time(t)}</span>
+      <span className="min-w-0 flex-1 truncate">{t.title}</span>
+      {t.mandatory && <Lock className="size-3 shrink-0 text-warning" aria-label="Mandatory" />}
+    </button></li>
+  );
+  return (
+    <aside aria-label="Your day at a glance" className="sticky top-24 hidden w-[280px] shrink-0 space-y-3 self-start xl:block 2xl:w-[320px]">
+      <div className="rounded-2xl border border-border bg-board-card p-4 shadow-xs">
+        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-fg-subtle"><AlarmClock className="size-3.5" /><span>Up next</span></p>
+        {next ? (
+          <button type="button" onClick={() => onOpen(next)} className="mt-2 block w-full text-left">
+            <span className="block font-medium leading-snug hover:text-primary">{next.title}</span>
+            <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-muted"><span>{deadlineLabel(next, meta.date, meta.timezone)}</span><SourceBadge t={next} /></span>
+          </button>
+        ) : <p className="mt-2 text-[0.8125rem] text-fg-muted">{open.length ? "Only late tasks are left. Clear them first." : "Nothing else due today."}</p>}
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-2xl border border-border bg-board-card p-3.5 shadow-xs"><p className="flex items-center gap-1 text-xs text-fg-muted"><Lock className="size-3" /><span>Mandatory done</span></p><p className="tabular mt-1 text-lg font-semibold">{`${mustDone} of ${must.length}`}</p></div>
+        <div className="rounded-2xl border border-border bg-board-card p-3.5 shadow-xs"><p className="flex items-center gap-1 text-xs text-fg-muted"><Timer className="size-3" /><span>Time on tasks</span></p><p className="tabular mt-1 text-lg font-semibold">{durationLabel(spent)}</p></div>
+      </div>
+      {late.length > 0 && (
+        <div className="rounded-2xl border border-danger/30 bg-board-card p-3 shadow-xs">
+          <p className="flex items-center gap-1.5 px-2 text-xs font-semibold uppercase tracking-wide text-danger"><CircleAlert className="size-3.5" /><span>Past the deadline</span></p>
+          <ul className="mt-1.5">{late.slice(0, 5).map((t) => <Row key={t.id} t={t} danger />)}</ul>
+        </div>)}
+      <div className="rounded-2xl border border-border bg-board-card p-3 shadow-xs">
+        <p className="flex items-center gap-1.5 px-2 text-xs font-semibold uppercase tracking-wide text-fg-subtle"><CalendarClock className="size-3.5" /><span>Rest of the day</span></p>
+        {ahead.length ? <ul className="mt-1.5">{ahead.slice(0, 8).map((t) => <Row key={t.id} t={t} />)}</ul> : <p className="px-2 pt-2 text-[0.8125rem] text-fg-muted">No deadlines left today.</p>}
+      </div>
+    </aside>
   );
 }
 
@@ -121,7 +169,8 @@ export function DayBoard({ params, people, onOpen, onMeta }: { params: Record<st
       </div>
       {shown > meta.today && <p className="mb-3 rounded-xl bg-bg-subtle px-4 py-2 text-[0.8125rem] text-fg-muted">Mandatory tasks are added on the day itself, so they show up here that morning.</p>}
       <DndContext sensors={sensors} onDragStart={(e) => setActive(tasks.find((t) => t.id === e.active.id) ?? null)} onDragEnd={move} onDragCancel={() => setActive(null)}>
-        <div className={cn("-mx-4 flex gap-4 overflow-x-auto px-4 pb-4 sm:-mx-8 sm:px-8", q.isFetching && q.isPlaceholderData && "opacity-60")}>
+        <div className="flex items-start gap-5">
+        <div className={cn("-mx-4 flex min-w-0 flex-1 gap-4 overflow-x-auto px-4 pb-4 sm:-mx-8 sm:px-8 xl:mr-0 xl:pr-0", q.isFetching && q.isPlaceholderData && "opacity-60")}>
           {cols.map(([k, l]) => {
             const list = tasks.filter((t) => t.status === k);
             return (
@@ -131,6 +180,8 @@ export function DayBoard({ params, people, onOpen, onMeta }: { params: Record<st
               </Column>
             );
           })}
+        </div>
+        {shown === meta.today && <DayGlance tasks={tasks} meta={meta} onOpen={onOpen} />}
         </div>
         <DragOverlay>{active ? <BoardCard t={active} day={shown} meta={meta} people={people} onOpen={() => {}} overlay /> : null}</DragOverlay>
       </DndContext>

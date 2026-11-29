@@ -3895,5 +3895,12 @@
 "Pick a role": "Ek role chunein",
 "Pick someone": "Kisi ko chunein",
 "Not a team member": "Team member nahi",
-"Open each lead with an unread WhatsApp message and reply.": "Jis lead ka WhatsApp message bina padha hai, use kholein aur reply karein."
+"Open each lead with an unread WhatsApp message and reply.": "Jis lead ka WhatsApp message bina padha hai, use kholein aur reply karein.",
+"Up next": "Agla kaam",
+"Only late tasks are left. Clear them first.": "Sirf late kaam bache hain. Pehle unhe niptayein.",
+"Nothing else due today.": "Aaj aur kuch baaki nahi.",
+"Time on tasks": "Kaamon par laga time",
+"Past the deadline": "Deadline nikal gayi",
+"Rest of the day": "Aaj ke baaki kaam",
+"No deadlines left today.": "Aaj koi aur deadline nahi."
 }

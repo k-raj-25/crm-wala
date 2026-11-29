@@ -83,6 +83,8 @@ def test_staff_can_only_start_and_finish_a_mandatory_task(app):
     assert s["status"] == "in_progress" and s["running"] is True and s["started_at"]
     p = rep.post(f"/api/v1/tasks/{t['id']}/timer", json={"action": "pause"}).get_json()["data"]
     assert p["status"] == "in_progress" and p["running"] is False and p["timer_started_at"] is None
+    r = rep.post(f"/api/v1/tasks/{t['id']}/timer", json={"action": "start"}).get_json()["data"]  # resume after a pause
+    assert r["status"] == "in_progress" and r["running"] is True and r["started_at"] == s["started_at"]
     d = rep.patch(f"/api/v1/tasks/{t['id']}", json={"status": "completed"}).get_json()["data"]
     assert d["status"] == "completed" and d["completed_at"] and d["outcome"] == "on_time" and d["late_seconds"] is None
     assert rep.post(f"/api/v1/tasks/{t['id']}/timer", json={"action": "start"}).status_code == 409

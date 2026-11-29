@@ -812,7 +812,7 @@ ARTICLES: list[dict] = [
         "After its deadline a task shows Overdue. A mandatory task not done by the end of its day is marked Missed and counts in your report.",
         "Add your own to-do in the box above the board, with C, or with Create task on a lead. The number on the menu is what's due."],
        "/app/tasks", keywords="today's plan task to do todo follow up today overdue reminder list board mandatory start pause done missed timer clock late",
-       tips=["Press a card to see its deadline, when it was started and finished, and the time spent."], perm="tasks.read"),
+       tips=["Press a card to see its deadline, when it was started and finished, and the time spent.", "On a wide screen, the panel beside the board shows what's up next, tasks past their deadline, the rest of the day's deadlines and your time on tasks."], perm="tasks.read"),
     _a("daily-routines", "plan", "Set mandatory daily tasks",
        "Daily work every person must do, like time on 99acres or the day's follow-ups, added to their plan by itself.",
        ["Open Today's Plan, Mandatory tasks, and press New mandatory task, or pick one of the ideas.",

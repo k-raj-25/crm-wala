@@ -227,7 +227,10 @@ def timer(ident):
         raise ApiError(409, "task_closed", "This task is already finished. Reopen it first.")
     now = utcnow()
     before = {"status": t.status, "time_spent_seconds": t.time_spent_seconds}
-    ch = daily_plan.status_changes(t, "in_progress", now) if action == "start" else daily_plan.stop_clock(t, now)
+    if action == "start":  # a paused task is still In progress, so resuming only restarts its clock
+        ch = daily_plan.start_clock(t, now) if t.status == "in_progress" else daily_plan.status_changes(t, "in_progress", now)
+    else:
+        ch = daily_plan.stop_clock(t, now)
     for k, v in ch.items():
         setattr(t, k, v)
     if ch:

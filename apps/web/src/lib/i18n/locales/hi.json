@@ -4959,5 +4959,12 @@
 "Pick a role": "एक रोल चुनें",
 "Pick someone": "किसी को चुनें",
 "Not a team member": "टीम का सदस्य नहीं",
-"Open each lead with an unread WhatsApp message and reply.": "जिस लीड का WhatsApp मैसेज बिना पढ़ा है, उसे खोलें और जवाब दें।"
+"Open each lead with an unread WhatsApp message and reply.": "जिस लीड का WhatsApp मैसेज बिना पढ़ा है, उसे खोलें और जवाब दें।",
+"Up next": "अगला काम",
+"Only late tasks are left. Clear them first.": "सिर्फ़ देर वाले काम बचे हैं। पहले उन्हें निपटाएँ।",
+"Nothing else due today.": "आज और कुछ बाकी नहीं।",
+"Time on tasks": "कामों पर लगा समय",
+"Past the deadline": "समय निकल गया",
+"Rest of the day": "आज के बाकी काम",
+"No deadlines left today.": "आज कोई और डेडलाइन नहीं।"
 }
