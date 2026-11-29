@@ -87,6 +87,10 @@ class Calendar:
     def holiday(self, d: dt.date) -> str | None:
         return self.holidays.get(d.isoformat())
 
+    def weekly_off(self, d: dt.date) -> bool:
+        """One of the team's weekly offs (a holiday on that weekday keeps its holiday name instead)."""
+        return d.weekday() in self.off and not self.holiday(d)
+
     def working(self, d: dt.date) -> bool:
         return d.weekday() not in self.off and not self.holiday(d)
 
@@ -136,6 +140,8 @@ def day_view(ws: Workspace, cfg: dict, cal: Calendar, d: dt.date, row: Attendanc
         status = "upcoming"
     return {
         "date": d.isoformat(), "status": status, "code": CODES[status][0], "late": late, "holiday": holiday,
+        # the screens draw a weekly off the same way every time, even if someone checked in or took leave on it
+        "weekly_off": cal.weekly_off(d),
         "check_in_at": row.check_in_at.isoformat() if row and row.check_in_at else None,
         "check_out_at": row.check_out_at.isoformat() if row and row.check_out_at else None,
         "check_in_loc": row.check_in_loc if row else None, "check_out_loc": row.check_out_loc if row else None,
@@ -375,7 +381,8 @@ def register(ws: Workspace, scope: set | None, start: dt.date, end: dt.date, now
                        "days": [{k: x[k] for k in ("date", "status", "code", "late", "hours", "check_in_at", "check_out_at", "missed_check_out", "corrected", "site_visits")}
                                 | {"leave": x["leave"]["label"] if x["leave"] else None} for x in days]})
     return {"from": start.isoformat(), "to": end.isoformat(), "working_days": sum(cal.working(d) for d in dates),
-            "dates": [{"date": d.isoformat(), "working": cal.working(d), "holiday": cal.holiday(d)} for d in dates], "people": people}
+            "dates": [{"date": d.isoformat(), "working": cal.working(d), "holiday": cal.holiday(d), "weekly_off": cal.weekly_off(d)}
+                      for d in dates], "people": people}
 
 
 def register_csv(ws: Workspace, data: dict) -> str:

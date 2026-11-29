@@ -87,6 +87,12 @@
 :root[data-motion="reduced"] .facade-sky *, :root[data-motion="reduced"] .facade-sky { animation: none !important; transition: none !important; }
 :root[data-motion="reduced"] .glare { display: none; }
 
+/* Attendance: a weekly off is drawn the same way every time (soft diagonal stripes, muted text), so the eye skips it */
+.wo-day {
+  color: var(--fg-subtle); background-color: var(--bg-subtle);
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--fg-subtle) 22%, transparent) 0 1px, transparent 1px 7px);
+}
+
 /* ---- Deal won: the money card (the falling money itself is a canvas, see components/motivation/money-rain.ts) ---- */
 .money-card { animation: money-card-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25) both; }
 @keyframes money-card-in { from { opacity: 0; transform: translateY(-12px) scale(0.94); } }
