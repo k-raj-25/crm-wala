@@ -1,17 +1,16 @@
 """Today's Plan: mandatory daily tasks the owner sets (task_routines), and each task's own clock (started, time spent, late).
 
 Revision ID: 0036_daily_plan
-Revises: 0034_learn_grow
+Revises: 0035_marketing_spend
 
-0035_marketing_spend (PR #289) also revises 0034_learn_grow. Whichever of the two merges second must point its down_revision
-at the other, or plain `flask db upgrade` (Render) stops with two heads.
+0035_marketing_spend is the same file as in PR #289 (Marketing & ROI), so whichever PR merges first, there's one chain.
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "0036_daily_plan"
-down_revision = "0034_learn_grow"
+down_revision = "0035_marketing_spend"
 branch_labels = None
 depends_on = None
 PREDICATE = (
