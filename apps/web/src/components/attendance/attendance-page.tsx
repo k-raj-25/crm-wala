@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck2, CalendarOff, Check, ChevronLeft, ChevronRight, Clock, Download, LogIn, LogOut, MapPin, Palmtree, PencilLine, Plane, TriangleAlert, UserCheck, UserX, Users, X } from "lucide-react";
+import { CalendarCheck2, CalendarOff, Check, Coffee, ChevronLeft, ChevronRight, Clock, Download, LogIn, LogOut, MapPin, Palmtree, PencilLine, Plane, TriangleAlert, UserCheck, UserX, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -18,7 +18,7 @@ type Month = { days: Day[]; summary: Summary; from: string; to: string; user: { 
 type Person = Day & { user_id: string; name: string; avatar_url: string | null; role: string };
 type TeamDay = { date: string; holiday: string | null; working_day: boolean; counts: Record<"in" | "late" | "not_in" | "absent" | "leave" | "off" | "checked_out", number>; people: Person[] };
 type RegDay = Pick<Day, "date" | "status" | "code" | "late" | "hours" | "check_in_at" | "check_out_at" | "missed_check_out" | "corrected" | "site_visits"> & { leave: string | null };
-type Register = { from: string; to: string; working_days: number; dates: { date: string; working: boolean; holiday: string | null }[]; people: { user_id: string; name: string; avatar_url: string | null; role: string; summary: Summary; days: RegDay[] }[] };
+type Register = { from: string; to: string; working_days: number; dates: { date: string; working: boolean; holiday: string | null; weekly_off: boolean }[]; people: { user_id: string; name: string; avatar_url: string | null; role: string; summary: Summary; days: RegDay[] }[] };
 type Leave = { id: string; user_id: string; user_name: string; kind: string; label: string; start_date: string; end_date: string; half_day: boolean; days: number; reason: string | null;
   status: "pending" | "approved" | "rejected" | "cancelled"; decided_by: string | null; decided_at: string | null; decision_note: string | null; created_at: string; can_decide: boolean; mine: boolean };
 type LeaveMeta = { pending_for_me: number; balances: Balance[] };
@@ -73,6 +73,7 @@ function TodayCard({ t }: { t: Today }) {
             {d.site_visits > 0 && <span>{d.site_visits} site visit{d.site_visits === 1 ? "" : "s"} today</span>}
             {d.leave && <span>{d.leave.label}</span>}
             {d.holiday && <span>{d.holiday}</span>}
+            {d.weekly_off && <span className="inline-flex items-center gap-1.5"><Coffee className="size-3.5" />Weekly off</span>}
           </div>
           {d.note && <p className="mt-2 max-w-lg text-[0.8125rem] text-fg-subtle">“{d.note}”</p>}
         </div>
@@ -103,7 +104,8 @@ function DayDetail({ d }: { d: Day }) {
   const s = STATUS[d.status]; const tz = useTz();
   return (
     <div className="space-y-2 text-[0.8125rem]">
-      <div className="flex items-center justify-between gap-3"><p className="font-medium">{dayTitle(d.date)}</p>{s.label && <Badge tone={s.tone}>{s.label}</Badge>}</div>
+      <div className="flex items-center justify-between gap-3"><p className="font-medium">{dayTitle(d.date)}</p>{d.weekly_off ? <Badge tone="neutral"><Coffee className="size-3" /> Weekly off</Badge> : s.label && <Badge tone={s.tone}>{s.label}</Badge>}</div>
+      {d.weekly_off && d.status !== "off" && s.label && <p className="text-fg-muted">Marked {s.label.toLowerCase()} on this day</p>}
       {d.check_in_at && <p className="text-fg-muted">In {formatDate(d.check_in_at, "time", tz)}{d.check_out_at ? ` · out ${formatDate(d.check_out_at, "time", tz)}` : ""} · {hoursLabel(d.hours)}{d.late ? " · late" : ""}</p>}
       {d.missed_check_out && <p className="flex items-center gap-1.5 text-warning"><TriangleAlert className="size-3.5" />Didn't check out</p>}
       {d.mode && <p className="text-fg-muted">{MODE_LABEL[d.mode]}</p>}
@@ -127,6 +129,18 @@ function Calendar({ m, onEdit }: { m: Month; onEdit?: (d: Day) => void }) {
         {Array.from({ length: lead }).map((_, i) => <span key={`x${i}`} />)}
         {m.days.map((d) => {
           const s = STATUS[d.status]; const blank = d.status === "upcoming" || d.status === "before_join";
+          if (d.weekly_off) return (
+            // a weekly off always looks the same, so the eye skips it: no colour, no hours, no dots
+            <Popover key={d.date}>
+              <PopoverTrigger asChild>
+                <button aria-label={`${dayTitle(d.date)}: Weekly off`} className={cn("wo-day relative flex aspect-square min-h-11 flex-col items-center justify-center rounded-xl text-sm font-medium sm:aspect-[4/3]", d.date === today && "ring-2 ring-primary ring-offset-2 ring-offset-[var(--bg)]")}>
+                  <span className="tabular">{parse(d.date).getDate()}</span>
+                  <span className="hidden items-center gap-1 text-[0.625rem] font-normal sm:flex"><Coffee className="size-2.5" />Weekly off</span>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-72 p-3.5"><DayDetail d={d} /></PopoverContent>
+            </Popover>
+          );
           return (
             <Popover key={d.date}>
               <PopoverTrigger asChild>
@@ -146,7 +160,8 @@ function Calendar({ m, onEdit }: { m: Month; onEdit?: (d: Day) => void }) {
         })}
       </div>
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-fg-muted">
-        {(["present", "late", "half_day", "absent", "leave", "off"] as DayStatus[]).map((k) => <span key={k} className="inline-flex items-center gap-1.5"><span className={cn("size-2 rounded-full", DOT[STATUS[k].tone])} />{STATUS[k].label}</span>)}
+        {(["present", "late", "half_day", "absent", "leave"] as DayStatus[]).map((k) => <span key={k} className="inline-flex items-center gap-1.5"><span className={cn("size-2 rounded-full", DOT[STATUS[k].tone])} />{STATUS[k].label}</span>)}
+        <span className="inline-flex items-center gap-1.5"><span className="wo-day size-3 rounded-[3px] border border-border" />Weekly off</span>
         <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-warning" />Didn't check out</span>
       </div>
     </div>
@@ -401,15 +416,19 @@ function RegisterView({ onOpenPerson }: { onOpenPerson: (p: { id: string; name: 
           <table className="w-full border-separate border-spacing-0 text-xs">
             <thead><tr>
               <Th col="person" className="sticky left-0 z-[1] min-w-44 bg-[var(--surface)] px-4 py-2 text-left font-medium text-fg-muted">Person</Th>
-              {q.data.dates.map((d) => <Th col="days" key={d.date} title={d.holiday ?? undefined} className={cn("min-w-8 px-0.5 py-2 text-center font-medium tabular", d.working ? "text-fg-muted" : "text-fg-subtle", d.date === today && "text-primary")}>
+              {q.data.dates.map((d) => <Th col="days" key={d.date} title={d.holiday ?? (d.weekly_off ? "Weekly off" : undefined)} className={cn("min-w-8 px-0.5 py-2 text-center font-medium tabular", d.working ? "text-fg-muted" : "text-fg-subtle", d.weekly_off && "opacity-70", d.date === today && "text-primary")}>
                 <span className="block text-[0.625rem] font-normal">{WEEK[(parse(d.date).getDay() + 6) % 7][0]}</span>{parse(d.date).getDate()}</Th>)}
               {["Present", "Late", "Absent", "Leave", "Hours"].map((h) => <Th col={h.toLowerCase()} key={h} className="px-2.5 py-2 text-right font-medium text-fg-muted">{h}</Th>)}
             </tr></thead>
             <tbody>{q.data.people.map((p) => (
               <tr key={p.user_id} className="group">
                 <Td col="person" className="sticky left-0 z-[1] border-t border-border bg-[var(--surface)] px-4 py-2"><button className="flex items-center gap-2 text-left hover:text-primary" onClick={() => onOpenPerson({ id: p.user_id, name: p.name })}><Avatar name={p.name} src={p.avatar_url} size={24} /><span className="truncate text-[0.8125rem] font-medium">{p.name}</span></button></Td>
-                {p.days.map((d) => {
-                  const s = STATUS[d.status]; const blank = !d.code || d.status === "not_in";
+                {p.days.map((d, i) => {
+                  const s = STATUS[d.status];
+                  if (q.data.dates[i]?.weekly_off) {
+                    const tip = [dayTitle(d.date), "Weekly off", d.status !== "off" && s.label ? `marked ${s.label.toLowerCase()}` : null, d.leave].filter(Boolean).join(" · ");
+                    return <Td col="days" key={d.date} className="border-t border-border p-0.5 text-center" title={tip}><span className="wo-day grid h-7 place-items-center rounded-md text-[0.65625rem] font-semibold">WO</span></Td>;
+                  } const blank = !d.code || d.status === "not_in";
                   const tip = [dayTitle(d.date), s.label, d.leave, d.check_in_at && `${formatDate(d.check_in_at, "time", tz)}–${d.check_out_at ? formatDate(d.check_out_at, "time", tz) : "?"} (${hoursLabel(d.hours)})`, d.site_visits ? `${d.site_visits} site visit(s)` : null, d.corrected ? "changed by a manager" : null].filter(Boolean).join(" · ");
                   return <Td col="days" key={d.date} className="border-t border-border p-0.5 text-center" title={tip}><span className={cn("relative grid h-7 place-items-center rounded-md text-[0.65625rem] font-semibold", blank ? "text-fg-subtle" : CELL[s.tone])}>{d.code}{d.missed_check_out && <span className="absolute right-0.5 top-0.5 size-1 rounded-full bg-warning" />}</span></Td>;
                 })}

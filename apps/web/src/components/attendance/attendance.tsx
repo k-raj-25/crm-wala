@@ -10,7 +10,9 @@ export type DayStatus = "present" | "late" | "half_day" | "absent" | "leave" | "
 export type Loc = { lat: number; lng: number; accuracy: number | null };
 export type Edit = { by: string | null; at: string; reason: string };
 export type Day = {
-  date: string; status: DayStatus; code: string; late: boolean; holiday: string | null; check_in_at: string | null; check_out_at: string | null;
+  date: string; status: DayStatus; code: string; late: boolean; holiday: string | null;
+  /** One of the team's weekly offs. Drawn the same way whatever happened that day (a check-in, leave, a manager's change). */
+  weekly_off: boolean; check_in_at: string | null; check_out_at: string | null;
   check_in_loc: Loc | null; check_out_loc: Loc | null; mode: Mode | null; note: string | null; hours: number | null; missed_check_out: boolean;
   corrected: boolean; edits: Edit[]; leave: { id: string; kind: string; label: string; half_day: boolean } | null; site_visits: number;
   portal_opened_at: string | null;
