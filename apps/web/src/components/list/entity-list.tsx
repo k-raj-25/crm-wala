@@ -14,7 +14,7 @@ import { MemberSelect, TagInput } from "../forms/fields";
 import { PlaceFields } from "../places/place-filters";
 import { PLACE_PARAMS, placeFrom, usePlaces } from "@/lib/places";
 import { PageContainer, PageHeader } from "../shell/page";
-import { HOLD_MS, useHoldToReorder } from "./hold-to-reorder";
+import { useHoldToReorder } from "./hold-to-reorder";
 import { navigate } from "../shell/pending-nav";
 import { useUI } from "../shell/ui-context";
 import type { EntityConfig, FilterDef, Row } from "./types";
@@ -154,7 +154,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
     setViewToDelete(null);
   };
   const otherDefaults = defaultTabs.slice(1);
-  // Press and hold a saved view for 2 seconds, then drag it to a new place. The order is saved for this person.
+  // Drag a saved view to a new place (on a phone, press it for a moment first). The order is saved for this person.
   const saveOrder = async (ids: string[]) => {
     const key = ["views", cfg.entityType];
     const prev = qc.getQueryData<SavedView[]>(key);
@@ -169,11 +169,10 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
           <div ref={reorder.rowRef} className={cn("hide-scrollbar relative -mx-1 -my-2 flex items-center gap-1 overflow-x-auto px-1 py-2", reorder.lifted && "cursor-grabbing")}>
             {[...defaultTabs.slice(0, 1), ...orderedSaved, ...(showDefaults ? otherDefaults : otherDefaults.filter((v) => v.id === activeViewId))].map((v) => {
               const active = activeViewId ? activeViewId === v.id : v.id === "all" && !hasFilters;
-              const pill = <button key={v.id} title={v.saved ? "Press and hold for 2 seconds, then drag to move" : undefined} onClick={() => applyView(v.id, v.params, v.sort)} className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors", v.saved ? (active ? "border-primary bg-primary text-primary-fg" : "border-primary/25 bg-primary/10 text-primary hover:bg-primary/20") : active ? "border-transparent bg-fg text-bg" : "border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg", v.saved && v.canDelete && "pr-8")}>{v.saved && <Bookmark className="size-3 fill-current" />}{v.name}</button>;
+              const pill = <button key={v.id} title={v.saved ? "Drag to move" : undefined} onClick={() => applyView(v.id, v.params, v.sort)} className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors", v.saved ? (active ? "border-primary bg-primary text-primary-fg" : "border-primary/25 bg-primary/10 text-primary hover:bg-primary/20") : active ? "border-transparent bg-fg text-bg" : "border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg", v.saved && v.canDelete && "pr-8")}>{v.saved && <Bookmark className="size-3 fill-current" />}{v.name}</button>;
               if (!v.saved) return pill;
               const lifted = reorder.lifted === v.id, holding = reorder.holding === v.id;
-              return <span key={v.id} {...reorder.itemProps(v.id)} className={cn("relative flex shrink-0 select-none [-webkit-touch-callout:none] [will-change:transform]", lifted && "z-20")}><span className={cn("relative flex items-center overflow-hidden rounded-full transition-[transform,box-shadow] ease-[cubic-bezier(0.2,0.8,0.2,1)]", holding ? "scale-[0.95] duration-[2000ms]" : "duration-200", lifted && "bg-[var(--surface-solid)] -translate-y-px scale-[1.07] shadow-[0_10px_24px_-6px_rgb(0_0_0/0.35)] ring-2 ring-primary/50")}>{pill}
-                {holding && <motion.span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left bg-primary" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: HOLD_MS / 1000, ease: "linear" }} />}
+              return <span key={v.id} {...reorder.itemProps(v.id)} className={cn("relative flex shrink-0 cursor-grab select-none [-webkit-touch-callout:none] [will-change:transform]", lifted && "z-20 cursor-grabbing")}><span className={cn("relative flex items-center overflow-hidden rounded-full transition-[transform,box-shadow] ease-[cubic-bezier(0.2,0.8,0.2,1)]", holding ? "scale-[0.96] duration-200" : "duration-200", lifted && "bg-[var(--surface-solid)] -translate-y-px scale-[1.07] shadow-[0_10px_24px_-6px_rgb(0_0_0/0.35)] ring-2 ring-primary/50")}>{pill}
                 {v.canDelete && <button type="button" data-no-drag onClick={() => setViewToDelete({ id: v.id, name: v.name })} title={`Delete view “${v.name}”`} aria-label={`Delete saved view ${v.name}`} className={cn("absolute right-1.5 grid size-5 place-items-center rounded-full transition-colors", active ? "text-primary-fg/80 hover:bg-primary-fg/20 hover:text-primary-fg" : "text-primary/70 hover:bg-primary/20 hover:text-primary")}><X className="size-3" /></button>}</span></span>;
             })}
             {otherDefaults.length > 0 && <button onClick={() => setShowDefaults(!showDefaults)} aria-expanded={showDefaults} title={showDefaults ? "Hide default views" : "Show default views"} aria-label={showDefaults ? "Hide default views" : "Show default views"} className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[0.75rem] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg">{showDefaults ? <ChevronLeft className="size-3.5" /> : <><span>{otherDefaults.length} more</span><ChevronRight className="size-3.5" /></>}</button>}

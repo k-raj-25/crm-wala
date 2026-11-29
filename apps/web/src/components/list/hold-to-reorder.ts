@@ -1,9 +1,11 @@
 "use client";
 import * as React from "react";
 
-/** How long a pill must be held still before it lifts and can be dragged. */
-export const HOLD_MS = 2000;
-/** Moving more than this before the hold finishes counts as a scroll or swipe, not a hold. */
+/** With a mouse or pen, moving a pressed item this far picks it up (less is still a click). */
+const DRAG_START = 5;
+/** On a touch screen a short press picks the item up, so a quick swipe still scrolls the row. */
+export const TOUCH_HOLD_MS = 250;
+/** Moving more than this before that short press ends counts as a swipe (scroll), not a pick-up. */
 const MOVE_TOLERANCE = 8;
 /** Near the row's edges the row scrolls by itself while dragging, faster the closer you are. */
 const EDGE = 48;
@@ -11,15 +13,14 @@ const MAX_SCROLL = 14;
 const SLIDE = "transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 type Drag = {
-  id: string; pointerId: number; el: HTMLElement; x: number; y: number; timer: number | null; lifted: boolean;
+  id: string; pointerId: number; el: HTMLElement; touch: boolean; x: number; y: number; timer: number | null; lifted: boolean;
   startOrder: string[]; grab: number; clientX: number; raf: number | null;
 };
 
 /**
- * Press and hold an item for 2 seconds, then drag it left or right to a new place. Works with a mouse, a pen and a
- * finger. The lifted item follows the pointer exactly, the others slide out of its way, and on letting go it glides
- * into its slot. A quick tap still works as a normal click, and moving before the hold ends lets the row scroll as
- * usual. Items are found inside `rowRef` by their `data-reorder-id`; anything marked `data-no-drag` (like the × button)
+ * Drag an item left or right to a new place: with a mouse or pen just press and drag; on a touch screen press for a
+ * moment (a quarter second) and drag, so a quick swipe still scrolls the row. The lifted item follows the pointer exactly, the others slide out of its way, and on letting go it glides
+ * into its slot. A click or quick tap still opens the item. Items are found inside `rowRef` by their `data-reorder-id`; anything marked `data-no-drag` (like the × button)
  * never starts a hold. The row element must be `position: relative`.
  */
 export function useHoldToReorder(ids: string[], onDrop: (ids: string[]) => void) {
@@ -114,11 +115,24 @@ export function useHoldToReorder(ids: string[], onDrop: (ids: string[]) => void)
     setOrder(null);
   }, [snapshot]);
 
+  /** Pick the item up: from here on it follows the pointer, keeping the spot where it was grabbed under it. */
+  const lift = React.useCallback((d: Drag) => {
+    const row = rowRef.current; if (!row || d.lifted) return;
+    d.timer = null; d.lifted = true;
+    d.grab = d.x - row.getBoundingClientRect().left + row.scrollLeft - d.el.offsetLeft;
+    try { d.el.setPointerCapture(d.pointerId); } catch { /* pointer already gone */ }
+    if (d.touch) try { navigator.vibrate?.(20); } catch { /* not supported */ }
+    setHolding(null); setLifted(d.id); setOrder(orderRef.current);
+    d.raf = requestAnimationFrame(tick);
+  }, [tick]);
+
   React.useEffect(() => {
     const onMove = (e: PointerEvent) => {
       const d = drag.current; if (!d || e.pointerId !== d.pointerId) return;
       d.clientX = e.clientX;
-      if (!d.lifted) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > MOVE_TOLERANCE) end(false); return; }
+      if (d.lifted) return;
+      const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+      if (d.touch) { if (moved > MOVE_TOLERANCE) end(false); } else if (moved > DRAG_START) lift(d);
     };
     const onUp = (e: PointerEvent) => { if (drag.current && e.pointerId === drag.current.pointerId) end(true); };
     const onCancel = (e: PointerEvent) => { if (drag.current && e.pointerId === drag.current.pointerId) end(false); };
@@ -135,7 +149,7 @@ export function useHoldToReorder(ids: string[], onDrop: (ids: string[]) => void)
       window.removeEventListener("pointercancel", onCancel); window.removeEventListener("touchmove", onTouchMove);
       window.removeEventListener("keydown", onKey);
     };
-  }, [end]);
+  }, [end, lift]);
   React.useEffect(() => () => { const d = drag.current; if (d?.timer) window.clearTimeout(d.timer); if (d?.raf) cancelAnimationFrame(d.raf); }, []);
 
   const itemProps = (id: string) => ({
@@ -143,19 +157,12 @@ export function useHoldToReorder(ids: string[], onDrop: (ids: string[]) => void)
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       if (drag.current || (e.pointerType === "mouse" && e.button !== 0) || (e.target as HTMLElement).closest("[data-no-drag]")) return;
       const el = e.currentTarget;
-      const d: Drag = { id, pointerId: e.pointerId, el, x: e.clientX, y: e.clientY, timer: null, lifted: false, startOrder: orderRef.current, grab: 0, clientX: e.clientX, raf: null };
-      d.timer = window.setTimeout(() => {
-        const row = rowRef.current; if (!row) return;
-        d.timer = null; d.lifted = true;
-        d.grab = d.clientX - row.getBoundingClientRect().left + row.scrollLeft - el.offsetLeft;
-        try { el.setPointerCapture(d.pointerId); } catch { /* pointer already gone */ }
-        try { navigator.vibrate?.(25); } catch { /* not supported */ }
-        setHolding(null); setLifted(id); setOrder(orderRef.current);
-        d.raf = requestAnimationFrame(tick);
-      }, HOLD_MS);
-      drag.current = d; setHolding(id);
+      const touch = e.pointerType === "touch";
+      const d: Drag = { id, pointerId: e.pointerId, el, touch, x: e.clientX, y: e.clientY, timer: null, lifted: false, startOrder: orderRef.current, grab: 0, clientX: e.clientX, raf: null };
+      if (touch) d.timer = window.setTimeout(() => lift(d), TOUCH_HOLD_MS);
+      drag.current = d; if (touch) setHolding(id);
     },
-    // Stop the phone's long-press menu or text selection from taking over the hold.
+    // Stop the phone's long-press menu or text selection from taking over the drag.
     onContextMenu: (e: React.MouseEvent) => { if (drag.current) e.preventDefault(); },
   });
 
