@@ -45,8 +45,11 @@ CATALOG: dict[str, dict] = {
     "razorpay": {"name": "Razorpay", "category": "Payments", "description": "Track Razorpay payments against deals and customers.", "kind": "sandbox"},
     "99acres": {"name": "99acres", "category": "Marketing", "description": "Every enquiry on your 99acres listings and projects arrives as a lead on its own, checked every 15 minutes.", "kind": "portal"},
     "mailchimp": {"name": "Mailchimp", "category": "Marketing", "description": "Sync contacts to Mailchimp audiences.", "kind": "sandbox"},
+    "meta_ads": {"name": "Meta Ads reports", "category": "Marketing", "description": "Bring each Facebook and Instagram campaign's spend, impressions, clicks, leads and chats into Reports, every day.", "kind": "ads",
+                 "setup_url": "/app/reports/marketing?tab=connections"},
     "meta_lead_ads": {"name": "Meta Lead Ads", "category": "Marketing", "description": "Capture Facebook & Instagram lead-ad submissions as leads.", "kind": "sandbox"},
-    "google_analytics": {"name": "Google Analytics", "category": "Analytics", "description": "Attribute leads and revenue to marketing channels.", "kind": "sandbox"},
+    "google_analytics": {"name": "Google Analytics", "category": "Analytics", "description": "Bring visits from Google search (SEO) into Reports › Marketing & ROI, every day.", "kind": "google",
+                         "scopes": ["https://www.googleapis.com/auth/analytics.readonly"], "setup_url": "/app/reports/marketing?tab=connections"},
     "zapier": {"name": "Zapier", "category": "Developer tools", "description": "Connect 5,000+ apps using webhooks and your lead-capture form endpoint.", "kind": "webhooks"},
     "webhooks": {"name": "Webhooks", "category": "Developer tools", "description": "Send signed JSON events to your own endpoints when records change.", "kind": "webhooks"},
 }
@@ -90,7 +93,7 @@ def public_view(provider: str, i: Integration | None) -> dict:
         cfg.pop(k, None)
     return {"provider": provider, "name": meta["name"], "category": meta["category"], "description": meta["description"], "feature": meta.get("feature"),
             "status": i.status if i else "not_connected", "mode": i.mode if i else None, "account_label": i.account_label if i else None,
-            "last_synced_at": i.last_synced_at.isoformat() if i and i.last_synced_at else None, "last_error": i.last_error if i else None, "config": cfg,
+            "last_synced_at": i.last_synced_at.isoformat() if i and i.last_synced_at else None, "last_error": i.last_error if i else None, "config": cfg, "setup_url": meta.get("setup_url"),
             "live_capable": meta["kind"] in ("webhook_url", "webhooks", "whatsapp", "telephony", "portal") or (meta["kind"] == "google" and bool(current_app.config["GOOGLE_CLIENT_ID"]))}
 
 

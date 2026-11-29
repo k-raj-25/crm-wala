@@ -49,6 +49,8 @@ def connect(provider):
     body = parse(ConnectIn, request.get_json(silent=True) or {})
     i = svc.upsert(g.workspace.id, provider, g.user.id)
     kind = meta["kind"]
+    if meta.get("setup_url"):  # set up where its figures are used (Reports › Marketing data › Connections)
+        raise ApiError(409, "set_up_elsewhere", f"Connect {meta['name']} from Reports › Marketing data › Connections.", {"setup_url": meta["setup_url"]})
     if kind == "google" and current_app.config["GOOGLE_CLIENT_ID"]:
         state = accounts.signed_token("integ_oauth", f"{g.workspace.id}:{provider}:{g.user.id}", 15)
         return ok({"auth_url": svc.google_auth_url(provider, state)})
@@ -125,6 +127,7 @@ def google_callback():
         tok = svc.google_exchange(request.args["code"])
     except Exception:
         return redirect(f"{web}/app/integrations?error=oauth_failed")
+    back = svc.CATALOG[provider].get("setup_url")
     from app.core.tenant import set_tenant
 
     set_tenant(uuid.UUID(wid))
@@ -135,7 +138,7 @@ def google_callback():
     i.status, i.mode, i.last_error, i.account_label, i.connected_by = "connected", "live", None, g.user.email, g.user.id
     audit.record("integration.connected", entity_type="integration", entity_id=i.id, workspace_id=uuid.UUID(wid), summary=f"Connected {svc.CATALOG[provider]['name']} (live)")
     db.session.commit()
-    return redirect(f"{web}/app/integrations?connected={provider}")
+    return redirect(f"{web}{back}&connected={provider}" if back else f"{web}/app/integrations?connected={provider}")
 
 
 @bp.post("/<provider>/disconnect")

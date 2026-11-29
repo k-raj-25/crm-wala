@@ -1,6 +1,7 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Clipboard, Plug, RefreshCw, Search, Webhook as WebhookIcon } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Badge, Button, Card, ConfirmDialog, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Field, Input, Skeleton, WhatsAppIcon, cn, timeAgo, useToast } from "@crm/ui";
@@ -12,9 +13,9 @@ import { newLeadsText, useLeadRoutingMode } from "@/components/settings/lead-rou
 import { AcresConnectFields, AcresManage, acresSummary, emptyAcresCreds, type AcresCreds, type AcresResult } from "@/components/integrations/ninety-nine-acres";
 import { CALLING_PROVIDERS, CallingConnectFields, CallingHooks, CallingManage, callingBody, callingCredsReady, emptyCallingCreds, type CallingSettings } from "@/components/calls/calling";
 
-type Integ = { provider: string; name: string; category: string; description: string; feature: string | null; status: "not_connected" | "connected" | "error" | "reconnect"; mode: "live" | "sandbox" | null; account_label: string | null; last_synced_at: string | null; last_error: string | null; config: { endpoints?: { url: string; events: string[] }[]; last_result?: AcresResult }; live_capable: boolean };
+type Integ = { provider: string; name: string; category: string; description: string; feature: string | null; status: "not_connected" | "connected" | "error" | "reconnect"; mode: "live" | "sandbox" | null; account_label: string | null; last_synced_at: string | null; last_error: string | null; config: { endpoints?: { url: string; events: string[] }[]; last_result?: AcresResult }; live_capable: boolean; setup_url?: string | null };
 type Resp = { categories: string[]; integrations: Integ[]; webhook_events: string[]; lead_form: { token: string; endpoint: string }; portal_intake?: Record<string, string> };
-const COLORS: Record<string, string> = { gmail: "#ea4335", outlook: "#0a64c8", slack: "#611f69", microsoft_teams: "#5b5fc7", whatsapp: "#25d366", "99acres": "#0a68d8", exotel: "#1f6feb", twilio: "#f22f46", edesy: "#ff6a00", zoom: "#2d8cff", google_calendar: "#4285f4", google_contacts: "#4285f4", google_sheets: "#0f9d58", stripe: "#635bff", razorpay: "#0c2451", mailchimp: "#f7b500", meta_lead_ads: "#1877f2", google_analytics: "#f9ab00", zapier: "#ff4a00", webhooks: "#475569" };
+const COLORS: Record<string, string> = { gmail: "#ea4335", outlook: "#0a64c8", slack: "#611f69", microsoft_teams: "#5b5fc7", whatsapp: "#25d366", "99acres": "#0a68d8", exotel: "#1f6feb", twilio: "#f22f46", edesy: "#ff6a00", zoom: "#2d8cff", google_calendar: "#4285f4", google_contacts: "#4285f4", google_sheets: "#0f9d58", stripe: "#635bff", razorpay: "#0c2451", mailchimp: "#f7b500", meta_lead_ads: "#1877f2", meta_ads: "#1877f2", google_analytics: "#f9ab00", zapier: "#ff4a00", webhooks: "#475569" };
 const RANK = { connected: 0, error: 1, reconnect: 1, not_connected: 2 } as const;
 const STATUS = { connected: ["success", "Connected"], not_connected: ["neutral", "Not connected"], error: ["danger", "Error"], reconnect: ["warning", "Reconnect"] } as const;
 
@@ -69,6 +70,7 @@ export default function IntegrationsPage() {
               {i.status === "connected" && <p className="mt-3 truncate text-xs text-fg-subtle">{i.account_label}{i.last_synced_at && ` · synced ${timeAgo(i.last_synced_at)}`}</p>}
               <div className="mt-4 flex gap-2">
                 {locked ? <Button variant="secondary" size="sm" className="flex-1" disabled>Upgrade to use</Button>
+                  : i.setup_url ? <Button asChild size="sm" variant={i.status === "connected" ? "secondary" : "primary"} className="flex-1"><Link href={i.setup_url}>{i.status === "connected" ? "Manage in Reports" : i.status === "not_connected" ? "Set up in Reports" : "Fix in Reports"}</Link></Button>
                   : i.status === "not_connected" ? <Button size="sm" className="flex-1" disabled={!manage} onClick={() => { setDlg(i); setUrl(""); setEps(""); setSecret(null); setHook(null); setTelHooks(null); setTel(emptyCallingCreds(i.provider)); setAcres(emptyAcresCreds()); setErr(null); setReconnecting(false); }}>Connect</Button>
                   : i.status === "connected" ? <>{["google_contacts", "gmail", "google_calendar", "google_sheets", "99acres"].includes(i.provider) && <Button size="sm" variant="secondary" disabled={!manage} loading={sync.isPending && sync.variables === i.provider} onClick={() => sync.mutate(i.provider)}><RefreshCw /> Sync</Button>}<Button size="sm" variant="secondary" className="flex-1" disabled={!manage} onClick={() => { setDlg(i); setSecret(null); setErr(null); }}>Manage</Button></>
                   : <Button size="sm" className="flex-1" disabled={!manage} onClick={() => { if (i.provider === "99acres" && i.status === "error") { setDlg({ ...i, status: "connected" }); setErr(null); } else if (["whatsapp", "99acres", ...CALLING_PROVIDERS].includes(i.provider)) { setDlg({ ...i, status: "not_connected" }); setHook(null); setTelHooks(null); setTel(emptyCallingCreds(i.provider)); setAcres({ username: i.account_label ?? "", password: "" }); setErr(null); setReconnecting(true); } else connect(i); }} loading={busy}>{i.provider === "99acres" && i.status === "error" ? "Manage" : "Reconnect"}</Button>}
