@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronsUpDown, ListFilter } from "lucide-react";
+import { ListFilter } from "lucide-react";
 import * as React from "react";
 import { cn } from "../lib/cn";
 import { useColumnShown } from "./columns";
@@ -14,17 +14,16 @@ export function TD({ className, col, ...p }: React.TdHTMLAttributes<HTMLTableCel
   return <td className={cn("px-3 py-2 align-middle first:pl-4 last:pr-4", className)} data-col={col} {...p} />;
 }
 /** Header cell. `filter`: the column's filter controls; clicking the header opens them in a small popup.
- *  `sortable`: a separate sort button sits at the far right and only sorts (it never opens the popup). */
-export function TH({ className, children, sortable, sortDir: dir, onSort, filter, filterActive, onFilterClear, col, ...p }: React.ThHTMLAttributes<HTMLTableCellElement> & { sortable?: boolean; sortDir?: "asc" | "desc" | null; onSort?: () => void; filter?: React.ReactNode; filterActive?: boolean; onFilterClear?: () => void; col?: string }) {
+ *  Column headings never sort: lists keep their set order (Kamal, 2026-11-29). */
+export function TH({ className, children, filter, filterActive, onFilterClear, col, ...p }: React.ThHTMLAttributes<HTMLTableCellElement> & { filter?: React.ReactNode; filterActive?: boolean; onFilterClear?: () => void; col?: string }) {
   if (!useColumnShown(col)) return null;
-  const interactive = !!filter || !!sortable;
+  const interactive = !!filter;
   const right = /\btext-right\b/.test(className ?? "");
   const label = <span className="min-w-0 truncate">{children}</span>;
   return (
-    <th data-col={col} className={cn("whitespace-nowrap border-b border-border px-3 py-2 text-xs first:pl-4 last:pr-4 font-medium uppercase tracking-wide text-fg-subtle", interactive && "p-0 first:pl-0 last:pr-0", className)} aria-sort={dir ? (dir === "asc" ? "ascending" : "descending") : undefined} {...p}>
+    <th data-col={col} className={cn("whitespace-nowrap border-b border-border px-3 py-2 text-xs first:pl-4 last:pr-4 font-medium uppercase tracking-wide text-fg-subtle", interactive && "p-0 first:pl-0 last:pr-0", className)} {...p}>
       {interactive ? (
         <div className="flex items-stretch">
-          {filter ? (
             <Popover>
               <PopoverTrigger asChild>
                 <button type="button" title="Filter this column" aria-label="Filter this column" data-filter-trigger className={cn("group flex min-w-0 flex-1 items-center gap-1.5 px-3 py-2 uppercase tracking-wide transition-colors hover:bg-surface-hover hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-[state=open]:text-fg", right && "justify-end")}>
@@ -41,12 +40,6 @@ export function TH({ className, children, sortable, sortDir: dir, onSort, filter
                 <div className="@container space-y-4 p-4 [&_[aria-pressed]]:text-sm! [&_[aria-pressed]]:font-semibold! [&_input]:text-[0.9375rem]! [&_label]:text-[0.9375rem]! [&_label]:font-semibold! [&_label]:text-fg! [&_select]:text-[0.9375rem]!">{filter}</div>
               </PopoverContent>
             </Popover>
-          ) : <span className={cn("flex min-w-0 flex-1 items-center px-3 py-2", right && "justify-end")}>{label}</span>}
-          {sortable && (
-            <button type="button" onClick={onSort} title="Sort this column" aria-label="Sort this column" data-sort-button className={cn("flex shrink-0 items-center px-2 transition-colors hover:bg-surface-hover hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]", dir && "text-primary")}>
-              {dir === "asc" ? <ArrowUp className="size-3.5" /> : dir === "desc" ? <ArrowDown className="size-3.5" /> : <ChevronsUpDown className="size-3.5 opacity-60" />}
-            </button>
-          )}
         </div>
       ) : children}
     </th>
