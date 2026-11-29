@@ -31,6 +31,7 @@ docker rm -f crm-pg                                  # remove any old container 
 docker compose -f docker-compose.dev.yml up -d       # Postgres + Redis with persistent volumes
 cd backend; flask db upgrade; flask seed-demo        # one-time: create tables and (optionally) demo data
 flask seed-learn-demo                                # adds Learn & Grow demo content to an existing demo workspace (--workspace <slug> for another)
+flask demo-data                                      # demo data for Marketing & ROI, Today's Plan and Learn & Grow (--workspace <slug or owner email>, --only, --refresh, --remove)
 ```
 
 After that, restarting the apps, Docker or your PC keeps your accounts and data. Never run `docker compose down -v` unless you want to erase everything.
