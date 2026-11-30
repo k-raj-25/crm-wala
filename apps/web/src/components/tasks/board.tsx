@@ -10,6 +10,7 @@ import { Avatar, Badge, Button, ErrorState, Progress, Skeleton, cn, formatDate, 
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import type { AiMark } from "@/lib/ai";
 import { api } from "@/lib/api";
+import { taskConfetti } from "@/lib/confetti";
 import { label } from "@/lib/constants";
 import type { Task } from "@/lib/types";
 import { OutcomeBadge, SourceBadge, TaskButtons, TaskLink, TimeSpent, addDays, dayTitle, deadlineLabel, dayOf, durationLabel, liveSpent, setStatus, useRefreshTasks, useTaskRights, useTick } from "./plan-kit";
@@ -153,7 +154,7 @@ export function DayBoard({ params, people, onOpen, onMeta }: { params: Record<st
     const status = e.over?.id as Task["status"] | undefined;
     if (!t || !status || status === t.status || status === "missed") return;
     qc.setQueryData(key, (d: Page<Task> | undefined) => d && { ...d, data: d.data.map((x) => (x.id === t.id ? { ...x, status, running: status === "in_progress" } : x)) });
-    try { const r = await setStatus(t, status); if (status === "completed") toast.success("Task done", r.outcome === "late" ? "Finished after its deadline" : r.outcome === "on_time" ? "On time" : undefined); }
+    try { const r = await setStatus(t, status); if (status === "completed") { void taskConfetti(); toast.success("Task done", r.outcome === "late" ? "Finished after its deadline" : r.outcome === "on_time" ? "On time" : undefined); } }
     catch (err) { toast.error("Couldn't move the task", (err as Error).message); }
     finally { refresh(); }
   };
