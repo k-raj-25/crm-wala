@@ -83,7 +83,7 @@ export function UnitRemarks({ u, canEdit, onChanged }: { u: Unit; canEdit: boole
       <h3 className="flex items-center gap-1.5 text-sm font-semibold"><MessageSquareText className="size-4 text-fg-muted" /> Conversation remarks</h3>
       {canEdit && (
         <div className="space-y-3 rounded-xl border border-border p-4">
-          <Field label="What did the owner or tenant say?" hint="Press Save to keep it. Don't type full phone numbers.">
+          <Field label="What did the owner or tenant say?">
             <Textarea rows={3} value={text} maxLength={2000} onChange={(e) => type(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); } }}
               placeholder="e.g. Owner will think about 2.1 cr, call back after Diwali" />
