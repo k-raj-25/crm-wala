@@ -114,7 +114,7 @@ export function UnitRemarks({ u, canEdit, onChanged }: { u: Unit; canEdit: boole
           ))}
         </ul>
       )}
-      {(all.length > shown || list.hasNextPage) && <Button variant="ghost" size="sm" loading={list.isFetchingNextPage} onClick={more}>{hidden > 0 ? `Show more (${hidden} hidden)` : "Show more"}</Button>}
+      {(all.length > shown || list.hasNextPage) && <Button variant="ghost" size="sm" loading={list.isFetchingNextPage} onClick={more}>{hidden > 0 ? `Show more · ${hidden}+` : "Show more"}</Button>}
       {shown > SHOWN && <Button variant="ghost" size="sm" onClick={() => setShown(SHOWN)}>Show less</Button>}
     </section>
   );
