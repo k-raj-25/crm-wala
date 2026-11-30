@@ -7,9 +7,8 @@ import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 import type { Unit, UnitRemark } from "@/lib/realestate";
 
-const MAX_TRIES = 3; // a failing save is tried 3 times in all, then it waits for the Retry button
 const SHOWN = 2, STEP = 3; // 2 newest at first, then 3 more on each Show more
-const IDLE_MS = 3000; // a pause this long (or leaving the box) saves what was typed
+const drafts = new Map<string, string>(); // unsaved text per flat, kept while the app is open so switching flats loses nothing
 type Save = "idle" | "saving" | "saved" | "error";
 
 /** "Tue, 25 Nov 2025 · 6:52 PM" in the workspace's time zone. The time itself is stamped by the server. */
@@ -22,54 +21,54 @@ export const remarkStamp = (iso: string, timeZone?: string) => {
 /** The date part of a follow-up in the workspace's time zone, as the YYYY-MM-DD a date input wants. */
 const dayOf = (iso: string | null, timeZone?: string) => (iso ? new Date(iso).toLocaleDateString("en-CA", { timeZone }) : "");
 
-/** Conversation remarks and the next follow-up date for one flat. No Save button: a remark saves itself after a short pause, and the date saves the moment it is picked. */
+/** Conversation remarks and the next follow-up date for one flat. A remark is saved only when Save is pressed (or Ctrl/⌘+Enter);
+    the date saves the moment it is picked. */
 export function UnitRemarks({ u, canEdit, onChanged }: { u: Unit; canEdit: boolean; onChanged: () => void }) {
   const qc = useQueryClient(); const toast = useToast(); const { me } = useAccess();
   const tz = me?.workspace?.timezone;
-  const [text, setText] = React.useState("");
+  const [text, setText] = React.useState(() => drafts.get(u.id) ?? "");
   const [save, setSave] = React.useState<Save>("idle");
-  const fails = React.useRef(0); const textRef = React.useRef(""); const busy = React.useRef(false); const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const unitRef = React.useRef(u.id); unitRef.current = u.id;
   const key = ["unit-remarks", u.id];
 
   const list = useInfiniteQuery({
     queryKey: key, initialPageParam: 1,
-    queryFn: async ({ pageParam }) => { const r = await api.page<UnitRemark>(`/api/v1/units/${u.id}/remarks`, { page: pageParam }); return { rows: r.data, more: !!(r.meta as { has_more?: boolean }).has_more }; },
+    queryFn: async ({ pageParam }) => {
+      const r = await api.page<UnitRemark>(`/api/v1/units/${u.id}/remarks`, { page: pageParam });
+      const m = r.meta as { has_more?: boolean; total?: number };
+      return { rows: r.data, more: !!m.has_more, total: m.total };
+    },
     getNextPageParam: (last, all) => (last.more ? all.length + 1 : undefined),
   });
   const all = list.data?.pages.flatMap((p) => p.rows) ?? [];
+  const total = list.data?.pages[0]?.total ?? all.length;
   const [shown, setShown] = React.useState(SHOWN);
   React.useEffect(() => setShown(SHOWN), [u.id]);
   const rows = all.slice(0, shown);
+  const hidden = Math.max(0, total - rows.length);
   const more = async () => { const want = shown + STEP; setShown(want); if (all.length < want && list.hasNextPage) await list.fetchNextPage(); };
 
-  const flush = React.useCallback(async (unitId: string) => {
-    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    const body = textRef.current.trim();
-    if (!body || busy.current || fails.current >= MAX_TRIES) return;
-    busy.current = true; setSave("saving");
-    try {
-      await api.post(`/api/v1/units/${unitId}/remarks`, { body });
-      fails.current = 0;
-      if (textRef.current.trim() === body) { textRef.current = ""; setText(""); } // typed more while saving: keep that for the next save
-      else if (textRef.current.startsWith(body)) { textRef.current = textRef.current.slice(body.length).trimStart(); setText(textRef.current); }
-      setSave("saved"); qc.invalidateQueries({ queryKey: ["unit-remarks", unitId] }); qc.invalidateQueries({ queryKey: ["unit-history", unitId] });
-      busy.current = false;
-      if (textRef.current.trim()) timer.current = setTimeout(() => flush(unitRef.current), IDLE_MS);
-    } catch (e) {
-      busy.current = false; setSave("error"); fails.current += 1; // the text stays in the box
-      if (fails.current >= MAX_TRIES || (e instanceof ApiError && e.status && e.status < 500 && e.status !== 429)) { fails.current = MAX_TRIES; return; }
-      timer.current = setTimeout(() => flush(unitRef.current), 5000);
-    }
-  }, [qc]);
-
-  // Another flat opened: save what was typed for the previous one first.
-  React.useEffect(() => { const id = u.id; return () => { if (textRef.current.trim()) flush(id); if (timer.current) clearTimeout(timer.current); textRef.current = ""; fails.current = 0; setText(""); setSave("idle"); }; }, [u.id, flush]);
+  // Another flat opened: show that flat's own unsaved text, if any.
+  React.useEffect(() => { setText(drafts.get(u.id) ?? ""); setSave("idle"); }, [u.id]);
 
   const type = (v: string) => {
-    fails.current = 0; setText(v); textRef.current = v; if (save === "saved" || save === "error") setSave("idle");
-    if (timer.current) clearTimeout(timer.current);
-    if (v.trim()) timer.current = setTimeout(() => flush(u.id), IDLE_MS);
+    setText(v); if (v) drafts.set(u.id, v); else drafts.delete(u.id);
+    if (save === "saved" || save === "error") setSave("idle");
+  };
+
+  const submit = async () => {
+    const unitId = u.id; const body = text.trim();
+    if (!body || save === "saving") return;
+    setSave("saving");
+    try {
+      await api.post(`/api/v1/units/${unitId}/remarks`, { body });
+      if (drafts.get(unitId)?.trim() === body) drafts.delete(unitId);
+      if (unitRef.current === unitId) { setText(""); setSave("saved"); } // another flat may be open by now
+      qc.invalidateQueries({ queryKey: ["unit-remarks", unitId] }); qc.invalidateQueries({ queryKey: ["unit-history", unitId] });
+    } catch (e) {
+      if (unitRef.current === unitId) setSave("error"); // the text stays in the box
+      toast.error(e instanceof ApiError ? e.message : "Couldn't save the remark. Please try again.");
+    }
   };
 
   const setDate = async (v: string) => {
@@ -84,12 +83,17 @@ export function UnitRemarks({ u, canEdit, onChanged }: { u: Unit; canEdit: boole
       <h3 className="flex items-center gap-1.5 text-sm font-semibold"><MessageSquareText className="size-4 text-fg-muted" /> Conversation remarks</h3>
       {canEdit && (
         <div className="space-y-3 rounded-xl border border-border p-4">
-          <Field label="What did the owner or tenant say?" hint="Saves by itself when you pause or move away. Don't type full phone numbers.">
-            <Textarea rows={3} value={text} maxLength={2000} onChange={(e) => type(e.target.value)} onBlur={() => flush(u.id)} placeholder="e.g. Owner will think about 2.1 cr, call back after Diwali" />
+          <Field label="What did the owner or tenant say?" hint="Press Save to keep it. Don't type full phone numbers.">
+            <Textarea rows={3} value={text} maxLength={2000} onChange={(e) => type(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); } }}
+              placeholder="e.g. Owner will think about 2.1 cr, call back after Diwali" />
           </Field>
-          <p aria-live="polite" className={cn("flex h-4 items-center gap-1 text-xs", save === "error" ? "text-danger" : "text-fg-subtle")}>
-            {save === "saving" && "Saving…"}{save === "saved" && <><Check className="size-3.5 text-success" /> Saved</>}{save === "error" && <>Couldn't save. Your text is kept. <button type="button" className="font-medium underline" onClick={() => { fails.current = 0; flush(u.id); }}>Try again</button></>}
-          </p>
+          <div className="flex items-center gap-3">
+            <Button size="sm" onClick={submit} loading={save === "saving"} disabled={!text.trim()}>Save</Button>
+            <p aria-live="polite" className={cn("flex items-center gap-1 text-xs", save === "error" ? "text-danger" : "text-fg-subtle")}>
+              {save === "saved" && <><Check className="size-3.5 text-success" /> Saved</>}{save === "error" && "Couldn't save. Your text is kept."}
+            </p>
+          </div>
           <Field label="Next follow-up date (optional)">
             <div className="flex items-center gap-2">
               <Input type="date" value={day} min={today} onChange={(e) => setDate(e.target.value)} className="max-w-[12rem]" aria-label="Next follow-up date" />
@@ -110,7 +114,7 @@ export function UnitRemarks({ u, canEdit, onChanged }: { u: Unit; canEdit: boole
           ))}
         </ul>
       )}
-      {(all.length > shown || list.hasNextPage) && <Button variant="ghost" size="sm" loading={list.isFetchingNextPage} onClick={more}>Show more</Button>}
+      {(all.length > shown || list.hasNextPage) && <Button variant="ghost" size="sm" loading={list.isFetchingNextPage} onClick={more}>{hidden > 0 ? `Show more (${hidden} hidden)` : "Show more"}</Button>}
       {shown > SHOWN && <Button variant="ghost" size="sm" onClick={() => setShown(SHOWN)}>Show less</Button>}
     </section>
   );
