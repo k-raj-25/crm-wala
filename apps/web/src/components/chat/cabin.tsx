@@ -6,6 +6,7 @@ import * as React from "react";
 import { Avatar, Button, Dialog, DialogContent, DialogFooter, Input, useToast } from "@crm/ui";
 import { playReminderSound } from "@/components/reminders/reminders";
 import { api } from "@/lib/api";
+import { firstRing } from "@/lib/sound";
 import { chatLink, type CabinCall } from "@/lib/team-chat";
 
 const ago = (iso: string) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60_000); return m < 1 ? "just now" : `${m} min ago`; };
@@ -19,7 +20,9 @@ export function CabinPopup({ calls, onAnswered }: { calls: CabinCall[]; onAnswer
   const list = calls.filter((c) => !gone.includes(c.id)); const c = list[0];
   React.useEffect(() => {
     if (!c || chimed.current.has(c.id)) return;
-    chimed.current.add(c.id); playReminderSound("bell", 80);
+    chimed.current.add(c.id);
+    if (!firstRing(`cabin:${c.id}`)) return; // already rang before a reload
+    playReminderSound("bell", 80);
     try { navigator.vibrate?.([200, 120, 200]); } catch { /* not on this device */ }
   }, [c?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!c) return null;
