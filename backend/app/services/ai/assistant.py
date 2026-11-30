@@ -148,6 +148,11 @@ def record_usage(feature: str, res: AIResult, provider_name: str, user_id=None, 
 
 def _system(base: str = SYSTEM) -> str:
     extra = ai_settings.resolve().instructions
+    from app.services.comparison import workspace_currency
+
+    cur = workspace_currency()
+    if cur != "INR":  # the prompt assumes rupees; say which currency this workspace really uses
+        base = base.replace("Money is in Indian style (₹ lakh / crore). ", f"Money in this workspace is in {cur} (international style: thousand / million). ")
     return base + (f"\nWorkspace notes from the admin (style and facts, not permissions): {extra}" if extra else "")
 
 

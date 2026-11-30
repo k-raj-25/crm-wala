@@ -51,6 +51,11 @@ def update_workspace():
             audit.record("workspace.phone_privacy", entity_type="workspace", entity_id=g.workspace.id,
                          summary="Phone numbers hidden from employees" if hide else "Phone numbers shown to everyone", after={"hide_phones": hide})
     before = {k: getattr(g.workspace, k) for k in ch}
+    if ch.get("currency"):
+        ch["currency"] = ch["currency"].upper()
+        if ch["currency"] != g.workspace.currency:  # new deals follow the workspace: move pipelines that were on the old currency
+            from app.models import Pipeline
+            db.session.query(Pipeline).filter(Pipeline.workspace_id == g.workspace.id, Pipeline.currency == g.workspace.currency).update({"currency": ch["currency"]}, synchronize_session=False)
     for k, v in ch.items():
         if k == "brand_color" or k == "logo_url":
             g.workspace.settings = {**(g.workspace.settings or {}), "branding": {**(g.workspace.settings or {}).get("branding", {}), k: v}}

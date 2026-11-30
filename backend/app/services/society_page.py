@@ -128,6 +128,7 @@ def build(project: Project, link: Link, token: str) -> dict:
         return {"id": str(f.id), "filename": f.filename, "mime_type": f.mime_type, "size_bytes": f.size_bytes,
                 "url": file_url(token, f.id), "download_url": file_url(token, f.id, download=True)}
 
+    cur = getattr(db.session.get(Workspace, project.workspace_id), "currency", None) or "INR"  # public page: no signed-in workspace, so use the project's
     sizes = []
     for z in project.sizes or []:
         if not z.get("label"):
@@ -141,7 +142,7 @@ def build(project: Project, link: Link, token: str) -> dict:
                 plan = None
         sizes.append({"label": z["label"], "area_sqft": z.get("area_sqft"),
                       "area": f"{_indian_digits(round(z['area_sqft']))} sq ft" if z.get("area_sqft") else None,
-                      "from_price": inr(cheapest) if show_prices and cheapest is not None else None, "available": n,
+                      "from_price": inr(cheapest, currency=cur) if show_prices and cheapest is not None else None, "available": n,
                       "floor_plan": shown(plan) if plan is not None and plan.doc_kind == "floor_plan" else None})
 
     brochures = [f for f in files if f.doc_kind == "brochure"]
@@ -156,9 +157,9 @@ def build(project: Project, link: Link, token: str) -> dict:
             "city": project.city, "address": project.address, "rera_id": project.rera_id, "description": project.description,
             "amenities": [a for a in (project.amenities or []) if a and a.strip()], "video_url": project.video_url,
             "towers": towers, "total_flats": counts["total"], "available": counts["available"],
-            "starting_price": inr(lo) if show_prices and lo is not None else None,
-            "price_range": (inr(lo) if lo == hi else f"{inr(lo)} – {inr(hi)}") if show_prices and lo is not None else None,
-            "avg_rate": f"₹{_indian_digits(round(rate))}" if show_prices and rate is not None else None,
+            "starting_price": inr(lo, currency=cur) if show_prices and lo is not None else None,
+            "price_range": (inr(lo, currency=cur) if lo == hi else f"{inr(lo, currency=cur)} – {inr(hi, currency=cur)}") if show_prices and lo is not None else None,
+            "avg_rate": inr(round(rate), currency=cur) if show_prices and rate is not None else None,
         },
         "sizes": sizes,
         "photos": [shown(f) for f in photos],

@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, Building2, ChevronLeft, ChevronRight, Download, FileText, ImagePlus, Info, LayoutTemplate, MapPin, Pencil, Plus, Ruler, Sparkles, Star, Upload, Video, X } from "lucide-react";
 import * as React from "react";
-import { ApiError, Button, Card, Dialog, DialogContent, DialogFooter, Field, Input, Skeleton, cn, useToast } from "@crm/ui";
+import { ApiError, Button, Card, Dialog, DialogContent, DialogFooter, Field, Input, Skeleton, cn, useToast, formatMoney } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess, useCustomFields } from "@/lib/queries";
 import { BHK_OPTIONS, money, sizeMatches } from "@/lib/realestate";
@@ -291,7 +291,7 @@ const clean = (d: Record<string, unknown>) => Object.fromEntries(Object.entries(
 const customText = (type: string, v: unknown): string => {
   if (v == null || v === "" || (Array.isArray(v) && !v.length)) return "";
   if (type === "checkbox") return v ? "Yes" : "";
-  if (type === "currency") return Number(v) >= 1000 ? money(Number(v)) : `₹${Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  if (type === "currency") return Number(v) >= 1000 ? money(Number(v)) : formatMoney(Number(v), undefined, { decimals: Number.isInteger(Number(v)) ? 0 : 2 });
   if (Array.isArray(v)) return v.join(", ");
   return String(v);
 };

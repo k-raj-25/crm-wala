@@ -4,7 +4,7 @@ import { cn } from "../lib/cn";
 import { Select } from "./menus";
 import type { Option } from "./menus";
 import { InfoTip } from "./tooltip";
-import { cleanAmount, groupIndian } from "../lib/format";
+import { amountInWords, cleanAmount, getCurrency, groupAmount } from "../lib/format";
 
 const base =
   "w-full rounded-md border border-border bg-surface px-3 text-sm text-fg shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-fg-subtle hover:border-border-strong focus:border-primary focus:outline-none focus:ring-4 focus:ring-[var(--ring)] disabled:cursor-not-allowed disabled:bg-bg-subtle disabled:opacity-70 aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-[color-mix(in_srgb,var(--danger)_25%,transparent)]";
@@ -41,10 +41,15 @@ type PriceInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "value"
   value: string | number | null | undefined;
   onValueChange: (raw: string) => void;
   icon?: React.ReactNode; invalid?: boolean;
+  /** Which currency the amount is in; the workspace currency when left out. Sets the commas and the words. */
+  currency?: string;
+  /** Shows the amount in words under the box ("Twenty-Five Lakh Rupees Only"). On by default; filters turn it off. */
+  words?: boolean;
 };
 
-/** Money box that shows Indian commas while you type (12,34,567) but hands back the exact plain number. Never rounds; 2 decimals max. */
-export const PriceInput = React.forwardRef<HTMLInputElement, PriceInputProps>(({ value, onValueChange, onBlur, ...props }, ref) => {
+/** Money box that shows commas while you type (12,34,567 for INR, 1,234,567 for other currencies) but hands back the exact plain number,
+ *  with the live amount in words under it. Never rounds; 2 decimals max. */
+export const PriceInput = React.forwardRef<HTMLInputElement, PriceInputProps>(({ value, onValueChange, onBlur, currency, words = true, ...props }, ref) => {
   const inner = React.useRef<HTMLInputElement | null>(null);
   const raw = value == null ? "" : cleanAmount(String(value));
   const caretDigits = React.useRef<number | null>(null);
@@ -57,9 +62,14 @@ export const PriceInput = React.forwardRef<HTMLInputElement, PriceInputProps>(({
     while (pos < el.value.length && seen < n) { if (/[\d.]/.test(el.value[pos])) seen++; pos++; }
     try { el.setSelectionRange(pos, pos); } catch { /* not focused */ }
   });
-  return (
+  const cur = currency || getCurrency();
+  const autoId = React.useId();
+  const wordsId = `${props.id ?? autoId}-words`;
+  const text = words ? amountInWords(raw, cur) : "";
+  const box = (
     <Input
-      {...props} ref={setRefs} type="text" inputMode="decimal" autoComplete="off" value={groupIndian(raw)}
+      {...props} ref={setRefs} type="text" inputMode="decimal" autoComplete="off" value={groupAmount(raw, cur)}
+      aria-describedby={text ? [props["aria-describedby"], wordsId].filter(Boolean).join(" ") : props["aria-describedby"]}
       onChange={(e) => {
         const el = e.target;
         caretDigits.current = cleanAmount(el.value.slice(0, el.selectionStart ?? el.value.length)).length;
@@ -67,6 +77,13 @@ export const PriceInput = React.forwardRef<HTMLInputElement, PriceInputProps>(({
       }}
       onBlur={(e) => { if (raw.endsWith(".")) onValueChange(raw.slice(0, -1)); onBlur?.(e); }}
     />
+  );
+  if (!words) return box;
+  return (
+    <div className="w-full min-w-0">
+      {box}
+      {text && <p id={wordsId} aria-live="polite" className="mt-1 text-xs leading-snug text-fg-muted" data-amount-words>{text}</p>}
+    </div>
   );
 });
 PriceInput.displayName = "PriceInput";

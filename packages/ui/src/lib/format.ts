@@ -1,14 +1,28 @@
 const SYMBOLS: Record<string, string> = { INR: "₹", USD: "$", EUR: "€", GBP: "£", AUD: "A$", CAD: "C$", SGD: "S$", AED: "AED " };
 
-/** Full currency amount, e.g. ₹18,50,000 (Indian grouping for INR). */
-export function formatMoney(value: number | string | null | undefined, currency = "INR", opts: { decimals?: number } = {}) {
+/** The currencies a workspace can pick in Settings. */
+export const CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD", "CAD"] as const;
+
+let current = "INR";
+/** Sets the workspace currency every amount uses when no currency is passed. The app shell calls it with the workspace's currency. */
+export function setCurrency(c: string | null | undefined) { if (c && /^[A-Za-z]{3}$/.test(c)) current = c.toUpperCase(); }
+/** The workspace currency (INR until the app shell sets it). */
+export const getCurrency = () => current;
+/** "₹", "$", "AED": for labels like "Price (₹)". */
+export const currencySymbol = (currency: string = current) => (SYMBOLS[currency] ?? currency + " ").trim();
+
+/** Swaps the "(₹)" in a static label for the workspace currency: "Budget from (₹)" -> "Budget from ($)". */
+export const moneyLabel = (label: string) => label.replace("(₹)", `(${currencySymbol()})`);
+
+/** Full currency amount, e.g. ₹18,50,000 (Indian grouping for INR, 1,850,000 for others). */
+export function formatMoney(value: number | string | null | undefined, currency: string = current, opts: { decimals?: number } = {}) {
   const n = Number(value ?? 0);
   const locale = currency === "INR" ? "en-IN" : "en-US";
   return `${SYMBOLS[currency] ?? currency + " "}${n.toLocaleString(locale, { maximumFractionDigits: opts.decimals ?? 0, minimumFractionDigits: opts.decimals ?? 0 })}`;
 }
 
 /** Compact amount: ₹18.5L, ₹2.4Cr, $1.2M. With `exact`, falls back to the full figure whenever the short form would round the value. */
-export function formatMoneyCompact(value: number | string | null | undefined, currency = "INR", opts: { exact?: boolean } = {}): string {
+export function formatMoneyCompact(value: number | string | null | undefined, currency: string = current, opts: { exact?: boolean } = {}): string {
   const n = Number(value ?? 0);
   if (opts.exact) {
     const short: string = formatMoneyCompact(n, currency);
@@ -105,4 +119,79 @@ export function groupIndian(raw: string): string {
   const [int, dec] = raw.split(".");
   const g = int.length > 3 ? `${int.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${int.slice(-3)}` : int;
   return dec === undefined ? g : `${g}.${dec}`;
+}
+
+/** Raw digits -> 1,234,567.5 grouping (for every currency but INR). Never rounds. */
+export function groupThousands(raw: string): string {
+  const [int, dec] = raw.split(".");
+  const g = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return dec === undefined ? g : `${g}.${dec}`;
+}
+
+/** Commas the way the currency writes them: Indian (12,34,567) for INR, international (1,234,567) for the rest. */
+export const groupAmount = (raw: string, currency: string = current) => (currency === "INR" ? groupIndian(raw) : groupThousands(raw));
+
+const ONES = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+
+function under1000(n: number): string {
+  const out: string[] = [];
+  if (n >= 100) { out.push(`${ONES[Math.floor(n / 100)]} Hundred`); n %= 100; }
+  if (n >= 20) out.push(TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : ""));
+  else if (n > 0) out.push(ONES[n]);
+  return out.join(" ");
+}
+
+/** Whole number in words. Indian: Crore / Lakh / Thousand; international: Trillion / Billion / Million / Thousand. Works on bigint so huge amounts never lose digits. */
+export function numberToWords(n: bigint, indian: boolean): string {
+  if (n === 0n) return "Zero";
+  const out: string[] = [];
+  if (indian) {
+    const crore = n / 10000000n; n %= 10000000n;
+    if (crore > 0n) out.push(`${numberToWords(crore, true)} Crore`);
+    const lakh = n / 100000n; n %= 100000n;
+    if (lakh > 0n) out.push(`${under1000(Number(lakh))} Lakh`);
+    const th = n / 1000n; n %= 1000n;
+    if (th > 0n) out.push(`${under1000(Number(th))} Thousand`);
+    if (n > 0n) out.push(under1000(Number(n)));
+    return out.join(" ");
+  }
+  const scales: [bigint, string][] = [[1000000000000n, "Trillion"], [1000000000n, "Billion"], [1000000n, "Million"], [1000n, "Thousand"]];
+  for (const [size, name] of scales) {
+    if (n >= size) {
+      const q = n / size; n %= size;
+      out.push(`${q >= 1000n ? numberToWords(q, false) : under1000(Number(q))} ${name}`);
+    }
+  }
+  if (n > 0n) out.push(under1000(Number(n)));
+  return out.join(" ");
+}
+
+const NAMES: Record<string, [string, string, string, string]> = {
+  // currency: [one, many, minor one, minor many]
+  INR: ["Rupee", "Rupees", "Paisa", "Paise"],
+  USD: ["US Dollar", "US Dollars", "Cent", "Cents"],
+  EUR: ["Euro", "Euros", "Cent", "Cents"],
+  GBP: ["Pound", "Pounds", "Penny", "Pence"],
+  AED: ["Dirham", "Dirhams", "Fil", "Fils"],
+  SGD: ["Singapore Dollar", "Singapore Dollars", "Cent", "Cents"],
+  AUD: ["Australian Dollar", "Australian Dollars", "Cent", "Cents"],
+  CAD: ["Canadian Dollar", "Canadian Dollars", "Cent", "Cents"],
+};
+
+/** An amount the way a cheque writes it: `2500000, "INR"` -> "Twenty-Five Lakh Rupees Only", `1250000.5, "USD"` -> "One Million Two Hundred Fifty Thousand US Dollars and Fifty Cents Only".
+ *  Indian numbering for INR, international for the rest. Empty for a blank or unreadable amount. */
+export function amountInWords(value: number | string | null | undefined, currency: string = current): string {
+  const raw = cleanAmount(String(value ?? ""));
+  if (!raw || raw === ".") return "";
+  const [int, dec = ""] = raw.split(".");
+  const whole = BigInt(int || "0");
+  const minor = Number((dec + "00").slice(0, 2));
+  const [one, many, minorOne, minorMany] = NAMES[currency] ?? [currency, currency, "", ""];
+  const indian = currency === "INR";
+  const parts: string[] = [];
+  if (whole > 0n || minor === 0) parts.push(`${numberToWords(whole, indian)} ${whole === 1n ? one : many}`);
+  if (minor > 0 && minorMany) parts.push(`${numberToWords(BigInt(minor), indian)} ${minor === 1 ? minorOne : minorMany}`);
+  else if (minor > 0) parts[0] = `${numberToWords(whole, indian)} point ${String(dec.slice(0, 2)).split("").map((d) => ONES[Number(d)]).join(" ")} ${many}`;
+  return `${parts.join(" and ")} Only`;
 }

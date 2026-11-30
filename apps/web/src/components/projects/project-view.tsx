@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { useFilterToast } from "@/lib/use-filter-toast";
-import { ApiError, Badge, Popover, PopoverContent, PopoverTrigger, BarsChart, Button, Card, ConfirmDialog, DonutChart, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, Segmented, Skeleton, Tooltip, cn, formatMoneyCompact, useTheme, useToast, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs } from "@crm/ui";
+import { ApiError, Badge, Popover, PopoverContent, PopoverTrigger, BarsChart, Button, Card, ConfirmDialog, DonutChart, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, Segmented, Skeleton, Tooltip, cn, formatMoneyCompact, useTheme, useToast, ColumnsPicker, ColumnsScope, Td, Th, useColumnPrefs, formatMoney } from "@crm/ui";
 import { ListingWriter } from "@/components/ai/listing-writer";
 import { SocietyCompareButton } from "@/components/compare/society-compare";
 import { ShareSocietyButton } from "@/components/society/share-society";
@@ -415,7 +415,7 @@ function Analytics({ project, b }: { project: Project; b: Building }) {
   const donut = STATUS_ORDER.filter((s) => (project.summary.counts[s] ?? 0) > 0).map((s) => ({ name: STATUS[s].label, value: project.summary.counts[s] ?? 0, color: col(s) }));
   const tiles: [string, string, string][] = [
     ["Taken", `${project.summary.occupancy_pct}%`, "of all flats in the project"], ["Available", String(project.summary.available), "vacant or listed"],
-    ["Sold value", formatMoneyCompact(sum.data?.sold_value ?? 0), "completed sales"], ["Average rate", sum.data?.avg_price_per_sqft ? `₹${Math.round(sum.data.avg_price_per_sqft).toLocaleString("en-IN")}` : "—", "per sq ft"],
+    ["Sold value", formatMoneyCompact(sum.data?.sold_value ?? 0), "completed sales"], ["Average rate", sum.data?.avg_price_per_sqft ? formatMoney(Math.round(sum.data.avg_price_per_sqft)) : "—", "per sq ft"],
   ];
   return (
     <div className="space-y-4">

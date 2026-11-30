@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, Send } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Badge, Checkbox, EmptyState, Input, NativeSelect, Skeleton, Switch, Textarea, formatDate, useToast, WhatsAppIcon } from "@crm/ui";
+import { Badge, Checkbox, EmptyState, Input, NativeSelect, PriceInput, Skeleton, Switch, Textarea, formatDate, getCurrency, useToast, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useWaTemplates, type WaTemplate } from "../whatsapp/whatsapp";
 import { Divided, FieldRow, SettingsSection } from "./ui";
@@ -28,10 +28,11 @@ const tplKey = (t: Pick<Tpl, "name" | "language">) => `${t.name}|${t.language}`;
 const sourceLabel = (s: string) => s.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 
 /** A text box that saves when you leave it, so typing doesn't send a request per key. */
-function Draft({ value, onSave, area, ...rest }: { value: string; onSave: (v: string) => void; area?: boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
+function Draft({ value, onSave, area, money, ...rest }: { value: string; onSave: (v: string) => void; area?: boolean; money?: boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
   const [v, setV] = React.useState(value);
   React.useEffect(() => setV(value), [value]);
   const commit = () => { if (v !== value) onSave(v); };
+  if (money) return <PriceInput {...rest} value={v} onValueChange={setV} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />;
   return area
     ? <Textarea rows={9} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} disabled={rest.disabled} aria-label={rest["aria-label"]} />
     : <Input {...rest} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />;
@@ -131,9 +132,9 @@ function RulesCard({ v, s, save }: { v: View; s: Cfg; save: (c: Change) => void 
           {!v.projects.length ? <p className="text-[0.8125rem] text-fg-muted">No projects yet.</p>
             : <div className="grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">{v.projects.map((p) => <label key={p.id} className="flex items-center gap-2.5 text-sm"><Checkbox checked={r.project_ids.includes(p.id)} onCheckedChange={(x) => save({ rules: { project_ids: toggle(r.project_ids, p.id, !!x) } })} /><span className="truncate">{p.name}</span></label>)}</div>}
         </FieldRow>
-        <FieldRow label="Minimum budget" hint="In rupees. Leave blank for any budget.">
+        <FieldRow label="Minimum budget" hint={`In ${getCurrency()}. Leave blank for any budget.`}>
           <div className="space-y-2.5">
-            <Draft value={r.min_budget == null ? "" : String(r.min_budget)} inputMode="numeric" placeholder="e.g. 5000000" aria-label="Minimum budget"
+            <Draft money value={r.min_budget == null ? "" : String(r.min_budget)} placeholder={getCurrency() === "INR" ? "e.g. 50,00,000" : "e.g. 500,000"} aria-label="Minimum budget"
               onSave={(x) => { const n = Number(x.replace(/[^\d.]/g, "")); save({ rules: x.trim() && n > 0 ? { min_budget: n } : { clear_min_budget: true } }); }} />
             {r.min_budget != null && <label className="flex items-center gap-2.5 text-sm"><Checkbox checked={r.allow_no_budget} onCheckedChange={(x) => save({ rules: { allow_no_budget: !!x } })} />Also send when the lead has no budget</label>}
           </div>

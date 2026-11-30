@@ -5,7 +5,7 @@ import { AlertTriangle, Ban, CreditCard, Download, HelpCircle, LifeBuoy, MailWar
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
-import { Button, ColumnPrefsProvider, Dialog, DialogContent, ErrorState, Kbd, Logo, Skeleton, cn, humanDuration, useChord, useHotkey, useLocalStorage, useModKey, useTheme, useToast, applyAppearance } from "@crm/ui";
+import { setCurrency, Button, ColumnPrefsProvider, Dialog, DialogContent, ErrorState, Kbd, Logo, Skeleton, cn, humanDuration, useChord, useHotkey, useLocalStorage, useModKey, useTheme, useToast, applyAppearance } from "@crm/ui";
 import { api } from "@/lib/api";
 import { signOut } from "@/lib/session";
 import { usePwa } from "@/lib/pwa";
@@ -196,6 +196,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   }
   if (isLoading || !me?.workspace) return <div className="flex min-h-dvh"><div className="glass my-3 ml-3 hidden w-[248px] rounded-2xl border border-border bg-surface p-4 md:block"><Skeleton className="h-8 w-32" /><div className="mt-8 space-y-3">{Array.from({ length: 9 }).map((_, i) => <Skeleton key={i} className="h-8" />)}</div></div><div className="flex-1 p-8"><Skeleton className="h-9 w-64" /><Skeleton className="mt-6 h-40" /><Skeleton className="mt-4 h-72" /></div></div>;
 
+  setCurrency(me.workspace.currency); // every amount without its own currency uses the workspace one
   const allowedWhenRestricted = pathname.startsWith("/app/billing") || pathname.startsWith("/app/settings/profile") || pathname.startsWith("/app/settings/appearance") || pathname.startsWith("/app/settings/security") || pathname.startsWith("/app/settings/install") || pathname.startsWith("/app/help");
   return (
     <div className="flex min-h-dvh">

@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PartyPopper, RotateCcw } from "lucide-react";
 import * as React from "react";
-import { Button, Input, Skeleton, Switch, formatMoneyCompact, useToast } from "@crm/ui";
+import { Button, Input, PriceInput, Skeleton, Switch, formatMoneyCompact, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/queries";
 import { celebrate, type MotivationPrefs } from "../motivation/celebration";
@@ -73,9 +73,11 @@ function Amount({ value, onSave, label, currency, deals, placeholder = "No targe
   const n = Number(text.replace(/[^\d]/g, "")) || 0;
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <div className={deals ? "w-24 shrink-0" : "w-36 shrink-0"}><Input inputMode="numeric" value={text} placeholder={placeholder} aria-label={label}
-        onChange={(e) => setText(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => n !== value && onSave(n)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></div>
-      {!deals && <span className="tabular w-12 shrink-0 text-xs text-fg-muted">{n > 0 ? formatMoneyCompact(n, currency) : ""}</span>}
+      {deals
+        ? <div className="w-24 shrink-0"><Input inputMode="numeric" value={text} placeholder={placeholder} aria-label={label}
+            onChange={(e) => setText(e.target.value.replace(/[^\d]/g, ""))} onBlur={() => n !== value && onSave(n)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></div>
+        : <div className="w-48 shrink-0"><PriceInput currency={currency} value={text} placeholder={placeholder} aria-label={label}
+            onValueChange={(x) => setText(x.replace(/\..*$/, ""))} onBlur={() => n !== value && onSave(n)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></div>}
     </div>
   );
 }
