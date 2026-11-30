@@ -107,7 +107,7 @@ class DealIn(_Tagged):
     pipeline_id: uuid.UUID | None = None
     stage_id: uuid.UUID | None = None
     value: decimal.Decimal = Field(default=decimal.Decimal(0), ge=0, le=decimal.Decimal("999999999999"))
-    currency: str = Field(default="INR", min_length=3, max_length=3)
+    currency: str | None = Field(default=None, min_length=3, max_length=3)  # left out: the pipeline's (the workspace's) currency
     probability: int | None = Field(default=None, ge=0, le=100)
     priority: Priority = "medium"
     expected_close_date: dt.date | None = None

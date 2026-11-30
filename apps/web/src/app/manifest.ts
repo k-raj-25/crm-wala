@@ -29,7 +29,7 @@ export default function manifest(): MetadataRoute.Manifest {
     // long-press the home-screen icon
     shortcuts: [
       { name: "Leads", url: "/app/leads", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Daily Plan", url: "/app/tasks", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Today's Plan", url: "/app/tasks", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Projects", url: "/app/projects", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
   };

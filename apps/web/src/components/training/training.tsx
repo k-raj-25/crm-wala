@@ -42,7 +42,7 @@ export function useStartTour() {
   }), [tour, qc]);
 }
 
-const FREE = ["/app/training", "/app/help", "/app/settings/profile", "/app/settings/security", "/app/settings/appearance", "/app/settings/notifications", "/app/billing"];
+const FREE = ["/app/training", "/app/learn/training", "/app/help", "/app/settings/profile", "/app/settings/security", "/app/settings/appearance", "/app/settings/notifications", "/app/billing"];
 
 let sentToTraining = false; // once per visit, so the tour can come back to Home without being sent away
 let tourAsked = false;

@@ -5,10 +5,7 @@ import { BellRing, CalendarClock, FileClock, MoreHorizontal, Pencil, Plus, Refre
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import {
-  Avatar, Badge, Button, Card, ConfirmDialog, Dialog, DialogContent, DialogFooter, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger,
-  EmptyState, ErrorState, Field, Input, NativeSelect, Segmented, Skeleton, Switch, Textarea, cn, formatMoney, useDebounce, useToast,
-} from "@crm/ui";
+import { Avatar, Badge, Button, Card, ConfirmDialog, Dialog, DialogContent, DialogFooter, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, ErrorState, Field, Input, NativeSelect, PriceInput, Segmented, Skeleton, Switch, Textarea, cn, formatMoney, useDebounce, useToast, currencySymbol } from "@crm/ui";
 import { AsyncSelect, MemberSelect } from "@/components/forms/fields";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
@@ -75,7 +72,7 @@ export function RentalDialog({ open, onOpenChange, rental, prefill, onSaved }: {
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   React.useEffect(() => { if (open) { setF(rental ? fromRental(rental) : blank(mine)); setErrors({}); } }, [open, rental, mine]);
   const set = (ch: Partial<Form>) => setF((x) => ({ ...x, ...ch }));
-  const num = (s: string) => s.trim() === "" ? null : Number(s.replace(/[,\s₹]/g, ""));
+  const num = (s: string) => s.trim() === "" ? null : Number(s.replace(/[^\d.]/g, ""));
   const save = async () => {
     setBusy(true); setErrors({});
     const body = {
@@ -113,8 +110,8 @@ export function RentalDialog({ open, onOpenChange, rental, prefill, onSaved }: {
               <Input type="date" value={f.end_date} min={f.start_date || undefined} onChange={(e) => set({ end_date: e.target.value })} invalid={!!errors.end_date} /></Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Monthly rent (₹)"><Input inputMode="numeric" value={f.monthly_rent} placeholder="45,000" onChange={(e) => set({ monthly_rent: e.target.value.replace(/[^\d.,]/g, "") })} /></Field>
-            <Field label="Deposit (₹)" hint="Optional"><Input inputMode="numeric" value={f.deposit} onChange={(e) => set({ deposit: e.target.value.replace(/[^\d.,]/g, "") })} /></Field>
+            <Field label={`Monthly rent (${currencySymbol()})`}><PriceInput value={f.monthly_rent} placeholder="45,000" onValueChange={(x) => set({ monthly_rent: x })} /></Field>
+            <Field label={`Deposit (${currencySymbol()})`} hint="Optional"><PriceInput value={f.deposit} onValueChange={(x) => set({ deposit: x })} /></Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Landlord" hint="Optional"><Input value={f.landlord_name} maxLength={160} placeholder="Name" onChange={(e) => set({ landlord_name: e.target.value })} /></Field>
@@ -149,7 +146,7 @@ function RenewDialog({ rental, onClose }: { rental: Rental | null; onClose: () =
       <DialogContent size="sm" title={`Renew for ${rental.tenant_name}`} description={`The new agreement starts ${dateLabel(start)}, the day after this one ends.`}>
         <div className="space-y-4">
           <Field label="New end date" required><Input type="date" value={f.end_date} min={addDays(start, 1)} onChange={(e) => setF({ ...f, end_date: e.target.value })} /></Field>
-          <Field label="New monthly rent (₹)" hint={rental.monthly_rent ? `Now ${formatMoney(rental.monthly_rent)}` : undefined}><Input inputMode="numeric" value={f.monthly_rent} onChange={(e) => setF({ ...f, monthly_rent: e.target.value.replace(/[^\d.,]/g, "") })} /></Field>
+          <Field label={`New monthly rent (${currencySymbol()})`} hint={rental.monthly_rent ? `Now ${formatMoney(rental.monthly_rent)}` : undefined}><PriceInput value={f.monthly_rent} onValueChange={(x) => setF({ ...f, monthly_rent: x })} /></Field>
           <Field label="Note" hint="Optional"><Input value={f.note} maxLength={300} placeholder="e.g. 5% increase agreed" onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
         </div>
         <DialogFooter><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={go} loading={busy} disabled={!f.end_date}><RefreshCcw /> Renew</Button></DialogFooter>
@@ -263,13 +260,13 @@ export function RentalsPage() {
             onRenew={() => setRenewing(r)} onNot={() => setNotRenewing(r)} onDelete={() => setDeleting(r)} onReopen={() => reopen(r)} />)}
         </ul></Card>
       )}
-      <p className="mt-3 flex items-center gap-1.5 text-xs text-fg-subtle"><BellRing className="size-3.5" />Reminders come as a notification and a renewal task in the Daily Plan. Their manager hears if it's still undecided close to the end.</p>
+      <p className="mt-3 flex items-center gap-1.5 text-xs text-fg-subtle"><BellRing className="size-3.5" />Reminders come as a notification and a renewal task in the Today's Plan. Their manager hears if it's still undecided close to the end.</p>
       <RentalDialog open={adding} onOpenChange={setAdding} />
       <RentalDialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)} rental={editing} />
       <RenewDialog rental={renewing} onClose={() => setRenewing(null)} />
       <NotRenewingDialog rental={notRenewing} onClose={() => setNotRenewing(null)} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} title="Delete this agreement?" confirmLabel="Delete"
-        description={deleting ? `${deleting.tenant_name}'s agreement and its reminders go away. The renewal task stays in the Daily Plan.` : ""}
+        description={deleting ? `${deleting.tenant_name}'s agreement and its reminders go away. The renewal task stays in the Today's Plan.` : ""}
         onConfirm={async () => { await api.delete(`/api/v1/rentals/${deleting!.id}`); qc.invalidateQueries({ queryKey: ["rentals"] }); setDeleting(null); }} />
     </PageContainer>
   );
@@ -317,7 +314,7 @@ export function RentalSettings() {
   const toggle = (k: keyof Settings, label: string) => s && <div className="flex items-center gap-3"><Switch checked={!!s[k]} disabled={off || !s.enabled} onCheckedChange={(x) => save({ [k]: x })} aria-label={label} /><span className="text-sm">{s[k] ? "On" : "Off"}</span></div>;
   const flip = (n: number) => s && save({ days: s.days.includes(n) ? s.days.filter((x) => x !== n) : [...s.days, n].sort((a, b) => b - a) });
   return (
-    <SettingsSection title="Rent agreement reminders" description="Before a rent agreement ends, the person looking after it is reminded with a notification and a renewal task in their Daily Plan. Reminders go once the office opens, on working days. These settings apply to the whole team."
+    <SettingsSection title="Rent agreement reminders" description="Before a rent agreement ends, the person looking after it is reminded with a notification and a renewal task in their Today's Plan. Reminders go once the office opens, on working days. These settings apply to the whole team."
       actions={s && <Switch checked={s.enabled} disabled={off} onCheckedChange={(x) => save({ enabled: x })} aria-label="Rent agreement reminders on" />}>
       {!s ? <Skeleton className="h-64" /> : <>
         {off && <p className="mb-2 rounded-xl bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted">Only the owner or an admin can change these.</p>}
@@ -329,7 +326,7 @@ export function RentalSettings() {
           </FieldRow>
           <FieldRow label="On the day it ends">{toggle("on_expiry", "On the day it ends")}</FieldRow>
           <FieldRow label="Once more after it ends" hint="The day after, if nobody marked it renewed or not renewing.">{toggle("overdue", "Once more after it ends")}</FieldRow>
-          <FieldRow label="Make a renewal task" hint="A follow-up in their Daily Plan, due that morning, so it also pops up as a reminder. It closes when the agreement is renewed or not.">{toggle("create_task", "Make a renewal task")}</FieldRow>
+          <FieldRow label="Make a renewal task" hint="A follow-up in their Today's Plan, due that morning, so it also pops up as a reminder. It closes when the agreement is renewed or not.">{toggle("create_task", "Make a renewal task")}</FieldRow>
           <FieldRow label="Tell their manager" hint="Goes to the person they report to, else the owner and admins, when it is still undecided this close to the end, and again if it ends undecided.">
             <div className="flex flex-wrap items-center gap-3">{toggle("tell_manager", "Tell their manager")}
               <NativeSelect className="w-auto" value={String(s.escalate_days)} disabled={off || !s.enabled || !s.tell_manager} onChange={(e) => save({ escalate_days: Number(e.target.value) })} aria-label="When to tell the manager">

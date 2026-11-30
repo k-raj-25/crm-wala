@@ -30,11 +30,15 @@ If you run Postgres in Docker for local development, use the volume-backed file 
 docker rm -f crm-pg                                  # remove any old container started without a volume
 docker compose -f docker-compose.dev.yml up -d       # Postgres + Redis with persistent volumes
 cd backend; flask db upgrade; flask seed-demo        # one-time: create tables and (optionally) demo data
+flask seed-learn-demo                                # adds Learn & Grow demo content to an existing demo workspace (--workspace <slug> for another)
+flask demo-data                                      # demo data for Marketing & ROI, Today's Plan and Learn & Grow (--workspace <slug or owner email>, --only, --refresh, --remove)
 ```
 
 After that, restarting the apps, Docker or your PC keeps your accounts and data. Never run `docker compose down -v` unless you want to erase everything.
 
 ## Quick start
+
+**On a Mac (or Linux), one command:** `./start-local.sh` (add `--admin` for the Super Admin app). It starts Docker, Postgres and Redis, sets up the Python and npm packages the first time, creates `backend/.env` if missing, migrates, starts the API and web app and opens the browser. Needs Docker Desktop, Node 22 and Python 3.12.
 
 Needs Node 22+, Python 3.12+, PostgreSQL 16 and Redis. (Or `docker compose up --build` — see [Docker](#docker).)
 

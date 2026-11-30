@@ -5,7 +5,7 @@ export type Preferences = { theme?: "light" | "dark" | "system"; accent?: Accent
 export type LeadStatus = { key: string; label: string; color: string };
 export type Access = { state: "full" | "grace" | "restricted" | "suspended"; reason: string | null; seconds_left: number | null; trial_stage: "day1" | "day2" | "final" | "expired" | null; ends_at: string | null };
 export type Subscription = { plan_key: string; plan_name: string; status: string; interval: string | null; trial_ends_at: string | null; trial_started_at: string | null; current_period_end: string | null; grace_ends_at: string | null; cancel_at_period_end: boolean; access: Access };
-export type Workspace = { id: Id; name: string; slug: string; logo_url?: string | null; brand_color?: string | null; industry?: string | null; company_size?: string | null; website?: string | null; sales_model?: string | null; goals: string[]; timezone: string; currency: string; locale: string; onboarding_completed_at: string | null; onboarding_state: Record<string, unknown>; is_demo: boolean; sandbox_of?: Id | null; lead_statuses: LeadStatus[]; flat_statuses?: { key: string; label: string; color: string; base: string }[]; plan_key: string; hide_phones?: boolean; appearance?: AppearanceView; motivation?: { celebrate: boolean; sound: boolean; team_wins: boolean } };
+export type Workspace = { status_style?: Record<string, { label?: string; color?: string }>; id: Id; name: string; slug: string; logo_url?: string | null; brand_color?: string | null; industry?: string | null; company_size?: string | null; website?: string | null; sales_model?: string | null; goals: string[]; timezone: string; currency: string; locale: string; onboarding_completed_at: string | null; onboarding_state: Record<string, unknown>; is_demo: boolean; sandbox_of?: Id | null; lead_statuses: LeadStatus[]; flat_statuses?: { key: string; label: string; color: string; base: string }[]; plan_key: string; hide_phones?: boolean; appearance?: AppearanceView; motivation?: { celebrate: boolean; sound: boolean; team_wins: boolean } };
 /** Settings → Appearance: the owner's company look, this person's own changes (only light or dark while the owner has them off) and the result. */
 export type AppearanceView = {
   company: Appearance & { allow_personal: boolean }; mine: Partial<Appearance>; effective: Appearance; can_edit: boolean; can_personalise: boolean;
@@ -42,9 +42,20 @@ export type Deal = {
   unit_id?: Id | null; project_id?: Id | null; unit?: { id: Id; label: string | null } | null; project?: { id: Id; name: string | null } | null;
   lead_score: number; days_in_stage: number | null; created_at: string; closed_at: string | null; last_activity_at: string | null; lost_reason: string | null; position: number;
 };
+/** on time / late / done (no deadline) / pending (deadline ahead) / overdue / missed (a mandatory task not done on its day). */
+export type TaskOutcome = "on_time" | "late" | "done" | "pending" | "overdue" | "missed" | null;
 export type Task = {
-  id: Id; title: string; description: string | null; assignee_id: Id | null; assignee: PersonRef | null; due_at: string | null; priority: "low" | "medium" | "high" | "urgent"; status: "todo" | "in_progress" | "completed";
+  id: Id; title: string; description: string | null; assignee_id: Id | null; assignee: PersonRef | null; due_at: string | null; priority: "low" | "medium" | "high" | "urgent"; status: "todo" | "in_progress" | "completed" | "missed";
   kind: "task" | "follow_up" | "deadline"; related: Related[]; lead_id: Id | null; contact_id: Id | null; company_id: Id | null; deal_id: Id | null; completed_at: string | null; created_at: string;
+  /** mandatory = the owner's daily task (can't be deleted or changed by the person); own = they made it; assigned = someone gave it. */
+  source?: "mandatory" | "own" | "assigned"; mandatory?: boolean; routine_id?: Id | null; routine_day?: string | null; created_by?: Id | null; created_by_name?: string | null;
+  started_at?: string | null; timer_started_at?: string | null; spent_seconds?: number; running?: boolean; target_minutes?: number | null; link?: string | null;
+  late_seconds?: number | null; outcome?: TaskOutcome;
+};
+export type TaskRoutine = {
+  id: Id; title: string; description: string | null; assign_mode: "everyone" | "roles" | "people"; role_keys: string[]; user_ids: Id[]; people: { id: Id; name: string }[];
+  days: string[]; due_time: string; target_minutes: number | null; priority: Task["priority"]; link: string | null; active: boolean; next_on: string | null;
+  today: { total: number; done: number }; created_by_name: string | null; created_at: string; made_today?: number;
 };
 export type Note = { id: Id; body: string; author: PersonRef | null; pinned: boolean; created_at: string; related: Related[] };
 export type Call = { id: Id; direction: string; status: string; outcome: string | null; phone: string | null; scheduled_at: string | null; occurred_at: string | null; duration_seconds: number | null; notes: string | null; owner: PersonRef | null; created_at: string; related: Related[]; has_recording?: boolean; data?: { ai?: import("./team-chat").AiNotes | null } };
@@ -54,7 +65,7 @@ export type Activity = { id: Id; type: string; title: string; body: string | nul
 export type Member = { id: Id; user_id: Id; name: string; email: string; avatar_url: string | null; status: string; role: { id: Id; key: string; name: string; rank: number }; team_id: Id | null; reports_to?: Id | null; has_phone?: boolean; last_login_at: string | null; joined_at: string; mfa_enabled: boolean };
 export type Role = { id: Id; key: string; name: string; description: string | null; permissions: string[]; is_system: boolean; rank: number; workspace_id: Id | null };
 export type Tag = { id: Id; name: string; color: string | null };
-export type CustomFieldDef = { id: Id; entity_type: "lead" | "contact" | "company" | "deal" | "project"; key: string; label: string; field_type: string; options: string[]; required: boolean; position: number };
+export type CustomFieldDef = { id: Id; entity_type: "lead" | "contact" | "company" | "deal" | "project" | "unit"; key: string; label: string; field_type: string; options: string[]; required: boolean; position: number; applies_sizes?: string[]; applies_kinds?: string[] };
 export type SavedView = { id: Id; entity_type: string; name: string; filters: Record<string, string>; sort: string | null; columns: string[]; shared: boolean; owner_id: Id };
 export type NotificationItem = { id: Id; type: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string };
 export type Plan = { key: string; name: string; tagline: string | null; currency: string; price_monthly: number | null; price_annual: number | null; limits: Record<string, number | null>; features: string[]; highlights: string[]; is_custom: boolean; is_trial: boolean };

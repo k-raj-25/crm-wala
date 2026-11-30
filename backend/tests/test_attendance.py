@@ -61,6 +61,24 @@ def test_month_marks_offs_holidays_absent_and_leave(app):
     assert {b["kind"] for b in m["balances"]} >= {"casual", "sick", "earned", "unpaid"}
 
 
+def test_weekly_off_is_flagged_even_after_a_check_in(app):
+    owner, _ = signup(app)
+    t = _today()
+    wd = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")[t.weekday()]
+    owner.put("/api/v1/attendance/settings", json={"weekly_off": [wd]})
+    owner.post("/api/v1/attendance/check-in", json={"mode": "office"})
+    day = next(x for x in owner.get("/api/v1/attendance/month").get_json()["data"]["days"] if x["date"] == t.isoformat())
+    # the check-in still counts, but the screens are told it's a weekly off so the card looks the same
+    assert day["status"] in ("present", "late") and day["weekly_off"] is True
+    reg = owner.get("/api/v1/attendance/register").get_json()["data"]
+    flags = {d["date"]: d["weekly_off"] for d in reg["dates"]}
+    assert flags[t.isoformat()] is True and sum(flags.values()) <= 6
+    # a holiday on that weekday keeps its own name instead
+    owner.put("/api/v1/attendance/settings", json={"holidays": [{"date": t.isoformat(), "name": "Test holiday"}]})
+    reg = owner.get("/api/v1/attendance/register").get_json()["data"]
+    assert next(d for d in reg["dates"] if d["date"] == t.isoformat())["weekly_off"] is False
+
+
 def test_leave_request_approval_and_balance(app):
     owner, _ = signup(app)
     _no_offs(owner)
@@ -89,7 +107,8 @@ def test_leave_request_approval_and_balance(app):
     # those days show as leave in the month, and asking for more than is left is refused
     month = rep.get("/api/v1/attendance/month", query_string={"month": start.strftime("%Y-%m")}).get_json()["data"]
     assert next(x for x in month["days"] if x["date"] == start.isoformat())["status"] == "leave"
-    far = dt.date(start.year, 12, 1) if start.month < 12 else start + dt.timedelta(days=10)
+    # well clear of the approved days above (they can touch 1 December when the test runs in late November)
+    far = dt.date(start.year, 12, 1) if start.month < 11 else start + dt.timedelta(days=10)
     big = rep.post("/api/v1/attendance/leave", json={"kind": "sick", "start_date": far.isoformat(), "end_date": (far + dt.timedelta(days=9)).isoformat()})
     assert big.status_code == 422 and big.get_json()["error"]["code"] == "not_enough_leave"
     # approved leave that hasn't started can still be cancelled by the person

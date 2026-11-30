@@ -6,9 +6,10 @@ import { Dialog as D } from "radix-ui";
 import * as React from "react";
 import { Button, cn, formatDate, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
+import { taskConfetti } from "@/lib/confetti";
 import { useBackgroundPoll } from "@/lib/sleep-mode";
 import { useAccess } from "@/lib/queries";
-import { tone, useUnlockAudio, wakeAudio } from "@/lib/sound";
+import { firstRing, tone, useUnlockAudio, wakeAudio } from "@/lib/sound";
 import { startNavigation } from "../shell/pending-nav";
 
 export type ReminderKind = "site_visit" | "meeting" | "follow_up" | "task" | "call";
@@ -175,7 +176,9 @@ export function ReminderPopups() {
     if (fresh.length) {
       fresh.forEach((r) => chimed.current.add(r.key));
       fresh.forEach((r) => channel.current?.postMessage({ chimed: r.key }));
-      if (settings.sound) playReminderSound(settings.sound_name, settings.volume);
+      // firstRing remembers keys across reloads, so a reminder that is still up doesn't ring again when the page reloads
+      const ring = fresh.filter((r) => firstRing(`reminder:${r.key}`)).length > 0;
+      if (ring && settings.sound) playReminderSound(settings.sound_name, settings.volume);
     }
   }, [cur?.key, items.length, settings]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -192,7 +195,7 @@ export function ReminderPopups() {
       setHandled((h) => [...h, cur.key]); channel.current?.postMessage({ handled: cur.key });
       if (a === "opened") { startNavigation(cur.link); router.push(cur.link); }
       if (a === "snoozed") toast.success(`Snoozed for ${settings.snooze_minutes} minutes`);
-      if (a === "done") toast.success("Marked done");
+      if (a === "done") { void taskConfetti(); toast.success("Marked done"); }
     } catch (e) {
       toast.error("Couldn't do that", (e as Error).message);
     } finally { setBusy(null); }

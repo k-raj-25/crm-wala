@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { test, expect, devices, type Page } from "@playwright/test";
-import { api, authFile, settled, uniq, watchErrors, type Role } from "./helpers";
+import { api, authFile, settled, uniq, uniquePhone, watchErrors, type Role } from "./helpers";
 
 /**
  * The lead page and the tabbed edit drawer.
@@ -15,7 +15,7 @@ const SEARCH = "Search leads by name, phone or email…";
 
 async function makeLead(page: Page, extra: Record<string, unknown> = {}) {
   const first = uniq("Panel");
-  const r = await api(page, "POST", "/api/v1/leads", { first_name: first, last_name: "Tester", phone: "9811122233", email: `${first.toLowerCase()}@example.test`, source: "website", ...extra });
+  const r = await api(page, "POST", "/api/v1/leads", { first_name: first, last_name: "Tester", phone: uniquePhone(), email: `${first.toLowerCase()}@example.test`, source: "website", ...extra });
   expect(r.status).toBe(201);
   return { id: r.data.id as string, first, full: `${first} Tester` };
 }

@@ -14,7 +14,7 @@ import datetime as dt
 import uuid
 
 from app.extensions import db
-from app.models import Call, Meeting, Project, ReminderLog, Task, User, Workspace, WorkspaceMember
+from app.models import TASK_OPEN, Call, Meeting, Project, ReminderLog, Task, Unit, User, Workspace, WorkspaceMember
 from app.models.base import utcnow
 from app.services.related import attach_related
 
@@ -51,9 +51,9 @@ def _title(obj, rec: dict | None) -> str:
     return obj.title
 
 
-def _item(kind: str, obj, at: dt.datetime, now: dt.datetime, related: list, where: str | None) -> dict:
+def _item(kind: str, obj, at: dt.datetime, now: dt.datetime, related: list, where: str | None, unit_link: str | None = None) -> dict:
     rec = related[0] if related else None
-    link = f"/app/{PATHS[rec['type']]}/{rec['id']}" if rec else ("/app/tasks" if kind in ("task", "follow_up") else "/app/calendar")
+    link = unit_link or (f"/app/{PATHS[rec['type']]}/{rec['id']}" if rec else ("/app/tasks" if kind in ("task", "follow_up") else "/app/calendar"))
     return {
         "key": f"{kind}:{obj.id}:{at.isoformat()}", "type": kind, "id": str(obj.id), "title": _title(obj, rec),
         "at": at.isoformat(), "missed": at < now, "where": where, "record": rec, "link": link,
@@ -73,7 +73,7 @@ def _candidates(ws: Workspace, user_id, now: dt.datetime, cfg: dict) -> list[tup
     tk = [k for k in ("follow_up", "task") if k in kinds]
     if tk:
         for t in db.session.query(Task).filter(Task.workspace_id == ws.id, Task.assignee_id == user_id, Task.deleted_at.is_(None),
-                                               Task.status != "completed", Task.due_at >= lo, Task.due_at <= hi):
+                                               Task.status.in_(TASK_OPEN), Task.due_at >= lo, Task.due_at <= hi):
             kind = "follow_up" if t.kind == "follow_up" else "task"
             if kind in tk:
                 out.append((kind, t, t.due_at))
@@ -115,12 +115,16 @@ def due(ws: Workspace, user_id, now: dt.datetime | None = None) -> list[dict]:
     attach_related([o for _, o, _ in keep], rel)
     projects = {p.id: p.name for p in db.session.query(Project.id, Project.name).filter(
         Project.id.in_({o.project_id for k, o, _ in keep if k in ("meeting", "site_visit") and o.project_id}))}
+    unit_ids = {o.unit_id for k, o, _ in keep if isinstance(o, Task) and o.unit_id}
+    units = {u.id: u for u in db.session.query(Unit.id, Unit.project_id, Unit.number).filter(Unit.id.in_(unit_ids))} if unit_ids else {}
     out = []
     for (kind, obj, at), r in zip(keep, rel):
         where = None
+        unit = units.get(getattr(obj, "unit_id", None)) if isinstance(obj, Task) else None
+        unit_link = f"/app/projects/{unit.project_id}?unit={unit.id}" if unit else None
         if kind in ("meeting", "site_visit"):
             where = " · ".join(x for x in (projects.get(obj.project_id), obj.location) if x) or None
-        out.append(_item(kind, obj, at, now, r["related"], where))
+        out.append(_item(kind, obj, at, now, r["related"], where, unit_link))
     return out
 
 

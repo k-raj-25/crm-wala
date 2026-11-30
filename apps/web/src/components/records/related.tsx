@@ -2,15 +2,17 @@
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, CheckCircle2, Mic, Download, FileText, Mail, Paperclip, Phone, Pin, Play, Plus, Trash2, UploadCloud } from "lucide-react";
+import { Calendar, CheckCircle2, Mic, Download, FileText, Lock, Mail, Paperclip, Phone, Pin, Play, Plus, Trash2, UploadCloud, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, Button, Card, ColorChip, ConfirmDialog, EmptyState, Input, SkeletonRows, Textarea, cn, formatDate, formatMoney, timeAgo, useModKey, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
+import { taskConfetti } from "@/lib/confetti";
 import { CALL_OUTCOMES, label } from "@/lib/constants";
 import { useAccess } from "@/lib/queries";
 import type { Call, Contact, Deal, EmailMsg, Meeting, Note, Task } from "@/lib/types";
 import { useUI } from "../shell/ui-context";
+import { OutcomeBadge, SourceBadge, TimeSpent, isoDay, lockedReason, useTaskRights } from "../tasks/plan-kit";
 import { CallAiNotes, MeetingRecorder, MeetingRecording } from "./ai-recording";
 
 export type Scope = { entity: "lead" | "contact" | "company" | "deal"; id: string; label?: string };
@@ -43,12 +45,30 @@ export function NotesTab({ scope }: { scope: Scope }) {
   );
 }
 
-export function TaskRow({ t, onToggle }: { t: Task; onToggle: (t: Task) => void }) {
-  const done = t.status === "completed"; const overdue = !done && t.due_at && new Date(t.due_at) < new Date();
+/** A task in a list. `labels` adds who it's from (Mandatory / My task / From …), how it went and the clock; a mandatory task
+ *  always shows its lock label, and its check box only works for its own person on its day. `onOpen` makes the title open it. */
+export function TaskRow({ t, onToggle, labels, onOpen }: { t: Task; onToggle: (t: Task) => void; labels?: boolean; onOpen?: (t: Task) => void }) {
+  const rights = useTaskRights();
+  const done = t.status === "completed"; const missed = t.status === "missed"; const overdue = !done && !missed && t.due_at && new Date(t.due_at) < new Date();
+  const locked = missed || !rights.act(t, isoDay(new Date())) || (!!t.mandatory && !rights.mine(t));
   return (
-    <li className="group flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-surface-hover">
-      <button onClick={() => onToggle(t)} aria-label={done ? "Mark as to do" : "Mark complete"} aria-pressed={done} className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition-all", done ? "border-success bg-success text-white" : "border-border-strong hover:border-primary")}>{done && <CheckCircle2 className="size-5 -m-0.5 fill-success text-white" />}</button>
-      <div className="min-w-0 flex-1"><p className={cn("truncate text-sm", done && "text-fg-subtle line-through")}>{t.title}</p><p className="flex items-center gap-2 text-xs text-fg-subtle">{t.due_at && <span className={cn(overdue && "font-medium text-danger")}>{formatDate(t.due_at, "datetime")}</span>}{t.kind === "follow_up" && <Badge tone="info">Follow-up</Badge>}<AiMarkBadge ai={(t as { ai?: AiMark }).ai} compact /></p></div>
+    <li className="group flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-surface-hover" data-task={t.id} data-mandatory={t.mandatory ? "true" : undefined}>
+      <button onClick={() => !locked && onToggle(t)} disabled={locked} title={locked ? lockedReason(t) : undefined} aria-label={missed ? "Missed" : done ? "Mark as to do" : "Mark complete"} aria-pressed={done}
+        className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition-all disabled:cursor-not-allowed", missed ? "border-danger text-danger" : done ? "border-success bg-success text-white" : locked ? "border-border-strong opacity-60" : "border-border-strong hover:border-primary")}>
+        {done && <CheckCircle2 className="size-5 -m-0.5 fill-success text-white" />}{missed && <X className="size-3.5" />}{!done && !missed && locked && t.mandatory && <Lock className="size-2.5 text-fg-subtle" />}
+      </button>
+      <div className="min-w-0 flex-1">
+        {onOpen ? <button type="button" onClick={() => onOpen(t)} className={cn("block max-w-full truncate text-left text-sm hover:text-primary", done && "text-fg-subtle line-through")}>{t.title}</button>
+          : <p className={cn("truncate text-sm", done && "text-fg-subtle line-through")}>{t.title}</p>}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle">
+          {(labels || t.mandatory) && <SourceBadge t={t} mine={rights.mine(t)} />}
+          {labels && <OutcomeBadge t={t} />}
+          {t.due_at && <span className={cn(overdue && "font-medium text-danger")}>{formatDate(t.due_at, "datetime")}</span>}
+          {t.kind === "follow_up" && <Badge tone="info">Follow-up</Badge>}
+          {labels && <TimeSpent t={t} />}
+          <AiMarkBadge ai={(t as { ai?: AiMark }).ai} compact />
+        </p>
+      </div>
       {t.priority !== "medium" && <Badge tone={t.priority === "urgent" ? "danger" : t.priority === "high" ? "warning" : "neutral"}>{label(t.priority)}</Badge>}
       {t.assignee && <Avatar name={t.assignee.name} size={22} />}
     </li>
@@ -58,13 +78,13 @@ export function TaskRow({ t, onToggle }: { t: Task; onToggle: (t: Task) => void 
 export function useToggleTask() {
   const qc = useQueryClient(); const toast = useToast();
   return useMutation({ mutationFn: (t: Task) => api.patch(`/api/v1/tasks/${t.id}`, { status: t.status === "completed" ? "todo" : "completed" }),
-    onSuccess: (_r, t) => { qc.invalidateQueries({ queryKey: ["tasks"] }); qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["tasks-summary-badge"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); if (t.status !== "completed") toast.success("Task completed"); },
+    onSuccess: (_r, t) => { for (const k of ["tasks", "timeline", "tasks-summary", "tasks-summary-badge", "plan-report", "plan-routines", "dashboard", "calendar"]) qc.invalidateQueries({ queryKey: [k] }); if (t.status !== "completed") { void taskConfetti(); toast.success("Task completed"); } },
     onError: (e) => toast.error("Couldn't update task", (e as Error).message) });
 }
 
 export function TasksTab({ scope }: { scope: Scope }) {
   const q = useList<Task>("tasks", "/api/v1/tasks", scope, { sort: "due_at" }); const toggle = useToggleTask(); const ui = useUI(); const { can } = useAccess();
-  const tasks = q.data?.data ?? []; const open = tasks.filter((t) => t.status !== "completed"); const done = tasks.filter((t) => t.status === "completed");
+  const tasks = q.data?.data ?? []; const open = tasks.filter((t) => t.status === "todo" || t.status === "in_progress"); const done = tasks.filter((t) => t.status === "completed" || t.status === "missed");
   return (
     <div className="space-y-4">
       {can("tasks.create") && <Button variant="secondary" size="sm" onClick={() => ui.openCreate("task", fk(scope))}><Plus /> Add task</Button>}

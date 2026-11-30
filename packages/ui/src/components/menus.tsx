@@ -115,7 +115,7 @@ export function Segmented<V extends string>({ value, onChange, options, size = "
   return (
     <div ref={list} role="tablist" className={cn("hide-scrollbar inline-flex max-w-full overflow-x-auto rounded-full bg-bg-subtle p-0.5", className)}>
       {options.map((o) => (
-        <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)}
+        <button key={o.value} type="button" role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)}
           className={cn("flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 font-medium transition-all [&_svg]:size-3.5", size === "sm" ? "h-7 text-xs" : "h-8 text-[0.8125rem]", value === o.value ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg")}>
           {o.icon}{o.label}
         </button>

@@ -260,8 +260,14 @@ class Deal(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
 Index("ix_deals_ws_stage_pos", Deal.workspace_id, Deal.stage_id, Deal.position)
 
 
+# A task still to do. `missed` is a mandatory daily task from the owner that wasn't done on its day (see services/daily_plan.py).
+TASK_OPEN = ("todo", "in_progress")
+
+
 class Task(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializable):
     __tablename__ = "tasks"
+    __table_args__ = (UniqueConstraint("routine_id", "assignee_id", "routine_day", name="uq_tasks_routine_person_day"),
+                      Index("ix_tasks_ws_assignee_due", "workspace_id", "assignee_id", "due_at"))
 
     title: Mapped[str] = mapped_column(String(240), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
@@ -269,11 +275,47 @@ class Task(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializable):
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     due_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     priority: Mapped[str] = mapped_column(String(10), default="medium", server_default="medium")
-    status: Mapped[str] = mapped_column(String(15), default="todo", server_default="todo", index=True)
+    status: Mapped[str] = mapped_column(String(15), default="todo", server_default="todo", index=True)  # todo|in_progress|completed|missed
     kind: Mapped[str] = mapped_column(String(20), default="task", server_default="task")  # task|follow_up|deadline
     completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     reminder_sent_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     position: Mapped[float] = mapped_column(Numeric(20, 6), default=0, server_default="0")
+    unit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("units.id", ondelete="CASCADE"), index=True)  # the flat a follow-up reminder is about
+    # A mandatory daily task: made from the owner's routine for one person and one day. They can't delete or change it.
+    routine_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("task_routines.id", ondelete="SET NULL"), index=True)
+    routine_day: Mapped[dt.date | None] = mapped_column(Date)  # the day it is for, in the workspace's time zone
+    mandatory: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    # Its clock: runs while it is In progress, stops on pause or done. Time spent = time_spent_seconds + (now - timer_started_at).
+    started_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))  # the first time it was started
+    timer_started_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))  # set while the clock is running
+    time_spent_seconds: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    target_minutes: Mapped[int | None] = mapped_column(Integer)  # time to spend on it, e.g. 30 minutes on 99acres
+    link: Mapped[str | None] = mapped_column(String(500))  # a page or site to open for it
+
+
+class TaskRoutine(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
+    """A mandatory task the owner (or an admin) sets once, which lands in people's Today's Plan on its days.
+
+    Every day services/daily_plan.py makes one Task from it for each person it is for (`Task.routine_id` + `routine_day`),
+    labelled Mandatory. They start it, pause it and mark it done, but can't delete or change it; one still open when its day
+    ends becomes `missed`. `assign_mode`: everyone (all but the owner) | roles (`role_keys`) | people (`user_ids`)."""
+
+    __tablename__ = "task_routines"
+
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    assign_mode: Mapped[str] = mapped_column(String(10), default="everyone", server_default="everyone")
+    role_keys: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    user_ids: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    days: Mapped[list[str]] = mapped_column(ARRAY(String), default=lambda: ["mon", "tue", "wed", "thu", "fri", "sat"],
+                                            server_default=text("'{mon,tue,wed,thu,fri,sat}'"))
+    due_time: Mapped[str] = mapped_column(String(5), default="11:00", server_default="11:00")  # the deadline, local time HH:MM
+    target_minutes: Mapped[int | None] = mapped_column(Integer)
+    priority: Mapped[str] = mapped_column(String(10), default="high", server_default="high")
+    link: Mapped[str | None] = mapped_column(String(500))
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class Note(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializable):
@@ -410,7 +452,7 @@ class CustomFieldDef(Base, UUIDPk, Timestamps, Tenant, Serializable):
     __tablename__ = "custom_field_defs"
     __table_args__ = (UniqueConstraint("workspace_id", "entity_type", "key", name="uq_cf_ws_entity_key"),)
 
-    entity_type: Mapped[str] = mapped_column(String(20))  # lead|contact|company|deal|project
+    entity_type: Mapped[str] = mapped_column(String(20))  # lead|contact|company|deal|project|unit
     key: Mapped[str] = mapped_column(String(60))
     label: Mapped[str] = mapped_column(String(100))
     field_type: Mapped[str] = mapped_column(String(20))
@@ -418,6 +460,9 @@ class CustomFieldDef(Base, UUIDPk, Timestamps, Tenant, Serializable):
     options: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
     required: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Flat fields only: which sizes (1 BHK, Studio, ...) and types (apartment, shop, ...) show this field. Empty = every one.
+    applies_sizes: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    applies_kinds: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
 
 
 class SavedView(Base, UUIDPk, Timestamps, Tenant, Serializable):
@@ -523,10 +568,26 @@ class Unit(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     is_approved: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)  # the team member looking after this flat / its owner
     follow_up_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    custom: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))  # owner-defined fields (Settings > Custom fields > Flats)
+    # Flat-field keys answered by hand on this flat (not from its project size's defaults). A changed default can skip these.
+    custom_manual: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
 
     @property
     def name(self) -> str:
         return f"Unit {self.number}"
+
+
+class UnitRemark(Base, UUIDPk, Tenant, Serializable):
+    """What was said in a conversation about a flat (with the owner or tenant). Add-only: a remark is never edited or removed.
+    `created_at` is stamped by the server; the app shows it as date, day and time in the workspace's time zone."""
+
+    __tablename__ = "unit_remarks"
+    __table_args__ = (Index("ix_unit_remarks_unit_created", "unit_id", "created_at"),)
+
+    unit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("units.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
 
 class UnitEvent(Base, UUIDPk, Tenant, Serializable):
@@ -857,3 +918,38 @@ class WhatsAppCampaignRecipient(Base, UUIDPk, Timestamps, Tenant, Serializable):
     delivered_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     read_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     replied_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LearnItem(Base, UUIDPk, Timestamps, Tenant, Serializable):
+    """One thing to learn in Learn & Grow: a training video, a link, a short article or an uploaded file.
+
+    `section` says where it shows: training (Employee Training, e.g. JJ's videos), library (Real Estate Learning) or society
+    (Society Knowledge; `project_id` ties a note to one society). `audience` holds role keys; empty means everyone."""
+
+    __tablename__ = "learn_items"
+    __table_args__ = (Index("ix_learn_items_ws_section_pos", "workspace_id", "section", "position"),)
+
+    section: Mapped[str] = mapped_column(String(12), nullable=False)  # training|library|society
+    category: Mapped[str | None] = mapped_column(String(80))
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(10), default="video", server_default="video")  # video|link|article|file
+    url: Mapped[str | None] = mapped_column(String(1000))
+    body: Mapped[str | None] = mapped_column(Text)  # the article's text
+    file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("files.id", ondelete="SET NULL"))
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    audience: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    minutes: Mapped[int | None] = mapped_column(Integer)
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class LearnProgress(Base, UUIDPk, Tenant, Serializable):
+    """Someone finished (watched or read) a Learn & Grow item. Lives in the company's workspace, even when marked from a training workspace."""
+
+    __tablename__ = "learn_progress"
+    __table_args__ = (UniqueConstraint("item_id", "user_id", name="uq_learn_progress_item_user"),)
+
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("learn_items.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    completed_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=text("now()"))

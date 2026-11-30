@@ -27,3 +27,4 @@ e2e/results.json
 
 # graphify knowledge graph (rebuild locally: graphify update .)
 graphify-out/
+logs/

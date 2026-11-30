@@ -11,7 +11,7 @@ import uuid
 from sqlalchemy import func
 
 from app.extensions import db
-from app.models import Call, Lead, Meeting, Task, Unit, WhatsAppMessage
+from app.models import TASK_OPEN, Call, Lead, Meeting, Task, Unit, WhatsAppMessage
 from app.models.base import utcnow
 from app.services import lead_visibility, reporting
 from app.services.ai.actions import _tz, when_label
@@ -95,7 +95,7 @@ def _facts(ids: list[uuid.UUID], now: dt.datetime) -> dict[uuid.UUID, dict]:
 
     # Open tasks
     day_start = reporting.day_start(now)
-    for t in s.query(Task).filter(Task.lead_id.in_(ids), Task.deleted_at.is_(None), Task.status != "completed").order_by(Task.due_at.asc().nullslast()):
+    for t in s.query(Task).filter(Task.lead_id.in_(ids), Task.deleted_at.is_(None), Task.status.in_(TASK_OPEN)).order_by(Task.due_at.asc().nullslast()):
         x = f[t.lead_id]
         x["task_count"] += 1
         if t.due_at and t.due_at < now and x["task_overdue"] is None:

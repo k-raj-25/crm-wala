@@ -16,7 +16,7 @@ from sqlalchemy import func, or_
 
 from app.core.errors import ApiError, bad_request, not_found
 from app.extensions import db
-from app.models import Call, Contact, Deal, Lead, Meeting, Note, Project, Task, Unit, User, WorkspaceMember
+from app.models import TASK_OPEN, Call, Contact, Deal, Lead, Meeting, Note, Project, Task, Unit, User, WorkspaceMember
 from app.services import lead_dedupe, lead_visibility
 from app.models.base import utcnow
 from app.services import inventory, reporting
@@ -461,7 +461,7 @@ def my_day(team: bool = False) -> dict:
                                                Lead.created_at < now - dt.timedelta(hours=1)), Lead.owner_id).order_by(Lead.created_at).limit(8).all()
     holds = mine(db.session.query(Unit).filter(Unit.workspace_id == ws, Unit.deleted_at.is_(None), Unit.status == "on_hold", Unit.hold_until.isnot(None),
                                                Unit.hold_until < now + dt.timedelta(hours=24)), Unit.held_by).order_by(Unit.hold_until).limit(8).all()
-    overdue = mine(db.session.query(Task).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.status != "completed", Task.due_at < end),
+    overdue = mine(db.session.query(Task).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.status.in_(TASK_OPEN), Task.due_at < end),
                    Task.assignee_id).order_by(Task.due_at).limit(10).all()
     hold_labels, _ = inventory.labels_for({u.id for u in holds}, set())
     hold_leads = {l.id: l for l in db.session.query(Lead).filter(Lead.id.in_({u.hold_lead_id for u in holds if u.hold_lead_id}))} if holds else {}

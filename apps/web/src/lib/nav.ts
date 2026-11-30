@@ -1,7 +1,7 @@
-import { Activity, BarChart3, Bot, Building2, CalendarDays, CheckSquare, Clock, DoorOpen, FileClock, Home, Kanban, Landmark, Megaphone, MessagesSquare, Plug, Settings, UserRound, Users, Workflow } from "lucide-react";
+import { Activity, BarChart3, BookOpen, Bot, Building2, CalendarDays, CheckSquare, Clock, DoorOpen, FileClock, GraduationCap, Home, Kanban, Landmark, Megaphone, MessagesSquare, Plug, School, Settings, Sprout, UserRound, Users, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-export type NavGroup = "work" | "sales" | "properties" | "insights" | "tools";
+export type NavGroup = "work" | "sales" | "properties" | "insights" | "learn" | "tools";
 export type NavItem = { href: string; label: string; icon: LucideIcon; perm?: string; feature?: string; chord?: string; group?: NavGroup };
 /** The sidebar's folding sections, top to bottom. Home sits above them and Settings below; only one section is open at a time. */
 export const NAV_GROUPS: { key: NavGroup; label: string }[] = [
@@ -9,12 +9,13 @@ export const NAV_GROUPS: { key: NavGroup; label: string }[] = [
   { key: "sales", label: "Sales" },
   { key: "properties", label: "Properties" },
   { key: "insights", label: "Insights" },
+  { key: "learn", label: "Learn & Grow" },
   { key: "tools", label: "Tools" },
 ];
 /** Built for realtors: Home on top, then the pages grouped by the job they help with, Settings at the bottom. */
 export const NAV: NavItem[] = [
   { href: "/app", label: "Home", icon: Home, chord: "h" },
-  { href: "/app/tasks", label: "Daily Plan", icon: CheckSquare, perm: "tasks.read", chord: "t", group: "work" },
+  { href: "/app/tasks", label: "Today's Plan", icon: CheckSquare, perm: "tasks.read", chord: "t", group: "work" },
   // Chats holds team chat and email (the old Inbox) on one page, with a switch at the top
   { href: "/app/chat", label: "Chats", icon: MessagesSquare, chord: "x", group: "work" },
   { href: "/app/calendar", label: "Calendar", icon: CalendarDays, perm: "meetings.read", chord: "k", group: "work" },
@@ -25,10 +26,15 @@ export const NAV: NavItem[] = [
   { href: "/app/campaigns", label: "Campaigns", icon: Megaphone, perm: "campaigns.manage", feature: "whatsapp_integration", chord: "m", group: "sales" },
   { href: "/app/projects", label: "Projects", icon: Building2, perm: "projects.read", chord: "b", group: "properties" },
   { href: "/app/inventory", label: "Inventory", icon: DoorOpen, perm: "units.read", chord: "v", group: "properties" },
-  { href: "/app/companies", label: "Builders", icon: Landmark, perm: "companies.read", chord: "o", group: "properties" },
   { href: "/app/rentals", label: "Rentals", icon: FileClock, perm: "units.read", chord: "y", group: "properties" },
   { href: "/app/reports", label: "Reports", icon: BarChart3, perm: "reports.read", chord: "r", group: "insights" },
   { href: "/app/activities", label: "Activities", icon: Activity, perm: "activities.read", chord: "a", group: "insights" },
+  // Learn & Grow: Builders moved here from Properties (same page and data, same /app/companies address), with the team's learning
+  { href: "/app/learn", label: "Overview", icon: Sprout, chord: "g", group: "learn" },
+  { href: "/app/companies", label: "Builders", icon: Landmark, perm: "companies.read", chord: "o", group: "learn" },
+  { href: "/app/learn/training", label: "Employee Training", icon: GraduationCap, chord: "i", group: "learn" },
+  { href: "/app/learn/societies", label: "Society Knowledge", icon: School, chord: "z", group: "learn" },
+  { href: "/app/learn/library", label: "Real Estate Learning", icon: BookOpen, chord: "w", group: "learn" },
   { href: "/app/ai", label: "AI Assistant", icon: Bot, perm: "ai.use", chord: "j", group: "tools" },
   { href: "/app/automations", label: "Automations", icon: Workflow, perm: "automations.read", chord: "u", group: "tools" },
   { href: "/app/integrations", label: "Integrations", icon: Plug, chord: "n", group: "tools" },
@@ -36,7 +42,7 @@ export const NAV: NavItem[] = [
 ];
 /** Whether a menu item is the page you're on (a deal page counts as Pipeline). */
 export const navActive = (href: string, pathname: string) =>
-  href === "/app" ? pathname === "/app" : pathname.startsWith(href) || (href === "/app/pipeline" && pathname.startsWith("/app/deals")) || (href === "/app/chat" && pathname.startsWith("/app/inbox"));
+  href === "/app" || href === "/app/learn" ? pathname === href : pathname.startsWith(href) || (href === "/app/pipeline" && pathname.startsWith("/app/deals")) || (href === "/app/chat" && pathname.startsWith("/app/inbox"));
 /** The section holding the page you're on, if any. */
 export const groupOf = (pathname: string) => NAV.find((n) => n.group && navActive(n.href, pathname))?.group;
 /** What a guided tour step points at for each menu item: `nav-leads`, `nav-home`… (see components/training). */

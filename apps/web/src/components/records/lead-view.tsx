@@ -72,7 +72,7 @@ function NotesFollowUps({ id, lead, name, setTab }: { id: string; lead: Rec; nam
   const { can } = useAccess(); const ui = useUI(); const toggle = useToggleTask(); const qc = useQueryClient(); const toast = useToast();
   const tasks = useQuery({ queryKey: ["tasks", "lead", id, { sort: "due_at" }], queryFn: () => api.page<Task>("/api/v1/tasks", { lead_id: id, per_page: 50, sort: "due_at" }) });
   const notes = useQuery({ queryKey: ["notes", "lead", id, { sort: "-created_at" }], enabled: can("notes.read"), queryFn: () => api.page<Note>("/api/v1/notes", { lead_id: id, per_page: 50, sort: "-created_at" }) });
-  const open = (tasks.data?.data ?? []).filter((t) => t.status !== "completed");
+  const open = (tasks.data?.data ?? []).filter((t) => t.status === "todo" || t.status === "in_progress");
   const recent = [...(notes.data?.data ?? [])].sort((a, b) => Number(b.pinned) - Number(a.pinned)).slice(0, 2);
   const next = lead.next_follow_up_at; const late = next && new Date(next) < new Date();
   const [text, setText] = React.useState("");
@@ -335,8 +335,8 @@ export function LeadView(p: LeadViewProps) {
         <dl className="divide-y divide-border/60 px-5 pb-1 pt-2">
           <InlineField label="Looking to" value={lead.intent} display={lead.intent && INTENTS.find((i) => i[0] === lead.intent)?.[1].replace("Wants to ", "")} options={INTENTS.map(([k, l]) => [k, l.replace("Wants to ", "").replace(/^\w/, (c) => c.toUpperCase())])} onSave={(v) => save({ intent: v })} editable={canEdit} placeholder="Buy, rent, invest…" />
           <InlineField label="Size" value={lead.bhk} options={BHK_OPTIONS.map((b) => [b, b])} onSave={(v) => save({ bhk: v })} editable={canEdit} placeholder="3 BHK…" />
-          <InlineField label="Budget from" type="number" value={lead.budget_min} display={lead.budget_min ? formatMoney(lead.budget_min, cur) : undefined} onSave={(v) => save({ budget_min: v === null ? null : Number(v) })} editable={canEdit} mono placeholder="Add minimum" />
-          <InlineField label="Budget up to" type="number" value={lead.budget_max} display={lead.budget_max ? formatMoney(lead.budget_max, cur) : undefined} onSave={(v) => save({ budget_max: v === null ? null : Number(v) })} editable={canEdit} mono placeholder="Add maximum" />
+          <InlineField label="Budget from" type="money" value={lead.budget_min} display={lead.budget_min ? formatMoney(lead.budget_min, cur) : undefined} onSave={(v) => save({ budget_min: v === null ? null : Number(v) })} editable={canEdit} mono placeholder="Add minimum" />
+          <InlineField label="Budget up to" type="money" value={lead.budget_max} display={lead.budget_max ? formatMoney(lead.budget_max, cur) : undefined} onSave={(v) => save({ budget_max: v === null ? null : Number(v) })} editable={canEdit} mono placeholder="Add maximum" />
           <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2 text-sm"><dt className="pt-1.5 text-[0.8125rem] text-fg-muted">Preferred areas</dt><dd className="min-w-0">{canEdit
             ? <AreaInput value={lead.locations ?? []} onChange={(a) => save({ locations: a })} placeholder="Add areas…" />
             : areas.length ? <div className="flex flex-wrap gap-1.5 pt-1">{areas.map((a) => <span key={a} className={pill}>{a}</span>)}</div> : <span className="text-fg-subtle">—</span>}</dd></div>

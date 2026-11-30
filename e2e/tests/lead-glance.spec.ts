@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { test, expect, devices, type Page } from "@playwright/test";
-import { api, authFile, settled, uniq, watchErrors } from "./helpers";
+import { api, authFile, settled, uniq, uniquePhone, watchErrors } from "./helpers";
 
 /**
  * The lead view "at a glance": only what matters shows first, the rest is one click or a scroll away.
@@ -19,7 +19,7 @@ const NOTE = "Met at the property expo. Wants a corner flat on a high floor, eas
 
 async function makeLead(page: Page, extra: Record<string, unknown> = {}) {
   const first = uniq("Glance");
-  const r = await api(page, "POST", "/api/v1/leads", { first_name: first, last_name: "Tester", phone: "9811122233", source: "website", ...extra });
+  const r = await api(page, "POST", "/api/v1/leads", { first_name: first, last_name: "Tester", phone: uniquePhone(), source: "website", ...extra });
   expect(r.status, JSON.stringify(r.json)).toBe(201);
   return { id: r.data.id as string, first, full: `${first} Tester` };
 }
@@ -182,7 +182,7 @@ test.describe("lead at a glance (owner)", () => {
   test("an empty lead says so plainly and offers to add the details", async ({ page }) => {
     const errors = watchErrors(page);
     const first = uniq("Bare");
-    const r = await api(page, "POST", "/api/v1/leads", { first_name: first, phone: "9811100000" });
+    const r = await api(page, "POST", "/api/v1/leads", { first_name: first, phone: uniquePhone() });
     expect(r.status).toBe(201);
     try {
       await openLead(page, r.data.id);
@@ -355,7 +355,7 @@ for (const look of LOOKS) {
         test("a full lead with a very long name fits the screen, closed and opened up", async ({ page }, testInfo) => {
           const errors = watchErrors(page);
           const first = uniq("Look");
-          const r = await api(page, "POST", "/api/v1/leads", { first_name: first, last_name: LONG, phone: "9811122233", email: `${first.toLowerCase()}.a-very-long-mailbox-name-for-testing@subdomain.example-company.test`, source: "website",
+          const r = await api(page, "POST", "/api/v1/leads", { first_name: first, last_name: LONG, phone: uniquePhone(), email: `${first.toLowerCase()}.a-very-long-mailbox-name-for-testing@subdomain.example-company.test`, source: "website",
             bhk: "3 BHK", intent: "buy", budget_min: 9000000, budget_max: 12500000, locations: AREAS, tags: TAGS, description: NOTE, next_follow_up_at: at(-2).toISOString() });
           expect(r.status, JSON.stringify(r.json)).toBe(201);
           const id = r.data.id as string;

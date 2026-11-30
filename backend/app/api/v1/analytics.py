@@ -42,30 +42,28 @@ def dashboard():
     ws = g.workspace.id
     start, end = _range()
     bucket = reporting.bucket_for(start, end)
-    mine = request.args.get("scope") == "mine"
-    owner = g.user.id if mine else None
-    try:
-        pid = request.args.get("pipeline_id")
-        return ok({
-            "range": {"from": start.isoformat(), "to": end.isoformat(), "bucket": bucket},
-            "metrics": reporting.headline_metrics(ws, start, end, owner),
-            "revenue_series": reporting.revenue_series(ws, start, end, bucket, owner),
-            "pipeline_by_stage": reporting.pipeline_by_stage(ws, pid),
-            "lead_funnel": reporting.lead_funnel(ws, start, end),
-            "sales_funnel": reporting.sales_funnel(ws, start, end),
-            "deal_velocity": reporting.deal_velocity(ws, start, end, bucket),
-            "forecast": reporting.forecast(ws),
-            "activity_feed": reporting.activity_feed(ws) if "activities.read" in g.permissions or "*" in g.permissions else [],
-            "focus": reporting.todays_focus(ws, g.user.id),
-        })
-    except ApiError:
-        raise
+    owner, view = reporting.dashboard_view(request.args.get("scope"), request.args.get("member_id"))
+    pid = request.args.get("pipeline_id")
+    return ok({
+        "range": {"from": start.isoformat(), "to": end.isoformat(), "bucket": bucket},
+        "view": view,
+        "metrics": reporting.headline_metrics(ws, start, end, owner),
+        "revenue_series": reporting.revenue_series(ws, start, end, bucket, owner),
+        "pipeline_by_stage": reporting.pipeline_by_stage(ws, pid, owner),
+        "lead_funnel": reporting.lead_funnel(ws, start, end, owner),
+        "sales_funnel": reporting.sales_funnel(ws, start, end, owner),
+        "deal_velocity": reporting.deal_velocity(ws, start, end, bucket, owner),
+        "forecast": reporting.forecast(ws, owner=owner),
+        "activity_feed": reporting.activity_feed(ws, owner=owner) if "activities.read" in g.permissions or "*" in g.permissions else [],
+        "focus": reporting.todays_focus(ws, owner),
+    })
 
 
 @bp.get("/dashboard/focus")
 @protect("reports.read")
 def focus():
-    return ok(reporting.todays_focus(g.workspace.id, g.user.id if request.args.get("scope") != "all" else None))
+    owner, _ = reporting.dashboard_view(request.args.get("scope") or "mine", request.args.get("member_id"))
+    return ok(reporting.todays_focus(g.workspace.id, owner))
 
 
 @bp.get("/reports")

@@ -10,7 +10,7 @@ from app.models import Notification, User, WorkspaceMember
 from app.services import email as email_service, push
 
 NOTIFICATION_TYPES = {
-    "new_lead": "New lead", "task_assigned": "Assigned task", "deal_update": "Deal update", "mention": "Mention",
+    "new_lead": "New lead", "task_assigned": "Assigned task", "task_completed": "Tasks your team finishes (owner and admins)", "deal_update": "Deal update", "mention": "Mention",
     "meeting_reminder": "Meeting reminder", "automation": "Automation result", "payment_issue": "Payment issue",
     "trial_ending": "Trial ending", "call": "Calls (incoming, missed, handed to you)",
     "client_viewing": "A client opens a page you shared", "first_call": "Fresh leads not called in time",

@@ -462,3 +462,33 @@ def labels_for(unit_ids: set, project_ids: set) -> tuple[dict, dict]:
         project_ids |= {r[4] for r in rows}
     projects = {r.id: r.name for r in db.session.query(Project.id, Project.name).filter(Project.id.in_(project_ids)).all()} if project_ids else {}
     return units, projects
+
+
+def follow_up_due(day: dt.date) -> dt.datetime:
+    """A follow-up is a date; the reminder fires at 9 AM that day in the workspace's time zone."""
+    from zoneinfo import ZoneInfo
+    try:
+        tz = ZoneInfo(getattr(g.workspace, "timezone", None) or "Asia/Kolkata")
+    except Exception:  # unknown zone name saved in settings
+        tz = ZoneInfo("Asia/Kolkata")
+    return dt.datetime.combine(day, dt.time(9, 0), tzinfo=tz).astimezone(dt.timezone.utc)
+
+
+def sync_follow_up_task(unit: Unit) -> None:
+    """Keep exactly one open follow-up task (and so one pop-up reminder) for the flat's Next follow-up date.
+    Set or change the date: the task moves. Clear it: the task goes. A task someone already completed is left alone."""
+    from app.models import Task
+    q = db.session.query(Task).filter(Task.unit_id == unit.id, Task.kind == "follow_up", Task.deleted_at.is_(None), Task.status != "completed")
+    task = q.first()
+    if unit.follow_up_at is None:
+        if task:
+            task.deleted_at = utcnow()
+        return
+    me = g.user.id if getattr(g, "user", None) else None
+    title = f"Follow up on {unit.name}"
+    if task is None:
+        task = Task(workspace_id=unit.workspace_id, unit_id=unit.id, kind="follow_up", title=title, created_by=me)
+        db.session.add(task)
+    task.assignee_id = unit.assigned_to_id or task.assignee_id or me
+    task.due_at = unit.follow_up_at
+    task.title = title

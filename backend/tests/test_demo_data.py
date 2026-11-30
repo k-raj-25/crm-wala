@@ -1,0 +1,63 @@
+from tests.conftest import signup
+from tests.test_phone_privacy import _member
+from tests.test_realestate import _project
+
+
+def _run(app, *args):
+    r = app.test_cli_runner().invoke(args=["demo-data", *args])
+    assert r.exit_code == 0, r.output
+    return r.output
+
+
+def test_demo_data_fills_marketing_plan_and_learn_once_and_comes_out_again(app):
+    owner, _ = signup(app)
+    rep = _member(app, owner, "sales_rep", "ravi@acme.io")
+    _member(app, owner, "manager", "mona@acme.io")
+    _project(owner)
+    email = "asha@acme.io"
+
+    _run(app, "--workspace", email)  # by the owner's email
+    m = owner.get("/api/v1/marketing/overview").get_json()["data"]
+    t = m["totals"]
+    assert t["spend"] and t["budget"] and t["leads"] > 20 and t["site_visits"] > 0 and t["impressions"]
+    assert m["previous"]["spend"] and m["previous"]["sales"] > 0
+    assert {r["key"] for r in m["platforms"] if r["spend"]} == {"meta_ads", "google_ads", "seo", "99acres", "magicbricks", "housing"}
+    assert m["settings"]["revenue_basis"] == "commission"
+    leads = owner.get("/api/v1/leads?per_page=5").get_json()
+    assert leads["meta"]["total"] > 100 and all("demo" in x["tags"] for x in leads["data"])
+
+    team = owner.get("/api/v1/plan/report?from=" + _days_ago(owner, 14)).get_json()["data"]
+    people = {p["name"]: p for p in team["people"]}
+    assert people["Ravi"]["mandatory"] > 5 and people["Ravi"]["done"] > 0 and people["Ravi"]["spent_seconds"] > 0
+    assert sum(p["late"] for p in team["people"]) > 0 and sum(p["missed"] + p["overdue"] for p in team["people"]) > 0
+    mine = rep.get("/api/v1/plan/report?from=" + _days_ago(owner, 6)).get_json()["data"]
+    assert len(mine["days"]) == 7 and mine["totals"]["total"] > 0
+    assert len(owner.get("/api/v1/learn/items?section=training").get_json()["data"]) == 7
+
+    before = owner.get("/api/v1/marketing/overview").get_json()["data"]["totals"]
+    _run(app, "--workspace", email)  # again: nothing new
+    assert owner.get("/api/v1/marketing/overview").get_json()["data"]["totals"] == before
+
+    out = _run(app, "--workspace", email, "--remove")
+    assert "removed" in out
+    m = owner.get("/api/v1/marketing/overview").get_json()["data"]
+    assert m["totals"]["spend"] is None and m["totals"]["leads"] == 0 and m["settings"]["revenue_basis"] == "deal_value"
+    assert owner.get("/api/v1/plan/report").get_json()["data"]["totals"]["total"] == 0
+    assert owner.get("/api/v1/learn/items?section=training").get_json()["data"] == []
+
+
+def test_demo_data_for_a_one_person_company_gives_the_owner_the_plan(app):
+    owner, _ = signup(app)
+    slug = owner.get("/api/v1/workspace").get_json()["data"]["slug"]
+    _run(app, "--workspace", slug, "--only", "plan")
+    uid = owner.get("/api/v1/auth/me").get_json()["data"]["user"]["id"]
+    p = owner.get(f"/api/v1/plan/report?user_id={uid}&from={_days_ago(owner, 14)}").get_json()["data"]
+    assert p["totals"]["mandatory"] > 0
+    assert owner.get("/api/v1/marketing/overview").get_json()["data"]["totals"]["spend"] is None  # only what was asked for
+
+
+def _days_ago(cl, n):
+    import datetime as dt
+
+    today = dt.date.fromisoformat(cl.get("/api/v1/plan/report").get_json()["data"]["today"])
+    return (today - dt.timedelta(days=n)).isoformat()

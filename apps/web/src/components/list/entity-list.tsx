@@ -5,7 +5,7 @@ import { Bookmark, ChevronLeft, ChevronRight, Download, FileUp, Filter, Plus, Se
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Badge, Button, Card, Checkbox, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, Popover, PopoverContent, PopoverTrigger, Select, SkeletonRows, ColumnsPicker, ColumnsScope, Table, TD, TH, THead, TR, cn, useColumnPrefs, useDebounce, useMediaQuery, useToast, type Page } from "@crm/ui";
+import { moneyLabel, Badge, Button, Card, Checkbox, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, PriceInput, Popover, PopoverContent, PopoverTrigger, Select, SkeletonRows, ColumnsPicker, ColumnsScope, Table, TD, TH, THead, TR, cn, useColumnPrefs, useDebounce, useMediaQuery, useToast, type Page } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess, useMe, useMembers, usePipelines, useTags } from "@/lib/queries";
 import type { SavedView } from "@/lib/types";
@@ -14,6 +14,7 @@ import { MemberSelect, TagInput } from "../forms/fields";
 import { PlaceFields } from "../places/place-filters";
 import { PLACE_PARAMS, placeFrom, usePlaces } from "@/lib/places";
 import { PageContainer, PageHeader } from "../shell/page";
+import { useHoldToReorder } from "./hold-to-reorder";
 import { navigate } from "../shell/pending-nav";
 import { useUI } from "../shell/ui-context";
 import type { EntityConfig, FilterDef, Row } from "./types";
@@ -22,8 +23,15 @@ const PER_PAGE = [25, 50, 100];
 
 function useFilterOptions(def: Extract<FilterDef, { kind: "multi" }>) {
   const members = useMembers(); const tags = useTags(); const { data: me } = useMe(); const pipelines = usePipelines();
+  // Builders: the industries, sizes and locations already in use, with how many builders have each
+  const facets = useQuery({ queryKey: ["companies", "facets"], enabled: !!def.from?.startsWith("builder_"), staleTime: 60_000,
+    queryFn: () => api.get<Record<"industries" | "sizes" | "locations", { value: string; count: number }[]>>("/api/v1/companies/facets") });
+  const facet = (k: "industries" | "sizes" | "locations") => (facets.data?.[k] ?? []).map((f) => ({ value: f.value, label: `${f.value} (${f.count})` }));
   if (def.options) return def.options;
   switch (def.from) {
+    case "builder_industries": return facet("industries");
+    case "builder_sizes": return facet("sizes");
+    case "builder_locations": return facet("locations");
     case "members": return [{ value: "me", label: "Me" }, ...(members.data ?? []).map((m) => ({ value: m.user_id, label: m.name })), { value: "none", label: "Unassigned" }];
     case "tags": return (tags.data ?? []).map((t) => ({ value: t.name, label: t.name }));
     case "statuses": return (me?.workspace?.lead_statuses ?? []).map((s) => ({ value: s.key, label: s.label }));
@@ -42,7 +50,7 @@ export function FilterField({ def, params, set, setMany }: { def: FilterDef; par
   if (def.kind === "place") return <div className="@lg:col-span-2 @4xl:col-span-4 @4xl:[&_.grid]:grid-cols-4"><PlaceFields sel={placeFrom((k) => params.get(k))} onChange={(next) => setMany(Object.fromEntries(PLACE_PARAMS.map((k) => [k, next[k] ?? null])))} /></div>;
   if (def.kind === "multi") return <MultiFilter def={def} value={(params.get(def.param) ?? "").split(",").filter(Boolean)} onChange={(v) => set(def.param, v.length ? v.join(",") : null)} />;
   if (def.kind === "select") return <div><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label><NativeSelect value={params.get(def.param) ?? ""} onChange={(e) => set(def.param, e.target.value || null)}><option value="">Any</option>{def.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect></div>;
-  if (def.kind === "range") return <div><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label><div className="flex items-center gap-2 [&>div]:min-w-0"><Input type="number" placeholder="Min" value={params.get(def.param + "_min") ?? ""} onChange={(e) => set(def.param + "_min", e.target.value || null)} /><span className="text-fg-subtle">–</span><Input type="number" placeholder="Max" value={params.get(def.param + "_max") ?? ""} onChange={(e) => set(def.param + "_max", e.target.value || null)} /></div></div>;
+  if (def.kind === "range") return <div><label className="mb-1.5 block text-xs font-medium text-fg-muted">{moneyLabel(def.label)}</label><div className="flex items-center gap-2 [&>div]:min-w-0">{def.money ? <PriceInput words={false} placeholder="Min" value={params.get(def.param + "_min") ?? ""} onValueChange={(x) => set(def.param + "_min", x || null)} /> : <Input type="number" placeholder="Min" value={params.get(def.param + "_min") ?? ""} onChange={(e) => set(def.param + "_min", e.target.value || null)} />}<span className="text-fg-subtle">–</span>{def.money ? <PriceInput words={false} placeholder="Max" value={params.get(def.param + "_max") ?? ""} onValueChange={(x) => set(def.param + "_max", x || null)} /> : <Input type="number" placeholder="Max" value={params.get(def.param + "_max") ?? ""} onChange={(e) => set(def.param + "_max", e.target.value || null)} />}</div></div>;
   return <div className="@lg:col-span-2"><label className="mb-1.5 block text-xs font-medium text-fg-muted">{def.label}</label><div className="flex items-center gap-2 [&>div]:min-w-0"><Input type="date" value={params.get(def.param + "_from") ?? ""} onChange={(e) => set(def.param + "_from", e.target.value || null)} /><span className="text-fg-subtle">–</span><Input type="date" value={params.get(def.param + "_to") ?? ""} onChange={(e) => set(def.param + "_to", e.target.value || null)} /></div></div>;
 }
 
@@ -83,7 +91,8 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
   const views = useQuery({ queryKey: ["views", cfg.entityType], queryFn: () => api.get<SavedView[]>("/api/v1/views", { entity_type: cfg.entityType }) });
   const rows = list.data?.data ?? []; const meta = list.data?.meta;
 
-  const filterKeys = new Set(cfg.filters.flatMap((f) => (f.kind === "range" ? [f.param + "_min", f.param + "_max"] : f.kind === "date" ? [f.param + "_from", f.param + "_to"] : f.kind === "place" ? [...PLACE_PARAMS] : [f.param])));
+  const defKeys = (f: FilterDef): string[] => (f.kind === "range" ? [f.param + "_min", f.param + "_max"] : f.kind === "date" ? [f.param + "_from", f.param + "_to"] : f.kind === "place" ? [...PLACE_PARAMS] : [f.param]);
+  const filterKeys = new Set(cfg.filters.flatMap(defKeys));
   const specialKeys = ["follow_up", "stale_days", "closing", "status", "owner_id"];
   const activeFilters = [...params.entries()].filter(([k, v]) => (filterKeys.has(k) || specialKeys.includes(k)) && v);
   const activeViewId = params.get("view");
@@ -122,18 +131,49 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
   const applyAi = (p: Record<string, string>, label: string) => { const n = new URLSearchParams(); for (const k of ["sort", "per_page"]) { const v = params.get(k); if (v) n.set(k, v); } for (const [k, v] of Object.entries(p)) n.set(k, v); n.set("ai", label); setSearch(p.q ?? ""); push(n); };
   const clearAi = () => { const n = new URLSearchParams(); for (const k of ["sort", "per_page"]) { const v = params.get(k); if (v) n.set(k, v); } setSearch(""); push(n); };
   const hasFilters = activeFilters.length > 0 || !!params.get("q") || !!aiLabel;
-  const sortDir = (s?: string) => (!s ? null : sort === s ? "asc" : sort === `-${s}` ? "desc" : null);
-  const toggleSort = (s: string) => setParam("sort", sort === s ? `-${s}` : sort === `-${s}` ? null : s);
 
   const defaultViews = cfg.defaultViews.map((v) => ({ ...v, params: Object.fromEntries(Object.entries(v.params).map(([k, val]) => [k, val.startsWith("date:") ? new Date(Date.now() - Number(val.slice(5)) * 864e5).toISOString().slice(0, 10) : val])) }));
   const saved = views.data ?? [];
 
+  // First default view ("All …") stays put, your saved views sit right after it, and the other default views can be tucked away.
+  const [showDefaults, setShowDefaultsState] = React.useState(false);
+  const defaultsKey = `crm.views.defaults.${cfg.entityType}`;
+  React.useEffect(() => { try { if (localStorage.getItem(defaultsKey) === "1") setShowDefaultsState(true); } catch { /* private window */ } }, [defaultsKey]);
+  const setShowDefaults = (v: boolean) => { setShowDefaultsState(v); try { localStorage.setItem(defaultsKey, v ? "1" : "0"); } catch { /* private window */ } };
+  const defaultTabs = defaultViews.map((v) => ({ ...v, saved: false, sort: null as string | null, canDelete: false }));
+  const savedTabs = saved.map((v) => ({ id: v.id, name: v.name, params: v.filters as Record<string, string>, saved: true, sort: v.sort, canDelete: v.owner_id === me?.user.id || can("settings.manage") }));
+  const [viewToDelete, setViewToDelete] = React.useState<{ id: string; name: string } | null>(null);
+  const deleteView = async () => {
+    if (!viewToDelete) return;
+    try { await api.delete(`/api/v1/views/${viewToDelete.id}`); } catch { toast.error("Couldn't delete the view"); return; }
+    qc.invalidateQueries({ queryKey: ["views", cfg.entityType] });
+    toast.success("View deleted");
+    if (activeViewId === viewToDelete.id) applyView("all", {});
+    setViewToDelete(null);
+  };
+  const otherDefaults = defaultTabs.slice(1);
+  // Drag a saved view to a new place (on a phone, press it for a moment first). The order is saved for this person.
+  const saveOrder = async (ids: string[]) => {
+    const key = ["views", cfg.entityType];
+    const prev = qc.getQueryData<SavedView[]>(key);
+    if (prev) qc.setQueryData<SavedView[]>(key, [...prev].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)));
+    try { await api.put("/api/v1/views/order", { entity_type: cfg.entityType, ids }); }
+    catch { if (prev) qc.setQueryData(key, prev); toast.error("Couldn't save the new order"); }
+  };
+  const reorder = useHoldToReorder(savedTabs.map((v) => v.id), saveOrder);
+  const savedById = new Map(savedTabs.map((v) => [v.id, v]));
+  const orderedSaved = reorder.order.map((id) => savedById.get(id)).filter((v): v is (typeof savedTabs)[number] => !!v);
   const tabsEl = (
-          <div className="hide-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1">
-            {[...defaultViews.map((v) => ({ ...v, saved: false, sort: null as string | null })), ...saved.map((v) => ({ id: v.id, name: v.name, params: v.filters as Record<string, string>, saved: true, sort: v.sort }))].map((v) => {
+          <div ref={reorder.rowRef} className={cn("hide-scrollbar relative -mx-1 -my-2 flex items-center gap-1 overflow-x-auto px-1 py-2", reorder.lifted && "cursor-grabbing")}>
+            {[...defaultTabs.slice(0, 1), ...orderedSaved, ...(showDefaults ? otherDefaults : otherDefaults.filter((v) => v.id === activeViewId))].map((v) => {
               const active = activeViewId ? activeViewId === v.id : v.id === "all" && !hasFilters;
-              return <button key={v.id} onClick={() => applyView(v.id, v.params, v.sort)} className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors", active ? "bg-fg text-bg" : "text-fg-muted hover:bg-surface-hover hover:text-fg")}>{v.saved && <Bookmark className="size-3" />}{v.name}</button>;
+              const pill = <button key={v.id} title={v.saved ? "Drag to move" : undefined} onClick={() => applyView(v.id, v.params, v.sort)} className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors", v.saved ? (active ? "border-primary bg-primary text-primary-fg" : "border-primary/25 bg-primary/10 text-primary hover:bg-primary/20") : active ? "border-transparent bg-fg text-bg" : "border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg", v.saved && v.canDelete && "pr-8")}>{v.saved && <Bookmark className="size-3 fill-current" />}{v.name}</button>;
+              if (!v.saved) return pill;
+              const lifted = reorder.lifted === v.id, holding = reorder.holding === v.id;
+              return <span key={v.id} {...reorder.itemProps(v.id)} className={cn("relative flex shrink-0 cursor-grab select-none [-webkit-touch-callout:none] [will-change:transform]", lifted && "z-20 cursor-grabbing")}><span className={cn("relative flex items-center overflow-hidden rounded-full transition-[transform,box-shadow] ease-[cubic-bezier(0.2,0.8,0.2,1)]", holding ? "scale-[0.96] duration-200" : "duration-200", lifted && "bg-[var(--surface-solid)] -translate-y-px scale-[1.07] shadow-[0_10px_24px_-6px_rgb(0_0_0/0.35)] ring-2 ring-primary/50")}>{pill}
+                {v.canDelete && <button type="button" data-no-drag onClick={() => setViewToDelete({ id: v.id, name: v.name })} title={`Delete view “${v.name}”`} aria-label={`Delete saved view ${v.name}`} className={cn("absolute right-1.5 grid size-5 place-items-center rounded-full transition-colors", active ? "text-primary-fg/80 hover:bg-primary-fg/20 hover:text-primary-fg" : "text-primary/70 hover:bg-primary/20 hover:text-primary")}><X className="size-3" /></button>}</span></span>;
             })}
+            {otherDefaults.length > 0 && <button onClick={() => setShowDefaults(!showDefaults)} aria-expanded={showDefaults} title={showDefaults ? "Hide default views" : "Show default views"} aria-label={showDefaults ? "Hide default views" : "Show default views"} className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[0.75rem] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg">{showDefaults ? <ChevronLeft className="size-3.5" /> : <><span>{otherDefaults.length} more</span><ChevronRight className="size-3.5" /></>}</button>}
           </div>
   );
 
@@ -194,7 +234,13 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
               <div className={cn("overflow-x-auto transition-opacity", list.isFetching && "opacity-60")}>
                 <ColumnsScope prefs={colPrefs}><Table>
                   <THead><TR className="border-b-0"><TH className="w-10 pl-4"><Checkbox checked={allOn ? true : selected.size ? "indeterminate" : false} onCheckedChange={toggleAll} aria-label="Select all" /></TH>
-                    {cfg.columns.map((c) => <TH key={c.key} col={c.key} sortable={!!c.sort} sortDir={sortDir(c.sort)} onSort={() => toggleSort(c.sort!)} className={c.align === "right" ? "text-right" : undefined}>{c.label}</TH>)}</TR></THead>
+                    {cfg.columns.map((c) => {
+                      // Clicking the header opens that column's filters. Headings never sort; the list keeps its set order.
+                      const defs = cfg.filters.filter((f) => c.filter?.includes(f.param)); const keys = defs.flatMap(defKeys);
+                      return <TH key={c.key} col={c.key} className={c.align === "right" ? "text-right" : undefined}
+                        filter={defs.length ? defs.map((f) => <FilterField key={f.param} def={f} params={params} set={setParam} setMany={setParams} />) : undefined}
+                        filterActive={keys.some((k) => !!params.get(k))} onFilterClear={() => setParams(Object.fromEntries(keys.map((k) => [k, null])))}>{c.label}</TH>;
+                    })}</TR></THead>
                   <tbody>{rows.map((r, i) => (
                     <TR key={r.id} data-tour={i === 0 ? "list-row" : undefined} className={cn("group cursor-pointer hover:bg-surface-hover", selected.has(r.id) && "bg-primary-soft/40")} onMouseEnter={() => router.prefetch(cfg.href(r))} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a,input,[role=checkbox],[role=combobox],[role=menuitem]")) return; navigate(router, cfg.href(r)); }}>
                       <TD className="pl-4"><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label="Select row" /></TD>
@@ -234,6 +280,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
           </motion.div>
         )}
       </AnimatePresence>
+      <ConfirmDialog open={!!viewToDelete} onOpenChange={(o) => { if (!o) setViewToDelete(null); }} title={`Delete the view “${viewToDelete?.name ?? ""}”?`} description="Only the saved view is removed. Your leads and their details stay exactly as they are." confirmLabel="Delete view" onConfirm={deleteView} />
       <ConfirmDialog open={confirmDelete} onOpenChange={setConfirmDelete} title={`Delete ${selected.size} ${selected.size === 1 ? cfg.singular : cfg.title.toLowerCase()}?`} description="They'll be removed from your workspace. This is recorded in the audit log." confirmLabel="Delete" onConfirm={() => bulk.mutateAsync({ action: "delete" })} />
     </Wrap>
   );

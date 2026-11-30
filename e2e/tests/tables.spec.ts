@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { test, expect, devices, type Page } from "@playwright/test";
-import { api, authFile, settled, uniq, watchErrors } from "./helpers";
+import { api, authFile, settled, uniq, uniquePhone, watchErrors } from "./helpers";
 
 /**
  * Tables use the whole width of the screen, and each row is as short as it can be without looking cramped.
@@ -170,7 +170,7 @@ test.describe("tables with odd data", () => {
   test("a very long name and location are cut short; the row does not grow and the page does not scroll sideways", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const first = uniq("Tbl");
-    const r = await api(page, "POST", "/api/v1/leads", { first_name: first, last_name: "Venkata Subramanian Balasubramaniam Krishnamoorthy-Raghunathan", phone: "9811122299", source: "website", bhk: "3 BHK", intent: "buy",
+    const r = await api(page, "POST", "/api/v1/leads", { first_name: first, last_name: "Venkata Subramanian Balasubramaniam Krishnamoorthy-Raghunathan", phone: uniquePhone(), source: "website", bhk: "3 BHK", intent: "buy",
       locations: ["Golf Course Extension Road, Sector 65, Gurgaon, Haryana, India — near the very long named landmark"], budget_min: 9000000, budget_max: 12500000 });
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     try {

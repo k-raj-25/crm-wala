@@ -11,7 +11,7 @@ from flask import g
 from sqlalchemy import func, or_
 
 from app.extensions import db
-from app.models import Activity, Company, Contact, Deal, Lead, Task
+from app.models import TASK_OPEN, Activity, Company, Contact, Deal, Lead, Task
 from app.services import lead_visibility
 from app.models.base import utcnow
 from app.services import reporting
@@ -32,7 +32,7 @@ def next_best_actions(limit: int = 8) -> list[dict]:
         out.append({"priority": 2, "kind": "deal_stalled", "title": f"Re-engage {d.name}", "reason": f"No activity {'for ' + str(days) + ' days' if days else 'recorded'}. A quick check-in keeps the deal moving.", "url": f"/app/deals/{d.id}", "cta": "Send follow-up"})
     for l in db.session.query(Lead).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.status == "new", mine(Lead.owner_id), Lead.score >= 60).order_by(Lead.score.desc()).limit(3):
         out.append({"priority": 2, "kind": "hot_lead", "title": f"Contact {l.name} — hot lead", "reason": f"Score {l.score}/100 and not contacted yet.", "url": f"/app/leads/{l.id}", "cta": "Open lead"})
-    overdue = db.session.query(func.count(Task.id)).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.status != "completed", mine(Task.assignee_id), Task.due_at < reporting.day_start(now)).scalar()
+    overdue = db.session.query(func.count(Task.id)).filter(Task.workspace_id == ws, Task.deleted_at.is_(None), Task.status.in_(TASK_OPEN), mine(Task.assignee_id), Task.due_at < reporting.day_start(now)).scalar()
     if overdue:
         out.append({"priority": 3, "kind": "overdue_tasks", "title": f"Clear {overdue} overdue task{'s' if overdue != 1 else ''}", "reason": "Overdue follow-ups are the #1 reason deals go cold.", "url": "/app/tasks", "cta": "View tasks"})
     out.sort(key=lambda a: a["priority"])

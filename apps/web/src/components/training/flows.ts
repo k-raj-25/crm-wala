@@ -36,7 +36,7 @@ function tour(w: Who): Step[] {
     { target: "nav-leads", perm: "leads.read", title: "Your leads", body: "Every enquiry given to you. Open one to call, WhatsApp and note what happened." },
     { target: "create", title: "Add anything", body: "Press + (or C on a computer) to add a lead, a to-do or a site visit in a few seconds." },
     { target: "search", title: "Find anything", body: "Type a name, phone number or project to jump straight to it." },
-    { target: "nav-tasks", perm: "tasks.read", title: "Daily Plan", body: "Today's follow-ups and to-dos. The number shows what's due." },
+    { target: "nav-tasks", perm: "tasks.read", title: "Today's Plan", body: "Today's follow-ups and to-dos. The number shows what's due." },
     { target: "check-in", optional: true, title: "Check in", body: "Press this when you start work, and again when you leave." },
     end,
   ];
@@ -70,11 +70,11 @@ const FLOWS: Record<string, (w: Who) => Omit<Flow, "key">> = {
     ],
   }),
   day: () => ({
-    title: "Plan your day", blurb: "Daily Plan, and practise adding a to-do. Nothing is saved.", minutes: 1, practice: true, perm: "tasks.read",
+    title: "Plan your day", blurb: "Today's Plan, and practise adding a to-do. Nothing is saved.", minutes: 1, practice: true, perm: "tasks.read",
     steps: [
-      { target: "nav-tasks", click: true, title: "Open Daily Plan", body: "Press Daily Plan in the menu." },
+      { target: "nav-tasks", click: true, title: "Open Today's Plan", body: "Press Today's Plan in the menu." },
       { target: "tasks-summary", title: "Your day at a glance", body: "What's overdue, due today and coming up. Clear the red ones first." },
-      { target: "tasks-list", optional: true, title: "Tick them off", body: "Each follow-up and to-do is here. Tick one when it's done." },
+      { target: "tasks-list", optional: true, title: "Work the board", body: "Your day as a board. Tasks marked Mandatory come from the owner: press Start when you begin and Done when you finish. They can't be deleted, and one not done today counts as missed." },
       { target: "create", click: true, perm: "tasks.create", title: "Add a to-do", body: "Press + to open the create menu." },
       { target: "create-task", click: true, perm: "tasks.create", title: "Choose To-do", body: "Press the to-do option." },
       { target: "dialog", practice: true, perm: "tasks.create", title: "Practise", body: "Give it a title and a due date, then save. This is practice: nothing will be saved." },

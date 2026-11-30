@@ -4,7 +4,7 @@ import { Award, Crown, Eye, EyeOff, Flame, Medal, Settings2, Target, TrendingUp,
 import Link from "next/link";
 import { Dialog as D } from "radix-ui";
 import * as React from "react";
-import { Avatar, Progress, Tooltip, cn, formatMoney } from "@crm/ui";
+import { Avatar, Progress, Tooltip, cn, currencySymbol, formatMoney } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 
@@ -22,7 +22,6 @@ type Board = {
 type Money = (v: number) => string;
 
 const SHOW_FOR = 5000; // how long amounts stay visible after the i is pressed
-const HIDDEN = "₹ •••••";
 
 const useMyMonth = () => useQuery({ queryKey: ["my-month"], queryFn: () => api.get<MyMonth>("/api/v1/motivation/my-month"), staleTime: 60_000, refetchInterval: 300_000 });
 const pctOf = (m?: MyMonth) => (m ? (m.value_pct ?? m.deals_pct) : null);
@@ -87,7 +86,7 @@ function MyMonthCard({ m, loading, onNavigate }: { m?: MyMonth; loading: boolean
   const { can } = useAccess();
   const board = useQuery({ queryKey: ["leaderboard"], queryFn: () => api.get<Board>("/api/v1/motivation/leaderboard"), staleTime: 60_000, refetchInterval: 300_000, retry: false });
   const reveal = useReveal();
-  const money: Money = (v) => (reveal.shown && m ? formatMoney(Math.round(v), m.currency) : HIDDEN);
+  const money: Money = (v) => (reveal.shown && m ? formatMoney(Math.round(v), m.currency) : `${currencySymbol(m?.currency)} •••••`);
   const pct = pctOf(m);
   return (
     <div className={cn("grid grid-cols-1", board.isSuccess && "lg:grid-cols-[1.25fr_1fr]")}>

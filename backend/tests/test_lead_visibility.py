@@ -144,7 +144,7 @@ def test_dashboard_and_reports_count_only_visible_leads(app):
     owner, a, b, c, mgr, L = _team(app)
     owner_leads = owner.get("/api/v1/dashboard?days=30").get_json()["data"]["metrics"]["new_leads"]["value"]
     rep_leads = a.get("/api/v1/dashboard?days=30").get_json()["data"]["metrics"]["new_leads"]["value"]
-    assert owner_leads == 8 and rep_leads == 4
+    assert owner_leads == 8 and rep_leads == 2  # Home is "Me" for a rep: their own two leads
     rep_report = a.get("/api/v1/reports/leads?days=30")
     assert rep_report.status_code == 200
     total = next(x["value"] for x in rep_report.get_json()["data"]["summary"] if x["label"] == "New leads")
@@ -200,8 +200,9 @@ def test_a_manager_nobody_reports_to_sees_the_members_below(app):
 
 def test_next_actions_home_list_respects_visibility(app):
     owner, a, b, c, mgr, L = _team(app)
-    r = a.get("/api/v1/leads/next-actions?scope=team").get_json()["data"]["items"]
-    assert all(i["lead"]["name"] in ("A1", "A2", "U1", "U2") for i in r)
+    assert a.get("/api/v1/leads/next-actions?scope=team").status_code == 403  # only the owner may ask for the team
+    r = a.get("/api/v1/leads/next-actions").get_json()["data"]["items"]
+    assert r and all(i["lead"]["name"] in ("A1", "A2") for i in r)
 
 
 def test_ai_search_and_duplicates_skip_hidden_leads(app):

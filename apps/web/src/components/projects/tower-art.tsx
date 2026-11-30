@@ -2,7 +2,7 @@
 import { motion } from "framer-motion";
 import * as React from "react";
 import { useTheme } from "@crm/ui";
-import { STATUS, STATUS_ORDER } from "@/lib/realestate";
+import { STATUS, STATUS_ORDER, floorLabel } from "@/lib/realestate";
 import type { Building, CountMap, TowerLite, UnitStatus } from "@/lib/realestate";
 import { Sky, fitsSpot, isSpotting } from "./building";
 import type { Spot } from "./building";
@@ -14,6 +14,8 @@ export function TowerArt({ data, spot, onPickFloor, className }: { data: Buildin
   const { resolved } = useTheme();
   const dark = resolved === "dark";
   const [hot, setHot] = React.useState<number | null>(null);
+  const [lastHot, setLastHot] = React.useState<number | null>(null); // keeps the label on its floor while it fades out
+  React.useEffect(() => { if (hot != null) setLastHot(hot); }, [hot]);
   const rows = data.floors.length;
   const cols = Math.max(data.summary.units_per_floor ?? 4, 1);
   const spotting = isSpotting(spot);
@@ -50,6 +52,17 @@ export function TowerArt({ data, spot, onPickFloor, className }: { data: Buildin
             </motion.g>
           );
         })}
+        {lastHot != null && (() => {
+          // Floor name blown up over the hovered floor: floors are only a few px tall here, so it is unreadable otherwise.
+          const idx = Math.max(data.floors.findIndex((f) => f.floor === lastHot), 0);
+          const cy = top + idx * rowH + rowH / 2;
+          return (
+            <g aria-hidden pointer-events="none" style={{ transform: `translate(${x0 + bw / 2}px, ${cy}px) scale(${hot != null ? 1 : 0.6})`, transformBox: "fill-box", transformOrigin: "center", opacity: hot != null ? 1 : 0, transition: "opacity .18s ease, transform .22s cubic-bezier(.2,.9,.3,1.2)" }}>
+              <rect x="-38" y="-14" width="76" height="28" rx="8" fill="var(--frame)" stroke="rgba(250,204,21,.95)" strokeWidth="1.5" />
+              <text x="0" y="0" textAnchor="middle" dominantBaseline="central" fontSize="16" fontWeight="700" fill="var(--facade-ink)">{floorLabel(lastHot)}</text>
+            </g>
+          );
+        })()}
         <rect x={x0 + bw / 2 - 8} y={ground - lobby + 2} width="16" height={lobby - 2} rx="2" fill="#0f172a" opacity="0.55" />
       </svg>
     </Sky>

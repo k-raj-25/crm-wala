@@ -211,8 +211,16 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
     if reset:
         _wipe()
     with bypass_scope(), first_call.paused():  # demo leads get made-up first-call history below, not live clocks
-        if db.session.query(Workspace).filter_by(slug=SLUG).first():
-            return {"email": "demo@demo.crmwala.dev", "password": PASSWORD, "workspace": f"{WORKSPACE} (already exists — use --reset to recreate)", "counts": "unchanged"}
+        existing = db.session.query(Workspace).filter_by(slug=SLUG).first()
+        if existing:
+            # top up what newer screens need (Marketing & ROI, Today's Plan, Learn & Grow); each part is added once
+            from app.seeds import feature_demo
+
+            with tenant_scope(existing.id):
+                added = feature_demo.seed(existing)
+                db.session.commit()
+            return {"email": "demo@demo.crmwala.dev", "password": PASSWORD, "workspace": f"{WORKSPACE} (already exists — use --reset to recreate)",
+                    "counts": {"unchanged": True, "demo data": added}}
         pw = hash_password(PASSWORD)
         team = [("Aarav Mehta", "demo@demo.crmwala.dev", "owner"), ("Priya Sharma", "priya@demo.crmwala.dev", "manager"), ("Rohit Verma", "rohit@demo.crmwala.dev", "sales_rep"),
                 ("Sneha Kapoor", "sneha@demo.crmwala.dev", "sales_rep"), ("Vikram Rao", "vikram@demo.crmwala.dev", "viewer")]
@@ -446,6 +454,13 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
             _demo_locations(ws, users, rnd, now)
             _demo_first_calls(ws, users, leads, rnd, now)
             _demo_rentals(ws, users, all_units, rnd, now)
+            from app.seeds.learn_demo import seed_learn
+
+            seed_learn(ws, users[0], [users[1], users[2], users[0], users[3], users[4]], projects, rnd, now)  # Learn & Grow
+            db.session.flush()
+            from app.seeds import feature_demo
+
+            feature_demo.seed(ws, ("marketing", "plan"), now)  # Marketing & ROI, Today's Plan
             ws.last_activity_at = now
             db.session.commit()
             counts = {"projects": len(projects), "units": len(all_units), "leads": len(leads), "contacts": len(contacts), "deals": db.session.query(Deal).count()}

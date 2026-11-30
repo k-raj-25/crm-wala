@@ -1,12 +1,13 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Plus, Star, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Badge, Button, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, EmptyState, Field, Input, NativeSelect, Select, Skeleton, Switch, Tabs, TabsList, TabsTrigger, Textarea, cn, useToast } from "@crm/ui";
+import { ApiError, Badge, Button, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, EmptyState, Field, Input, NativeSelect, Select, Skeleton, Switch, Tabs, TabsList, TabsTrigger, Textarea, cn, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess, useCustomFields, useMe, usePipelines, keys } from "@/lib/queries";
 import type { CustomFieldDef, Me, Pipeline, Stage, Tag } from "@/lib/types";
+import { BHK_OPTIONS, STATUS_DEFAULTS, STATUS_ORDER, UNIT_KINDS, contrast, inkFor, isGreyish, type StatusStyle, type UnitStatus } from "@/lib/realestate";
 import { CompanyEmailSettings } from "./company-email";
 import { Divided, SettingsSection } from "./ui";
 
@@ -67,6 +68,36 @@ export function LeadStatusSettings() {
 }
 
 const FLAT_BASES = [["vacant", "Vacant"], ["for_sale", "For sale"], ["for_rent", "For rent"], ["booked", "Booked"], ["sold", "Sold"], ["rented", "Rented"], ["self_occupied", "Self occupied"]] as const;
+export function BuiltInStatusStyle() {
+  const { data: me } = useMe(); const qc = useQueryClient(); const toast = useToast(); const owner = me?.role?.key === "owner";
+  const saved = (me?.workspace?.status_style ?? {}) as StatusStyle;
+  const [draft, setDraft] = React.useState<Record<string, { label: string; color: string }>>({}); const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState<string | null>(null);
+  React.useEffect(() => { setDraft(Object.fromEntries(STATUS_ORDER.map((k) => [k, { label: saved[k]?.label ?? STATUS_DEFAULTS[k].label, color: saved[k]?.color ?? STATUS_DEFAULTS[k].bg }]))); }, [me?.workspace?.id, me?.workspace?.status_style]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bad = (k: UnitStatus) => (k !== "vacant" && isGreyish(draft[k]?.color ?? "#ffffff") ? "Grey is kept for Vacant flats" : null);
+  const dupe = (k: UnitStatus) => (STATUS_ORDER.some((o) => o !== k && (draft[o]?.label ?? "").trim().toLowerCase() === (draft[k]?.label ?? "").trim().toLowerCase()) ? "Two statuses share this name" : STATUS_ORDER.some((o) => o !== k && o !== "vacant" && k !== "vacant" && draft[o]?.color.toLowerCase() === draft[k]?.color.toLowerCase()) ? "Two statuses share this colour" : null);
+  const problem = STATUS_ORDER.some((k) => bad(k) || dupe(k) || !draft[k]?.label.trim());
+  const send = async (style: StatusStyle, msg: string) => { setBusy(true); setErr(null); try { await api.put("/api/v1/settings/flat-status-style", { style }); await qc.invalidateQueries({ queryKey: keys.me }); toast.success(msg); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+  const save = () => { const style: StatusStyle = {}; for (const k of STATUS_ORDER) { const d = draft[k]; const o: { label?: string; color?: string } = {}; if (d.label.trim() !== STATUS_DEFAULTS[k].label) o.label = d.label.trim(); if (k !== "vacant" && d.color.toLowerCase() !== STATUS_DEFAULTS[k].bg.toLowerCase()) o.color = d.color.toLowerCase(); if (o.label || o.color) style[k] = o; } return send(style, "Flat status colours and names saved"); };
+  if (!owner) return null;
+  return (
+    <SettingsSection title="Built-in flat status names and colours" description="Rename a status or change its colour. It shows that way on the building, the legend, charts and every list. Grey stays with Vacant only, and the text on each colour is chosen to stay easy to read." actions={<><Button variant="secondary" onClick={() => send({}, "Back to the default colours and names")} loading={busy} disabled={!Object.keys(saved).length}>Reset to defaults</Button><Button onClick={save} loading={busy} disabled={problem}>Save</Button></>}>
+      <ul className="space-y-2">{STATUS_ORDER.map((k) => {
+        const d = draft[k]; if (!d) return null; const Icon = STATUS_DEFAULTS[k].icon; const ink = inkFor(k === "vacant" ? STATUS_DEFAULTS[k].bg : d.color); const bg = k === "vacant" ? STATUS_DEFAULTS[k].bg : d.color; const msg = bad(k) ?? dupe(k);
+        return (
+          <li key={k} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2.5">
+            {k === "vacant" ? <span className="grid size-8 place-items-center rounded-md border border-border text-[0.625rem] font-semibold text-fg-muted" title="Vacant is always grey">Grey</span> : <ColorDot value={d.color} onChange={(c) => setDraft({ ...draft, [k]: { ...d, color: c } })} />}
+            <Input value={d.label} maxLength={24} className="h-8 min-w-40 flex-1" aria-label={`Name for ${STATUS_DEFAULTS[k].label}`} onChange={(e) => setDraft({ ...draft, [k]: { ...d, label: e.target.value } })} />
+            <span className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold" style={{ background: isGreyish(bg) && k !== "vacant" ? "transparent" : bg, color: ink }}><Icon className="size-3.5" />{d.label || "…"}</span>
+            <span className="w-20 text-xs tabular-nums text-fg-muted">{contrast(bg, ink).toFixed(1)}:1 text</span>
+            {msg && <span role="alert" className="text-xs text-danger">{msg}</span>}
+          </li>
+        );
+      })}</ul>
+      {err && <p role="alert" className="mt-3 text-sm text-danger">{err}</p>}
+    </SettingsSection>
+  );
+}
+
 export function FlatStatusSettings() {
   const { data: me } = useMe(); const qc = useQueryClient(); const toast = useToast(); const owner = me?.role?.key === "owner";
   const [rows, setRows] = React.useState<{ key?: string; label: string; color: string; base: string }[]>([]); const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState<string | null>(null);
@@ -87,24 +118,54 @@ export function FlatStatusSettings() {
   );
 }
 
-const FT = [["text", "Text"], ["number", "Number"], ["currency", "Currency"], ["date", "Date"], ["dropdown", "Dropdown"], ["multi_select", "Multi-select"], ["checkbox", "Checkbox"], ["url", "URL"], ["email", "Email"], ["phone", "Phone"]];
-const ENTITY_TABS = [["lead", "Leads"], ["contact", "Contacts"], ["company", "Companies"], ["deal", "Deals"], ["project", "Projects"]] as const;
+const FT = [["text", "Text"], ["number", "Number"], ["currency", "Currency"], ["date", "Date"], ["dropdown", "Dropdown"], ["radio", "Radio buttons"], ["multi_select", "Multi-select"], ["checkbox", "Yes / No"], ["url", "URL"], ["email", "Email"], ["phone", "Phone"]];
+const ENTITY_TABS = [["lead", "Leads"], ["contact", "Contacts"], ["company", "Companies"], ["deal", "Deals"], ["project", "Projects"], ["unit", "Flats"]] as const;
+
+const EMPTY_FIELD = { label: "", field_type: "text", options: "", required: false, sizes: [] as string[], kinds: [] as string[] };
+const CHOICE_TYPES = ["dropdown", "radio", "multi_select"];
+
+/** Pick several of a short list as chips. "All" (nothing picked) is the default; picking every one also folds back to All. */
+function ChipPicker({ options, value, onChange, label }: { options: readonly (readonly [string, string])[]; value: string[]; onChange: (v: string[]) => void; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      <button type="button" aria-pressed={!value.length} onClick={() => onChange([])} className={cn("rounded-full border px-3 py-1 text-xs font-medium", !value.length ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>All</button>
+      {options.map(([k, l]) => { const on = value.includes(k); return <button type="button" key={k} aria-pressed={on} onClick={() => { const next = on ? value.filter((x) => x !== k) : [...value, k]; onChange(next.length === options.length ? [] : next); }} className={cn("rounded-full border px-3 py-1 text-xs font-medium", on ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{l}</button>; })}
+    </div>
+  );
+}
 
 export function CustomFieldSettings() {
-  const { can, has } = useAccess(); const qc = useQueryClient(); const toast = useToast(); const { data, isLoading } = useCustomFields(); const manage = can("settings.manage") && has("custom_fields");
-  const [ent, setEnt] = React.useState<CustomFieldDef["entity_type"]>("lead"); const [open, setOpen] = React.useState(false); const [f, setF] = React.useState({ label: "", field_type: "text", options: "", required: false }); const [err, setErr] = React.useState<string | null>(null); const [del, setDel] = React.useState<CustomFieldDef | null>(null);
+  const { can, has } = useAccess(); const qc = useQueryClient(); const toast = useToast(); const { data, isLoading } = useCustomFields(); const { data: me } = useMe();
+  const [ent, setEnt] = React.useState<CustomFieldDef["entity_type"]>("lead"); const [open, setOpen] = React.useState(false); const [editing, setEditing] = React.useState<CustomFieldDef | null>(null); const [f, setF] = React.useState(EMPTY_FIELD); const [err, setErr] = React.useState<string | null>(null); const [del, setDel] = React.useState<CustomFieldDef | null>(null);
   const list = (data ?? []).filter((d) => d.entity_type === ent);
-  const add = async () => { setErr(null); try { await api.post("/api/v1/custom-fields", { entity_type: ent, label: f.label, field_type: f.field_type, options: f.options.split(",").map((s) => s.trim()).filter(Boolean), required: f.required }); qc.invalidateQueries({ queryKey: keys.customFields }); setOpen(false); setF({ label: "", field_type: "text", options: "", required: false }); toast.success("Custom field added"); } catch (e) { setErr((e as Error).message); } };
+  const flat = ent === "unit";
+  const manage = can("settings.manage") && has("custom_fields") && (!flat || me?.role?.key === "owner"); // flat fields are the owner's alone
+  const opts = () => f.options.split(",").map((s) => s.trim()).filter(Boolean);
+  const openNew = () => { setEditing(null); setF(EMPTY_FIELD); setErr(null); setOpen(true); };
+  const openEdit = (d: CustomFieldDef) => { setEditing(d); setF({ label: d.label, field_type: d.field_type, options: d.options.join(", "), required: d.required, sizes: d.applies_sizes ?? [], kinds: d.applies_kinds ?? [] }); setErr(null); setOpen(true); };
+  const save = async () => {
+    setErr(null);
+    try {
+      const scope = flat ? { applies_sizes: f.sizes, applies_kinds: f.kinds } : {};
+      if (editing) await api.patch(`/api/v1/custom-fields/${editing.id}`, { label: f.label, ...(CHOICE_TYPES.includes(editing.field_type) ? { options: opts() } : {}), ...(flat ? {} : { required: f.required }), ...scope });
+      else await api.post("/api/v1/custom-fields", { entity_type: ent, label: f.label, field_type: f.field_type, options: opts(), required: f.required, ...scope });
+      qc.invalidateQueries({ queryKey: keys.customFields }); setOpen(false); toast.success(editing ? "Field saved" : "Custom field added");
+    } catch (e) { const d = (e as ApiError).details; setErr([(e as Error).message, ...Object.entries(d ?? {}).map(([k, v]) => `${k}: ${v}`)].join(" · ")); } // say which field the server refused
+  };
+  const scopeText = (d: CustomFieldDef) => (d.applies_sizes?.length || d.applies_kinds?.length) ? `Shows for ${[...(d.applies_kinds ?? []).map((k) => UNIT_KINDS.find((x) => x[0] === k)?.[1] ?? k), ...(d.applies_sizes ?? [])].join(", ")}` : "Shows for all sizes and types";
   return (
-    <SettingsSection title="Custom fields" description="Capture the details unique to your business. Fields appear in forms and on record pages." actions={<Button onClick={() => { setOpen(true); setErr(null); }} disabled={!manage}><Plus /> Add field</Button>}>
+    <SettingsSection title="Custom fields" description="Capture the details unique to your business. Fields appear in forms and on record pages." actions={<Button onClick={openNew} disabled={!manage}><Plus /> Add field</Button>}>
       {!has("custom_fields") && <p className="mb-4 rounded-lg bg-warning-soft p-3 text-sm text-warning">Custom fields aren't in your plan. <Link href="/app/billing" className="font-medium underline">Upgrade</Link></p>}
       <Tabs value={ent} onValueChange={(v) => setEnt(v as typeof ent)}><TabsList>{ENTITY_TABS.map(([e, label]) => <TabsTrigger key={e} value={e} count={(data ?? []).filter((d) => d.entity_type === e).length}>{label}</TabsTrigger>)}</TabsList></Tabs>
-      <div className="mt-4">{isLoading ? <Skeleton className="h-32" /> : !list.length ? <EmptyState compact title={`No custom ${ent} fields`} description={ent === "project" ? "Add a field like “Land parcel”, “Facing park” or “Approvals”. It shows on the project form and details, and dropdown or yes/no fields become filters on Projects." : "Add a field like “Preferred language” or “Contract length”."} /> : <ul className="divide-y divide-border">{list.map((d) => <li key={d.id} className="flex items-center justify-between gap-3 py-3"><div><p className="text-sm font-medium">{d.label} {d.required && <Badge tone="warning">Required</Badge>}</p><p className="text-xs text-fg-muted">{FT.find(([k]) => k === d.field_type)?.[1]}{d.options.length ? ` · ${d.options.join(", ")}` : ""}</p></div>{manage && <Button size="icon-sm" variant="ghost" aria-label={`Delete ${d.label}`} onClick={() => setDel(d)}><Trash2 /></Button>}</li>)}</ul>}</div>
-      <Dialog open={open} onOpenChange={setOpen}><DialogContent size="sm" title={`New ${ent} field`}>
-        <div className="space-y-4"><Field label="Label" error={err ?? undefined}><Input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} autoFocus /></Field><Field label="Type"><NativeSelect value={f.field_type} onChange={(e) => setF({ ...f, field_type: e.target.value })}>{FT.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</NativeSelect></Field>
-          {["dropdown", "multi_select"].includes(f.field_type) && <Field label="Options" hint="Comma separated"><Input value={f.options} onChange={(e) => setF({ ...f, options: e.target.value })} placeholder="English, Hindi, Tamil" /></Field>}
-          <label className="flex items-center gap-3 text-sm"><Switch checked={f.required} onCheckedChange={(c) => setF({ ...f, required: c })} aria-label="Required" />Required when creating records</label></div>
-        <DialogFooter><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={add} disabled={!f.label.trim()}>Add field</Button></DialogFooter></DialogContent></Dialog>
+      <div className="mt-4">{isLoading ? <Skeleton className="h-32" /> : !list.length ? <EmptyState compact title={`No custom ${flat ? "flat" : ent} fields`} description={flat ? "Add a field like “Servant room”, “Terrace” or “Garden area”, pick the flat sizes it applies to, and it shows in Edit details only for those flats. Dropdown, radio and yes/no fields also become filters on Inventory." : ent === "project" ? "Add a field like “Land parcel”, “Facing park” or “Approvals”. It shows on the project form and details, and dropdown or yes/no fields become filters on Projects." : "Add a field like “Preferred language” or “Contract length”."} /> : <ul className="divide-y divide-border">{list.map((d) => <li key={d.id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="text-sm font-medium">{d.label} {d.required && <Badge tone="warning">Required</Badge>}</p><p className="text-xs text-fg-muted">{FT.find(([k]) => k === d.field_type)?.[1]}{d.options.length ? ` · ${d.options.join(", ")}` : ""}</p>{flat && <p className="text-xs text-fg-subtle">{scopeText(d)}</p>}</div>{manage && <div className="flex shrink-0 gap-1"><Button size="icon-sm" variant="ghost" aria-label={`Edit ${d.label}`} onClick={() => openEdit(d)}><Pencil /></Button><Button size="icon-sm" variant="ghost" aria-label={`Delete ${d.label}`} onClick={() => setDel(d)}><Trash2 /></Button></div>}</li>)}</ul>}</div>
+      <Dialog open={open} onOpenChange={setOpen}><DialogContent size="sm" title={editing ? `Edit “${editing.label}”` : `New ${flat ? "flat" : ent} field`}>
+        <div className="space-y-4"><Field label="Label" error={err ?? undefined}><Input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} autoFocus /></Field>
+          {!editing && <Field label="Type"><NativeSelect value={f.field_type} onChange={(e) => setF({ ...f, field_type: e.target.value })}>{FT.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</NativeSelect></Field>}
+          {CHOICE_TYPES.includes(f.field_type) && <Field label="Options" hint="Comma separated"><Input value={f.options} onChange={(e) => setF({ ...f, options: e.target.value })} placeholder={flat ? "Attached, Separate" : "English, Hindi, Tamil"} /></Field>}
+          {flat && <Field label="Flat sizes" hint="All shows it for every size"><ChipPicker label="Flat sizes" options={BHK_OPTIONS.map((b) => [b, b] as const)} value={f.sizes} onChange={(sizes) => setF({ ...f, sizes })} /></Field>}
+          {flat && <Field label="Property types" hint="All shows it for every type"><ChipPicker label="Property types" options={UNIT_KINDS} value={f.kinds} onChange={(kinds) => setF({ ...f, kinds })} /></Field>}
+          {!flat && <label className="flex items-center gap-3 text-sm"><Switch checked={f.required} onCheckedChange={(c) => setF({ ...f, required: c })} aria-label="Required" />Required when creating records</label>}</div>
+        <DialogFooter><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save} disabled={!f.label.trim()}>{editing ? "Save" : "Add field"}</Button></DialogFooter></DialogContent></Dialog>
       <ConfirmDialog open={!!del} onOpenChange={(o) => !o && setDel(null)} title={`Delete “${del?.label}”?`} description="Values already saved on records stay in the database but are hidden." confirmLabel="Delete field" onConfirm={async () => { await api.delete(`/api/v1/custom-fields/${del!.id}`); qc.invalidateQueries({ queryKey: keys.customFields }); }} />
     </SettingsSection>
   );

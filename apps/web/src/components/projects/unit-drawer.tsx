@@ -5,20 +5,22 @@ import { CalendarPlus, Check, EyeOff, Handshake, History, Pencil, Phone, Scale, 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { ApiError, Button, Drawer, Field, Input, NativeSelect, Skeleton, Textarea, cn, formatDate, timeAgo, useTheme, useToast, WhatsAppIcon } from "@crm/ui";
+import { ApiError, Button, Drawer, Field, Input, NativeSelect, PriceInput, Skeleton, Textarea, cn, formatDate, timeAgo, useTheme, useToast, WhatsAppIcon, currencySymbol, formatMoney } from "@crm/ui";
+import { UnitRemarks } from "./unit-remarks";
 import { ListingWriter } from "@/components/ai/listing-writer";
 import { AsyncSelect, toLocalInput } from "@/components/forms/fields";
 import { isMasked } from "@/components/records/phone-field";
 import { UnitRental } from "@/components/rentals/rentals";
 import { UnitDocuments } from "@/components/whatsapp/whatsapp";
 import { useAiFeature } from "@/lib/ai";
-import { useAccess } from "@/lib/queries";
+import { useAccess, useCustomFields } from "@/lib/queries";
+import { FlatFieldInput, flatFieldText } from "@/components/forms/record-form";
 import { useOpenWaChat } from "@/lib/wa-chat";
 import { api } from "@/lib/api";
 import { MAX_COMPARE, compare, useCompare } from "@/lib/compare";
 import { celebrate, useMotivationPrefs } from "@/components/motivation/celebration";
-import { BHK_OPTIONS, FACINGS, STATUS, STATUS_ORDER, UNIT_KINDS, holdLeft, money, priceLine } from "@/lib/realestate";
-import type { MatchLead, Unit, UnitEvent, UnitStatus } from "@/lib/realestate";
+import { BHK_OPTIONS, FACINGS, STATUS, STATUS_ORDER, UNIT_KINDS, holdLeft, money, priceLine, sizeMatches, unitFieldsFor } from "@/lib/realestate";
+import type { MatchLead, Project, Unit, UnitEvent, UnitStatus } from "@/lib/realestate";
 import { CallButton, useCanCall } from "@/components/calls/calling";
 
 const HOLDS = [[24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]] as const;
@@ -37,7 +39,8 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
   const toast = useToast(); const cheer = useMotivationPrefs();
   const router = useRouter();
   const canCall = useCanCall();
-  const { me } = useAccess();
+  const { me, has } = useAccess();
+  const flatDefs = useCustomFields("unit").data ?? [];
   const [customKey, setCustomKey] = React.useState<string | null>(null);
   const { resolved } = useTheme();
   const [pending, setPending] = React.useState<UnitStatus | null>(null);
@@ -52,6 +55,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
 
   const unit = useQuery({ queryKey: ["unit", unitId], enabled: !!unitId, queryFn: () => api.get<Unit>(`/api/v1/units/${unitId}`) });
   const u = unit.data;
+  const extras = u && has("custom_fields") ? unitFieldsFor(flatDefs, u.kind, u.bhk) : [];
   const history = useQuery({ queryKey: ["unit-history", unitId], enabled: !!unitId, queryFn: () => api.get<UnitEvent[]>(`/api/v1/units/${unitId}/history`) });
   const sellable = !!u && ["vacant", "for_sale", "for_rent", "on_hold"].includes(u.status);
   const matches = useQuery({ queryKey: ["unit-matches", unitId, u?.status, u?.sale_price, u?.bhk], enabled: !!unitId && sellable, queryFn: () => api.get<MatchLead[]>(`/api/v1/units/${unitId}/matches`) });
@@ -186,8 +190,9 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
             {editing ? <EditUnit u={u} onDone={() => { setEditing(false); refresh(); }} onError={fail} /> : (
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border p-4 text-sm">
                 {[["Size", u.bhk ?? "—"], ["Area", u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : "—"], ["Facing", u.facing ?? "—"], ["Type", UNIT_KINDS.find((k) => k[0] === u.kind)?.[1] ?? u.kind],
-                  ["Sale price", money(u.sale_price)], ["Monthly rent", money(u.monthly_rent)], ["Per sq ft", u.sale_price && u.area_sqft ? `₹${Math.round(u.sale_price / u.area_sqft).toLocaleString("en-IN")}` : "—"], ["Asking", priceLine(u)],
-                  ...(u.assigned_to_name ? [["Assigned to", u.assigned_to_name]] : []), ...(u.follow_up_at ? [["Next follow-up", formatDate(u.follow_up_at, "datetime")]] : [])].map(([k, v]) => (
+                  ["Sale price", money(u.sale_price)], ["Monthly rent", money(u.monthly_rent)], ["Per sq ft", u.sale_price && u.area_sqft ? formatMoney(Math.round(u.sale_price / u.area_sqft)) : "—"], ["Asking", priceLine(u)],
+                  ...(u.assigned_to_name ? [["Assigned to", u.assigned_to_name]] : []), ...(u.follow_up_at ? [["Next follow-up", formatDate(u.follow_up_at)]] : []),
+                  ...extras.map((d): [string, string] => [d.label, flatFieldText(d.field_type, u.custom?.[d.key], money)])].map(([k, v]) => (
                   <div key={k}><dt className="text-xs text-fg-muted">{k}</dt><dd className="mt-0.5 font-medium tabular-nums">{v}</dd></div>))}
                 {u.notes && <div className="col-span-2"><dt className="text-xs text-fg-muted">Notes</dt><dd className="mt-0.5 whitespace-pre-line">{u.notes}</dd></div>}
               </dl>
@@ -204,6 +209,8 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
               ))}
             </section>
           )}
+
+          <UnitRemarks u={u} canEdit={canEdit} onChanged={refresh} />
 
           <section className="flex flex-wrap gap-2" aria-label="Actions">
             {canEdit && <Button variant="secondary" size="sm" onClick={() => setVisit({ lead: null, at: toLocalInput(new Date(Date.now() + 864e5).toISOString().replace(/T.*/, "T11:00:00")) })}><CalendarPlus /> Schedule site visit</Button>}
@@ -298,12 +305,22 @@ function CompareButton({ u }: { u: Unit }) {
 
 function EditUnit({ u, onDone, onError }: { u: Unit; onDone: () => void; onError: (e: unknown) => void }) {
   const [f, setF] = React.useState({ number: u.number, kind: u.kind, bhk: u.bhk ?? "", area_sqft: u.area_sqft?.toString() ?? "", facing: u.facing ?? "", sale_price: u.sale_price?.toString() ?? "", monthly_rent: u.monthly_rent?.toString() ?? "", notes: u.notes ?? "", owner_contact_id: u.owner_contact_id });
+  const { has } = useAccess();
+  const [custom, setCustom] = React.useState<Record<string, unknown>>(u.custom ?? {});
+  const defs = useCustomFields("unit").data ?? [];
+  const fields = has("custom_fields") ? unitFieldsFor(defs, f.kind, f.bhk) : [];
+  // The project's size defaults (Project details › Sizes) fill fields this flat hasn't answered, as soon as its size is picked.
+  const sizes = useQuery({ queryKey: ["project", u.project_id], queryFn: () => api.get<Project>(`/api/v1/projects/${u.project_id}`), staleTime: 60_000 }).data?.sizes;
+  React.useEffect(() => {
+    const z = sizes?.find((x) => x.defaults && sizeMatches(f.bhk, x.label));
+    if (z?.defaults) setCustom((c) => ({ ...Object.fromEntries(Object.entries(z.defaults!).filter(([k]) => c[k] === undefined || c[k] === null)), ...Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined && v !== null)) }));
+  }, [f.bhk, sizes]); // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = React.useState(false);
   const num = (v: string) => (v.trim() === "" ? null : Number(v));
   const save = async () => {
     setBusy(true);
     try {
-      await api.patch(`/api/v1/units/${u.id}`, { number: f.number, kind: f.kind, bhk: f.bhk || null, area_sqft: num(f.area_sqft), facing: f.facing || null, sale_price: num(f.sale_price), monthly_rent: num(f.monthly_rent), notes: f.notes || null, owner_contact_id: f.owner_contact_id });
+      await api.patch(`/api/v1/units/${u.id}`, { number: f.number, kind: f.kind, bhk: f.bhk || null, area_sqft: num(f.area_sqft), facing: f.facing || null, sale_price: num(f.sale_price), monthly_rent: num(f.monthly_rent), notes: f.notes || null, owner_contact_id: f.owner_contact_id, custom: Object.fromEntries(fields.map((d) => [d.key, custom[d.key] === "" || (Array.isArray(custom[d.key]) && !(custom[d.key] as unknown[]).length) ? null : custom[d.key] ?? null])) });
       onDone();
     } catch (e) { onError(e); } finally { setBusy(false); }
   };
@@ -316,8 +333,18 @@ function EditUnit({ u, onDone, onError }: { u: Unit; onDone: () => void; onError
       <Field label="Area (sq ft)"><Input type="number" min={0} value={f.area_sqft} onChange={set("area_sqft")} /></Field>
       <Field label="Facing"><NativeSelect value={f.facing} onChange={set("facing")}><option value="">—</option>{FACINGS.map((b) => <option key={b}>{b}</option>)}</NativeSelect></Field>
       <Field label="Owner"><AsyncSelect value={f.owner_contact_id} onChange={(id) => setF({ ...f, owner_contact_id: id })} endpoint="/api/v1/contacts" initialLabel={u.owner_contact?.name} placeholder="Search contacts…" /></Field>
-      <Field label="Sale price (₹)"><Input type="number" min={0} value={f.sale_price} onChange={set("sale_price")} /></Field>
-      <Field label="Monthly rent (₹)"><Input type="number" min={0} value={f.monthly_rent} onChange={set("monthly_rent")} /></Field>
+      <Field label={`Sale price (${currencySymbol()})`}><PriceInput value={f.sale_price} onValueChange={(x) => setF((p) => ({ ...p, sale_price: x }))} /></Field>
+      <Field label={`Monthly rent (${currencySymbol()})`}><PriceInput value={f.monthly_rent} onValueChange={(x) => setF((p) => ({ ...p, monthly_rent: x }))} /></Field>
+      {fields.length > 0 && (
+        <div className="col-span-2 grid gap-3 rounded-lg bg-bg-subtle p-3 sm:grid-cols-2" aria-label="Extras for this flat">
+          <p className="col-span-full text-xs font-medium text-fg-muted">Extras{f.bhk ? ` for ${f.bhk}` : ""}</p>
+          {fields.map((d) => (
+            <Field key={d.id} label={d.label} className={cn(["multi_select", "radio", "checkbox"].includes(d.field_type) && "sm:col-span-2")}>
+              <FlatFieldInput def={d} value={custom[d.key]} onChange={(x) => setCustom((c) => ({ ...c, [d.key]: x }))} />
+            </Field>
+          ))}
+        </div>
+      )}
       <div className="col-span-2"><Field label="Notes"><Textarea rows={3} value={f.notes} onChange={set("notes")} maxLength={5000} /></Field></div>
       <div className="col-span-2 flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={onDone}>Cancel</Button><Button size="sm" loading={busy} onClick={save}>Save details</Button></div>
     </div>

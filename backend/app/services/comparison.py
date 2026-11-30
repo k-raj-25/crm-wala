@@ -34,15 +34,72 @@ def _indian_digits(n: int) -> str:
     return ("-" if n < 0 else "") + s
 
 
-def inr(v, rupee: str = "₹") -> str:
-    """₹1.25 Cr / ₹85 L / ₹45,000, the way brokers quote prices."""
-    n = float(v)
+SYMBOLS = {"INR": "₹", "USD": "$", "EUR": "€", "GBP": "£", "AUD": "A$", "CAD": "C$", "SGD": "S$", "AED": "AED "}
+
+
+def workspace_currency() -> str:
+    """The signed-in workspace's currency (INR outside a request or before a workspace is known)."""
+    from flask import has_app_context
+
+    ws = g.get("workspace") if has_app_context() else None
+    cur = (getattr(ws, "currency", None) or "INR").upper()
+    return cur if len(cur) == 3 else "INR"
+
+
+def _intl(d, cur: str) -> str:
+    """$1.25M / $850K / $1,234,567, exact like `inr`: short forms only when nothing is rounded away."""
+    from decimal import Decimal
+
+    sym = SYMBOLS.get(cur, cur + " ")
+    n = float(d)
     trim = lambda x: f"{x:.2f}".rstrip("0").rstrip(".")  # noqa: E731
-    if n >= 1e7:
-        return f"{rupee}{trim(n / 1e7)} Cr"
-    if n >= 1e5:
-        return f"{rupee}{trim(n / 1e5)} L"
-    return f"{rupee}{_indian_digits(round(n))}"
+    for unit, label in ((1_000_000_000, "B"), (1_000_000, "M")):
+        if abs(d) >= unit:
+            short = Decimal(trim(n / unit))
+            if short * unit == d:
+                return f"{'-' if d < 0 else ''}{sym}{short.normalize():f}{label}"
+            break
+    whole, frac = divmod(abs(d), 1)
+    text = f"{int(whole):,}"
+    if frac:
+        text += f"{frac.quantize(Decimal('0.01')):f}"[1:]
+    return f"{'-' if d < 0 else ''}{sym}{text}"
+
+
+def _plain(n: int, rupee: str | None = None) -> str:
+    """A whole amount with no short form: ₹9,000 / $9,000 (a per sq ft rate)."""
+    cur = workspace_currency()
+    if cur != "INR":
+        return f"{SYMBOLS.get(cur, cur + ' ')}{n:,}"
+    return f"{rupee or '₹'}{_indian_digits(n)}"
+
+
+def inr(v, rupee: str | None = None, currency: str | None = None) -> str:
+    """₹1.25 Cr / ₹85 L / ₹45,000, the way brokers quote prices.
+
+    Short forms are used only when they are exact; otherwise the full Indian-grouped
+    figure is shown (₹1,23,45,678), so a price is never silently rounded.
+    A workspace on another currency gets that currency instead ($1.25M / $1,234,567)."""
+    from decimal import Decimal
+
+    d = Decimal(str(v))
+    cur = (currency or workspace_currency()).upper()
+    if cur != "INR":
+        return _intl(d, cur)
+    rupee = rupee or "₹"
+    n = float(d)
+    trim = lambda x: f"{x:.2f}".rstrip("0").rstrip(".")  # noqa: E731
+    for unit, label in ((10_000_000, "Cr"), (100_000, "L")):
+        if abs(d) >= unit:
+            short = Decimal(trim(n / unit))
+            if short * unit == d:
+                return f"{'-' if d < 0 else ''}{rupee}{short.normalize():f} {label}"
+            break
+    whole, frac = divmod(abs(d), 1)
+    text = _indian_digits(int(whole))
+    if frac:
+        text += f"{frac.quantize(Decimal('0.01')):f}"[1:]
+    return f"{'-' if d < 0 else ''}{rupee}{text}"
 
 
 def _floor(f: int) -> str:
@@ -66,7 +123,7 @@ def load_units(ids: list[uuid.UUID]) -> list[Unit]:
     return [rows[i] for i in ids]
 
 
-def build(units: list[Unit], rupee: str = "₹") -> dict:
+def build(units: list[Unit], rupee: str | None = None) -> dict:
     """Columns (one per flat) and rows (one per attribute). Rows where every flat is blank are dropped.
     `best` marks the cheapest price, cheapest rate and biggest area when at least two flats have a value."""
     towers = {t.id: t for t in db.session.query(Tower).filter(Tower.id.in_({u.tower_id for u in units})).all()}
@@ -94,7 +151,7 @@ def build(units: list[Unit], rupee: str = "₹") -> dict:
 
     spec = [
         ("price", "Price", [num(u.sale_price) for u in units], lambda v: inr(v, rupee), "min"),
-        ("rate", "Price per sq ft", [rate(u) for u in units], lambda v: f"{rupee}{_indian_digits(round(v))}", "min"),
+        ("rate", "Price per sq ft", [rate(u) for u in units], lambda v: _plain(round(v), rupee), "min"),
         ("rent", "Monthly rent", [num(u.monthly_rent) for u in units], lambda v: f"{inr(v, rupee)}/mo", "min"),
         ("bhk", "Size", [u.bhk for u in units], str, None),
         ("area", "Area", [num(u.area_sqft) for u in units], lambda v: f"{_indian_digits(round(v))} sq ft", "max"),

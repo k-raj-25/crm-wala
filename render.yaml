@@ -27,7 +27,7 @@ services:
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     # Idempotent on every wake-up: migrations, missing platform defaults, first admin (if ADMIN_BOOTSTRAP_* set), optional demo data.
-    startCommand: flask db upgrade && flask seed-platform && (flask admin bootstrap || true) && ( [ "$SEED_DEMO" != "true" ] || flask seed-demo || true ) && gunicorn -c gunicorn.conf.py wsgi:app
+    startCommand: flask db upgrade && flask seed-platform && (flask admin bootstrap || true) && ( [ "$SEED_DEMO" != "true" ] || flask seed-demo || true ) && ( [ -z "$DEMO_DATA_WORKSPACES" ] || flask demo-data --workspace "$DEMO_DATA_WORKSPACES" || true ) && gunicorn -c gunicorn.conf.py wsgi:app
     healthCheckPath: /healthz
     envVars:
       - key: PYTHON_VERSION
@@ -64,6 +64,8 @@ services:
         sync: false
       - key: SEED_DEMO               # "true" loads the demo workspace (demo@demo.crmwala.dev / Demo@12345). Staging only.
         value: "false"
+      - key: DEMO_DATA_WORKSPACES    # optional: workspace slugs or owner emails (comma-separated) that get demo data for Marketing & ROI,
+        sync: false                  # Today's Plan and Learn & Grow on boot (once each; `flask demo-data --remove` takes it out). Staging only.
       - key: COOKIE_SECURE
         value: "true"
       - key: ADMIN_REQUIRE_2FA

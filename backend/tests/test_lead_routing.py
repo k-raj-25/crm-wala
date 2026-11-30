@@ -46,9 +46,11 @@ def test_default_assigns_portal_leads_to_reps_in_turn(app):
     # nothing is waiting for review
     assert owner.get("/api/v1/leads?status=pending_review").get_json()["data"] == []
 
-    # the same buyer enquiring again stays with the same rep
+    # the same buyer enquiring again (same number) lands on the same lead, so stays with the same rep, and is noted on it
     again = _push(owner, "Q3", "+91 98111 00001", name="Buyer Again")
-    assert again["owner_id"] == first["owner_id"] and "repeat enquiry" in again["tags"]
+    assert again["id"] == first["id"] and again["owner_id"] == first["owner_id"]
+    tl = owner.get(f"/api/v1/timeline?entity=lead&id={first['id']}").get_json()["data"]
+    assert any(x["title"] == "Enquired again on 99acres" for x in tl)
 
 
 def test_project_owner_and_leave(app):

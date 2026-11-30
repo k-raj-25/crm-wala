@@ -1,11 +1,11 @@
 "use client";
 import { Check, Pencil, X } from "lucide-react";
 import * as React from "react";
-import { Input, NativeSelect, Textarea, cn } from "@crm/ui";
+import { Input, NativeSelect, PriceInput, Textarea, cn } from "@crm/ui";
 
 /** Click-to-edit value. Saves on Enter/blur, cancels on Esc. */
-export function InlineField({ label, value, display, onSave, type = "text", options, editable = true, multiline, placeholder = "Add…", mono }: {
-  label: string; value: string | number | null | undefined; display?: React.ReactNode; onSave: (v: string | null) => Promise<unknown> | unknown; type?: string; options?: [string, string][]; editable?: boolean; multiline?: boolean; placeholder?: string; mono?: boolean;
+export function InlineField({ label, value, display, onSave, type = "text", options, editable = true, multiline, placeholder = "Add…", mono, currency }: {
+  label: string; value: string | number | null | undefined; display?: React.ReactNode; onSave: (v: string | null) => Promise<unknown> | unknown; type?: string; options?: [string, string][]; editable?: boolean; multiline?: boolean; placeholder?: string; mono?: boolean; currency?: string;
 }) {
   const [editing, setEditing] = React.useState(false);
   const [v, setV] = React.useState(String(value ?? ""));
@@ -25,6 +25,7 @@ export function InlineField({ label, value, display, onSave, type = "text", opti
           <div className="flex items-start gap-1.5">
             {options ? <NativeSelect autoFocus defaultOpen value={v} onChange={(e) => { setV(e.target.value); commit(e.target.value); }} onKeyDown={key} disabled={busy}><option value="">—</option>{options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</NativeSelect>
               : multiline ? <Textarea autoFocus rows={3} value={v} onChange={(e) => setV(e.target.value)} onKeyDown={key} onBlur={() => commit()} disabled={busy} />
+              : type === "money" ? <PriceInput autoFocus currency={currency} value={v} onValueChange={setV} onKeyDown={key} onBlur={() => commit()} disabled={busy} className="h-8" />
               : <Input autoFocus type={type} value={v} onChange={(e) => setV(e.target.value)} onKeyDown={key} onBlur={() => commit()} disabled={busy} className="h-8" />}
             <button onMouseDown={(e) => e.preventDefault()} onClick={() => commit()} aria-label="Save" className="mt-1 rounded-[2px] p-1 text-success hover:bg-success-soft"><Check className="size-4" /></button>
             <button onMouseDown={(e) => e.preventDefault()} onClick={() => { setEditing(false); setV(String(value ?? "")); }} aria-label="Cancel" className="mt-1 rounded-[2px] p-1 text-fg-subtle hover:bg-surface-hover"><X className="size-4" /></button>

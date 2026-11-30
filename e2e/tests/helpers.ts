@@ -42,6 +42,8 @@ export async function api(page: Page, method: "GET" | "POST" | "PATCH" | "PUT" |
 }
 
 /** A name that is unique per run, so repeated runs against a kept database never clash. */
+/** A phone number nobody has used yet: a phone number can belong to only one lead. */
+export const uniquePhone = () => `9${Math.floor(Math.random() * 1e9).toString().padStart(9, "0")}`;
 export const uniq = (prefix: string) => `${prefix}-${Date.now().toString(36)}${Math.floor(Math.random() * 1e3)}`;
 
 /** Wait for the loading skeletons to go away. */

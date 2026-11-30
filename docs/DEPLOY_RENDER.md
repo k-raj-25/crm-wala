@@ -35,6 +35,9 @@ Two Blueprints are provided:
 6. Open `https://crmwala-admin.onrender.com/login`, sign in, and scan the QR code with an authenticator app (two-step verification is mandatory).
 7. Open `https://crmwala-web.onrender.com`, sign up and try the product.
    Want sample data? Set `SEED_DEMO=true` on `crmwala-api` and redeploy; log in as `demo@demo.crmwala.dev` / `Demo@12345`. Staging only; switch it back to `false` for anything public.
+   An existing demo workspace is topped up on the next start with demo data for Reports › Marketing & ROI, Today's Plan and Learn & Grow.
+   For demo data in your own company too, set `DEMO_DATA_WORKSPACES` to its owner's email (or its slug; several comma-separated) and redeploy.
+   Each part is added once; with a Shell, `flask demo-data --workspace <email> --remove` takes it out and `--refresh` re-dates it from today.
 
 ### How email sending works
 - **A user must verify their email before they can send.** Until then the compose box shows a "Verify your email" notice with a resend button, and the API refuses with `email_not_verified`.
@@ -116,6 +119,7 @@ Copy the printed password. Then visit `https://<crm-admin>/login`, sign in, and 
 Optional demo data on a staging deployment (never on production):
 ```
 flask seed-demo --reset      # demo@demo.crmwala.dev / Demo@12345
+flask demo-data --workspace you@yourcompany.com   # Marketing & ROI, Today's Plan, Learn & Grow demo data (--remove takes it out)
 flask seed-sample            # synthetic customers for the admin dashboards
 ```
 

@@ -136,10 +136,18 @@ class ProjectResource(CrudResource):
             if k in changes:
                 changes[k] = places.tidy(changes[k])
         if "sizes" in changes:
+            g.sizes_before = [dict(z) for z in (obj.sizes or [])]
             changes["sizes"] = _sizes(changes["sizes"], obj.id)
         if "video_url" in changes:
             changes["video_url"] = _video(changes["video_url"])
         return changes
+
+    def after_update(self, p, before, changes):
+        if "sizes" in changes:
+            # Changed size defaults: the app asks "all flats" or "skip ones changed by hand" (the default); then blanks are filled.
+            mode = "all" if (request.get_json(silent=True) or {}).get("apply_defaults") == "all" else "keep_manual"
+            custom_fields.apply_changed_defaults(p, g.pop("sizes_before", []), mode)
+            custom_fields.fill_size_defaults(p)
 
     def after_delete(self, p):
         db.session.query(Unit).filter(Unit.project_id == p.id, Unit.deleted_at.is_(None)).update({"deleted_at": utcnow()}, synchronize_session=False)
@@ -170,7 +178,11 @@ def _sizes(sizes, project_id=None) -> list[dict]:
                 q = q.filter(FileAsset.project_id == project_id)
             if q.first() is None:
                 raise bad_request(f"The floor plan for {z['label']} wasn't found. Upload it again.", "invalid_floor_plan")
-        out.append({"label": z["label"].strip(), "area_sqft": z.get("area_sqft"), "floor_plan_file_id": str(fid) if fid else None})
+        entry = {"label": z["label"].strip(), "area_sqft": z.get("area_sqft"), "floor_plan_file_id": str(fid) if fid else None}
+        defaults = custom_fields.clean_size_defaults(g.workspace.id, entry["label"], z.get("defaults"))
+        if defaults:
+            entry["defaults"] = defaults
+        out.append(entry)
     return out
 
 
@@ -180,6 +192,13 @@ def _uuid(v: str) -> bool:
 
 res = ProjectResource()
 res.register(bp)
+
+
+@bp.get("/<uuid:pid>/size-flats")
+@protect("projects.read")
+def size_flats(pid):
+    """Per size: how many flats and how many with answers set by hand, so the app can ask before changing their defaults."""
+    return ok(custom_fields.size_flats(res.get_or_404(pid)))
 
 
 @bp.get("/places")
@@ -265,6 +284,8 @@ def create_tower(pid):
     db.session.add(t)
     db.session.flush()
     n = inventory.generate_tower(t, d.units_per_floor, d.floor_units, kind=d.kind, bhk=d.bhk, area=d.area_sqft, sale_price=d.sale_price, monthly_rent=d.monthly_rent, status=d.status)
+    db.session.flush()
+    custom_fields.fill_size_defaults(project)
     audit.record("tower.created", entity_type="project", entity_id=project.id, summary=f"Added {t.name} ({n} units) to {project.name}")
     db.session.commit()
     return created({**t.to_dict(), "units_created": n})
@@ -308,6 +329,8 @@ def add_floors(pid, tid):
     for _ in range(d.count):
         t.floors += 1
         created_n += len(inventory.add_floor_units(t, t.floors, d.units_per_floor, **base))
+    db.session.flush()
+    custom_fields.fill_size_defaults(db.session.get(Project, t.project_id))
     db.session.commit()
     return ok({"floors": t.floors, "units_created": created_n})
 
@@ -321,6 +344,7 @@ def add_unit_to_floor(pid, tid, floor):
     if floor > t.floors or (floor == 0 and not t.has_ground):
         raise bad_request("This tower doesn't have that floor", "invalid_floor")
     u = inventory.add_one_unit(t, floor)
+    custom_fields.fill_size_defaults(db.session.get(Project, t.project_id), [u])
     audit.record("unit.created", entity_type="unit", entity_id=u.id, summary=f"Added {u.name} to {inventory.floor_label(floor)} of {t.name}")
     db.session.commit()
     return created({"id": str(u.id), "number": u.number, "floor": u.floor, "status": u.status})

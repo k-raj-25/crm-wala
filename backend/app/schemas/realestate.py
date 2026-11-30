@@ -22,6 +22,7 @@ class ProjectSize(Schema):
     label: str = Field(min_length=1, max_length=40)
     area_sqft: float | None = Field(default=None, ge=0, le=9999999)
     floor_plan_file_id: uuid.UUID | None = None
+    defaults: dict[str, Any] = Field(default_factory=dict)  # default answers of the owner's flat fields for flats of this size
 
 
 class ProjectIn(Schema):
@@ -112,6 +113,7 @@ class UnitIn(Schema):
     is_approved: bool = True
     assigned_to_id: uuid.UUID | None = None
     follow_up_at: dt.datetime | None = None
+    custom: dict[str, Any] = Field(default_factory=dict)
 
 
 class UnitPatchIn(Schema):
@@ -128,7 +130,12 @@ class UnitPatchIn(Schema):
     tags: list[str] | None = Field(default=None, max_length=25)
     is_approved: bool | None = None
     assigned_to_id: uuid.UUID | None = None
-    follow_up_at: dt.datetime | None = None
+    follow_up_at: dt.date | dt.datetime | None = None  # the app sends a date; the server turns it into 9 AM in the workspace time zone
+    custom: dict[str, Any] | None = None
+
+
+class UnitRemarkIn(Schema):
+    body: str = Field(min_length=1, max_length=2000)
 
 
 class StatusIn(Schema):

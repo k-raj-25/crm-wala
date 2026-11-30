@@ -9,12 +9,12 @@ from sqlalchemy import func, literal_column, select
 from app.core.auth import protect
 from app.core.crud import CrudResource, csv_list
 from app.core.errors import bad_request, conflict, forbidden, not_found
-from app.core.responses import ok
+from app.core.responses import created, ok
 from app.extensions import db
-from app.models import Contact, Lead, Project, Tower, Unit, UnitEvent
+from app.models import Contact, Lead, Project, Tower, Unit, UnitEvent, UnitRemark
 from app.models.base import utcnow
 from app.schemas.common import parse
-from app.schemas.realestate import StatusIn, UnitIn, UnitPatchIn
+from app.schemas.realestate import StatusIn, UnitIn, UnitPatchIn, UnitRemarkIn
 from app.services import audit, custom_fields, inventory, lead_visibility, places
 
 bp = Blueprint("units", __name__, url_prefix="/api/v1/units")
@@ -28,7 +28,7 @@ class UnitResource(CrudResource):
     owner_field = None
     search_cols = [SEARCH]
     sort_fields = {"created_at": Unit.created_at, "number": Unit.number, "floor": Unit.floor, "sale_price": Unit.sale_price,
-                   "monthly_rent": Unit.monthly_rent, "area_sqft": Unit.area_sqft, "status": Unit.status, "status_changed_at": Unit.status_changed_at,
+                   "monthly_rent": Unit.monthly_rent, "area_sqft": Unit.area_sqft, "status": Unit.status, "status_changed_at": Unit.status_changed_at, "follow_up_at": Unit.follow_up_at,
                    # the Inventory page lists flats from every project: project, then tower, then floor
                    "project": select(Project.name).where(Project.id == Unit.project_id).scalar_subquery(),
                    "tower": select(Tower.position).where(Tower.id == Unit.tower_id).scalar_subquery()}
@@ -38,8 +38,10 @@ class UnitResource(CrudResource):
         "kind": ("in", Unit.kind), "floor": ("in", Unit.floor), "facing": ("in", Unit.facing), "sale_price": ("num", Unit.sale_price),
         "monthly_rent": ("num", Unit.monthly_rent), "area_sqft": ("num", Unit.area_sqft), "owner_contact_id": ("in", Unit.owner_contact_id),
         "tags": ("array", Unit.tags), "is_approved": ("bool", Unit.is_approved), "assigned_to_id": ("in", Unit.assigned_to_id),
+        "follow_up_at": ("date", Unit.follow_up_at),
     }
     refs = {"owner_contact_id": Contact}
+    custom_fields = True  # the owner's own flat fields (Settings > Custom fields > Flats); the export gets a column each
     bulk_fields = {"status"}
     export_columns = [("Project", lambda o: o._project), ("Tower", lambda o: o._tower), ("Unit number", lambda o: o.number), ("Floor", lambda o: o.floor),
                       ("Type", lambda o: o.kind), ("Size (BHK)", lambda o: o.bhk), ("Area (sq ft)", lambda o: o.area_sqft), ("Facing", lambda o: o.facing),
@@ -113,6 +115,8 @@ class UnitResource(CrudResource):
         # The Inventory page's Filters: the project's stage, type and custom fields, a floor range, and how long a flat has sat in its status.
         project = [Project.stage.in_(v) for v in [csv_list("project_stage")] if v] + [Project.kind.in_(v) for v in [csv_list("project_kind")] if v]
         project += custom_fields.filter_conditions(g.workspace.id, "project", Project.custom, request.args)
+        for cond in custom_fields.filter_conditions(g.workspace.id, "unit", Unit.custom, request.args, "ucf_"):
+            q = q.where(cond)
         if project:
             q = q.where(Unit.project_id.in_(select(Project.id).where(Project.workspace_id == g.workspace.id, *project)))
         for suffix, op in (("_min", lambda c, v: c >= v), ("_max", lambda c, v: c <= v)):
@@ -168,6 +172,8 @@ class UnitResource(CrudResource):
         st = g.pop("unit_status", "vacant")
         if st != "vacant":
             inventory.apply_status(u, st, note="Created")
+        u.custom = custom_fields.prune_unit(g.workspace.id, u.custom, u.kind, u.bhk)
+        custom_fields.fill_size_defaults(db.session.get(Project, u.project_id), [u])
 
     def before_delete(self, unit):
         if unit.status not in inventory.REMOVABLE:
@@ -181,12 +187,30 @@ class UnitResource(CrudResource):
             self._unique(unit.tower_id, changes["number"], unit.id)
             inventory.free_number(unit.tower_id, changes["number"])
         g.unit_status = changes.pop("status", None)
+        g.unit_custom_in = dict(changes.get("custom") or {})  # what Edit details sent, before it's merged
+        if changes.get("follow_up_at") is not None:  # a date: the reminder is 9 AM that day in the workspace time zone
+            v = changes["follow_up_at"]
+            if isinstance(v, dt.datetime):
+                from zoneinfo import ZoneInfo
+                v = v.astimezone(ZoneInfo(g.workspace.timezone or "Asia/Kolkata")).date() if v.tzinfo else v.date()
+            changes["follow_up_at"] = inventory.follow_up_due(v)
         return changes
 
     def after_update(self, unit, before, changes):
+        if "custom" in changes or "bhk" in changes or "kind" in changes:  # a changed size or type drops answers that no longer apply
+            unit.custom = custom_fields.prune_unit(g.workspace.id, unit.custom, unit.kind, unit.bhk)
+            project = db.session.get(Project, unit.project_id)
+            if "bhk" in changes or "kind" in changes:  # hand-set answers for fields the flat no longer has are forgotten
+                unit.custom_manual = [k for k in (unit.custom_manual or []) if k in (unit.custom or {})]
+            custom_fields.mark_manual(unit, project, g.pop("unit_custom_in", {}))
+            custom_fields.fill_size_defaults(project, [unit])  # a flat that became 3 BHK gets 3 BHK's defaults where it has no answer
         st = g.pop("unit_status", None)
         if st and st != unit.status:
             inventory.apply_status(unit, st)
+        if "follow_up_at" in changes or "assigned_to_id" in changes:
+            inventory.sync_follow_up_task(unit)
+        if "follow_up_at" in changes and changes["follow_up_at"] != before.get("follow_up_at"):
+            inventory.log_event(unit, "follow_up", note=("Next follow-up set" if unit.follow_up_at else "Next follow-up cleared"))
 
 
 def _where(p) -> str:
@@ -226,6 +250,40 @@ def history(ident):
     rows = db.session.query(UnitEvent).filter(UnitEvent.unit_id == u.id).order_by(UnitEvent.created_at.desc()).limit(50).all()
     names = inventory.user_names({r.user_id for r in rows})
     return ok([{**r.to_dict(), "user_name": names.get(r.user_id)} for r in rows])
+
+
+def _remark_dict(r: UnitRemark, names: dict) -> dict:
+    return {"id": str(r.id), "body": r.body, "created_at": r.created_at.isoformat(), "author_id": str(r.author_id) if r.author_id else None, "author_name": names.get(r.author_id)}
+
+
+@bp.get("/<uuid:ident>/remarks")
+@protect("units.read")
+def remarks(ident):
+    """Conversation remarks on a flat, newest first. Seeing the flat is enough to read them."""
+    u = unit_res.get_or_404(ident)
+    page = max(1, request.args.get("page", 1, type=int) or 1)
+    per = 20
+    rows = (db.session.query(UnitRemark).filter(UnitRemark.unit_id == u.id).order_by(UnitRemark.created_at.desc(), UnitRemark.id.desc())
+            .offset((page - 1) * per).limit(per + 1).all())
+    total = db.session.query(UnitRemark).filter(UnitRemark.unit_id == u.id).count()  # lets the screen say how many are hidden
+    names = inventory.user_names({r.author_id for r in rows})
+    return ok([_remark_dict(r, names) for r in rows[:per]], {"page": page, "has_more": len(rows) > per, "total": total})
+
+
+@bp.post("/<uuid:ident>/remarks")
+@protect("units.update")
+def add_remark(ident):
+    """Add a remark. The time is the server's, so it can't be backdated. Remarks are add-only."""
+    u = unit_res.get_or_404(ident)
+    d = parse(UnitRemarkIn)
+    body = d.body.strip()
+    if not body:
+        raise bad_request("Write something first")
+    r = UnitRemark(workspace_id=g.workspace.id, unit_id=u.id, author_id=g.user.id, body=body)
+    db.session.add(r)
+    db.session.commit()
+    db.session.refresh(r)
+    return created(_remark_dict(r, inventory.user_names({g.user.id})))
 
 
 @bp.get("/<uuid:ident>/matches")
