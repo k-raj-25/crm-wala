@@ -82,3 +82,25 @@ export function playCashRegister(volume = 60) {
   const out = ac.createGain(); out.gain.value = Math.max(0.05, Math.min(1, volume / 100)) * 0.32; out.connect(ac.destination);
   cashRegister(ac, out, ac.currentTime + 0.02);
 }
+
+/* A pop-up that is still waiting (a missed reminder, a cabin call) comes back after a page reload, and its sound used to
+   play again each time. So the keys that already rang are remembered on this device for a day, shared by all tabs. */
+const RANG = "crm-sounds-rang";
+const RANG_FOR_MS = 24 * 60 * 60 * 1000;
+function readRang(): Record<string, number> {
+  try {
+    const all = JSON.parse(window.localStorage.getItem(RANG) ?? "{}") as Record<string, number>;
+    const now = Date.now(); const kept: Record<string, number> = {};
+    for (const [k, at] of Object.entries(all)) if (typeof at === "number" && now - at < RANG_FOR_MS) kept[k] = at;
+    return kept;
+  } catch { return {}; }
+}
+/** True the first time a key is seen on this device (and remembers it); false if it already rang, even before a reload. */
+export function firstRing(key: string): boolean {
+  if (typeof window === "undefined") return false;
+  const rang = readRang();
+  if (rang[key]) return false;
+  rang[key] = Date.now();
+  try { window.localStorage.setItem(RANG, JSON.stringify(rang)); } catch { /* storage blocked: it may ring again after a reload */ }
+  return true;
+}
