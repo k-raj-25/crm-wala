@@ -1,51 +1,42 @@
 "use client";
-import { animate, motion, useInView, useMotionValue, useTransform } from "framer-motion";
-import { useEffect, useRef } from "react";
 import { cn } from "@crm/ui";
 
-export const Container = ({ className, ...p }: React.HTMLAttributes<HTMLDivElement>) => <div className={cn("mx-auto w-full max-w-6xl px-5 sm:px-8", className)} {...p} />;
+export const Container = ({ className, ...p }: React.HTMLAttributes<HTMLDivElement>) => <div className={cn("mx-auto w-full max-w-6xl px-4 sm:px-8", className)} {...p} />;
 
-/** `display` is a big faint word set behind the heading, the way the glass reference writes "Pricing" behind its cards. */
-export function Section({ id, index, eyebrow, title, subtitle, children, className, tone, display }: { id?: string; index?: string; eyebrow?: string; title: React.ReactNode; subtitle?: React.ReactNode; children?: React.ReactNode; className?: string; tone?: "subtle"; display?: string }) {
+/** A landing section: a left-aligned heading with an optional short line under it, then the content. */
+export function Section({ id, title, subtitle, children, className, aside }: { id?: string; title: React.ReactNode; subtitle?: React.ReactNode; children?: React.ReactNode; className?: string; aside?: React.ReactNode }) {
   return (
-    <section id={id} className={cn("scroll-mt-20 py-20 sm:py-28", tone === "subtle" && "bg-gradient-to-b from-transparent via-bg-subtle to-transparent", className)}>
+    <section id={id} className={cn("scroll-mt-20 border-t border-border py-20 sm:py-28", className)}>
       <Container>
-        <Reveal className="relative isolate mx-auto max-w-2xl text-center">
-          {display && <span aria-hidden className="display-word absolute left-1/2 top-0 -z-10 -translate-x-1/2 -translate-y-[38%] text-[88px] sm:text-[176px]">{display}</span>}
-          {eyebrow && <p className="mb-4 inline-flex items-center gap-2.5 text-[0.75rem] font-medium text-fg-muted">{index && <span className="tabular font-semibold text-fg">{index}</span>}{index && <span className="h-px w-5 bg-border-strong" />}{eyebrow}</p>}
-          <h2 className="text-balance text-3xl font-semibold tracking-[-0.02em] sm:text-[44px] sm:leading-[1.1]">{title}</h2>
-          {subtitle && <p className="mx-auto mt-4 max-w-xl text-pretty text-[0.9375rem] leading-relaxed text-fg-muted sm:text-base">{subtitle}</p>}
-        </Reveal>
-        {children && <div className="mt-14">{children}</div>}
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-2xl">
+            <h2 className="text-balance text-[28px] font-medium leading-[1.15] tracking-[-0.01em] sm:text-[40px] sm:tracking-[-0.02em]">{title}</h2>
+            {subtitle && <p className="mt-4 max-w-xl text-pretty text-base leading-relaxed text-fg-muted">{subtitle}</p>}
+          </div>
+          {aside}
+        </div>
+        {children && <div className="mt-12 sm:mt-16">{children}</div>}
       </Container>
     </section>
   );
 }
 
-export function Reveal({ children, className, delay = 0, y = 18 }: { children: React.ReactNode; className?: string; delay?: number; y?: number }) {
-  return (
-    <motion.div className={className} initial={{ opacity: 0, y }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.5, delay, ease: [0.16, 1, 0.3, 1] }}>
-      {children}
-    </motion.div>
-  );
+/** Kept as a plain wrapper so sections read the same; nothing animates in on scroll. */
+export function Reveal({ children, className }: { children: React.ReactNode; className?: string; delay?: number; y?: number }) {
+  return <div className={className}>{children}</div>;
 }
 
-export function CountUp({ to, prefix = "", suffix = "", duration = 1.4, decimals = 0, format }: { to: number; prefix?: string; suffix?: string; duration?: number; decimals?: number; format?: (n: number) => string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true });
-  const mv = useMotionValue(0);
-  const text = useTransform(mv, (v) => `${prefix}${format ? format(v) : v.toLocaleString("en-IN", { maximumFractionDigits: decimals, minimumFractionDigits: decimals })}${suffix}`);
-  useEffect(() => { if (inView) { const c = animate(mv, to, { duration, ease: "easeOut" }); return () => c.stop(); } }, [inView, to, duration, mv]);
-  return <motion.span ref={ref} className="tabular">{text}</motion.span>;
+/** A flat number as a small mono tile in its status colour: the page's signature, used wherever a flat is named. */
+export function UnitTile({ n, bg, ink = "#fff", className }: { n: string; bg: string; ink?: string; className?: string }) {
+  return <span className={cn("inline-flex h-5 min-w-9 items-center justify-center rounded-[4px] px-1.5 font-mono text-[11px] font-medium tabular", className)} style={{ background: bg, color: ink }}>{n}</span>;
 }
 
-/** Window chrome used for product mockups. */
+/** Window frame for product mockups: an address bar and a hairline, nothing else. */
 export function Window({ children, className, title = "app.crmwala.com" }: { children: React.ReactNode; className?: string; title?: string }) {
   return (
-    <div className={cn("glass overflow-hidden rounded-[9px] border border-border bg-surface shadow-lg", className)}>
-      <div className="flex items-center gap-2 border-b border-border bg-surface-2 px-4 py-2.5">
-        <span className="size-2.5 shrink-0 rounded-full bg-[#ff5f57]" /><span className="size-2.5 shrink-0 rounded-full bg-[#febc2e]" /><span className="size-2.5 shrink-0 rounded-full bg-[#28c840]" />
-        <span className="mx-auto min-w-0 truncate rounded-full bg-bg-subtle px-4 py-1 text-[0.6875rem] text-fg-subtle sm:px-12">{title}</span><span className="hidden w-12 sm:block" />
+    <div className={cn("overflow-hidden rounded-[16px] border border-border bg-surface shadow-md", className)}>
+      <div className="flex h-10 items-center border-b border-border bg-surface-2 px-4">
+        <span className="min-w-0 truncate font-mono text-[12px] text-fg-subtle">{title}</span>
       </div>
       {children}
     </div>

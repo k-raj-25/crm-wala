@@ -2,7 +2,7 @@ import { Hero } from "@/components/marketing/hero";
 import { Nav } from "@/components/marketing/nav";
 import { Benefits, Features, ProductPreview, TrustedBy } from "@/components/marketing/sections-a";
 import { AISection, AnalyticsSection, AutomationSection } from "@/components/marketing/sections-b";
-import { FAQ, FinalCTA, Footer, Integrations, Pricing, Testimonials } from "@/components/marketing/sections-c";
+import { FAQ, FinalCTA, Footer, Integrations, Pricing } from "@/components/marketing/sections-c";
 
 export default function Landing() {
   return (
@@ -18,7 +18,6 @@ export default function Landing() {
         <AutomationSection />
         <AnalyticsSection />
         <Integrations />
-        <Testimonials />
         <Pricing />
         <FAQ />
         <FinalCTA />

@@ -8,8 +8,8 @@ import { BuildingHero } from "./building-preview";
 import { FlowDiagram } from "./sections-b";
 
 const STEPS = [
-  { title: "See the whole building", body: "Every flat is a window, coloured by its status. Vacant, listed, held, booked, sold or rented — you see it before you read a word.", node: <BuildingHero /> },
-  { title: "Automate the busywork", body: "When an enquiry arrives, assign it, send the brochure and create the call task — all without lifting a finger.", node: <div className="rounded-2xl border border-border bg-surface p-6"><FlowDiagram /></div> },
+  { title: "See the whole building", body: "Every flat is a window, coloured by its status: vacant, listed, held, booked, sold or rented. You see it before you read a word.", node: <BuildingHero /> },
+  { title: "Follow-ups that run themselves", body: "When an enquiry arrives, CRM Wala assigns it, sends the brochure and creates the call task.", node: <div className="rounded-[16px] border border-border bg-surface p-6"><FlowDiagram /></div> },
 ];
 
 /** Auto-playing guided tour (no video asset needed). */
@@ -29,7 +29,7 @@ export function DemoDialog({ open, onOpenChange }: { open: boolean; onOpenChange
         <AnimatePresence mode="wait">
           <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             {STEPS[i].node}
-            <div className="mt-5"><h3 className="text-lg font-semibold">{STEPS[i].title}</h3><p className="mt-1 text-sm text-fg-muted">{STEPS[i].body}</p></div>
+            <div className="mt-5"><h3 className="text-lg font-medium">{STEPS[i].title}</h3><p className="mt-1 text-sm text-fg-muted">{STEPS[i].body}</p></div>
           </motion.div>
         </AnimatePresence>
         <div className="mt-5 flex items-center gap-3">
