@@ -15,7 +15,10 @@ RUN npm run build -w @crm/$APP
 
 FROM node:22-slim
 ARG APP=web
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 APP=$APP
+# The running server needs API_URL too, not just the build: server-rendered pages such as the shared society page
+# (/s/<token>) call the API directly, and without it they try localhost:5000 inside this container and fail.
+ARG API_URL=http://api:5000
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 APP=$APP API_URL=$API_URL
 WORKDIR /repo
 COPY --from=build /repo /repo
 RUN useradd --create-home --uid 10001 app && chown -R app:app /repo/apps/$APP/.next
