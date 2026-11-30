@@ -265,8 +265,9 @@ def remarks(ident):
     per = 20
     rows = (db.session.query(UnitRemark).filter(UnitRemark.unit_id == u.id).order_by(UnitRemark.created_at.desc(), UnitRemark.id.desc())
             .offset((page - 1) * per).limit(per + 1).all())
+    total = db.session.query(UnitRemark).filter(UnitRemark.unit_id == u.id).count()  # lets the screen say how many are hidden
     names = inventory.user_names({r.author_id for r in rows})
-    return ok([_remark_dict(r, names) for r in rows[:per]], {"page": page, "has_more": len(rows) > per})
+    return ok([_remark_dict(r, names) for r in rows[:per]], {"page": page, "has_more": len(rows) > per, "total": total})
 
 
 @bp.post("/<uuid:ident>/remarks")

@@ -20,7 +20,9 @@ def test_remarks_are_added_newest_first_with_server_time(client):
     first = a.get_json()["data"]
     assert first["body"] == "Owner wants 2.1 cr" and first["author_name"] and first["created_at"].startswith(str(dt.date.today().year))  # time is the server's
     client.post(f"/api/v1/units/{uid}/remarks", json={"body": "Will call back Sunday"})
-    rows = client.get(f"/api/v1/units/{uid}/remarks").get_json()["data"]
+    res = client.get(f"/api/v1/units/{uid}/remarks").get_json()
+    rows = res["data"]
+    assert res["meta"]["total"] == 2  # the screen shows how many are hidden behind Show more
     assert [r["body"] for r in rows] == ["Will call back Sunday", "Owner wants 2.1 cr"]
     assert client.post(f"/api/v1/units/{uid}/remarks", json={"body": "   "}).status_code in (400, 422)
     # add-only: no edit or delete
