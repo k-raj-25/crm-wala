@@ -6,6 +6,7 @@ import { Dialog as D } from "radix-ui";
 import * as React from "react";
 import { Button, cn, formatDate, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
+import { taskConfetti } from "@/lib/confetti";
 import { useBackgroundPoll } from "@/lib/sleep-mode";
 import { useAccess } from "@/lib/queries";
 import { tone, useUnlockAudio, wakeAudio } from "@/lib/sound";
@@ -192,7 +193,7 @@ export function ReminderPopups() {
       setHandled((h) => [...h, cur.key]); channel.current?.postMessage({ handled: cur.key });
       if (a === "opened") { startNavigation(cur.link); router.push(cur.link); }
       if (a === "snoozed") toast.success(`Snoozed for ${settings.snooze_minutes} minutes`);
-      if (a === "done") toast.success("Marked done");
+      if (a === "done") { void taskConfetti(); toast.success("Marked done"); }
     } catch (e) {
       toast.error("Couldn't do that", (e as Error).message);
     } finally { setBusy(null); }

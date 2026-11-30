@@ -7,6 +7,7 @@ import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, Button, Card, ColorChip, ConfirmDialog, EmptyState, Input, SkeletonRows, Textarea, cn, formatDate, formatMoney, timeAgo, useModKey, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
+import { taskConfetti } from "@/lib/confetti";
 import { CALL_OUTCOMES, label } from "@/lib/constants";
 import { useAccess } from "@/lib/queries";
 import type { Call, Contact, Deal, EmailMsg, Meeting, Note, Task } from "@/lib/types";
@@ -77,7 +78,7 @@ export function TaskRow({ t, onToggle, labels, onOpen }: { t: Task; onToggle: (t
 export function useToggleTask() {
   const qc = useQueryClient(); const toast = useToast();
   return useMutation({ mutationFn: (t: Task) => api.patch(`/api/v1/tasks/${t.id}`, { status: t.status === "completed" ? "todo" : "completed" }),
-    onSuccess: (_r, t) => { for (const k of ["tasks", "timeline", "tasks-summary", "tasks-summary-badge", "plan-report", "plan-routines", "dashboard", "calendar"]) qc.invalidateQueries({ queryKey: [k] }); if (t.status !== "completed") toast.success("Task completed"); },
+    onSuccess: (_r, t) => { for (const k of ["tasks", "timeline", "tasks-summary", "tasks-summary-badge", "plan-report", "plan-routines", "dashboard", "calendar"]) qc.invalidateQueries({ queryKey: [k] }); if (t.status !== "completed") { void taskConfetti(); toast.success("Task completed"); } },
     onError: (e) => toast.error("Couldn't update task", (e as Error).message) });
 }
 

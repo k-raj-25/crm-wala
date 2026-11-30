@@ -8,6 +8,7 @@ import Link from "next/link";
 import * as React from "react";
 import { Badge, Button, cn, formatDate, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
+import { taskConfetti } from "@/lib/confetti";
 import { useAccess } from "@/lib/queries";
 import type { Task } from "@/lib/types";
 
@@ -143,7 +144,7 @@ export function useTaskAct(onChanged?: (t: Task) => void) {
     mutationFn: ({ t, act }: { t: Task; act: TaskAct }) => act === "start" ? startTask(t) : act === "pause" ? pauseTask(t) : setStatus(t, act === "done" ? "completed" : "todo"),
     onSuccess: (r, { act }) => {
       refresh(); onChanged?.(r);
-      if (act === "done") toast.success("Task done", r.outcome === "late" ? `Late by ${durationLabel(r.late_seconds)}` : r.outcome === "on_time" ? "On time" : undefined);
+      if (act === "done") { void taskConfetti(); toast.success("Task done", r.outcome === "late" ? `Late by ${durationLabel(r.late_seconds)}` : r.outcome === "on_time" ? "On time" : undefined); }
     },
     onError: (e) => toast.error("Couldn't update the task", (e as Error).message),
   });

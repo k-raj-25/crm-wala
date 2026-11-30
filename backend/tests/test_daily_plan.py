@@ -262,3 +262,28 @@ def test_the_background_job_hands_out_and_closes(app):
         out = job()
     assert out["missed"] >= 1 and out["failed"] == 0
     assert len(_mandatory(rep)) == 1  # today's is still there
+
+
+def _done_notes(cl):
+    return [n["title"] for n in cl.get("/api/v1/notifications").get_json()["data"] if n["type"] == "task_completed"]
+
+
+def test_owner_hears_when_a_rep_or_manager_finishes_a_task(app):
+    owner, rep, mgr = _team(app)
+    due = dt.datetime.now(dt.timezone.utc).isoformat()
+    ids = [rep.post("/api/v1/tasks", json={"title": f"Call back {i}", "due_at": due}).get_json()["data"]["id"] for i in range(3)]
+    for i in ids[:2]:
+        assert rep.patch(f"/api/v1/tasks/{i}", json={"status": "completed"}).status_code == 200
+    m = mgr.post("/api/v1/tasks", json={"title": "Team review", "due_at": due}).get_json()["data"]["id"]
+    assert mgr.patch(f"/api/v1/tasks/{m}", json={"status": "completed"}).status_code == 200
+    notes = _done_notes(owner)
+    assert "Ravi (Sales Representative) has completed their 1st task today" in notes
+    assert "Ravi (Sales Representative) has completed their 2nd task today" in notes
+    assert "Mona (Manager) has completed their 1st task today" in notes
+    # the owner finishing their own task, or ticking off someone else's, tells nobody; neither does reopening
+    own = owner.post("/api/v1/tasks", json={"title": "Owner task", "due_at": due}).get_json()["data"]["id"]
+    owner.patch(f"/api/v1/tasks/{own}", json={"status": "completed"})
+    owner.patch(f"/api/v1/tasks/{ids[2]}", json={"status": "completed"})
+    rep.patch(f"/api/v1/tasks/{ids[0]}", json={"status": "todo"})
+    assert len(_done_notes(owner)) == 3
+    assert _done_notes(rep) == [] and _done_notes(mgr) == []

@@ -1,7 +1,7 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, AtSign, Bell, CalendarClock, CheckSquare, Handshake, Settings2, Sparkles, UserPlus, Workflow } from "lucide-react";
+import { AlertCircle, AtSign, Bell, CalendarClock, CheckCircle2, CheckSquare, Handshake, Settings2, Sparkles, UserPlus, Workflow } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -13,7 +13,7 @@ import { WA_CHAT_EVENT, waChatFromLink } from "@/lib/wa-chat";
 import { useOpenTeamChat, useWaPopup } from "@/lib/wa-popup";
 import { navigate } from "./pending-nav";
 
-const ICONS: Record<string, React.ElementType> = { new_lead: UserPlus, task_assigned: CheckSquare, deal_update: Handshake, mention: AtSign, meeting_reminder: CalendarClock, automation: Workflow, payment_issue: AlertCircle, trial_ending: Sparkles, system: Settings2 };
+const ICONS: Record<string, React.ElementType> = { new_lead: UserPlus, task_assigned: CheckSquare, task_completed: CheckCircle2, deal_update: Handshake, mention: AtSign, meeting_reminder: CalendarClock, automation: Workflow, payment_issue: AlertCircle, trial_ending: Sparkles, system: Settings2 };
 const TONES: Record<string, string> = { payment_issue: "bg-danger-soft text-danger", trial_ending: "bg-warning-soft text-warning", new_lead: "bg-success-soft text-success", deal_update: "bg-primary-soft text-primary" };
 
 /** WhatsApp alerts show the WhatsApp logo and just the contact's name (older ones were saved as "WhatsApp reply: Name"). */

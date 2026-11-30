@@ -156,9 +156,31 @@ class TaskResource(CrudResource):
             activities.log_activity("task_completed", f"Task completed: {t.title}", lead_id=t.lead_id, contact_id=t.contact_id,
                                     company_id=t.company_id, deal_id=t.deal_id, data={"task_id": str(t.id)})
             events.emit("task.completed", {"task_id": str(t.id), "title": t.title, "assignee_id": str(t.assignee_id) if t.assignee_id else None})
+            _tell_owner_done(t)
         if "assignee_id" in changes and t.assignee_id and before["assignee_id"] != str(t.assignee_id):
             notifications.notify(g.workspace.id, [t.assignee_id], "task_assigned", f"Task assigned: {t.title}", f"{g.user.name} assigned you a task.",
                                  "/app/tasks", exclude_user_id=g.user.id)
+
+
+def _ordinal(n: int) -> str:
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def _tell_owner_done(t: Task) -> None:
+    """A sales rep or manager (anyone but the owner and admins) finished one of their own tasks: tell the owner and admins
+    "Priya Sharma (Manager) has completed their 2nd task today", counting what they finished today in the workspace's day."""
+    if t.assignee_id != g.user.id or daily_plan.is_ceo():
+        return
+    member = getattr(g, "member", None)
+    role = member.role.name if member is not None and member.role is not None else "Team member"
+    _now, start, end = _day_bounds()
+    n = db.session.query(Task.id).filter(Task.workspace_id == g.workspace.id, Task.assignee_id == t.assignee_id, Task.status == "completed",
+                                         Task.deleted_at.is_(None), Task.completed_at >= start, Task.completed_at < end).count()
+    n = max(n, 1)
+    who = g.user.name or "A team member"
+    notifications.notify(g.workspace.id, notifications.workspace_admins(g.workspace.id), "task_completed",
+                         f"{who} ({role}) has completed their {_ordinal(n)} task today", t.title, "/app/tasks?tab=performance",
+                         {"task_id": str(t.id), "user_id": str(t.assignee_id), "count": n}, exclude_user_id=g.user.id)
 
 
 res = TaskResource()
