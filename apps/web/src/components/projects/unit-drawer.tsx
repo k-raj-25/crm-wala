@@ -5,7 +5,7 @@ import { CalendarPlus, Check, EyeOff, Handshake, History, Pencil, Phone, Scale, 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { ApiError, Button, Drawer, Field, Input, NativeSelect, PriceInput, Skeleton, Textarea, cn, formatDate, timeAgo, useTheme, useToast, WhatsAppIcon } from "@crm/ui";
+import { ApiError, Button, Drawer, Field, Input, NativeSelect, PriceInput, Skeleton, Textarea, cn, formatDate, timeAgo, useTheme, useToast, WhatsAppIcon, currencySymbol, formatMoney } from "@crm/ui";
 import { UnitRemarks } from "./unit-remarks";
 import { ListingWriter } from "@/components/ai/listing-writer";
 import { AsyncSelect, toLocalInput } from "@/components/forms/fields";
@@ -190,7 +190,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
             {editing ? <EditUnit u={u} onDone={() => { setEditing(false); refresh(); }} onError={fail} /> : (
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border p-4 text-sm">
                 {[["Size", u.bhk ?? "—"], ["Area", u.area_sqft ? `${Math.round(u.area_sqft).toLocaleString("en-IN")} sq ft` : "—"], ["Facing", u.facing ?? "—"], ["Type", UNIT_KINDS.find((k) => k[0] === u.kind)?.[1] ?? u.kind],
-                  ["Sale price", money(u.sale_price)], ["Monthly rent", money(u.monthly_rent)], ["Per sq ft", u.sale_price && u.area_sqft ? `₹${Math.round(u.sale_price / u.area_sqft).toLocaleString("en-IN")}` : "—"], ["Asking", priceLine(u)],
+                  ["Sale price", money(u.sale_price)], ["Monthly rent", money(u.monthly_rent)], ["Per sq ft", u.sale_price && u.area_sqft ? formatMoney(Math.round(u.sale_price / u.area_sqft)) : "—"], ["Asking", priceLine(u)],
                   ...(u.assigned_to_name ? [["Assigned to", u.assigned_to_name]] : []), ...(u.follow_up_at ? [["Next follow-up", formatDate(u.follow_up_at)]] : []),
                   ...extras.map((d): [string, string] => [d.label, flatFieldText(d.field_type, u.custom?.[d.key], money)])].map(([k, v]) => (
                   <div key={k}><dt className="text-xs text-fg-muted">{k}</dt><dd className="mt-0.5 font-medium tabular-nums">{v}</dd></div>))}
@@ -333,8 +333,8 @@ function EditUnit({ u, onDone, onError }: { u: Unit; onDone: () => void; onError
       <Field label="Area (sq ft)"><Input type="number" min={0} value={f.area_sqft} onChange={set("area_sqft")} /></Field>
       <Field label="Facing"><NativeSelect value={f.facing} onChange={set("facing")}><option value="">—</option>{FACINGS.map((b) => <option key={b}>{b}</option>)}</NativeSelect></Field>
       <Field label="Owner"><AsyncSelect value={f.owner_contact_id} onChange={(id) => setF({ ...f, owner_contact_id: id })} endpoint="/api/v1/contacts" initialLabel={u.owner_contact?.name} placeholder="Search contacts…" /></Field>
-      <Field label="Sale price (₹)"><PriceInput value={f.sale_price} onValueChange={(x) => setF((p) => ({ ...p, sale_price: x }))} /></Field>
-      <Field label="Monthly rent (₹)"><PriceInput value={f.monthly_rent} onValueChange={(x) => setF((p) => ({ ...p, monthly_rent: x }))} /></Field>
+      <Field label={`Sale price (${currencySymbol()})`}><PriceInput value={f.sale_price} onValueChange={(x) => setF((p) => ({ ...p, sale_price: x }))} /></Field>
+      <Field label={`Monthly rent (${currencySymbol()})`}><PriceInput value={f.monthly_rent} onValueChange={(x) => setF((p) => ({ ...p, monthly_rent: x }))} /></Field>
       {fields.length > 0 && (
         <div className="col-span-2 grid gap-3 rounded-lg bg-bg-subtle p-3 sm:grid-cols-2" aria-label="Extras for this flat">
           <p className="col-span-full text-xs font-medium text-fg-muted">Extras{f.bhk ? ` for ${f.bhk}` : ""}</p>

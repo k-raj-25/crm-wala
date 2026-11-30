@@ -1,7 +1,7 @@
 "use client";
 import { ChevronDown } from "lucide-react";
 import * as React from "react";
-import { Card, Input, Switch, cn } from "@crm/ui";
+import { Card, Input, Switch, cn, formatMoney } from "@crm/ui";
 import { InlineField } from "./inline-field";
 import { isMasked } from "./phone-field";
 
@@ -17,8 +17,8 @@ export function CustomRow({ def, value, canEdit, onSave }: { def: { label: strin
   const t = def.field_type;
   if (t === "checkbox") return <Row label={def.label}><Switch checked={!!value} onCheckedChange={(c) => onSave(c)} disabled={!canEdit} aria-label={def.label} /></Row>;
   if (t === "multi_select") { const cur = (value as string[]) ?? []; return <Row label={def.label}><div className="flex flex-wrap gap-1.5">{def.options.map((o) => <button key={o} disabled={!canEdit} onClick={() => onSave(cur.includes(o) ? cur.filter((x) => x !== o) : [...cur, o])} className={cn("rounded-full border px-2.5 py-0.5 text-xs", cur.includes(o) ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-subtle")}>{o}</button>)}</div></Row>; }
-  const type = { number: "number", currency: "number", date: "date", url: "url", email: "email", phone: "tel" }[t] ?? "text";
-  return <InlineField label={def.label} type={type} value={value as string} options={t === "dropdown" ? def.options.map((o) => [o, o]) : undefined} onSave={(v) => onSave(v === null ? null : type === "number" ? Number(v) : v)} editable={canEdit && !(t === "phone" && isMasked(value))} />;
+  const type = { number: "number", currency: "money", date: "date", url: "url", email: "email", phone: "tel" }[t] ?? "text";
+  return <InlineField label={def.label} type={type} value={value as string} options={t === "dropdown" ? def.options.map((o) => [o, o]) : undefined} onSave={(v) => onSave(v === null ? null : type === "number" || type === "money" ? Number(v) : v)} display={t === "currency" && value != null && value !== "" ? formatMoney(Number(value)) : undefined} editable={canEdit && !(t === "phone" && isMasked(value))} />;
 }
 
 /** Whether a block of the lead page is opened. Each person's choice is kept in their browser, so a rep who likes a block open finds it open on the next lead too. */

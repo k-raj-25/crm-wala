@@ -262,7 +262,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
               <Row label="Contacts">{company.contacts_count}</Row><Row label="Open deals">{company.open_deals_count} · {formatMoney(company.open_deals_value)}</Row>
             </>}
             {entity === "deal" && <>
-              <InlineField label="Value" type="money" value={deal.value} display={formatMoney(deal.value, deal.currency)} onSave={(v) => save({ value: Number(v ?? 0) })} editable={canEdit} mono />
+              <InlineField label="Value" type="money" value={deal.value} currency={deal.currency} display={formatMoney(deal.value, deal.currency)} onSave={(v) => save({ value: Number(v ?? 0) })} editable={canEdit} mono />
               <InlineField label="Probability" type="number" value={deal.probability} display={`${deal.probability}%`} onSave={(v) => save({ probability: Number(v ?? 0) })} editable={canEdit && deal.status === "open"} mono />
               <Row label="Weighted">{formatMoney(deal.weighted_value, deal.currency)}</Row>
               <InlineField label="Expected close" type="date" value={deal.expected_close_date} display={deal.expected_close_date && formatDate(deal.expected_close_date + "T00:00:00", "long")} onSave={(v) => save({ expected_close_date: v })} editable={canEdit} placeholder="Set date…" />

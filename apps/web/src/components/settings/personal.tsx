@@ -5,7 +5,7 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import * as React from "react";
 import { enablePush, pushState, type PushState } from "@/lib/push";
-import { Badge, Button, Dialog, DialogContent, DialogFooter, Field, Input, NativeSelect, Select, Skeleton, Switch, formatDate, timeAgo, useToast } from "@crm/ui";
+import { CURRENCIES, Badge, Button, Dialog, DialogContent, DialogFooter, Field, Input, NativeSelect, Select, Skeleton, Switch, formatDate, timeAgo, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useMe, usePipelines, keys } from "@/lib/queries";
 import type { Me } from "@/lib/types";
@@ -30,7 +30,7 @@ export function ProfileSettings() {
         <Divided>
           <FieldRow label="Theme, text size and colour" hint="Moved to their own page."><Button variant="secondary" size="sm" asChild><Link href="/app/settings/appearance"><Palette /> Open Appearance</Link></Button></FieldRow>
           <FieldRow label="Date format"><Select value={p.date_format ?? "DD/MM/YYYY"} onValueChange={(v) => save({ date_format: v })} options={["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"].map((v) => ({ value: v, label: v }))} /></FieldRow>
-          <FieldRow label="Currency" hint="Default for new deals."><Select value={p.currency ?? me?.workspace?.currency ?? "INR"} onValueChange={(v) => save({ currency: v })} options={["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD"].map((v) => ({ value: v, label: v }))} /></FieldRow>
+          <FieldRow label="Currency" hint="Default for new deals."><Select value={p.currency ?? me?.workspace?.currency ?? "INR"} onValueChange={(v) => save({ currency: v })} options={CURRENCIES.map((v) => ({ value: v, label: v }))} /></FieldRow>
           <FieldRow label="Time zone"><Select value={p.timezone ?? me?.workspace?.timezone ?? "Asia/Kolkata"} onValueChange={(v) => save({ timezone: v })} options={TZ.map((v) => ({ value: v, label: v.replace("_", " ") }))} /></FieldRow>
           {(pipelines.data?.length ?? 0) > 0 && <FieldRow label="Default pipeline"><Select value={p.default_pipeline_id ?? pipelines.data!.find((x) => x.is_default)?.id} onValueChange={(v) => save({ default_pipeline_id: v })} options={pipelines.data!.map((x) => ({ value: x.id, label: x.name }))} /></FieldRow>}
         </Divided>

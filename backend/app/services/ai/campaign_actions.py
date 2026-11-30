@@ -131,7 +131,7 @@ def _why_nobody(pv: dict) -> str:
 def _money(v: float) -> str:
     from app.services.ai.actions import money
 
-    return money(v) or "₹0"
+    return money(v) or money(0)
 
 
 def propose_create_campaign(name: str, template: str, params: list[str] | None = None, audience: dict | None = None, send: str = "draft",

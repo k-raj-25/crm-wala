@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import {
-  ApiError, Button, Card, CardBody, CardHeader, ConfirmDialog, EmptyState, Field, Input, NativeSelect, Segmented, Skeleton, Switch, cn, formatDate, useDebounce, useToast,
+  ApiError, Button, Card, CardBody, CardHeader, ConfirmDialog, EmptyState, Field, Input, NativeSelect, Segmented, Skeleton, Switch, cn, formatDate, useDebounce, useToast, PriceInput, currencySymbol,
 } from "@crm/ui";
 import { TagInput, fromLocalInput, toLocalInput } from "@/components/forms/fields";
 import { PageContainer, PageHeader } from "@/components/shell/page";
@@ -154,8 +154,8 @@ export function CampaignCreator({ c }: { c: Campaign }) {
                 <MultiPick label="Tags" value={aud.tags} onChange={(v) => setA({ tags: v })} options={op.tags.map((x) => ({ value: x.toLowerCase(), label: x }))} />
                 <MultiPick label="Rep" value={aud.owner_ids} onChange={(v) => setA({ owner_ids: v })} options={op.team.map((x) => ({ value: x.id, label: x.name }))} empty="Anyone" />
                 {aud.entity !== "contacts" && <div className="grid grid-cols-2 gap-2">
-                  <Input inputMode="numeric" placeholder="Budget from ₹" aria-label="Budget from" value={aud.budget_min ?? ""} onChange={(e) => setA({ budget_min: e.target.value ? Number(e.target.value.replace(/\D/g, "")) : null })} />
-                  <Input inputMode="numeric" placeholder="Budget up to ₹" aria-label="Budget up to" value={aud.budget_max ?? ""} onChange={(e) => setA({ budget_max: e.target.value ? Number(e.target.value.replace(/\D/g, "")) : null })} />
+                  <PriceInput placeholder={`Budget from ${currencySymbol()}`} aria-label="Budget from" value={aud.budget_min ?? ""} onValueChange={(x) => setA({ budget_min: x ? Number(x) : null })} />
+                  <PriceInput placeholder={`Budget up to ${currencySymbol()}`} aria-label="Budget up to" value={aud.budget_max ?? ""} onValueChange={(x) => setA({ budget_max: x ? Number(x) : null })} />
                 </div>}
                 <NativeSelect value={String(aud.created_days ?? "")} onChange={(e) => setA({ created_days: e.target.value ? Number(e.target.value) : null })} aria-label="Added">
                   <option value="">Added any time</option>{[7, 30, 90, 180, 365].map((n) => <option key={n} value={n}>Added in the last {n} days</option>)}

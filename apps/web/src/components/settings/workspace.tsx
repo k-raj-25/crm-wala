@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Lock, MailPlus, Plus, Trash2, UserX } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Badge, Button, Checkbox, ConfirmDialog, Dialog, DialogContent, DialogFooter, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, Field, Input, NativeSelect, Select, Skeleton, Switch, Table, TD, TH, THead, TR, Textarea, cn, formatDate, timeAgo, useToast, ColumnsPicker, ColumnsScope, useColumnPrefs } from "@crm/ui";
+import { CURRENCIES, Avatar, Badge, Button, Checkbox, ConfirmDialog, Dialog, DialogContent, DialogFooter, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, Field, Input, NativeSelect, Select, Skeleton, Switch, Table, TD, TH, THead, TR, Textarea, cn, formatDate, timeAgo, useToast, ColumnsPicker, ColumnsScope, useColumnPrefs } from "@crm/ui";
 import { MoreHorizontal } from "lucide-react";
 import { api } from "@/lib/api";
 import { INDUSTRIES, COMPANY_SIZES } from "@/lib/constants";
@@ -25,7 +25,7 @@ export function WorkspaceSettings() {
           <FieldRow label="Industry"><NativeSelect value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value })} disabled={ro}><option value="">Select…</option>{INDUSTRIES.map((i) => <option key={i}>{i}</option>)}</NativeSelect></FieldRow>
           <FieldRow label="Company size"><NativeSelect value={f.company_size} onChange={(e) => setF({ ...f, company_size: e.target.value })} disabled={ro}><option value="">Select…</option>{COMPANY_SIZES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NativeSelect></FieldRow>
           <FieldRow label="Website"><Input value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} placeholder="https://" disabled={ro} /></FieldRow>
-          <FieldRow label="Default currency"><NativeSelect value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })} disabled={ro}>{["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD"].map((c) => <option key={c}>{c}</option>)}</NativeSelect></FieldRow>
+          <FieldRow label="Default currency" hint="Every price, budget and amount in the CRM is shown and typed in this currency."><NativeSelect value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })} disabled={ro}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</NativeSelect></FieldRow>
           <FieldRow label="Time zone"><NativeSelect value={f.timezone} onChange={(e) => setF({ ...f, timezone: e.target.value })} disabled={ro}>{["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Europe/London", "America/New_York", "America/Los_Angeles", "Australia/Sydney", "UTC"].map((c) => <option key={c}>{c}</option>)}</NativeSelect></FieldRow>
         </Divided>
       </SettingsSection>

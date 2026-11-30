@@ -1,3 +1,4 @@
+import { currencySymbol } from "@crm/ui";
 /* Money rain for a won deal: a handful of coins jump up from the bottom and rupee notes flutter down from the top.
    One canvas, pre-drawn sprites and a fixed number of pieces scaled to the screen, so it stays smooth on cheap phones.
    It runs about three seconds and then removes itself. */
@@ -5,7 +6,7 @@
 type Piece = { coin: boolean; s: HTMLCanvasElement; x: number; y: number; vx: number; vy: number; rot: number; vr: number; ph: number; fq: number; sway: number; delay: number };
 
 const NOTE_W = 74, NOTE_H = 34, COIN = 26;
-let sprites: { notes: HTMLCanvasElement[]; coin: HTMLCanvasElement; dpr: number } | null = null;
+let sprites: { notes: HTMLCanvasElement[]; coin: HTMLCanvasElement; dpr: number; sym: string } | null = null;
 let run: { canvas: HTMLCanvasElement; pieces: Piece[]; started: number; raf: number } | null = null;
 
 function lowEnd() {
@@ -18,27 +19,30 @@ function sprite(w: number, h: number, dpr: number, draw: (c: CanvasRenderingCont
   const g = c.getContext("2d")!; g.scale(dpr, dpr); draw(g); return c;
 }
 
+/** The workspace currency sign, smaller when it is letters (AED) so it still fits a coin. */
+const glyphSize = (px: number) => { const n = currencySymbol().length; return n <= 1 ? px : n === 2 ? Math.round(px * 0.75) : Math.round(px * 0.55); };
+
 function note(dpr: number, body: string, edge: string, ink: string, label: string) {
   return sprite(NOTE_W, NOTE_H, dpr, (g) => {
     const r = 4;
     g.fillStyle = body; g.beginPath(); g.roundRect(0.5, 0.5, NOTE_W - 1, NOTE_H - 1, r); g.fill();
     g.strokeStyle = edge; g.lineWidth = 1.5; g.beginPath(); g.roundRect(3, 3, NOTE_W - 6, NOTE_H - 6, r - 1); g.stroke();
     g.fillStyle = edge; g.globalAlpha = 0.55; g.beginPath(); g.ellipse(NOTE_W / 2, NOTE_H / 2, 10, 10, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
-    g.fillStyle = ink; g.font = "700 15px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("₹", NOTE_W / 2, NOTE_H / 2 + 1);
+    g.fillStyle = ink; g.font = `700 ${glyphSize(15)}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(currencySymbol(), NOTE_W / 2, NOTE_H / 2 + 1);
     g.font = "700 8px system-ui, sans-serif"; g.textAlign = "left"; g.fillText(label, 7, 10); g.textAlign = "right"; g.fillText(label, NOTE_W - 7, NOTE_H - 9);
   });
 }
 
 function makeSprites(dpr: number) {
-  if (sprites?.dpr === dpr) return sprites;
+  if (sprites?.dpr === dpr && sprites.sym === currencySymbol()) return sprites;
   const coin = sprite(COIN, COIN, dpr, (g) => {
     const m = COIN / 2;
     const grad = g.createRadialGradient(m - 4, m - 5, 2, m, m, m); grad.addColorStop(0, "#fff1b8"); grad.addColorStop(0.55, "#f2c94c"); grad.addColorStop(1, "#b7861f");
     g.fillStyle = grad; g.beginPath(); g.arc(m, m, m - 0.5, 0, Math.PI * 2); g.fill();
     g.strokeStyle = "#9a6d12"; g.lineWidth = 1.2; g.beginPath(); g.arc(m, m, m - 3.5, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = "#8a5f0c"; g.font = "800 13px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("₹", m, m + 1);
+    g.fillStyle = "#8a5f0c"; g.font = `800 ${glyphSize(13)}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(currencySymbol(), m, m + 1);
   });
-  sprites = { dpr, coin, notes: [note(dpr, "#7cc49a", "#2f7d52", "#1d5236", "500"), note(dpr, "#c9c3a8", "#7a7357", "#4d4733", "500"), note(dpr, "#e7a9c4", "#a54c77", "#6e2a4d", "2000")] };
+  sprites = { dpr, sym: currencySymbol(), coin, notes: [note(dpr, "#7cc49a", "#2f7d52", "#1d5236", "500"), note(dpr, "#c9c3a8", "#7a7357", "#4d4733", "500"), note(dpr, "#e7a9c4", "#a54c77", "#6e2a4d", "2000")] };
   return sprites;
 }
 

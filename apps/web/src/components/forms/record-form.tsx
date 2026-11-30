@@ -2,7 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown } from "lucide-react";
 import * as React from "react";
-import { ApiError, Button, Field, Input, NativeSelect, PriceInput, Select, Textarea, Checkbox, cn, useToast } from "@crm/ui";
+import { CURRENCIES, moneyLabel, ApiError, Button, Field, Input, NativeSelect, PriceInput, Select, Textarea, Checkbox, cn, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { CALL_OUTCOMES, INTENTS, PRIORITIES, PROPERTY_TYPES, SOURCES, label as pretty } from "@/lib/constants";
 import { BHK_OPTIONS } from "@/lib/realestate";
@@ -83,6 +83,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
   const [group, setGroup] = React.useState(0);
   const qc = useQueryClient(); const toast = useToast();
   const { data: me } = useMe();
+  const defaultCurrency = me?.user?.preferences?.currency ?? me?.workspace?.currency ?? "INR";
   const pipelines = usePipelines();
   const customDefs = useCustomFields(cfg.custom ? kind : undefined);
   const editing = !!initial?.id;
@@ -130,7 +131,8 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
       case "source": return <Select {...common} value={(v as string) ?? undefined} onValueChange={(x) => set(f.key, x)} placeholder="Select source" options={SOURCES.map((s) => ({ value: s, label: pretty(s) }))} />;
       case "stage": return <Select {...common} value={(v as string) ?? undefined} onValueChange={(x) => set(f.key, x)} options={stageOptions} placeholder="Select stage" />;
       case "money": if (f.key !== "value") return <PriceInput {...common} value={(v as string | number) ?? ""} onValueChange={(x) => set(f.key, x)} placeholder="e.g. 2,50,00,000" />;
-        return <div className="flex gap-2">{((values.currency as string) ?? me?.workspace?.currency ?? "INR") === "INR" ? <PriceInput {...common} value={(v as string | number) ?? ""} onValueChange={(x) => set(f.key, x)} placeholder="0" /> : <Input {...common} type="number" min={0} inputMode="decimal" value={(v as string | number) ?? ""} onChange={(e) => set(f.key, e.target.value)} placeholder="0" />}<NativeSelect className="w-24" value={(values.currency as string) ?? me?.workspace?.currency ?? "INR"} onChange={(e) => set("currency", e.target.value)} aria-label="Currency">{["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD"].map((c) => <option key={c}>{c}</option>)}</NativeSelect></div>;
+        { const dc = (values.currency as string) ?? defaultCurrency;
+          return <div className="flex items-start gap-2"><PriceInput {...common} currency={dc} value={(v as string | number) ?? ""} onValueChange={(x) => set(f.key, x)} placeholder="0" /><NativeSelect className="w-24 shrink-0" value={dc} onChange={(e) => set("currency", e.target.value)} aria-label="Currency">{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</NativeSelect></div>; }
       case "number": return <Input {...common} type="number" min={0} value={(v as string | number) ?? ""} onChange={(e) => set(f.key, e.target.value)} />;
       case "date": return <Input {...common} type="date" value={(v as string) ?? ""} onChange={(e) => set(f.key, e.target.value)} />;
       case "datetime": return <Input {...common} type="datetime-local" value={toLocalInput(v as string)} onChange={(e) => set(f.key, fromLocalInput(e.target.value))} />;
@@ -162,7 +164,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
       if (f.key === "phone" && phoneLocked) continue;
       p[f.key] = v;
     }
-    if (kind === "deal") { p.currency = values.currency ?? me?.workspace?.currency ?? "INR"; if (!p.value) p.value = 0; }
+    if (kind === "deal") { p.currency = values.currency ?? defaultCurrency; if (!p.value) p.value = 0; }
     if (kind === "meeting") { const start = new Date(values.starts_at as string); p.ends_at = new Date(start.getTime() + Number(values.duration ?? 30) * 60000).toISOString(); }
     if (kind === "call") { const when = values.when as string | null; if (p.status === "scheduled") p.scheduled_at = when; else p.occurred_at = when ?? new Date().toISOString(); p.duration_seconds = values.duration_minutes ? Number(values.duration_minutes) * 60 : null; if (!p.outcome) p.outcome = null; }
     if (kind === "meeting" || kind === "task" || kind === "note" || kind === "call") for (const t of ["lead", "contact", "company", "deal"]) if (defaults?.[`${t}_id`] && !p[`${t}_id`]) p[`${t}_id`] = defaults[`${t}_id`];
@@ -179,7 +181,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
   const submit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const errs: Record<string, string> = {};
-    for (const f of cfg.fields) if (f.required && !String(values[f.key] ?? "").trim()) errs[f.key] = `${f.label} is required`;
+    for (const f of cfg.fields) if (f.required && !String(values[f.key] ?? "").trim()) errs[f.key] = `${moneyLabel(f.label)} is required`;
     if (kind === "call" && values.status === "scheduled" && !values.when) errs.when = "Choose when the call is scheduled";
     for (const d of customDefs.data ?? []) if (d.required && (custom[d.key] === undefined || custom[d.key] === "" || (Array.isArray(custom[d.key]) && !(custom[d.key] as unknown[]).length))) errs[`custom.${d.key}`] = `${d.label} is required`;
     if (Object.keys(errs).length) { setErrors(errs); setShowAdvanced(true); jumpToError(errs); return; }
@@ -206,7 +208,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
   const adv = cfg.fields.filter((f) => f.advanced);
   const hasAdvanced = adv.length > 0 || (customDefs.data?.length ?? 0) > 0;
   const grid = (fs: FieldDef[]) => fs.map((f) => (
-    <Field key={f.key} label={f.label} required={f.required} error={errors[f.key]} hint={f.hint} className={cn(f.span === 2 && "sm:col-span-2")}>{render(f)}</Field>
+    <Field key={f.key} label={moneyLabel(f.label)} required={f.required} error={errors[f.key]} hint={f.hint} className={cn(f.span === 2 && "sm:col-span-2")}>{render(f)}</Field>
   ));
 
   return (
@@ -254,7 +256,8 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
 export function CustomInput({ def, value, onChange, disabled }: { def: CustomFieldDef; value: unknown; onChange: (v: unknown) => void; disabled?: boolean }) {
   const v = value as never;
   switch (def.field_type) {
-    case "number": case "currency": return <Input type="number" value={(v as string) ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} />;
+    case "currency": return <PriceInput value={v == null ? "" : String(v)} onValueChange={(x) => onChange(x === "" ? null : Number(x))} />;
+    case "number": return <Input type="number" value={(v as string) ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))} />;
     case "date": return <Input type="date" value={(v as string) ?? ""} onChange={(e) => onChange(e.target.value)} />;
     case "checkbox": return <div className="flex h-9 items-center"><Checkbox checked={!!v} onCheckedChange={onChange} /></div>;
     case "dropdown": return <NativeSelect value={(v as string) ?? ""} onChange={(e) => onChange(e.target.value)}><option value="">—</option>{def.options.map((o) => <option key={o}>{o}</option>)}</NativeSelect>;

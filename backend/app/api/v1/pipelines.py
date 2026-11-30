@@ -23,7 +23,7 @@ bp = Blueprint("pipelines", __name__, url_prefix="/api/v1/pipelines")
 class PipelineIn(Schema):
     name: str = Field(min_length=1, max_length=80)
     is_default: bool = False
-    currency: str = Field(default="INR", min_length=3, max_length=3)
+    currency: str | None = Field(default=None, min_length=3, max_length=3)
 
 
 class StageIn(Schema):
@@ -63,7 +63,7 @@ def create_pipeline():
     from app.services.workspaces import DEFAULT_STAGES
 
     n = db.session.query(func.count(Pipeline.id)).filter_by(workspace_id=g.workspace.id, deleted_at=None).scalar()
-    p = Pipeline(workspace_id=g.workspace.id, name=data.name, currency=data.currency, position=n, is_default=False)
+    p = Pipeline(workspace_id=g.workspace.id, name=data.name, currency=(data.currency or g.workspace.currency or "INR").upper(), position=n, is_default=False)
     db.session.add(p)
     db.session.flush()
     for i, (name, prob, kind, color) in enumerate(DEFAULT_STAGES):
