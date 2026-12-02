@@ -17,7 +17,7 @@ type Change = { [K in Key]?: Appearance[K] | null };
 const FIELD: Partial<Appearance> = { look: "simple", mode: "light", text: "large", contrast: "high", bold: true, density: "roomy", motion: "reduced" };
 
 const LABELS: { [K in Key]: (v: Appearance[K]) => string } = {
-  look: (v) => (v === "simple" ? "Simple" : "Liquid glass"), mode: (v) => ({ system: "Match device", light: "Light", dark: "Dark" })[v],
+  look: (v) => ({ glass: "Liquid glass", simple: "Simple", ai: "AI Designed" })[v], mode: (v) => ({ system: "Match device", light: "Light", dark: "Dark" })[v],
   accent: (v) => ACCENTS.find((a) => a.value === v)?.label ?? v, text: (v) => ({ normal: "Normal", large: "Large", xl: "Extra large" })[v],
   density: (v) => ({ compact: "Compact", normal: "Normal", roomy: "Roomy" })[v], contrast: (v) => (v === "high" ? "On" : "Off"),
   bold: (v) => (v ? "On" : "Off"), motion: (v) => (v === "reduced" ? "On" : "Off"),
@@ -61,6 +61,14 @@ function Choice({ on, onClick, children, className, label }: { on: boolean; onCl
 
 /** A tiny picture of each style, drawn the same way in light and dark. */
 function StylePreview({ look }: { look: Appearance["look"] }) {
+  if (look === "ai") return (
+    <div aria-hidden className="relative h-20 overflow-hidden rounded-xl border border-border bg-[#f6f4ff] dark:bg-[#07050f]">
+      <div className="absolute inset-0 bg-[radial-gradient(60%_70%_at_10%_0%,rgba(139,92,246,0.6),transparent_70%),radial-gradient(50%_60%_at_100%_10%,rgba(34,211,238,0.45),transparent_70%),radial-gradient(50%_60%_at_70%_110%,rgba(217,70,239,0.4),transparent_70%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(120,90,220,0.25)_1px,transparent_1.6px)] bg-[length:10px_10px]" />
+      <div className="absolute inset-x-3 top-3 h-4 rounded-full bg-[conic-gradient(from_210deg,#8b5cf6,#d946ef,#22d3ee,#6366f1,#8b5cf6)] p-px"><div className="size-full rounded-full bg-white/70 dark:bg-[#140e2a]/80" /></div>
+      <div className="absolute bottom-3 left-3 right-10 h-8 rounded-xl bg-[conic-gradient(from_210deg,#8b5cf6,#d946ef,#22d3ee,#6366f1,#8b5cf6)] p-px"><div className="flex size-full items-center rounded-[11px] bg-white/75 px-2 dark:bg-[#140e2a]/80"><span className="h-3 w-10 rounded-full bg-[linear-gradient(115deg,#6b3ce6,#9b3ce0,#2f86e0)]" /></div></div>
+    </div>
+  );
   const glass = look === "glass";
   return (
     <div aria-hidden className={cn("relative h-20 overflow-hidden rounded-xl border border-border", glass ? "bg-[radial-gradient(60%_70%_at_20%_10%,rgba(96,135,255,0.55),transparent_70%),radial-gradient(50%_60%_at_90%_90%,rgba(170,120,255,0.45),transparent_70%)]" : "bg-bg")}>
@@ -69,6 +77,10 @@ function StylePreview({ look }: { look: Appearance["look"] }) {
     </div>
   );
 }
+
+const LOOK_NOTE: Record<Appearance["look"], string> = {
+  glass: "Frosted panels over a soft glow", simple: "Solid panels, no blur", ai: "Aurora backdrop, iridescent edges, gradient buttons",
+};
 
 function ModeChoice({ value, onChange }: { value: Appearance["mode"]; onChange: (m: Appearance["mode"]) => void }) {
   return <Segmented value={value} onChange={onChange} options={(["system", "light", "dark"] as const).map((m) => ({ value: m, label: LABELS.mode(m) }))} />;
@@ -86,13 +98,13 @@ function LookForm({ value, onChange, note, modeHint }: { value: Appearance; onCh
   const row = (k: Key, hint: string, control: React.ReactNode) => <FieldRow label={NAMES[k]} hint={hint}>{control}{note?.(k)}</FieldRow>;
   return (
     <Divided>
-      {row("look", "Simple has no see-through glass or blur: clearer to read and lighter on older phones.",
-        <div role="radiogroup" aria-label="Style" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {(["glass", "simple"] as const).map((l) => (
+      {row("look", "Simple has no see-through glass or blur: clearer to read and lighter on older phones. AI Designed is the boldest, with its own violet-to-cyan colours.",
+        <div role="radiogroup" aria-label="Style" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {(["glass", "simple", "ai"] as const).map((l) => (
             <Choice key={l} on={value.look === l} onClick={() => onChange({ look: l })}>
               <StylePreview look={l} />
               <p className="mt-2 px-1 text-sm font-semibold">{LABELS.look(l)}</p>
-              <p className="px-1 pb-1 text-xs text-fg-muted">{l === "glass" ? "Frosted panels over a soft glow" : "Solid panels, no blur"}</p>
+              <p className="px-1 pb-1 text-xs text-fg-muted">{LOOK_NOTE[l]}</p>
             </Choice>
           ))}
         </div>)}
@@ -110,7 +122,7 @@ function LookForm({ value, onChange, note, modeHint }: { value: Appearance; onCh
       {row("mode", modeHint ?? "Light is the easiest to read in bright sun.", <ModeChoice value={value.mode} onChange={(m) => onChange({ mode: m })} />)}
       {row("density", "Roomy makes buttons and rows bigger and easier to tap. Compact fits more on a screen.",
         <Segmented value={value.density} onChange={(d) => onChange({ density: d })} options={(["compact", "normal", "roomy"] as const).map((d) => ({ value: d, label: LABELS.density(d) }))} />)}
-      {row("accent", "Buttons, highlights and the background glow.",
+      {row("accent", value.look === "ai" ? "AI Designed keeps its own violet-to-cyan colours, so this applies only with Liquid glass or Simple." : "Buttons, highlights and the background glow.",
         <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-2">
           {ACCENTS.map((a) => (
             <button key={a.value} type="button" role="radio" aria-checked={value.accent === a.value} onClick={() => onChange({ accent: a.value })}
