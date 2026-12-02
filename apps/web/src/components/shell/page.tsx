@@ -5,6 +5,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { Button, cn, useMediaQuery } from "@crm/ui";
 import { AiMarkBadge } from "@/components/ai/ai-mark";
+import { AiStatus } from "./ai-shell";
 import type { AiMark } from "@/lib/ai";
 
 /** On phones the secondary header buttons fold into one three-dots button so the header stays short. The panel stays
@@ -56,8 +57,9 @@ export function PageHeader({ title, description, actions, more, tabs, className,
       {/* the page's name again, huge and faint behind the header, like the reference's watermark headings */}
       {typeof title === "string" && <span aria-hidden className="display-word absolute -left-1 -top-12 -z-10 hidden max-w-full overflow-hidden text-[104px] [mask-image:linear-gradient(180deg,#000_35%,transparent_92%)] sm:block">{title}</span>}
       {back}
+      <AiStatus />
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0"><div className="flex min-w-0 items-center gap-3"><h1 className="truncate text-2xl font-semibold tracking-tight sm:text-[28px]">{title}</h1>{ai && <AiMarkBadge ai={ai} />}</div>{description && <p className="mt-1 text-[0.9375rem] text-fg-muted">{description}</p>}</div>
+        <div className="min-w-0"><div className="flex min-w-0 items-center gap-3"><h1 className="truncate text-2xl font-semibold tracking-tight sm:text-[28px] ai:sm:text-[34px]">{title}<span aria-hidden className="ai-caret hidden ai:inline-block" /></h1>{ai && <AiMarkBadge ai={ai} />}</div>{description && <p className="mt-1 text-[0.9375rem] text-fg-muted">{description}</p>}</div>
         {(actions || more) && <div className="flex flex-wrap items-center gap-2">{more && (phone ? <MoreMenu>{more}</MoreMenu> : more)}{actions}</div>}
       </div>
       {tabs && <div className="mt-5">{tabs}</div>}

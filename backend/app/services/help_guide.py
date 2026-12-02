@@ -1067,14 +1067,17 @@ ARTICLES: list[dict] = [
     _a("appearance", "settings", "Change how the CRM looks",
        "The owner picks one look for everyone; employees may change their own view if the owner allows it. Everyone can always pick light or dark.",
        ["Open Settings, Appearance & language.",
-        "Choose liquid glass or simple, normal, large or extra large text, sunlight mode, bold text, spacing, light or dark, the colour and less motion.",
+        "Choose the style (Liquid glass, Simple or AI Designed), normal, large or extra large text, sunlight mode, bold text, spacing, light or dark, the colour and less motion.",
+        "AI Designed changes the whole layout, like a command center: the left menu becomes a slim icon rail (point at or press a section, such as Sales, to see its pages), "
+        "the top becomes a full-width command bar showing where you are, pages sit on a fine grid with mono numbers, and phones get a flat tab bar. It works in light and dark. "
+        "It has its own colours (lime in dark, ink in light), so the Colour setting only changes Liquid glass and Simple.",
         "One button sets everything up for site visits in bright sun.",
         "Less motion only calms the project tower: its sky, clouds, cars, flag, crane and the light sweeping across it stop. Everything else in the CRM moves as usual.",
         "The moving pictures also pause by themselves while you are in another tab or app, so the CRM never slows down a video or anything else you are using. They carry on when you come back.",
         "The owner decides whether employees may change their own view.",
         "Light or dark is always your own choice, even when the owner has switched that off: pick it in Settings, Appearance & language, or press Dark mode or Light mode in the menu under your name. "
         "The owner's choice is only where everyone starts."],
-       "/app/settings/appearance", keywords="appearance theme dark light mode night text size bigger font sunlight colour look simple glass style slow lag video battery"),
+       "/app/settings/appearance", keywords="appearance theme dark light mode night text size bigger font sunlight colour look simple glass ai designed aurora gradient new theme style slow lag video battery"),
     _a("language", "settings", "Change the language",
        "See the CRM in English, Hindi, Hinglish or Punjabi. It is always your own choice.",
        ["Press your name at the bottom of the left menu, then Language, and pick one. Or open Settings, Appearance & language.",

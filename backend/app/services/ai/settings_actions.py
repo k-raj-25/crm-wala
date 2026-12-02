@@ -82,7 +82,7 @@ AREAS: dict[str, tuple[str, str, dict[str, tuple]]] = {
         "industry": ("text", "Industry"), "brand_color": ("text", "Brand colour (#hex)"), "hide_phones": ("bool", "Hide client phone numbers from employees"),
     }),
     "company_look": ("/api/v1/appearance", "/app/settings/appearance", {
-        "look": (("glass", "simple"), "Look"), "mode": (("system", "light", "dark"), "Light or dark"), "accent": (("blue", "violet", "teal", "rose", "amber"), "Colour"),
+        "look": (("glass", "simple", "ai"), "Look (ai = AI Designed)"), "mode": (("system", "light", "dark"), "Light or dark"), "accent": (("blue", "violet", "teal", "rose", "amber"), "Colour"),
         "text": (("normal", "large", "xl"), "Text size"), "density": (("normal", "compact", "roomy"), "Spacing"), "contrast": (("normal", "high"), "Contrast (sunlight)"),
         "bold": ("bool", "Bold text"), "motion": (("full", "reduced"), "Motion"), "allow_personal": ("bool", "Let employees pick their own look"),
     }),
@@ -108,7 +108,7 @@ AREAS: dict[str, tuple[str, str, dict[str, tuple]]] = {
         "date_format": (("DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"), "Date format"),
     }),
     "my_look": ("/api/v1/appearance/me", "/app/settings/appearance", {
-        "look": (("glass", "simple"), "Look"), "mode": (("system", "light", "dark"), "Light or dark"), "accent": (("blue", "violet", "teal", "rose", "amber"), "Colour"),
+        "look": (("glass", "simple", "ai"), "Look (ai = AI Designed)"), "mode": (("system", "light", "dark"), "Light or dark"), "accent": (("blue", "violet", "teal", "rose", "amber"), "Colour"),
         "text": (("normal", "large", "xl"), "Text size"), "density": (("normal", "compact", "roomy"), "Spacing"), "contrast": (("normal", "high"), "Contrast (sunlight)"),
         "bold": ("bool", "Bold text"), "motion": (("full", "reduced"), "Motion"),
     }),
