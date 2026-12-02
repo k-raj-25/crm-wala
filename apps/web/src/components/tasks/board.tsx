@@ -46,7 +46,7 @@ function BoardCard({ t, day, meta, people, onOpen, overlay }: { t: Task; day: st
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <TaskButtons t={t} today={meta.today} />
           <span className="ml-auto flex items-center gap-1.5">
-            {t.link && <TaskLink href={t.link} />}
+            {t.link && <TaskLink href={t.link} task={t} />}
             {people && t.assignee && <Avatar name={t.assignee.name} size={22} />}
           </span>
         </div>)}

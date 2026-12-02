@@ -113,11 +113,25 @@ export function TimeSpent({ t, className, always }: { t: Task; className?: strin
 }
 
 /** The page a task opens (99acres, the leads list…): "Open 99acres.com" for a website, "Open" for a CRM page. */
-export function TaskLink({ href, size = "xs", variant = "ghost", className }: { href: string; size?: "xs" | "sm"; variant?: "ghost" | "secondary"; className?: string }) {
+/** Open a task's link. Pressing Open on your own mandatory 99acres task also tells the server, which ticks it: done, or with
+ *  minutes to spend its clock starts (feature 79: a manager's daily 99acres check). The page still opens in a new tab. */
+export function TaskLink({ href, task, size = "xs", variant = "ghost", className }: { href: string; task?: Task; size?: "xs" | "sm"; variant?: "ghost" | "secondary"; className?: string }) {
+  const rights = useTaskRights(); const refresh = useRefreshTasks(); const toast = useToast();
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   let host = ""; try { host = href.startsWith("/") ? "" : new URL(href).hostname.replace(/^www\./, ""); } catch { /* shown as plain "Open" */ }
+  const ticks = !!task && !!host && !!task.mandatory && (task.status === "todo" || task.status === "in_progress") && rights.mine(task) && !task.running;
+  const opened = (e: React.MouseEvent) => {
+    stop(e);
+    if (!ticks) return;
+    api.post<Task & { ticked: "done" | "started" | null }>(`/api/v1/tasks/${task!.id}/opened`, {}).then((r) => {
+      if (!r.ticked) return;
+      refresh();
+      if (r.ticked === "done") { void taskConfetti(); toast.success("Task done", "You opened 99acres, so it's ticked off."); }
+      else toast.success("Clock started", r.target_minutes ? `Press Done after your ${r.target_minutes} minutes on 99acres.` : undefined);
+    }).catch(() => { /* the link still opened; they can press Start or Done themselves */ });
+  };
   return (
-    <Button asChild size={size} variant={variant} className={className} onPointerDown={stop} onClick={stop} title={href}>
+    <Button asChild size={size} variant={variant} className={className} onPointerDown={stop} onClick={opened} title={href}>
       {href.startsWith("/") ? <Link href={href}><ExternalLink /><span>Open</span></Link> : <a href={href} target="_blank" rel="noreferrer"><ExternalLink /><span>Open</span>{host && <span translate="no" className="-ml-1">{host}</span>}</a>}
     </Button>
   );

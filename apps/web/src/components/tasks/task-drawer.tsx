@@ -84,7 +84,7 @@ export function TaskDrawer({ task, onClose, today, tz }: { task: Task | null; on
                 ? <p>This is a mandatory daily task. Changes here are for this one copy only. To change it for everyone, go to <Link href="/app/tasks?tab=routines" className="font-medium text-primary hover:underline">Mandatory tasks</Link>.</p>
                 : <p>This is a mandatory task from the owner. You can start it and mark it done, but you can&apos;t delete or change it. If it isn&apos;t done today, it counts as missed.</p>}
             </div>)}
-          {t.link && <TaskLink href={t.link} size="sm" variant="secondary" />}
+          {t.link && <TaskLink href={t.link} task={t} size="sm" variant="secondary" />}
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5">
             <Fact label="For">{t.assignee?.name ?? "Nobody yet"}</Fact>
             <Fact label="Given by">{t.mandatory ? "Owner (mandatory)" : t.source === "own" ? (rights.mine(t) ? "You (your own task)" : "Self-added") : t.created_by_name ?? "—"}</Fact>
