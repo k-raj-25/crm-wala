@@ -394,3 +394,10 @@ html[data-chat-full] [data-first-call] { bottom: auto; top: calc(4.25rem + env(s
     box-shadow: 0 12px 32px -10px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.3);
   }
 }
+
+/* Frozen table cells (lists: checkbox + name). Solid so scrolled cells never show through; row hover / selection drawn on top. */
+.sticky-cell { position: sticky; z-index: 1; background: var(--surface-solid); }
+thead .sticky-cell { z-index: 3; }
+tr:hover > .sticky-cell { background: linear-gradient(var(--surface-hover), var(--surface-hover)), var(--surface-solid); }
+tr[data-selected] > .sticky-cell { background: linear-gradient(color-mix(in oklab, var(--primary-soft) 40%, transparent), color-mix(in oklab, var(--primary-soft) 40%, transparent)), var(--surface-solid); }
+.sticky-edge { box-shadow: inset -1px 0 0 var(--border); }
