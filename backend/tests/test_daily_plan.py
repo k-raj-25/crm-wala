@@ -287,3 +287,50 @@ def test_owner_hears_when_a_rep_or_manager_finishes_a_task(app):
     rep.patch(f"/api/v1/tasks/{ids[0]}", json={"status": "todo"})
     assert len(_done_notes(owner)) == 3
     assert _done_notes(rep) == [] and _done_notes(mgr) == []
+
+
+def test_opening_99acres_ticks_a_managers_mandatory_99acres_task(app):
+    """Feature 79: a manager's daily 99acres check ticks itself when they press Open on it."""
+    owner, rep, mgr = _team(app)
+    _routine(owner, title="Managers: open and check 99acres", target_minutes=None, assign_mode="roles", role_keys=["manager"])
+    _routine(owner, title="Spend 30 minutes on 99acres", target_minutes=30)
+    _routine(owner, title="Follow up today's leads", target_minutes=None, link="/app/leads")
+    tasks = {t["title"]: t for t in _mandatory(mgr)}
+    check, timed, leads = tasks["Managers: open and check 99acres"], tasks["Spend 30 minutes on 99acres"], tasks["Follow up today's leads"]
+    assert "Managers: open and check 99acres" not in {t["title"] for t in _mandatory(rep)}
+
+    # someone else can't tick it for them, and it stays open
+    r = owner.post(f"/api/v1/tasks/{check['id']}/opened")
+    assert r.status_code == 200 and r.get_json()["data"]["ticked"] is None and r.get_json()["data"]["status"] == "todo"
+
+    # no minutes to spend: opening 99acres is the job, so it's done
+    r = mgr.post(f"/api/v1/tasks/{check['id']}/opened")
+    assert r.status_code == 200, r.get_json()
+    d = r.get_json()["data"]
+    assert d["ticked"] == "done" and d["status"] == "completed" and d["completed_at"]
+    # pressing it again changes nothing
+    assert mgr.post(f"/api/v1/tasks/{check['id']}/opened").get_json()["data"]["ticked"] is None
+
+    # minutes to spend: the clock starts, and they press Done after. Checked in, it also counts as Open 99acres on attendance.
+    assert mgr.post("/api/v1/attendance/check-in", json={"mode": "office"}).status_code == 200
+    d = mgr.post(f"/api/v1/tasks/{timed['id']}/opened").get_json()["data"]
+    assert d["ticked"] == "started" and d["status"] == "in_progress" and d["running"] is True
+    assert mgr.get("/api/v1/attendance/today").get_json()["data"]["today"]["portal_opened_at"]
+
+    # any other link: nothing happens
+    d = mgr.post(f"/api/v1/tasks/{leads['id']}/opened").get_json()["data"]
+    assert d["ticked"] is None and d["status"] == "todo"
+
+    # the owner hears about it like any finished task
+    assert any("has completed their" in n for n in _done_notes(owner))
+
+
+def test_the_workspaces_own_99acres_page_counts_too(app):
+    owner, _rep, mgr = _team(app)
+    with app.app_context():
+        ws = db.session.get(Workspace, _ws_id(owner))
+        assert daily_plan.portal_link(ws, "https://www.99acres.com/do/seller/dashboard")
+        assert daily_plan.portal_link(ws, "https://my.99acres.com/x")
+        assert not daily_plan.portal_link(ws, "https://example.com/99acres.com")
+        assert not daily_plan.portal_link(ws, "/app/leads")
+        assert not daily_plan.portal_link(ws, None)

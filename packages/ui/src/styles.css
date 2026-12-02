@@ -1,7 +1,12 @@
 @import "@fontsource-variable/inter";
+/* AI Designed look only; the browser fetches them only when that look is on */
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 /* Hindi (Devanagari) and Punjabi (Gurmukhi). Each file is fetched only when a page shows those letters. */
 @import "@fontsource-variable/noto-sans-devanagari";
 @import "@fontsource-variable/noto-sans-gurmukhi";
+/* `ai:` styles anything only while the AI Designed look is on (data-look="ai" on <html>) */
+@custom-variant ai (&:where([data-look="ai"], [data-look="ai"] *));
 
 /* ------------------------------------------------------------------------------------------------
    Design tokens. Light is default; `.dark` swaps every role. Components only reference roles.
@@ -210,6 +215,83 @@
 :root[data-look="simple"] .lg-glass { --surface: inherit; --surface-2: inherit; --surface-pop: inherit; --glass-btn: inherit; }
 :root[data-look="simple"] .lg-on::before, :root[data-look="simple"] body::after, :root[data-look="simple"] .display-word { display: none; }
 
+/* AI Designed ("Command center"): a different shell (icon rail with fly-out menus, a full-width command bar, a flush tab
+   bar on phones; see ai-shell.tsx) and a different skin: solid panels on a fine measuring grid, hairline edges with
+   corner ticks, Geist with Geist Mono for numbers and labels, crisp small corners, and one signal colour (lime in dark,
+   ink in light). Its colours are its own, so the Colour setting doesn't change it. Shapes taken from 21st.dev's
+   "Rail Panel Sidebar" and dashboard shells, reworked for this CRM. Comes before Sunlight below, so Sunlight still firms it up.
+   Components can style it with the `ai:` variant (defined at the top of this file). */
+:root[data-look="ai"] {
+  --font-sans: "Geist Variable", "Noto Sans Devanagari Variable", "Noto Sans Gurmukhi Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --radius-sm: 3px; --radius-md: 4px; --radius-lg: 6px; --radius-xl: 8px; --radius-2xl: 8px; --radius-3xl: 10px;
+  --bg: #fafaf9; --bg-subtle: #f2f2f0; --board-col: #f0f0ee; --board-card: #ffffff;
+  --surface: #ffffff; --surface-2: #fbfbfa; --surface-hover: #f2f2f0; --surface-solid: #ffffff; --surface-pop: #ffffff;
+  --border: #e4e4e1; --border-strong: #cfcfcb;
+  --fg: #0a0a0a; --fg-muted: #52525b; --fg-subtle: #8b8b93;
+  --primary: #0a0a0a; --primary-hover: #262626; --primary-soft: rgba(10, 10, 10, 0.06); --primary-fg: #ffffff;
+  --signal: #65a30d; --signal-soft: rgba(132, 204, 22, 0.16); --signal-ink: #3f6212;
+  --toggle: #0a0a0a; --ring: rgba(101, 163, 13, 0.45);
+  --overlay: rgba(10, 10, 10, 0.35);
+  --glass-edge: 0 0 0 transparent; --glass-btn: #ffffff; --glass-btn-hover: #f2f2f0;
+  --display: transparent; --tick: #0a0a0a; --gridline: rgba(10, 10, 10, 0.045);
+  --shadow-xs: none; --shadow-sm: 0 1px 0 rgba(10, 10, 10, 0.03);
+  --shadow-md: 0 8px 24px -10px rgba(10, 10, 10, 0.18); --shadow-lg: 0 24px 48px -16px rgba(10, 10, 10, 0.28);
+  --glow: var(--bg);
+}
+:root.dark[data-look="ai"] {
+  --bg: #08080a; --bg-subtle: #111114; --board-col: #0e0e11; --board-card: #141417;
+  --surface: #0e0e11; --surface-2: #0b0b0d; --surface-hover: #18181c; --surface-solid: #0e0e11; --surface-pop: #121215;
+  --border: #222227; --border-strong: #34343b;
+  --fg: #f4f4f5; --fg-muted: #a1a1aa; --fg-subtle: #6b6b74;
+  --primary: #d4ff3f; --primary-hover: #e2ff7a; --primary-soft: rgba(212, 255, 63, 0.1); --primary-fg: #0a0a0a;
+  --signal: #d4ff3f; --signal-soft: rgba(212, 255, 63, 0.12); --signal-ink: #d4ff3f;
+  --toggle: #84cc16; --ring: rgba(212, 255, 63, 0.45);
+  --success: #4ade80; --warning: #fbbf24; --danger: #f87171; --info: #38bdf8;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --glass-btn: #121215; --glass-btn-hover: #1a1a1f;
+  --tick: #d4ff3f; --gridline: rgba(255, 255, 255, 0.035);
+  --shadow-xs: none; --shadow-sm: none;
+  --shadow-md: 0 10px 30px -12px rgba(0, 0, 0, 0.8); --shadow-lg: 0 24px 60px -16px rgba(0, 0, 0, 0.9), 0 0 0 1px #2a2a30;
+}
+/* the measuring grid, strongest at the top and fading down the page; no drifting lights, no blur */
+:root[data-look="ai"] body::before {
+  background:
+    linear-gradient(var(--gridline) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, var(--gridline) 1px, transparent 1px) 0 0 / 32px 32px, var(--bg);
+  -webkit-mask-image: none; mask-image: none;
+}
+:root[data-look="ai"] body::after, :root[data-look="ai"] .display-word, :root[data-look="ai"] .lg-on::before { display: none; }
+:root[data-look="ai"] .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-look="ai"] .lg-glass { --surface: inherit; --surface-2: inherit; --surface-pop: inherit; --glass-btn: inherit; }
+:root[data-look="ai"] .glass-pop { --glass-blur: 0px; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: var(--border-strong); }
+/* numbers and small labels in mono */
+:root[data-look="ai"] :is(.tabular, kbd, th, code) { font-family: var(--font-mono); }
+:root[data-look="ai"] th { font-size: 0.6875rem; letter-spacing: 0.06em; }
+:root[data-look="ai"] :is(h1, h2, h3) { letter-spacing: -0.025em; }
+/* cards: hairline edge with tick marks on all four corners, like a drafting frame; a signal edge on hover */
+:root[data-look="ai"] .ui-card:not(.absolute, .fixed, .sticky) { position: relative; }
+:root[data-look="ai"] .ui-card { box-shadow: none; transition: border-color 0.2s ease; }
+:root[data-look="ai"] .ui-card::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+  --t: linear-gradient(var(--tick), var(--tick));
+  background:
+    var(--t) left top / 9px 1px no-repeat, var(--t) left top / 1px 9px no-repeat,
+    var(--t) right top / 9px 1px no-repeat, var(--t) right top / 1px 9px no-repeat,
+    var(--t) left bottom / 9px 1px no-repeat, var(--t) left bottom / 1px 9px no-repeat,
+    var(--t) right bottom / 9px 1px no-repeat, var(--t) right bottom / 1px 9px no-repeat;
+  opacity: 0.55; transition: opacity 0.2s ease;
+}
+:root[data-look="ai"] .ui-card:hover { border-color: var(--border-strong); }
+:root[data-look="ai"] .ui-card:hover::before { opacity: 1; }
+:root[data-look="ai"][data-contrast="high"] .ui-card::before { display: none; }
+:root[data-look="ai"] :focus-visible { outline-color: var(--signal); }
+:root[data-look="ai"] ::selection { background: var(--signal-soft); }
+:root[data-look="ai"] .skeleton { background-image: linear-gradient(90deg, var(--bg-subtle) 25%, var(--surface-hover) 50%, var(--bg-subtle) 75%); border-radius: 2px; }
+/* blinking caret after a page title, the one moving thing on the screen */
+@keyframes ai-caret { 0%, 49% { opacity: 1 } 50%, 100% { opacity: 0 } }
+.ai-caret { width: 0.5em; height: 0.9em; margin-left: 0.12em; vertical-align: -0.05em; background: var(--signal); animation: ai-caret 1.1s steps(1) infinite; }
+
 /* Sunlight (high contrast): near-black text, firmer edges and cards you can't see through, so pages stay readable outdoors. */
 :root[data-contrast="high"] {
   --fg: #000000; --fg-muted: #1f2433; --fg-subtle: #3a4052;
@@ -243,7 +325,12 @@
 /* Less motion only holds back the project tower (its scenery and flat animations, see globals.css and building.tsx); nothing else is slowed */
 
 /* in px, not rem, so a bigger text size doesn't stretch every gap; not `inline`, so Appearance → Spacing can change it */
-@theme { --spacing: 4px; }
+@theme {
+  --spacing: 4px;
+  /* every corner is half of what it was; the Tailwind defaults for xs, 2xl and 3xl are halved here too.
+     Not `inline`, so a look (AI Designed) can round them more. */
+  --radius-xs: 1px; --radius-sm: 4px; --radius-md: 6px; --radius-lg: 9px; --radius-xl: 11px; --radius-2xl: 8px; --radius-3xl: 12px;
+}
 @theme inline {
   --font-sans: "Inter Variable", "Noto Sans Devanagari Variable", "Noto Sans Gurmukhi Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-bg: var(--bg); --color-bg-subtle: var(--bg-subtle); --color-board-col: var(--board-col); --color-board-card: var(--board-card); --color-surface: var(--surface); --color-surface-2: var(--surface-2);
@@ -252,8 +339,6 @@
   --color-primary: var(--primary); --color-primary-hover: var(--primary-hover); --color-primary-soft: var(--primary-soft); --color-primary-fg: var(--primary-fg); --color-toggle: var(--toggle);
   --color-success: var(--success); --color-success-soft: var(--success-soft); --color-go: var(--go); --color-go-hover: var(--go-hover); --color-warning: var(--warning); --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger); --color-danger-soft: var(--danger-soft); --color-info: var(--info); --color-info-soft: var(--info-soft);
-  /* every corner is half of what it was; the Tailwind defaults for xs, 2xl and 3xl are halved here too */
-  --radius-xs: 1px; --radius-sm: 4px; --radius-md: 6px; --radius-lg: 9px; --radius-xl: 11px; --radius-2xl: 8px; --radius-3xl: 12px;
   --shadow-xs: var(--shadow-xs); --shadow-sm: var(--shadow-sm); --shadow-md: var(--shadow-md); --shadow-lg: var(--shadow-lg);
   --animate-fade-in: fade-in 160ms ease-out;
   --animate-pop-in: pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1);

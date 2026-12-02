@@ -5,7 +5,7 @@ import { Bookmark, ChevronLeft, ChevronRight, Download, FileUp, Filter, Plus, Se
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { moneyLabel, Badge, Button, Card, Checkbox, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, PriceInput, Popover, PopoverContent, PopoverTrigger, Select, SkeletonRows, ColumnsPicker, ColumnsScope, Table, TD, TH, THead, TR, cn, useColumnPrefs, useDebounce, useMediaQuery, useToast, type Page } from "@crm/ui";
+import { moneyLabel, Badge, Button, Card, Checkbox, ConfirmDialog, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, ErrorState, Input, NativeSelect, PriceInput, Popover, PopoverContent, PopoverTrigger, Select, SkeletonRows, ColumnsPicker, ColumnsScope, Col, Table, TD, TH, THead, TR, cn, useColumnPrefs, useDebounce, useMediaQuery, useToast, type Page } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess, useMe, useMembers, usePipelines, useTags } from "@/lib/queries";
 import type { SavedView } from "@/lib/types";
@@ -20,6 +20,7 @@ import { useUI } from "../shell/ui-context";
 import type { EntityConfig, FilterDef, Row } from "./types";
 
 const PER_PAGE = [25, 50, 100];
+const CHECK_W = 44; // the row checkbox column, in px
 
 function useFilterOptions(def: Extract<FilterDef, { kind: "multi" }>) {
   const members = useMembers(); const tags = useTags(); const { data: me } = useMe(); const pipelines = usePipelines();
@@ -232,19 +233,21 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
               <ul className="divide-y divide-border">{rows.map((r, i) => { const m = cfg.mobile(r); return <li key={r.id} data-tour={i === 0 ? "list-row" : undefined}><Link href={cfg.href(r)} className="flex items-center gap-3 px-4 py-3.5 active:bg-surface-hover"><div className="min-w-0 flex-1"><div className="truncate font-medium">{m.title}</div>{m.subtitle && <div className="truncate text-[0.8125rem] text-fg-muted">{m.subtitle}</div>}</div>{m.meta}<ChevronRight className="size-4 shrink-0 text-fg-subtle" /></Link></li>; })}</ul>
             ) : (
               <div className={cn("overflow-x-auto transition-opacity", list.isFetching && "opacity-60")}>
-                <ColumnsScope prefs={colPrefs}><Table>
-                  <THead><TR className="border-b-0"><TH className="w-10 pl-4"><Checkbox checked={allOn ? true : selected.size ? "indeterminate" : false} onCheckedChange={toggleAll} aria-label="Select all" /></TH>
-                    {cfg.columns.map((c) => {
+                <ColumnsScope prefs={colPrefs}><Table className="min-w-full table-fixed" style={{ width: CHECK_W + cfg.columns.reduce((t, c) => t + (colPrefs.isShown(c.key) ? c.width ?? 150 : 0), 0) }}>
+                  {/* Fixed widths: columns never shift when filters change the rows. The checkbox and the first (name) column stay put while scrolling sideways. */}
+                  <colgroup><Col width={CHECK_W} />{cfg.columns.map((c) => <Col key={c.key} col={c.key} width={c.width ?? 150} />)}</colgroup>
+                  <THead><TR className="border-b-0"><TH className="pl-4" sticky={{ left: 0 }}><Checkbox checked={allOn ? true : selected.size ? "indeterminate" : false} onCheckedChange={toggleAll} aria-label="Select all" /></TH>
+                    {cfg.columns.map((c, ci) => {
                       // Clicking the header opens that column's filters. Headings never sort; the list keeps its set order.
                       const defs = cfg.filters.filter((f) => c.filter?.includes(f.param)); const keys = defs.flatMap(defKeys);
-                      return <TH key={c.key} col={c.key} className={c.align === "right" ? "text-right" : undefined}
+                      return <TH key={c.key} col={c.key} sticky={ci === 0 ? { left: CHECK_W, edge: true } : undefined} className={c.align === "right" ? "text-right" : undefined}
                         filter={defs.length ? defs.map((f) => <FilterField key={f.param} def={f} params={params} set={setParam} setMany={setParams} />) : undefined}
                         filterActive={keys.some((k) => !!params.get(k))} onFilterClear={() => setParams(Object.fromEntries(keys.map((k) => [k, null])))}>{c.label}</TH>;
                     })}</TR></THead>
                   <tbody>{rows.map((r, i) => (
-                    <TR key={r.id} data-tour={i === 0 ? "list-row" : undefined} className={cn("group cursor-pointer hover:bg-surface-hover", selected.has(r.id) && "bg-primary-soft/40")} onMouseEnter={() => router.prefetch(cfg.href(r))} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a,input,[role=checkbox],[role=combobox],[role=menuitem]")) return; navigate(router, cfg.href(r)); }}>
-                      <TD className="pl-4"><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label="Select row" /></TD>
-                      {cfg.columns.map((c) => <TD key={c.key} col={c.key} className={cn("whitespace-nowrap", c.align === "right" && "text-right", c.className)}>{c.render(r, ctx)}</TD>)}
+                    <TR key={r.id} data-tour={i === 0 ? "list-row" : undefined} data-selected={selected.has(r.id) || undefined} className={cn("group cursor-pointer hover:bg-surface-hover", selected.has(r.id) && "bg-primary-soft/40")} onMouseEnter={() => router.prefetch(cfg.href(r))} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a,input,[role=checkbox],[role=combobox],[role=menuitem]")) return; navigate(router, cfg.href(r)); }}>
+                      <TD className="pl-4" sticky={{ left: 0 }}><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label="Select row" /></TD>
+                      {cfg.columns.map((c, ci) => <TD key={c.key} col={c.key} sticky={ci === 0 ? { left: CHECK_W, edge: true } : undefined} className={cn("overflow-hidden text-ellipsis whitespace-nowrap", c.align === "right" && "text-right", c.className)}>{c.render(r, ctx)}</TD>)}
                     </TR>))}</tbody>
                 </Table></ColumnsScope>
               </div>

@@ -19,6 +19,7 @@ import datetime as dt
 import logging
 import uuid
 from collections import defaultdict
+from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 from flask import g, has_request_context
@@ -169,6 +170,35 @@ def status_changes(t: Task, new: str, now: dt.datetime) -> dict:
         ch["completed_at"] = None
         ch.update(stop_clock(t, now))
     return ch
+
+
+def portal_link(ws: Workspace, link: str | None) -> bool:
+    """Is this link the 99acres site (or the workspace's own 99acres page from Attendance settings)? A mandatory task with such a
+    link ticks itself when its person presses Open on it (see `opened`)."""
+    if not link or not link.startswith("http"):
+        return False
+    hosts = {"99acres.com"}
+    own = (urlparse(attendance.settings_for(ws).get("portal_url") or "").hostname or "").removeprefix("www.")
+    if own:
+        hosts.add(own)
+    host = (urlparse(link).hostname or "").removeprefix("www.")
+    return any(host == h or host.endswith("." + h) for h in hosts)
+
+
+def opened(ws: Workspace, t: Task, user_id, now: dt.datetime | None = None) -> dict:
+    """Its person pressed Open on a mandatory 99acres task (Kamal's feature 79: a manager's daily 99acres check). With a time to
+    spend, its clock starts (In progress) and they press Done after; without one, opening 99acres is the job, so it is marked done.
+    Returns the changes to make ({} for any other task, or one already done, running, or not theirs, or from another day)."""
+    now = now or utcnow()
+    if not (t.mandatory and t.assignee_id == user_id and t.status in TASK_OPEN and portal_link(ws, t.link)):
+        return {}
+    if t.routine_day and t.routine_day != today(ws, now):
+        return {}
+    if t.target_minutes:
+        if t.status == "in_progress":
+            return start_clock(t, now)
+        return status_changes(t, "in_progress", now)
+    return status_changes(t, "completed", now)
 
 
 # ---- what a task is -----------------------------------------------------------------------
