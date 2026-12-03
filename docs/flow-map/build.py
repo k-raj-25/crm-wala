@@ -258,7 +258,7 @@ MENU = [("Home", "Dashboard for Team or Me: key numbers strip, Do this next and 
         ("AI Assistant", "Chat that reads your data and proposes changes.", "Tools"), ("Automations", "When X happens, do Y.", "Tools"),
         ("Integrations", "WhatsApp, Exotel or Twilio calling, 99acres, Google, Slack, webhooks and more.", "Tools"),
         ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide, a chat that answers how-to questions, the tour, try-its and Training."),
-        ("Settings", "Pinned at the bottom of the menu. Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, lead visibility (owner), welcome messages, first-call speed, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
+        ("Settings", "Pinned at the bottom of the menu. Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, lead visibility (owner), welcome messages, first-call speed, quiet leads, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
 
 PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parking, discount); a manager approves; they print on the booking form PDF. Plugs into step 3 and Deals.", "PR #19"),
            ("Lead leakage radar", "Owner page that spots leads leaving with a rep (lost leads that came back, unusual number reveals) and a Monday report. Plugs into the owner band.", "PR #20"),
@@ -269,6 +269,7 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
+    ("3 Dec 2026", "Quiet leads: the owner picks a number of days (7 to 30) and a day of the week in Settings, Quiet leads. On that day each sales rep gets a pop-up with their own leads that have had no answered call, no site visit and no note saying the client is interested for that long, and can tick them and mark them as dead leads (Lost) in one go. New enquiries nobody has contacted yet are never listed."),
     ("16 Nov 2026", "The AI assistant now covers the rest of the CRM's set-up. Anyone can ask it to change their own settings (light or dark, text size, language, notifications, profile); "
                     "owners and admins can ask for any company settings page (first-call clock, lead visibility, celebrations and targets, rent reminders, campaign sending rules, company details, look and language), "
                     "deal pipelines and stages, automations (when this happens, do these steps), custom fields, teams and custom roles. Rows pasted from Excel are imported like Settings > Import, "
@@ -455,7 +456,7 @@ def page():
 <nav class="toc" aria-label="Sections">
 <a href="#overview">Big picture</a><a href="#roles">Who does what</a><a href="#setup">Getting set up</a><a href="#intake">Leads coming in</a>
 <a href="#routing">Who gets the lead</a><a href="#visibility">Who sees which lead</a><a href="#welcome">Welcome messages</a><a href="#campaigns">WhatsApp campaigns</a>
-<a href="#statuses">Lead statuses</a><a href="#lead-view">Opening a lead</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
+<a href="#statuses">Lead statuses</a><a href="#lead-view">Opening a lead</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#quiet-leads">Quiet leads</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
 <a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#rentals">Rentals</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a><a href="#motivation">Motivation</a>
 <a href="#privacy">Phone privacy</a><a href="#attendance">Attendance</a><a href="#oversight">Owner's view</a><a href="#automations">Automations</a>
 <a href="#ai">AI assistant</a><a href="#help">Help</a><a href="#training">Tour and training</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#language">Language</a><a href="#phone-app">Phone app</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
@@ -517,6 +518,9 @@ def page():
     S.append(area("first-call", "First-call speed",
                   "Fresh leads go cold fast, so the CRM times the first call. On by default with a 60-second limit; the owner can change it.",
                   fig(D.first_call(), "Top: the clock and what stops it. Bottom: what happens when it runs out.")))
+    S.append(area("quiet-leads", "Quiet leads",
+                  "Leads that stop responding clutter every list. Once a week, on the day the owner picks in Settings, Quiet leads, each rep is shown their own leads that have gone quiet (7 to 30 days, 15 by default) and can mark the dead ones in one go.",
+                  fig(D.quiet_leads(), "Top: the weekly check. Below: closing the pop-up without marking anything.")))
     S.append(area("calling", "Calling through the company number",
                   "Once Exotel or Twilio is connected (the owner picks one in Integrations), the Call button never shows anyone's number to the other side, so the client stays with the company if a rep leaves. With Twilio the owner can also let reps talk right in the CRM with a headset or the computer's microphone.",
                   fig(D.calling(), "Three phones, read top to bottom. Outgoing calls ring the rep first, then the client. Callbacks ring whoever handles that lead.")))

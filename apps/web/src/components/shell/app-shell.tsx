@@ -25,6 +25,7 @@ import { WaPopupProvider } from "@/lib/wa-popup";
 import { ReminderPopups } from "@/components/reminders/reminders";
 import { Celebrations } from "@/components/motivation/celebration";
 import { CallNowPopup } from "@/components/leads/first-call";
+import { QuietLeadsPopup } from "@/components/leads/quiet-leads";
 import { AttendanceChip } from "@/components/attendance/attendance";
 import { LocationTracker } from "@/components/attendance/location-tracker";
 import { PortalTime } from "@/components/attendance/portal-time";
@@ -227,6 +228,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <WaPopup />
       <Celebrations />
       <CallNowPopup />
+      <QuietLeadsPopup />
       {!me.workspace.sandbox_of && <><LocationTracker /><PortalTime /></>}
       <PendingNavigation /><CommandPalette /><AiDock /><QuickCreateDrawer /><ShortcutsDialog />
       <ComposeEmail open={!!ui.compose} onOpenChange={(o) => !o && ui.closeCompose()} defaults={ui.compose?.defaults} />
