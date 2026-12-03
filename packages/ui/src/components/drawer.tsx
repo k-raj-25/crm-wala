@@ -7,8 +7,10 @@ import { useMediaQuery } from "../lib/hooks";
 import { Button } from "./button";
 
 /** Right-side drawer on desktop, bottom sheet on mobile. Used for quick create / quick edit so users keep their context. */
-export function Drawer({ open, onOpenChange, title, description, children, footer, width = 480 }: {
-  open: boolean; onOpenChange: (o: boolean) => void; title: React.ReactNode; description?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; width?: number;
+export function Drawer({ open, onOpenChange, title, description, children, footer, headerAction, width = 480 }: {
+  open: boolean; onOpenChange: (o: boolean) => void; title: React.ReactNode; description?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode;
+  /** Shown in the header, right of the title and before the close button (e.g. a quick status button). */
+  headerAction?: React.ReactNode; width?: number;
 }) {
   const mobile = useMediaQuery("(max-width: 767px)");
   return (
@@ -23,7 +25,10 @@ export function Drawer({ open, onOpenChange, title, description, children, foote
               <D.Title className="truncate text-lg font-semibold tracking-tight">{title}</D.Title>
               {description ? <D.Description className="mt-0.5 text-sm text-fg-muted">{description}</D.Description> : <D.Description className="sr-only">Panel</D.Description>}
             </div>
-            <D.Close asChild><Button variant="ghost" size="icon-sm" aria-label="Close"><X /></Button></D.Close>
+            <div className="flex shrink-0 items-center gap-2">
+              {headerAction}
+              <D.Close asChild><Button variant="ghost" size="icon-sm" aria-label="Close"><X /></Button></D.Close>
+            </div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
           {footer && <div className="flex items-center justify-end gap-2 border-t border-border px-6 py-3.5">{footer}</div>}

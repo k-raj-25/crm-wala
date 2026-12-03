@@ -25,10 +25,12 @@ import { WaPopupProvider } from "@/lib/wa-popup";
 import { ReminderPopups } from "@/components/reminders/reminders";
 import { Celebrations } from "@/components/motivation/celebration";
 import { CallNowPopup } from "@/components/leads/first-call";
+import { QuietLeadsPopup } from "@/components/leads/quiet-leads";
 import { AttendanceChip } from "@/components/attendance/attendance";
 import { LocationTracker } from "@/components/attendance/location-tracker";
 import { PortalTime } from "@/components/attendance/portal-time";
 import { Sidebar, UserMenu, WorkspaceSwitcher, useNavItems } from "./sidebar";
+import { AiRail, AiTopbar } from "./ai-shell";
 import { UIProvider, useUI } from "./ui-context";
 import { NotificationsPopover } from "./notifications";
 import { AlertToasts } from "./alert-toasts";
@@ -56,7 +58,7 @@ function TrialBanner() {
   else if (sub.cancel_at_period_end && sub.current_period_end) { key = `cp-${sub.current_period_end}`; msg = <>Your plan is set to cancel on <strong>{new Date(sub.current_period_end).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</strong>.</>; cta = "Resume"; }
   if (!msg || dismissed[key]) return null;
   return (
-    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} className={cn("glass mx-3 mt-3 overflow-hidden rounded-2xl border border-border text-[0.8125rem] sm:mx-8 sm:rounded-full", tone)} role="status">
+    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} className={cn("glass mx-3 mt-3 overflow-hidden rounded-2xl border border-border text-[0.8125rem] sm:mx-8 sm:rounded-full ai:mx-0 ai:mt-0 ai:rounded-none ai:border-x-0 ai:border-t-0 ai:font-mono ai:text-[0.75rem] sm:ai:mx-0 sm:ai:rounded-none", tone)} role="status">
       <div className="mx-auto flex max-w-[1600px] items-center justify-center gap-3 px-4 py-1.5"><Sparkles className="hidden size-4 shrink-0 sm:block" /><span className="text-center">{msg}</span><Link href="/app/billing" className="shrink-0 rounded-full bg-current/10 px-2.5 py-1 font-semibold hover:bg-current/20"><span className="text-inherit">{cta} →</span></Link><button aria-label="Dismiss" onClick={() => setDismissed({ ...dismissed, [key]: true })} className="shrink-0 rounded-[2px] p-1 opacity-70 hover:opacity-100"><X className="size-3.5" /></button></div>
     </motion.div>
   );
@@ -120,10 +122,10 @@ function MobileNav() {
   const tile = (i: (typeof items)[number]) => <Link key={i.href} href={i.href} data-tour={navKey(i.href)} aria-current={act(i.href) ? "page" : undefined} className={cn("flex flex-col items-center gap-2 rounded-xl border border-border p-3.5 text-center text-xs font-medium hover:bg-surface-hover", act(i.href) && "border-primary/40 bg-primary-soft text-primary")}><i.icon className="size-5 text-primary" />{i.label}</Link>;
   return (
     <>
-      <nav data-refract data-fab-bottom className="glass-pop fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-full border border-border shadow-lg md:hidden" aria-label="Primary">
+      <nav data-refract data-fab-bottom className="glass-pop fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-full border border-border shadow-lg md:hidden ai:inset-x-0 ai:bottom-0 ai:rounded-none ai:border-x-0 ai:border-b-0 ai:bg-surface-solid ai:pb-[env(safe-area-inset-bottom)] ai:shadow-none" aria-label="Primary">
         <ul className="grid grid-cols-5">
-          {primary.map((i) => <li key={i.href}><Link href={i.href} aria-current={act(i.href) ? "page" : undefined} data-tour={navKey(i.href)} className={cn("flex min-h-16 flex-col items-center justify-start gap-1 px-0.5 pt-3 pb-1.5 text-[0.6875rem] font-medium leading-tight", act(i.href) ? "text-primary" : "text-fg-subtle")}><i.icon className="size-5 shrink-0" /><span className="line-clamp-2 max-w-full text-center">{i.label}</span></Link></li>)}
-          <li><button data-tour="nav-more" onClick={() => setMore(true)} className={cn("flex min-h-16 w-full flex-col items-center justify-start gap-1 px-0.5 pt-3 pb-1.5 text-[0.6875rem] font-medium leading-tight", more ? "text-primary" : "text-fg-subtle")}><MoreHorizontal className="size-5 shrink-0" /><span className="line-clamp-2 max-w-full text-center">More</span></button></li>
+          {primary.map((i) => <li key={i.href}><Link href={i.href} aria-current={act(i.href) ? "page" : undefined} data-tour={navKey(i.href)} className={cn("relative flex min-h-16 flex-col items-center justify-start gap-1 px-0.5 pt-3 pb-1.5 text-[0.6875rem] font-medium leading-tight ai:font-mono ai:text-[0.625rem] ai:uppercase ai:tracking-[0.06em]", act(i.href) ? "text-primary ai:text-fg ai:before:absolute ai:before:inset-x-4 ai:before:top-0 ai:before:h-[2px] ai:before:bg-[var(--signal)]" : "text-fg-subtle")}><i.icon className="size-5 shrink-0" /><span className="line-clamp-2 max-w-full text-center">{i.label}</span></Link></li>)}
+          <li><button data-tour="nav-more" onClick={() => setMore(true)} className={cn("flex min-h-16 w-full flex-col items-center justify-start gap-1 px-0.5 pt-3 pb-1.5 text-[0.6875rem] font-medium leading-tight ai:font-mono ai:text-[0.625rem] ai:uppercase ai:tracking-[0.06em]", more ? "text-primary" : "text-fg-subtle")}><MoreHorizontal className="size-5 shrink-0" /><span className="line-clamp-2 max-w-full text-center">More</span></button></li>
         </ul>
       </nav>
       <AnimatePresence>
@@ -155,7 +157,7 @@ function Topbar() {
   const practice = !!useMe().data?.workspace?.sandbox_of; // attendance belongs to the real CRM, not a training workspace
   const ui = useUI(); const mod = useModKey();
   return (
-    <header data-refract data-fab-top className="glass-pop sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-30 mx-3 mt-[calc(0.75rem+env(safe-area-inset-top))] flex h-14 items-center gap-3 rounded-full border border-border px-2.5 pl-4 shadow-sm sm:mx-8 sm:pl-2.5">
+    <header data-refract data-fab-top className="ai:!hidden glass-pop sticky top-[calc(0.75rem+env(safe-area-inset-top))] z-30 mx-3 mt-[calc(0.75rem+env(safe-area-inset-top))] flex h-14 items-center gap-3 rounded-full border border-border px-2.5 pl-4 shadow-sm sm:mx-8 sm:pl-2.5">
       <div className="shrink-0 md:hidden"><Link href="/app"><Logo collapsed /></Link></div>
       <button data-tour="search" onClick={() => ui.openCommand()} className="group flex h-9 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-full border border-transparent bg-bg-subtle px-3.5 text-sm text-fg-subtle transition-colors hover:border-border-strong" aria-label="Search or run a command">
         <Search className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate text-left"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search or jump to…</span></span><span className="hidden gap-1 sm:flex"><Kbd>{mod}</Kbd><Kbd>K</Kbd></span>
@@ -201,9 +203,11 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh">
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
+      <AiRail />
       <div className="flex min-w-0 flex-1 flex-col">
         <ImpersonationBanner /><VerifyBanner /><TrialBanner /><OfflineBanner />
         <Topbar />
+        <AiTopbar />
         <main className="min-w-0 flex-1 overflow-x-clip pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0" id="main">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={pathname.split("/").slice(0, 3).join("/")} hidden={!!pendingPath} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18, ease: "easeOut" }}>
@@ -224,6 +228,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <WaPopup />
       <Celebrations />
       <CallNowPopup />
+      <QuietLeadsPopup />
       {!me.workspace.sandbox_of && <><LocationTracker /><PortalTime /></>}
       <PendingNavigation /><CommandPalette /><AiDock /><QuickCreateDrawer /><ShortcutsDialog />
       <ComposeEmail open={!!ui.compose} onOpenChange={(o) => !o && ui.closeCompose()} defaults={ui.compose?.defaults} />

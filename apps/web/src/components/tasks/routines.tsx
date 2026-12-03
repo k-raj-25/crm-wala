@@ -3,7 +3,7 @@
  *  on each person's plan every working day by themselves, locked. The owner and admins add, change, pause and remove them here;
  *  a change reaches today's copies nobody has started yet. */
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, Clock3, Lightbulb, Link2, Lock, PencilLine, Plus, Timer, Trash2, Users } from "lucide-react";
+import { CalendarDays, CircleCheck, Clock3, Lightbulb, Link2, Lock, PencilLine, Plus, Timer, Trash2, Users } from "lucide-react";
 import * as React from "react";
 import { ApiError, Badge, Button, Card, Checkbox, ConfirmDialog, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Field, Input, Progress, Segmented, Select, SkeletonRows, Switch, Textarea, cn, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
@@ -44,8 +44,17 @@ function LinkPlace({ link }: { link: string }) {
   return <span className="truncate" translate="no">{host}</span>;
 }
 
+/** A 99acres link (or the workspace's own 99acres page): the task ticks itself when its person presses Open on it. Same rule as the server. */
+function portalLink(link: string | null | undefined, portal: string | null) {
+  if (!link || !/^https?:/.test(link)) return false;
+  const h = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+  const host = h(link);
+  return [ "99acres.com", portal ? h(portal) : "" ].some((x) => !!x && (host === x || host.endsWith(`.${x}`)));
+}
+
 /** Ready-made ideas for the first mandatory tasks, each one click away from the form. */
 const ideas = (m: RMeta): Partial<Draft>[] => [
+  ...(m.roles.some((r) => r.key === "manager") ? [{ title: "Managers: open and check 99acres", description: "Open 99acres, check the new enquiries and that each one has reached the CRM. It ticks itself when you press Open 99acres on this task.", assign_mode: "roles" as const, role_keys: ["manager"], due_time: "11:00", link: m.portal_url || "https://www.99acres.com/" }] : []),
   { title: "Spend 30 minutes on 99acres", description: "Check new enquiries, reply to buyers and refresh your listings.", target_minutes: "30", due_time: "11:00", link: m.portal_url || "https://www.99acres.com/" },
   { title: "Follow up with every lead due today", description: "Call or WhatsApp each lead whose follow-up is today, and set the next date.", due_time: "13:00", link: "/app/leads" },
   { title: "Reply to all new WhatsApp messages", description: "Open each lead with an unread WhatsApp message and reply.", due_time: "17:00", link: "/app/leads" },
@@ -125,7 +134,7 @@ function RoutineDialog({ draft, meta, onClose, onSaved }: { draft: Draft | null;
             <Field label="Time to spend (minutes)" error={errors.target_minutes}><Input type="number" min={1} max={600} inputMode="numeric" value={v.target_minutes} onChange={(e) => set("target_minutes", e.target.value)} placeholder="Optional" /></Field>
             <Field label="Priority"><Select value={v.priority} onValueChange={(p) => set("priority", p as Task["priority"])} options={PRIORITIES.map(([value, l]) => ({ value, label: l }))} /></Field>
           </div>
-          <Field label="Link to open" error={errors.link} hint="A website like https://www.99acres.com, or a CRM page like /app/leads."><Input value={v.link} onChange={(e) => set("link", e.target.value)} placeholder="https://www.99acres.com/" invalid={!!errors.link} /></Field>
+          <Field label="Link to open" error={errors.link} hint={portalLink(v.link, meta.portal_url) ? (v.target_minutes ? "A 99acres link: pressing Open on the task starts its clock by itself. They press Done after." : "A 99acres link: pressing Open on the task marks it done by itself.") : "A website like https://www.99acres.com, or a CRM page like /app/leads."}><Input value={v.link} onChange={(e) => set("link", e.target.value)} placeholder="https://www.99acres.com/" invalid={!!errors.link} /></Field>
           <Field label="Steps or notes"><Textarea rows={3} value={v.description} onChange={(e) => set("description", e.target.value)} placeholder="What a good job looks like, in a line or two" /></Field>
           {formError && <p role="alert" className="text-[0.8125rem] text-danger">{formError}</p>}
           <DialogFooter><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" loading={busy}>{v.id ? "Save changes" : "Add mandatory task"}</Button></DialogFooter>
@@ -149,6 +158,7 @@ function RoutineCard({ r, meta, onEdit, onDelete, onActive }: { r: TaskRoutine; 
             <li className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5" /><span>{`Done by ${clockLabel(r.due_time)}`}</span></li>
             {r.target_minutes ? <li className="inline-flex items-center gap-1.5"><Timer className="size-3.5" /><span>{`${r.target_minutes} min`}</span></li> : null}
             {r.link && <li className="inline-flex min-w-0 items-center gap-1.5" title={r.link}><Link2 className="size-3.5" /><LinkPlace link={r.link} /></li>}
+            {portalLink(r.link, meta.portal_url) && <li className="inline-flex items-center gap-1.5 text-success"><CircleCheck className="size-3.5" /><span>{r.target_minutes ? "Clock starts on Open" : "Ticks itself on Open"}</span></li>}
           </ul>
           {r.description && <p className="mt-2 line-clamp-2 text-[0.8125rem] text-fg-subtle">{r.description}</p>}
         </div>

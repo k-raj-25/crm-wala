@@ -18,7 +18,7 @@ from app.models.base import utcnow
 from app.models.crm import TASK_OPEN
 from app.schemas.common import Schema, parse
 from app.schemas.crm import TaskIn, TaskPatch
-from app.services import activities, audit, daily_plan, events, notifications
+from app.services import activities, attendance, audit, daily_plan, events, notifications
 from app.services.related import attach_related
 
 bp = Blueprint("tasks", __name__, url_prefix="/api/v1/tasks")
@@ -260,3 +260,33 @@ def timer(ident):
                      before=before, after={"status": t.status, "time_spent_seconds": t.time_spent_seconds})
     db.session.commit()
     return ok(res.serialize(t))
+
+
+@bp.post("/<uuid:ident>/opened")
+@protect("tasks.update")
+def opened(ident):
+    """Its person pressed Open on a task. A mandatory task whose link is 99acres ticks itself: marked done, or with a time to spend
+    its clock starts. The press also counts as Open 99acres on today's attendance, so a manager's register shows it too.
+    `ticked` says what happened: done | started | None (any other task: nothing changes)."""
+    t = res.get_or_404(ident)
+    now = utcnow()
+    ch = daily_plan.opened(g.workspace, t, g.user.id, now)
+    ticked = None
+    if ch:
+        before = {"status": t.status, "assignee_id": str(t.assignee_id) if t.assignee_id else None, "time_spent_seconds": t.time_spent_seconds}
+        for k, v in ch.items():
+            setattr(t, k, v)
+        ticked = "done" if t.status == "completed" else "started"
+        audit.record("task.opened", entity_type="task", entity_id=t.id,
+                     summary=f"Opened 99acres from “{t.title}”" + (" and it was marked done" if ticked == "done" else ", clock started"),
+                     before=before, after={"status": t.status, "time_spent_seconds": t.time_spent_seconds})
+        if ticked == "done":
+            res.after_update(t, before, ch)
+        try:
+            with db.session.begin_nested():
+                attendance.portal_opened(g.workspace, g.user.id, now)
+        except ApiError:
+            pass  # not checked in today (or attendance off): the task still counts
+    db.session.commit()
+    return ok({**res.serialize(t), "ticked": ticked})
+

@@ -21,7 +21,7 @@ def _view() -> dict:
 
 
 class LookIn(Schema):
-    look: Literal["glass", "simple"] | None = None
+    look: Literal["glass", "simple", "ai"] | None = None
     mode: Literal["system", "light", "dark"] | None = None
     accent: Literal["blue", "violet", "teal", "rose", "amber"] | None = None
     text: Literal["normal", "large", "xl"] | None = None
