@@ -212,6 +212,17 @@ def followups():
     return f.render()
 
 
+def visit_feedback():
+    f = Fig("vf", 1100, 260, "A site visit marked done makes a pending feedback survey for the rep; reminders go out until it is filled in, and the pipeline card shows where it stands.")
+    chain(f, [("Site visit marked done", ["Site visits tab", "or Visits card"], "work"), ("Feedback Pending", ["Collect feedback task", "in Today's Plan"], "warn"),
+              ("Rep fills the survey", ["stars, likes, interest, concerns,", "next step, signature or photo"], "work"), ("Next follow-up?", ["date picked: a follow-up", "task is booked"], "work"),
+              ("Follow-up Required", ["until that follow-up", "is done, then Completed"], "sale")], 10, 20, 190, 76, gap=37)
+    f.box(10, 150, 330, 76, "Gentle reminders", ["2 hours after the visit, then daily,", "five at most; history on the page"], "warn")
+    f.box(380, 150, 330, 76, "Tied to the visit by itself", ["client, project, flat, sales rep;", "shown on the deal's pipeline card"], "neutral")
+    f.box(750, 150, 340, 76, "Suggested questions", ["owner and admins keep one list;", "every form shows it"], "owner")
+    return f.render()
+
+
 def privacy():
     f = Fig("pv", 1100, 210, "Phone numbers are masked on the server for anyone without permission; reps still call and WhatsApp through the CRM; reveals are logged.")
     f.box(10, 70, 170, 64, "Client's real number", ["stored once"], "neutral", align="center")
