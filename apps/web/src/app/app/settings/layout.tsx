@@ -1,5 +1,5 @@
 "use client";
-import { Bell, BellRing, Building2, GraduationCap, UserCheck, Clock, ClipboardList, CreditCard, Database, Eye, FileClock, GitBranch, KeyRound, ListChecks, Mail, Palette, Send, Shield, Smartphone, Sparkles, Tags, Timer, Trophy, User, Users, Wand2 } from "lucide-react";
+import { Bell, BellRing, Building2, GraduationCap, Hourglass, UserCheck, Clock, ClipboardList, CreditCard, Database, Eye, FileClock, GitBranch, KeyRound, ListChecks, Mail, Palette, Send, Shield, Smartphone, Sparkles, Tags, Timer, Trophy, User, Users, Wand2 } from "lucide-react";
 import * as React from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -12,7 +12,7 @@ import { useAccess } from "@/lib/queries";
 const GROUPS = [
   { title: "Personal", items: [["profile", "Profile & preferences", User], ["appearance", "Appearance & language", Palette], ["notifications", "Notifications", Bell], ["security", "Security", Shield], ["install", "Install the app", Smartphone]] },
   { title: "Team", items: [["team", "Team", Users, "team.read"], ["roles", "Roles & permissions", KeyRound, "team.read"], ["lead-assignment", "Lead assignment", UserCheck, "settings.manage"], ["lead-visibility", "Lead visibility", Eye, "owner"], ["attendance", "Attendance", Clock], ["motivation", "Motivation & targets", Trophy], ["training", "Training", GraduationCap, "owner"]] },
-  { title: "Leads", items: [["pipelines", "Pipelines & stages", GitBranch, "pipelines.read"], ["lead-statuses", "Lead statuses", ListChecks, "settings.manage"], ["custom-fields", "Custom fields", Wand2, "settings.manage"], ["tags", "Tags", Tags, "settings.manage"], ["first-call", "First-call speed", Timer], ["reminders", "Reminders", BellRing]] },
+  { title: "Leads", items: [["pipelines", "Pipelines & stages", GitBranch, "pipelines.read"], ["lead-statuses", "Lead statuses", ListChecks, "settings.manage"], ["custom-fields", "Custom fields", Wand2, "settings.manage"], ["tags", "Tags", Tags, "settings.manage"], ["first-call", "First-call speed", Timer], ["quiet-leads", "Quiet leads", Hourglass], ["reminders", "Reminders", BellRing]] },
   { title: "Messages", items: [["email", "Email & templates", Mail, "emails.read"], ["welcome", "Welcome messages", Send, "settings.manage"]] },
   { title: "Workspace", items: [["workspace", "Workspace & branding", Building2, "settings.manage"], ["ai", "AI assistant", Sparkles, "ai.use"], ["rentals", "Rentals", FileClock, "units.read"], ["flat-statuses", "Flat statuses", ListChecks, "owner"], ["data", "Import & export", Database, "data.export"], ["audit", "Audit log", ClipboardList, "audit.read"]] },
 ] as const;
