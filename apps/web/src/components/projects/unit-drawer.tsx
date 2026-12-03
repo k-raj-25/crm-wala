@@ -52,6 +52,15 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
   const [editing, setEditing] = React.useState(false);
   const [visit, setVisit] = React.useState<{ lead: string | null; at: string } | null>(null);
   React.useEffect(() => { setPending(null); setEditing(false); setVisit(null); setClientId(null); setLeadId(null); setNote(""); }, [unitId]);
+  // Header status button: scroll to "Change status" and give the current status a short wiggle.
+  const statusRef = React.useRef<HTMLElement>(null);
+  const [wiggle, setWiggle] = React.useState(0);
+  React.useEffect(() => { if (!wiggle) return; const t = setTimeout(() => setWiggle(0), 700); return () => clearTimeout(t); }, [wiggle]);
+  const jumpToStatus = () => {
+    const calm = typeof window !== "undefined" && (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced");
+    statusRef.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    setWiggle(0); setTimeout(() => setWiggle(Date.now()), calm ? 0 : 350); // start once the scroll has mostly landed
+  };
 
   const unit = useQuery({ queryKey: ["unit", unitId], enabled: !!unitId, queryFn: () => api.get<Unit>(`/api/v1/units/${unitId}`) });
   const u = unit.data;
@@ -118,7 +127,10 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
   };
 
   return (
-    <Drawer open={!!unitId} onOpenChange={(o) => !o && onClose()} width={540} title={u ? `${u.name} · ${u.tower_name ?? ""}` : "Flat"} description={u ? `${u.floor_label} · ${u.project_name}${u.project_city ? `, ${u.project_city}` : ""}` : undefined}>
+    <Drawer open={!!unitId} onOpenChange={(o) => !o && onClose()} width={540} title={u ? `${u.name} · ${u.tower_name ?? ""}` : "Flat"}
+      headerAction={u ? (canEdit
+        ? <button type="button" onClick={jumpToStatus} title="Change status" aria-label={`Status: ${u.status_label ?? STATUS[u.status].label}. Change status`} className="rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-95"><StatusPill status={u.status} label={u.status_label} color={u.status_color} /></button>
+        : <StatusPill status={u.status} label={u.status_label} color={u.status_color} />) : undefined} description={u ? `${u.floor_label} · ${u.project_name}${u.project_city ? `, ${u.project_city}` : ""}` : undefined}>
       {!u ? <div className="space-y-4"><Skeleton className="h-16 w-full" /><Skeleton className="h-40 w-full" /><Skeleton className="h-32 w-full" /></div> : (
         <div className="space-y-6">
           <section className="rounded-xl border border-border bg-surface-2 p-4">
@@ -140,14 +152,14 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
           </section>
 
           {canEdit && (
-            <section aria-label="Change status">
+            <section ref={statusRef} aria-label="Change status" className="scroll-mt-4">
               <h3 className="mb-2 text-sm font-semibold">Change status</h3>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {STATUS_ORDER.map((s) => {
                   const m = STATUS[s]; const Icon = m.icon; const cur = u.status === s && !u.custom_status;
                   return (
                     <button key={s} type="button" disabled={busy} onClick={() => pick(s)} aria-pressed={cur} title={m.hint}
-                      className={cn("flex h-11 items-center gap-2 rounded-lg border px-2 text-left text-[0.78125rem] font-medium transition-all", cur ? "border-transparent shadow-sm" : "border-border bg-surface hover:-translate-y-px hover:border-border-strong hover:shadow-xs", pending === s && "ring-2 ring-primary")}
+                      className={cn("flex h-11 items-center gap-2 rounded-lg border px-2 text-left text-[0.78125rem] font-medium transition-all", cur ? "border-transparent shadow-sm" : "border-border bg-surface hover:-translate-y-px hover:border-border-strong hover:shadow-xs", pending === s && "ring-2 ring-primary", cur && wiggle > 0 && "status-wiggle ring-2 ring-primary ring-offset-2 ring-offset-surface")}
                       style={cur ? { background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink } : undefined}>
                       <span className="grid size-6 shrink-0 place-items-center rounded-md" style={{ background: resolved === "dark" ? m.bgDark : m.bg, color: resolved === "dark" ? m.inkDark : m.ink }}><Icon className="size-3.5" /></span>
                       <span className="line-clamp-2 leading-tight">{m.label}</span>
@@ -158,7 +170,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
                   const cur = u.custom_status === c.key;
                   return (
                     <button key={c.key} type="button" disabled={busy} onClick={() => pickCustom(c)} aria-pressed={cur} title={`Behaves like ${STATUS[c.base as UnitStatus]?.label ?? c.base}`}
-                      className={cn("flex h-11 items-center gap-2 rounded-lg border px-2 text-left text-[0.78125rem] font-medium transition-all", cur ? "border-transparent text-white shadow-sm" : "border-border bg-surface hover:-translate-y-px hover:border-border-strong hover:shadow-xs")} style={cur ? { background: c.color } : undefined}>
+                      className={cn("flex h-11 items-center gap-2 rounded-lg border px-2 text-left text-[0.78125rem] font-medium transition-all", cur ? "border-transparent text-white shadow-sm" : "border-border bg-surface hover:-translate-y-px hover:border-border-strong hover:shadow-xs", cur && wiggle > 0 && "status-wiggle ring-2 ring-primary ring-offset-2 ring-offset-surface")} style={cur ? { background: c.color } : undefined}>
                       <span className="size-6 shrink-0 rounded-md" style={{ background: c.color }} /><span className="line-clamp-2 leading-tight">{c.label}</span>
                     </button>
                   );

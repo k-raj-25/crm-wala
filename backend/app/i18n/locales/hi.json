@@ -89,6 +89,7 @@
 "Change a flat's status, price or hold it": "फ्लैट का स्टेटस, कीमत बदलें या उसे होल्ड करें",
 "Change how the CRM looks": "CRM का रूप बदलें",
 "Change status: Vacant, For sale, For rent, On hold, Booked, Sold, Rented or Self occupied.": "स्टेटस बदलें: खाली, बिक्री के लिए, किराए के लिए, होल्ड पर, बुक, बिका, किराए पर या मालिक खुद रहते हैं।",
+"The flat's current status also shows as a button at the top of the flat, next to its name. Tap it to jump straight to Change status; the current status gives a little wiggle so you can see it.": "फ्लैट का मौजूदा स्टेटस फ्लैट के ऊपर, उसके नाम के पास एक बटन की तरह भी दिखता है। इसे दबाएँ तो सीधे स्टेटस बदलें वाले हिस्से पर पहुँच जाएँगे; मौजूदा स्टेटस थोड़ा हिलता है ताकि आप उसे पहचान सकें।",
 "Change the language": "भाषा बदलें",
 "Change what each role can see and do.": "हर भूमिका क्या देख और कर सकती है, बदलें।",
 "Changed your mind? Back to not decided starts the reminders again. Edit fixes dates, rent or who looks after it.": "मन बदल गया? वापस 'तय नहीं' से याद फिर शुरू होती है। बदलें से तारीखें, किराया या देखभाल करने वाला ठीक करें।",
