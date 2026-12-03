@@ -427,6 +427,22 @@ def first_call():
     return f.render()
 
 
+def quiet_leads():
+    f = Fig("ql", 1100, 250, "Quiet leads: on the day the owner picks, each rep gets a pop-up of their own leads that went quiet and marks the dead ones in one go.")
+    f.box(10, 20, 200, 70, "Owner picks", ["quiet for 7 to 30 days,", "and a day of the week"], "owner", align="center")
+    f.box(260, 20, 220, 70, "Check day arrives", ["rep opens the CRM;", "shown once that day"], "warn", align="center")
+    f.box(530, 20, 250, 70, "Pop-up: your quiet leads", ["only leads assigned to that rep"], "work", align="center")
+    f.box(830, 20, 260, 70, "Marked dead in bulk", ["status Lost,", "reason \u201cDead lead\u201d"], "lost", align="center")
+    f.arrow([(210, 55), (258, 55)])
+    f.arrow([(480, 55), (528, 55)])
+    f.arrow([(780, 55), (828, 55)], "tick + mark", 804, 48)
+    f.box(530, 130, 250, 56, "Not now", ["closes it until the next check day"], "neutral", align="center")
+    f.arrow([(655, 90), (655, 128)])
+    f.text(10, 214, "Quiet means: no answered call (unanswered attempts don't count), no site visit or meeting held or booked, and no note saying the client is interested, for the chosen days.", "s")
+    f.text(10, 232, "Never listed: new enquiries nobody has contacted or called yet, closed leads, and other people's leads.", "s")
+    return f.render()
+
+
 def help_page():
     f = Fig("hp", 1100, 250, "Help: a guide organised by area, and a chat that answers how-to questions from that guide only, with or without an AI key.")
     f.box(10, 20, 200, 84, "Help page", ["Help menu, phone More sheet", "or search: 13 areas,", "60+ how-to articles"], "neutral")
