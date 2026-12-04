@@ -17,7 +17,7 @@ from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, Pr
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.schemas.crm import DealIn, DealPatch
-from app.services import activities, analytics, audit, events, inventory, motivation, notifications, scoring, visit_feedback
+from app.services import activities, analytics, audit, events, inventory, motivation, notifications, scoring
 from app.services.tags import ensure_tags
 
 bp = Blueprint("deals", __name__, url_prefix="/api/v1/deals")
@@ -136,12 +136,6 @@ class DealResource(CrudResource):
             d["stage"] = {"id": str(o.stage.id), "name": o.stage.name, "kind": o.stage.kind, "color": o.stage.color, "position": o.stage.position}
             d["weighted_value"] = round(float(o.value) * o.probability / 100, 2)
             d["days_in_stage"] = (utcnow() - o.stage_entered_at).days if o.stage_entered_at else None
-        # site-visit feedback on the pipeline card: the newest visit's, for this deal or the lead it came from
-        by_deal = visit_feedback.latest_stage_by("deal_id", {o.id for o in objs})
-        by_lead = visit_feedback.latest_stage_by("lead_id", {o.lead_id for o in objs if o.lead_id and o.id not in by_deal})
-        by_client = visit_feedback.latest_stage_by("contact_id", {o.contact_id for o in objs if o.contact_id and o.id not in by_deal and o.lead_id not in by_lead})
-        for d, o in zip(out, objs):
-            d["visit_feedback"] = by_deal.get(o.id) or by_lead.get(o.lead_id) or by_client.get(o.contact_id)
         return out
 
     def create(self):

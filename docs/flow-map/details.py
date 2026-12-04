@@ -212,17 +212,6 @@ def followups():
     return f.render()
 
 
-def visit_feedback():
-    f = Fig("vf", 1100, 260, "A site visit marked done makes a pending feedback survey for the rep; reminders go out until it is filled in, and the pipeline card shows where it stands.")
-    chain(f, [("Site visit marked done", ["Site visits tab", "or Visits card"], "work"), ("Feedback Pending", ["Collect feedback task", "in Today's Plan"], "warn"),
-              ("Rep fills the survey", ["stars, likes, interest, concerns,", "next step, signature or photo"], "work"), ("Next follow-up?", ["date picked: a follow-up", "task is booked"], "work"),
-              ("Follow-up Required", ["until that follow-up", "is done, then Completed"], "sale")], 10, 20, 190, 76, gap=37)
-    f.box(10, 150, 330, 76, "Gentle reminders", ["2 hours after the visit, then daily,", "five at most; history on the page"], "warn")
-    f.box(380, 150, 330, 76, "Tied to the visit by itself", ["client, project, flat, sales rep;", "shown on the deal's pipeline card"], "neutral")
-    f.box(750, 150, 340, 76, "Suggested questions", ["owner and admins keep one list;", "every form shows it"], "owner")
-    return f.render()
-
-
 def privacy():
     f = Fig("pv", 1100, 210, "Phone numbers are masked on the server for anyone without permission; reps still call and WhatsApp through the CRM; reveals are logged.")
     f.box(10, 70, 170, 64, "Client's real number", ["stored once"], "neutral", align="center")
@@ -424,22 +413,6 @@ def first_call():
     f.text(10, 236, "Any outgoing call counts (through the company number or logged by hand, answered or not), as does a client's call someone picks up.", "s")
     f.text(10, 254, "No clock for leads someone adds for themselves, leads with no phone, already-contacted or closed leads, or leads older than 3 days.", "s")
     f.text(10, 272, "A lead after hours or on a holiday starts its clock when the office opens. The owner sets the time and alerts in Settings, First-call speed.", "s")
-    return f.render()
-
-
-def quiet_leads():
-    f = Fig("ql", 1100, 250, "Quiet leads: on the day the owner picks, each rep gets a pop-up of their own leads that went quiet and marks the dead ones in one go.")
-    f.box(10, 20, 200, 70, "Owner picks", ["quiet for 7 to 30 days,", "and a day of the week"], "owner", align="center")
-    f.box(260, 20, 220, 70, "Check day arrives", ["rep opens the CRM;", "shown once that day"], "warn", align="center")
-    f.box(530, 20, 250, 70, "Pop-up: your quiet leads", ["only leads assigned to that rep"], "work", align="center")
-    f.box(830, 20, 260, 70, "Marked dead in bulk", ["status Lost,", "reason \u201cDead lead\u201d"], "lost", align="center")
-    f.arrow([(210, 55), (258, 55)])
-    f.arrow([(480, 55), (528, 55)])
-    f.arrow([(780, 55), (828, 55)], "tick + mark", 804, 48)
-    f.box(530, 130, 250, 56, "Not now", ["closes it until the next check day"], "neutral", align="center")
-    f.arrow([(655, 90), (655, 128)])
-    f.text(10, 214, "Quiet means: no answered call (unanswered attempts don't count), no site visit or meeting held or booked, and no note saying the client is interested, for the chosen days.", "s")
-    f.text(10, 232, "Never listed: new enquiries nobody has contacted or called yet, closed leads, and other people's leads.", "s")
     return f.render()
 
 

@@ -40,7 +40,6 @@ export type Deal = {
   stage: { id: Id; name: string; kind: "open" | "won" | "lost"; color: string | null; position: number }; value: number; currency: string; probability: number; weighted_value: number; priority: "low" | "medium" | "high" | "urgent";
   expected_close_date: string | null; owner_id: Id | null; owner: PersonRef | null; source: string | null; tags: string[]; description: string | null; custom: Record<string, unknown>; status: "open" | "won" | "lost";
   unit_id?: Id | null; project_id?: Id | null; unit?: { id: Id; label: string | null } | null; project?: { id: Id; name: string | null } | null;
-  visit_feedback?: { stage: FeedbackStage; label: string; feedback_id: Id } | null;
   lead_score: number; days_in_stage: number | null; created_at: string; closed_at: string | null; last_activity_at: string | null; lost_reason: string | null; position: number;
 };
 /** on time / late / done (no deadline) / pending (deadline ahead) / overdue / missed (a mandatory task not done on its day). */
@@ -60,17 +59,7 @@ export type TaskRoutine = {
 };
 export type Note = { id: Id; body: string; author: PersonRef | null; pinned: boolean; created_at: string; related: Related[] };
 export type Call = { id: Id; direction: string; status: string; outcome: string | null; phone: string | null; scheduled_at: string | null; occurred_at: string | null; duration_seconds: number | null; notes: string | null; owner: PersonRef | null; created_at: string; related: Related[]; has_recording?: boolean; data?: { ai?: import("./team-chat").AiNotes | null } };
-export type Meeting = { id: Id; title: string; description: string | null; starts_at: string; ends_at: string; location: string | null; meeting_url: string | null; status: string; attendees: { name: string; email: string }[]; summary: string | null; owner: PersonRef | null; related: Related[]; kind?: string; recording_file_id?: string | null; ai?: import("./team-chat").AiNotes | null; has_transcript?: boolean; feedback?: { id: Id; status: string; stage: FeedbackStage; label: string; rating: number | null } | null };
-export type FeedbackStage = "feedback_pending" | "follow_up_required" | "feedback_completed";
-/** Client feedback after a site visit (see backend services/visit_feedback.py). */
-export type VisitFeedback = {
-  id: Id; meeting_id: Id; status: "pending" | "completed"; stage: FeedbackStage; stage_label: string; rating: number | null; property_rating: number | null; location_rating: number | null;
-  liked: string | null; disliked: string | null; interest: string | null; concerns: string | null; next_action: string | null; answers: { question: string; answer: string }[];
-  confirmation_file_id: Id | null; confirmation_kind: "signature" | "photo" | null; follow_up_at: string | null; follow_up_task_id: Id | null; reminders: { at: string }[];
-  lead_id: Id | null; contact_id: Id | null; deal_id: Id | null; rep: PersonRef | null; completed_at: string | null; completed_by_user: PersonRef | null; created_at: string;
-  visit: { id: Id; title: string; starts_at: string; location: string | null } | null; unit: { id: Id; label: string | null } | null; project: { id: Id; name: string | null } | null; related: Related[];
-};
-export type FeedbackOptions = { questions: string[]; stages: Record<FeedbackStage, string>; interest: Record<string, string>; next_actions: Record<string, string> };
+export type Meeting = { id: Id; title: string; description: string | null; starts_at: string; ends_at: string; location: string | null; meeting_url: string | null; status: string; attendees: { name: string; email: string }[]; summary: string | null; owner: PersonRef | null; related: Related[]; kind?: string; recording_file_id?: string | null; ai?: import("./team-chat").AiNotes | null; has_transcript?: boolean };
 export type EmailMsg = { id: Id; direction: "inbound" | "outbound"; status: string; error?: string | null; subject: string; body: string; from_address: string | null; to_addresses: string[]; sent_at: string | null; scheduled_at: string | null; opens: number; tracking_id: string | null; owner: PersonRef | null; created_at: string; related: Related[] };
 export type Activity = { id: Id; type: string; title: string; body: string | null; occurred_at: string; user: PersonRef | null; related: Related[]; data: Record<string, unknown> };
 export type Member = { id: Id; user_id: Id; name: string; email: string; avatar_url: string | null; status: string; role: { id: Id; key: string; name: string; rank: number }; team_id: Id | null; reports_to?: Id | null; has_phone?: boolean; last_login_at: string | null; joined_at: string; mfa_enabled: boolean };

@@ -1,6 +1,5 @@
 "use client";
 import { AiMarkBadge } from "@/components/ai/ai-mark";
-import { FeedbackBadge, useFeedbackOpener } from "../visits/feedback-form";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Calendar, CalendarPlus, CheckSquare, ChevronDown, Copy, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, MoreHorizontal, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX, X } from "lucide-react";
@@ -119,7 +118,7 @@ function NotesFollowUps({ id, lead, name, setTab }: { id: string; lead: Rec; nam
 }
 
 function Visits({ id, name, lead, onAll }: { id: string; name: string; lead: Rec; onAll: () => void }) {
-  const { can } = useAccess(); const ui = useUI(); const fbOpen = useFeedbackOpener();
+  const { can } = useAccess(); const ui = useUI();
   const q = useQuery({ queryKey: ["meetings", "lead", id, { sort: "-starts_at" }], queryFn: () => api.page<Meeting>("/api/v1/meetings", { lead_id: id, per_page: 50, sort: "-starts_at" }) });
   const all = q.data?.data ?? []; const shown = all.slice(0, 4);
   // closed, the card still says the one thing that matters: the visit coming up, or else the last one
@@ -133,9 +132,7 @@ function Visits({ id, name, lead, onAll }: { id: string; name: string; lead: Rec
         <ul className="space-y-2">{shown.map((m) => (
           <li key={m.id} className="flex items-start gap-3"><Calendar className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
             <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium" title={m.title}>{m.title}</p><p className="text-xs text-fg-muted">{formatDate(m.starts_at, "datetime")}</p></div>
-            <div className="flex shrink-0 flex-col items-end gap-1"><Badge dot tone={m.status === "completed" ? "success" : m.status === "canceled" ? "neutral" : "primary"}>{label(m.status)}</Badge>
-              {m.feedback && <button type="button" onClick={() => void fbOpen.open(m.feedback!.id)} title="Open the visit feedback"><FeedbackBadge stage={m.feedback.stage} label={m.feedback.label} /></button>}</div></li>))}</ul>)}
-      {fbOpen.form}
+            <Badge className="shrink-0" dot tone={m.status === "completed" ? "success" : m.status === "canceled" ? "neutral" : "primary"}>{label(m.status)}</Badge></li>))}</ul>)}
       {all.length > shown.length && <button type="button" onClick={onAll} data-more className="mt-2 text-xs font-medium text-primary hover:underline">{`See all ${all.length}`}</button>}
     </FoldCard>
   );

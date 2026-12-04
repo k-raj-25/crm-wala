@@ -13,7 +13,6 @@ import { MotivationSettings } from "@/components/settings/motivation";
 import { WelcomeSettings } from "@/components/settings/welcome";
 import { AttendanceSettings } from "@/components/settings/attendance";
 import { FirstCallSettings } from "@/components/leads/first-call";
-import { QuietLeadsSettings } from "@/components/leads/quiet-leads";
 import { RentalSettings } from "@/components/rentals/rentals";
 import { AuditSettings, DataSettings } from "@/components/settings/data";
 import { NotificationSettings, ProfileSettings, SecuritySettings } from "@/components/settings/personal";
@@ -24,7 +23,7 @@ import { useAccess } from "@/lib/queries";
 const SECTIONS: Record<string, () => React.ReactNode> = {
   profile: () => <ProfileSettings />, notifications: () => <NotificationSettings />, security: () => <SecuritySettings />, workspace: () => <WorkspaceSettings />,
   team: () => <TeamSettings />, roles: () => <RolesSettings />, pipelines: () => <PipelineSettings />, "lead-statuses": () => <LeadStatusSettings />, "flat-statuses": () => <><BuiltInStatusStyle /><FlatStatusSettings /></>, "custom-fields": () => <CustomFieldSettings />,
-  tags: () => <TagSettings />, email: () => <EmailSettings />, data: () => <DataSettings />, audit: () => <AuditSettings />, ai: () => <AiSettings />, reminders: () => <ReminderSettings />, motivation: () => <MotivationSettings />, welcome: () => <WelcomeSettings />, attendance: () => <AttendanceSettings />, "first-call": () => <FirstCallSettings />, "quiet-leads": () => <QuietLeadsSettings />, rentals: () => <RentalSettings />,
+  tags: () => <TagSettings />, email: () => <EmailSettings />, data: () => <DataSettings />, audit: () => <AuditSettings />, ai: () => <AiSettings />, reminders: () => <ReminderSettings />, motivation: () => <MotivationSettings />, welcome: () => <WelcomeSettings />, attendance: () => <AttendanceSettings />, "first-call": () => <FirstCallSettings />, rentals: () => <RentalSettings />,
   "lead-assignment": () => <LeadRoutingSettings />, "lead-visibility": () => <LeadVisibilitySettings />, appearance: () => <AppearanceSettings />, install: () => <InstallAppSettings />, training: () => <TrainingSettings />,
 };
 export default function Page() {

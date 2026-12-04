@@ -19,7 +19,6 @@ import { DEALS } from "@/lib/entities";
 import { ScorePill } from "../list/cells";
 import { PageContainer, PageHeader } from "../shell/page";
 import { useUI } from "../shell/ui-context";
-import { FeedbackBadge } from "../visits/feedback-form";
 
 /** Drop where the pointer is: over a card = that card's slot, over empty space in a column = that column. Falls back to nearest corner (keyboard drags). */
 const collide: CollisionDetection = (args) => {
@@ -44,7 +43,6 @@ function DealCard({ deal, overlay }: { deal: Deal; overlay?: boolean }) {
       </div>
       <p className="mt-0.5 truncate text-xs text-fg-muted">{deal.company?.name ?? "No company"}</p>
       <p className="tabular mt-2.5 text-[0.9375rem] font-semibold tracking-tight">{formatMoney(deal.value, deal.currency)}</p>
-      {deal.visit_feedback && <Link href={`/app/visit-feedback?open=${deal.visit_feedback.feedback_id}`} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} className="mt-2 inline-flex" title="Site visit feedback"><FeedbackBadge stage={deal.visit_feedback.stage} label={deal.visit_feedback.label} /></Link>}
       <div className="mt-3 flex items-center justify-between gap-2">
         <span className={cn("flex items-center gap-1 text-xs", overdue ? "font-medium text-danger" : "text-fg-subtle")}>{deal.expected_close_date ? <><CalendarDays className="size-3.5" />{new Date(deal.expected_close_date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</> : <span>No close date</span>}</span>
         <span className="flex items-center gap-2">{deal.lead_score > 0 && <Tooltip content={`Lead score ${deal.lead_score}`}><span><ScorePill score={deal.lead_score} /></span></Tooltip>}<Avatar name={deal.owner?.name} size={22} /></span>
