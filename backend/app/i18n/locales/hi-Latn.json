@@ -976,5 +976,9 @@
 "Over 7 or 30 days a chart shows each day. Pick a day to see its tasks with their deadline, start, finish, delay and time spent.": "7 ya 30 din mein ek chart har din dikhata hai. Kisi din ko chunkar uske tasks unki deadline, start, finish, delay aur laga time ke saath dekhein.",
 "The owner and admins see the whole team, with each person's attendance for the day, and can open anyone. Download CSV saves the report for a spreadsheet.": "Owner aur admins poori team ko, har person ki us din ki attendance ke saath dekhte hain, aur kisi ko bhi khol sakte hain. Download CSV se report spreadsheet ke liye save hoti hai.",
 "performance report daily employee productivity score on time late overdue missed time spent ceo monitor team csv": "performance report daily roz employee productivity score time par late overdue missed time spent ceo monitor team csv",
-"On a wide screen, the panel beside the board shows what's up next, tasks past their deadline, the rest of the day's deadlines and your time on tasks.": "Wide screen par board ke bagal wala panel dikhata hai ki agla kaam kya hai, kaun se kaam deadline se peeche hain, aaj ki baaki deadlines aur kaamon par laga aapka time."
+"On a wide screen, the panel beside the board shows what's up next, tasks past their deadline, the rest of the day's deadlines and your time on tasks.": "Wide screen par board ke bagal wala panel dikhata hai ki agla kaam kya hai, kaun se kaam deadline se peeche hain, aaj ki baaki deadlines aur kaamon par laga aapka time.",
+"Quiet leads: mark dead leads in bulk": "Quiet leads: dead leads ek saath band karein",
+"Once a week the CRM asks each rep to clear out the leads that stopped responding.": "Hafte mein ek baar CRM har sales rep se un leads ko hatane ko kehta hai jinhone jawab dena band kar diya hai.",
+"Client feedback after a site visit": "Site visit ke baad client ka feedback",
+"Every site visit marked done gets a short feedback survey, with reminders until it is filled in.": "Done mark ki gayi har site visit par ek chhota feedback survey banta hai, aur bhare jaane tak reminder aate hain."
 }
