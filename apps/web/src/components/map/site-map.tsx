@@ -28,6 +28,7 @@ type Props = {
 const TILE = {
   // NEXT_PUBLIC_MAP_TILES swaps in a paid tile server once the team grows (same setting as the attendance map); OSM's own tiles are for light use
   street: { url: process.env.NEXT_PUBLIC_MAP_TILES || "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19 },
+  backup: { url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>', maxZoom: 20 },
   dark: { url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>', maxZoom: 20 },
   satellite: { url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics", maxZoom: 19 },
 } as const;
@@ -76,7 +77,15 @@ export function SiteMap({ pins, office, ring, route = [], tiles = "street", plac
     const m = map.current; if (!L || !m) return;
     const t = tiles === "satellite" ? TILE.satellite : resolved === "dark" ? TILE.dark : TILE.street;
     layers.current.tiles?.remove();
-    layers.current.tiles = L.tileLayer(t.url, { attribution: t.attribution, maxZoom: t.maxZoom, subdomains: "abcd", detectRetina: true }).addTo(m);
+    const layer = L.tileLayer(t.url, { attribution: t.attribution, maxZoom: t.maxZoom, subdomains: "abcd", detectRetina: true }).addTo(m);
+    layers.current.tiles = layer;
+    // if a tile server refuses us (blocked network, rate limit), switch to a second free server so it never looks like a blank page
+    let errors = 0;
+    layer.on("tileerror", () => {
+      if (++errors !== 4 || tiles === "satellite" || layers.current.tiles !== layer) return;
+      layer.remove();
+      layers.current.tiles = L.tileLayer(TILE.backup.url, { attribution: TILE.backup.attribution, maxZoom: TILE.backup.maxZoom, subdomains: "abcd", detectRetina: true }).addTo(m);
+    });
   }, [L, tiles, resolved]);
 
   // pins, office, ring and route
