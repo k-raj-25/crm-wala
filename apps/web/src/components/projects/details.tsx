@@ -6,6 +6,7 @@ import { ApiError, Button, Card, Dialog, DialogContent, DialogFooter, Field, Inp
 import { api } from "@/lib/api";
 import { useAccess, useCustomFields } from "@/lib/queries";
 import { BHK_OPTIONS, money, sizeMatches } from "@/lib/realestate";
+import { parseLatLng, placeUrl } from "@/lib/map";
 import { FlatFieldInput } from "@/components/forms/record-form";
 import type { Project, ProjectMedia, ProjectSize, StoredFile } from "@/lib/realestate";
 import { PlaceInputs, ProjectCustomFields, customBody, placeBody, placeOf } from "./place-fields";
@@ -18,19 +19,19 @@ const AMENITY_IDEAS = ["Clubhouse", "Swimming pool", "Gym", "Kids' play area", "
 /** A file picked on this screen (not uploaded yet), or one the project already has. */
 type Picked = { key: string; file?: File; stored?: StoredFile; preview?: string };
 type SizeDraft = { key: string; label: string; area: string; plan: Picked | null; defaults: Record<string, unknown> };
-export type DetailsDraft = { rera: string; video: string; amenities: string[]; sizes: SizeDraft[]; brochure: Picked | null; photos: Picked[] };
+export type DetailsDraft = { rera: string; video: string; pin: string; amenities: string[]; sizes: SizeDraft[]; brochure: Picked | null; photos: Picked[] };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const picked = (file: File): Picked => ({ key: uid(), file, preview: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined });
 const stored = (f: StoredFile): Picked => ({ key: f.id, stored: f, preview: f.mime_type.startsWith("image/") ? f.url : undefined });
 const nameOf = (p: Picked) => p.file?.name ?? p.stored?.filename ?? "";
-export const emptyDetails = (): DetailsDraft => ({ rera: "", video: "", amenities: [], sizes: [], brochure: null, photos: [] });
+export const emptyDetails = (): DetailsDraft => ({ rera: "", video: "", pin: "", amenities: [], sizes: [], brochure: null, photos: [] });
 const tooBig = (f: File) => f.size > MAX_MB * 1024 * 1024;
 
 export function draftFrom(p: Project, m: ProjectMedia): DetailsDraft {
   const plans = new Map(m.floor_plans.map((f) => [f.id, f]));
   return {
-    rera: p.rera_id ?? "", video: p.video_url ?? "", amenities: p.amenities ?? [], brochure: m.brochures.length ? stored(m.brochures[m.brochures.length - 1]) : null, photos: m.photos.map(stored),
+    rera: p.rera_id ?? "", video: p.video_url ?? "", pin: p.latitude != null && p.longitude != null ? `${p.latitude}, ${p.longitude}` : "", amenities: p.amenities ?? [], brochure: m.brochures.length ? stored(m.brochures[m.brochures.length - 1]) : null, photos: m.photos.map(stored),
     sizes: (p.sizes ?? []).map((z) => ({ key: uid(), label: z.label, area: z.area_sqft != null ? String(z.area_sqft) : "", plan: z.floor_plan_file_id && plans.get(z.floor_plan_file_id) ? stored(plans.get(z.floor_plan_file_id)!) : null, defaults: z.defaults ?? {} })),
   };
 }
@@ -79,6 +80,7 @@ export function DetailsFields({ v, onChange }: { v: DetailsDraft; onChange: (v: 
           </div>
         </Field>
         <div className="sm:col-span-2"><Field label="Video link" hint="A walkthrough or drone video on YouTube, Google Drive or Instagram"><Input icon={<Video />} type="url" inputMode="url" value={v.video} onChange={(e) => set("video", e.target.value)} onBlur={() => { const t = v.video.trim(); if (t && !/^https?:\/\//i.test(t)) set("video", `https://${t}`); }} maxLength={500} placeholder="https://youtu.be/…" /></Field></div>
+        <div className="sm:col-span-2"><PinField value={v.pin} onChange={(pin) => set("pin", pin)} /></div>
       </section>
 
       <section>
@@ -182,6 +184,29 @@ function SizeRow({ z, onChange, onRemove }: { z: SizeDraft; onChange: (patch: Pa
   );
 }
 
+/** Where the society's gate is, for Properties › Map: a pasted Google Maps link (short share links are opened by the server) or plain numbers. */
+function PinField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const at = parseLatLng(value);
+  const [busy, setBusy] = React.useState(false);
+  const [err, setErr] = React.useState<string | null>(null);
+  const resolve = async () => {
+    const t = value.trim();
+    if (!t || at || !/^https?:\/\//i.test(t)) return;
+    setBusy(true); setErr(null);
+    try { const r = await api.post<{ latitude: number; longitude: number }>("/api/v1/site-visits/resolve-link", { url: t }); onChange(`${r.latitude}, ${r.longitude}`); }
+    catch (e) { setErr(e instanceof ApiError ? e.message : "We couldn't open that link."); } finally { setBusy(false); }
+  };
+  const bad = !!value.trim() && !at && !busy && !/^https?:\/\//i.test(value.trim());
+  return (
+    <Field label="Map location" error={err ?? (bad ? "Paste a Google Maps link, or numbers like 28.3897, 77.0617" : undefined)}
+      hint={busy ? "Finding the place in that link…" : at ? <span>Pinned at {at.lat.toFixed(5)}, {at.lng.toFixed(5)} · <a href={placeUrl(at)} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">Check in Google Maps</a></span>
+        : "Open the society in Google Maps, tap Share, copy the link and paste it here. It puts the society on Properties › Map."}>
+      <Input icon={<MapPin />} value={value} onChange={(e) => { setErr(null); onChange(e.target.value); }} onBlur={resolve}
+        maxLength={1000} placeholder="https://maps.app.goo.gl/… or 28.3897, 77.0617" />
+    </Field>
+  );
+}
+
 /** Uploads new files, removes dropped ones and saves RERA, amenities and sizes. Returns the names of files that couldn't be uploaded. */
 export async function saveDetails(projectId: string, v: DetailsDraft, before?: DetailsDraft, onProgress?: (done: number, total: number) => void, extra?: Record<string, unknown>): Promise<string[]> {
   const failed: string[] = [];
@@ -205,7 +230,14 @@ export async function saveDetails(projectId: string, v: DetailsDraft, before?: D
   if (cover && v.photos.length > 1 && cover !== before?.photos[0]?.stored?.id) await api.post(`/api/v1/projects/${projectId}/cover`, { file_id: cover }).catch(() => undefined);
   const sizes: ProjectSize[] = v.sizes.filter((z) => z.label.trim()).map((z) => ({ label: z.label.trim(), area_sqft: z.area ? Number(z.area) : null, floor_plan_file_id: z.plan ? (z.plan.stored?.id ?? ids.get(z.plan.key) ?? null) : null,
     defaults: Object.fromEntries(Object.entries(z.defaults).filter(([, x]) => x !== null && x !== undefined && x !== "" && !(Array.isArray(x) && !x.length))) }));
-  const saved = await api.patch<Project>(`/api/v1/projects/${projectId}`, { ...extra, rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, amenities: v.amenities, sizes });
+  let pin = parseLatLng(v.pin);
+  if (!pin && /^https?:\/\//i.test(v.pin.trim())) {
+    const r = await api.post<{ latitude: number; longitude: number }>("/api/v1/site-visits/resolve-link", { url: v.pin.trim() }).catch(() => null);
+    pin = r ? { lat: r.latitude, lng: r.longitude } : null;
+  }
+  if (v.pin.trim() && !pin) throw new Error("We couldn't read the map location. Paste a Google Maps link or numbers like 28.3897, 77.0617.");
+  const saved = await api.patch<Project>(`/api/v1/projects/${projectId}`, { ...extra, rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, amenities: v.amenities, sizes,
+    latitude: pin?.lat ?? null, longitude: pin?.lng ?? null });
   // An API that predates size defaults drops them without an error: say so instead of looking saved.
   if (sizes.some((z) => Object.keys(z.defaults ?? {}).length) && !(saved?.sizes ?? []).some((z) => z.defaults && Object.keys(z.defaults).length))
     throw new Error("The server didn't keep the default extras. It may be running an older version: restart it and try again.");

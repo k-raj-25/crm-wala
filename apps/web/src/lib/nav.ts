@@ -1,4 +1,4 @@
-import { Activity, BarChart3, BookOpen, Bot, Building2, CalendarDays, CheckSquare, Clock, DoorOpen, FileClock, GraduationCap, Home, Kanban, Landmark, Megaphone, MessagesSquare, Plug, School, Settings, Sprout, UserRound, Users, Workflow } from "lucide-react";
+import { Activity, BarChart3, BookOpen, Bot, Building2, CalendarDays, CheckSquare, Clock, DoorOpen, FileClock, GraduationCap, Home, Kanban, Landmark, MapPinned, Megaphone, MessagesSquare, Plug, School, Settings, Sprout, UserRound, Users, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export type NavGroup = "work" | "sales" | "properties" | "insights" | "learn" | "tools";
@@ -27,6 +27,8 @@ export const NAV: NavItem[] = [
   { href: "/app/projects", label: "Projects", icon: Building2, perm: "projects.read", chord: "b", group: "properties" },
   { href: "/app/inventory", label: "Inventory", icon: DoorOpen, perm: "units.read", chord: "v", group: "properties" },
   { href: "/app/rentals", label: "Rentals", icon: FileClock, perm: "units.read", chord: "y", group: "properties" },
+  // societies on a map: the office, distances, the site-visit route and Client mode
+  { href: "/app/map", label: "Map", icon: MapPinned, perm: "projects.read", chord: "q", group: "properties" },
   { href: "/app/reports", label: "Reports", icon: BarChart3, perm: "reports.read", chord: "r", group: "insights" },
   { href: "/app/activities", label: "Activities", icon: Activity, perm: "activities.read", chord: "a", group: "insights" },
   // Learn & Grow: Builders moved here from Properties (same page and data, same /app/companies address), with the team's learning

@@ -12,7 +12,7 @@ export function CompareTray() {
   const socs = useSocietyCompare();
   const path = usePathname();
   const router = useRouter();
-  const show = (list.length > 0 || socs.length > 0) && !path.startsWith("/app/compare");
+  const show = (list.length > 0 || socs.length > 0) && !path.startsWith("/app/compare") && !path.startsWith("/app/map"); // the Map has its own route panel for the same list
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const what = [list.length ? plural(list.length, "flat", "flats") : null, socs.length ? plural(socs.length, "society", "societies") : null].filter(Boolean).join(" · ");
   return (
