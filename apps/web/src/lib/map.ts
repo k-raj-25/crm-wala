@@ -4,8 +4,10 @@ export type LatLng = { lat: number; lng: number };
 export type Office = { name: string; address: string | null; latitude: number; longitude: number };
 export type MapProject = {
   id: string; name: string; developer: string | null; stage: string; kind: string; where: string; city: string | null; region: string | null;
-  latitude: number | null; longitude: number | null; starting_price: number | null; available: number; flats: number; sizes: string[]; cover_url: string | null;
+  latitude: number | null; longitude: number | null; pin_status: PinStatus; pin_label: string | null; starting_price: number | null; available: number; flats: number; sizes: string[]; cover_url: string | null;
 };
+/** How a pin was set: found by name, only the area found, placed by a person, not matched, or not looked up yet. */
+export type PinStatus = "auto" | "approx" | "manual" | "not_found" | null;
 export type MapData = { office: Office | null; projects: MapProject[] };
 
 const ok = (lat: number, lng: number) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);

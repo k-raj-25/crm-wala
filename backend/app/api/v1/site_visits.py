@@ -6,10 +6,11 @@ import uuid
 from flask import Blueprint, g, request
 from pydantic import Field, field_validator
 
-from app.core.auth import protect
+from app.core.auth import protect, require
 from app.core.errors import bad_request, not_found
 from app.core.responses import created, ok
 from app.extensions import db
+from app.models import Project
 from app.schemas.common import Schema, parse
 from app.services import audit
 from app.services import site_visits as svc
@@ -56,6 +57,26 @@ class SignoffIn(Schema):
 @protect("projects.read")
 def map_view():
     return ok(svc.map_data(g.workspace))
+
+
+class AutoPinIn(Schema):
+    project_id: uuid.UUID | None = None
+
+
+@bp.post("/auto-pin")
+@protect("projects.read")
+def auto_pin():
+    """Put projects on the map from their address (a few per call). With project_id: look that one up again, unless a person pinned it."""
+    d = parse(AutoPinIn)
+    if d.project_id:
+        require("projects.update")
+        p = db.session.query(Project).filter(Project.workspace_id == g.workspace.id, Project.id == d.project_id, Project.deleted_at.is_(None)).one_or_none()
+        if p is None:
+            raise not_found("Project")
+        p.pin_status = None  # "Find again" also replaces a pin a person placed
+    out = svc.auto_pin(g.workspace, d.project_id)
+    db.session.commit()
+    return ok(out)
 
 
 class LinkIn(Schema):

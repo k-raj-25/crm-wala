@@ -102,3 +102,53 @@ def test_walk_in_needs_a_phone_and_real_societies(client):
     assert r.status_code == 400
     r = client.post("/api/v1/site-visits/signoffs", json={**body, "client_phone": "9876543210"})
     assert r.status_code == 201 and r.get_json()["data"]["lead_id"] is None and r.get_json()["data"]["meeting_id"] is None
+
+
+def _fake_maps(monkeypatch, places: dict[str, list[dict]]):
+    """The map search, answered from a dict: the first key found in the query gives the results."""
+    from app.services import geocode
+    asked = []
+
+    def search(q):
+        asked.append(q)
+        return next((v for k, v in places.items() if k.lower() in q.lower()), [])
+    monkeypatch.setattr(geocode, "_search", search)
+    return asked
+
+
+def test_projects_place_themselves_from_their_address(client, monkeypatch):
+    asked = _fake_maps(monkeypatch, {
+        "Ireo Victory Valley": [{"lat": 28.39, "lng": 77.06, "label": "Ireo Victory Valley, Sector 67, Gurugram, Haryana, India"}],
+        # same name in another city: not this project
+        "Godrej Air": [{"lat": 19.1, "lng": 72.9, "label": "Godrej Air, Mumbai, Maharashtra, India"}],
+        "Sector 106": [{"lat": 28.49, "lng": 77.0, "label": "Sector 106, Gurugram, Haryana, India"}],
+    })
+    ids = {}
+    for name, sector in (("Ireo Victory Valley", "Sector 67"), ("Godrej Air", "Sector 106"), ("Nowhere Heights", None)):
+        ids[name] = client.post("/api/v1/projects", json={"name": name, "city": "Gurgaon", "sector": sector}).get_json()["data"]["id"]
+    pinned = client.post("/api/v1/projects", json={"name": "Hand Pinned", "city": "Gurgaon", "latitude": 28.5, "longitude": 77.1}).get_json()["data"]
+    assert pinned["pin_status"] == "manual"
+
+    r = client.post("/api/v1/site-visits/auto-pin", json={})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["data"] == {"checked": 3, "found": {"auto": 1, "approx": 1, "not_found": 1}, "left": 0}
+    by = {p["name"]: p for p in client.get("/api/v1/site-visits/map").get_json()["data"]["projects"]}
+    assert by["Ireo Victory Valley"]["pin_status"] == "auto" and by["Ireo Victory Valley"]["latitude"] == 28.39  # Gurgaon = Gurugram
+    assert by["Godrej Air"]["pin_status"] == "approx" and by["Godrej Air"]["latitude"] == 28.49  # the Mumbai one is skipped, the sector is used
+    assert by["Nowhere Heights"]["pin_status"] == "not_found" and by["Nowhere Heights"]["latitude"] is None
+    assert by["Hand Pinned"]["latitude"] == 28.5 and not any("Hand Pinned" in q for q in asked)
+
+    # dragging a pin makes it the person's; a new address re-looks-up only pins the search set
+    client.patch(f"/api/v1/projects/{ids['Godrej Air']}", json={"latitude": 28.5, "longitude": 77.01})
+    client.patch(f"/api/v1/projects/{ids['Godrej Air']}", json={"sector": "Sector 107"})
+    client.patch(f"/api/v1/projects/{ids['Ireo Victory Valley']}", json={"sector": "Sector 66"})
+    by = {p["name"]: p for p in client.get("/api/v1/site-visits/map").get_json()["data"]["projects"]}
+    assert by["Godrej Air"]["pin_status"] == "manual" and by["Godrej Air"]["latitude"] == 28.5
+    assert by["Ireo Victory Valley"]["pin_status"] is None and by["Ireo Victory Valley"]["latitude"] is None
+
+    # "Find again": the map knows it in Sector 67, the project now says Sector 66, so it is "not found" and someone pins it by hand
+    r = client.post("/api/v1/site-visits/auto-pin", json={"project_id": ids["Ireo Victory Valley"]})
+    assert r.get_json()["data"]["found"]["not_found"] == 1
+    client.patch(f"/api/v1/projects/{ids['Ireo Victory Valley']}", json={"sector": "Sector 67"})
+    r = client.post("/api/v1/site-visits/auto-pin", json={"project_id": ids["Ireo Victory Valley"]})
+    assert r.get_json()["data"]["found"]["auto"] == 1
