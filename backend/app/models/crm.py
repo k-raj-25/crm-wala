@@ -5,7 +5,7 @@ import decimal
 import uuid
 
 from sqlalchemy import (
-    ARRAY, BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text,
+    ARRAY, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship, validates
@@ -372,6 +372,25 @@ class Meeting(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializabl
     ai: Mapped[dict | None] = mapped_column(JSONB)  # AI notes from the recording: {"status", "summary", "action_items", ...}
 
 
+class VisitSignoff(Base, UUIDPk, Timestamps, Tenant, Related, Serializable):
+    """A client's signed site-visit sheet from Client mode: how they rated each society they saw, the one they liked most, and their signature."""
+
+    __tablename__ = "visit_signoffs"
+
+    meeting_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("meetings.id", ondelete="SET NULL"), index=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)  # the advisor who showed the sites
+    client_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    client_phone: Mapped[str | None] = mapped_column(String(40))
+    # [{"project_id", "name", "ratings": {"location": 1-5, "space": .., "lifestyle": .., "value": ..}, "score": 4.25}]
+    societies: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    preferred_project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"))
+    satisfaction: Mapped[int | None] = mapped_column(Integer)  # 1-5, how the visit went
+    requests: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))  # "Floor plans", "Price and loan" ...
+    notes: Mapped[str | None] = mapped_column(Text)
+    signature: Mapped[str] = mapped_column(Text, nullable=False)  # a PNG data URL drawn by the client's finger
+    signed_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=text("now()"))
+
+
 class Email(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializable):
     __tablename__ = "emails"
 
@@ -515,6 +534,9 @@ class Project(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     sizes: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     video_url: Mapped[str | None] = mapped_column(String(500))  # walkthrough / drone video (YouTube, Drive, ...)
     custom: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))  # owner-defined fields (Settings > Custom fields > Projects)
+    # Where the society's gate is, for the Map page (Properties > Map)
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
 
     towers: Mapped[list["Tower"]] = relationship(back_populates="project", order_by="Tower.position", cascade="all, delete-orphan")
 
