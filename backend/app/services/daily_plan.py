@@ -6,8 +6,10 @@ Mandatory. They can start it, pause it and mark it done, but they can't delete o
 when its day ends is closed as `missed`, so it never piles up: the next day brings a fresh one.
 
 A day is the workspace's own day, in its time zone, the same as attendance. Holidays (Settings > Attendance) and a person's
-approved full-day leave get no mandatory tasks. A routine is never given out after its deadline has already passed that day
-(a routine made at 6 pm with an 11 am deadline starts the next day), so nobody is marked late for a task they never had.
+approved full-day leave get no mandatory tasks. The daily hand-out never gives a routine out after its deadline has already
+passed that day, so nobody is marked late for a task they never had. When the owner saves a routine after its deadline,
+though, the people it's for get it today all the same, due by the end of the day (`sync_today`): they see what the owner
+just gave them, and still aren't late for it.
 
 Every task keeps its own time: when it was first started, how long it was worked on (the clock runs while it is In progress,
 and stops on pause or done), when it was finished and how late that was against its deadline. `team_report` and
@@ -275,11 +277,19 @@ def _untouched(t: Task) -> bool:
     return t.status == "todo" and not t.started_at and not t.time_spent_seconds
 
 
-def _make(ws: Workspace, day: dt.date, now: dt.datetime) -> int:
+def late_due(ws: Workspace, day: dt.date) -> dt.datetime:
+    """The deadline of a copy handed out after the routine's own deadline had passed (the owner saved it late): the end of
+    that day, 11:59 pm, so its person still gets it today without starting out late."""
+    return day_bounds(ws, day)[1] - dt.timedelta(minutes=1)
+
+
+def _make(ws: Workspace, day: dt.date, now: dt.datetime, routine_ids: set | None = None, late_ok: bool = False) -> int:
+    """Today's copies for everyone who should have one and doesn't. A routine whose deadline has passed is skipped (it starts
+    on its next day), unless `late_ok`: the owner just saved it, so the people it's for get it today, due by the end of the day."""
     wd = WEEKDAYS[day.weekday()]
     routines = [r for r in db.session.query(TaskRoutine).filter(TaskRoutine.workspace_id == ws.id, TaskRoutine.deleted_at.is_(None),
                                                                  TaskRoutine.active.is_(True)).order_by(TaskRoutine.position, TaskRoutine.created_at)
-                if wd in (r.days or [])]
+                if wd in (r.days or []) and (routine_ids is None or r.id in routine_ids)]
     if not routines or attendance.Calendar(attendance.settings_for(ws)).holiday(day):
         return 0
     members = active_members(ws.id)
@@ -287,6 +297,8 @@ def _make(ws: Workspace, day: dt.date, now: dt.datetime) -> int:
     rows = []
     for r in routines:
         due = at_time(ws, day, r.due_time)
+        if due <= now and late_ok:
+            due = late_due(ws, day)
         if due <= now:
             continue  # its deadline has already passed today: it starts on its next day
         for uid in sorted(targets(r, members) - on_leave, key=str):
@@ -324,9 +336,10 @@ def close_missed(ws: Workspace, day: dt.date, now: dt.datetime) -> int:
 
 
 def sync_today(ws: Workspace, r: TaskRoutine, now: dt.datetime | None = None) -> dict:
-    """After the owner changes a routine, today's tasks from it follow: new title, deadline and details on the ones still
-    open; people it's no longer for lose theirs if they hadn't started it; then anyone new gets theirs (deadline permitting).
-    Finished and missed ones stay as they were."""
+    """After the owner makes or changes a routine, today's tasks from it follow: new title, deadline and details on the ones
+    still open; people it's no longer for lose theirs if they hadn't started it; then anyone new gets theirs. Saved after
+    today's deadline, the new ones are due by the end of the day instead (`late_due`), so someone the owner just added
+    (a manager next to the owner, say) sees it today rather than tomorrow. Finished and missed ones stay as they were."""
     now = now or utcnow()
     day = today(ws, now)
     live = r.active and r.deleted_at is None and WEEKDAYS[day.weekday()] in (r.days or [])
@@ -342,11 +355,12 @@ def sync_today(ws: Workspace, r: TaskRoutine, now: dt.datetime | None = None) ->
                 out["removed"] += 1
             continue
         t.title, t.description, t.priority, t.target_minutes, t.link = r.title, r.description, r.priority, r.target_minutes, r.link
-        if t.due_at != due:
+        if t.due_at != due and not (due <= now and t.due_at == late_due(ws, day)):  # a late-given copy keeps its end-of-day deadline
             t.due_at, t.reminder_sent_at = due, None
         out["updated"] += 1
     db.session.flush()
-    out["created"] = _make(ws, day, now) if live else 0
+    out["created"] = _make(ws, day, now, routine_ids={r.id}, late_ok=True) if live else 0
+    out["late"] = bool(out["created"]) and due <= now
     return out
 
 

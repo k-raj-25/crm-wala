@@ -828,7 +828,7 @@ ARTICLES: list[dict] = [
         "With a 99acres link, the task ticks itself when its person presses Open 99acres on it: it is marked done, or its clock starts if you set minutes to spend. The idea Managers: open and check 99acres sets this up for the Manager role.",
         "A change reaches today's copies nobody has started yet. Switch it off to pause it, or press Remove to stop it. Finished and past ones stay in the reports."],
        "/app/tasks?tab=routines", keywords="mandatory daily task recurring routine fixed non negotiable 99acres follow up assign everyone role ceo owner lock",
-       tips=["Added after today's deadline? It starts on the next working day.", "The owner and admins can still change or delete one person's copy from the task's panel."],
+       tips=["Saved after today's deadline? The people it's for still get it today, due by 11:59 PM, so nobody starts late. From the next day it's due at the time you set.", "The owner and admins can still change or delete one person's copy from the task's panel."],
        roles=ADMINS, perm="tasks.read"),
     _a("plan-performance", "plan", "Daily performance report",
        "Tasks done, on time, late, overdue and missed, with the time spent, for a day or a month.",

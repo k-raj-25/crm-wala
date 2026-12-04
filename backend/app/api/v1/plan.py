@@ -143,7 +143,7 @@ def create_routine():
     made = daily_plan.sync_today(g.workspace, r)
     audit.record("task_routine.created", entity_type="task_routine", entity_id=r.id, summary=f"Added mandatory daily task “{r.title}”", after=r.to_dict())
     db.session.commit()
-    return created({**_views([r])[0], "made_today": made["created"]})
+    return created({**_views([r])[0], "made_today": made["created"], "made_late": made["late"]})
 
 
 @bp.patch("/routines/<uuid:rid>")
@@ -169,7 +169,7 @@ def update_routine(rid):
     if a:
         audit.record("task_routine.updated", entity_type="task_routine", entity_id=r.id, summary=f"Changed mandatory daily task “{r.title}”", before=b, after=a)
     db.session.commit()
-    return ok({**_views([r])[0], "made_today": made["created"]})
+    return ok({**_views([r])[0], "made_today": made["created"], "made_late": made["late"]})
 
 
 @bp.delete("/routines/<uuid:rid>")
