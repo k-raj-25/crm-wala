@@ -131,7 +131,8 @@ def test_projects_place_themselves_from_their_address(client, monkeypatch):
 
     r = client.post("/api/v1/site-visits/auto-pin", json={})
     assert r.status_code == 200, r.get_json()
-    assert r.get_json()["data"] == {"checked": 3, "found": {"auto": 1, "approx": 1, "not_found": 1}, "left": 0}
+    assert r.get_json()["data"]["checked"] == 2 and r.get_json()["data"]["left"] == 1  # a few per call
+    assert client.post("/api/v1/site-visits/auto-pin", json={}).get_json()["data"]["left"] == 0
     by = {p["name"]: p for p in client.get("/api/v1/site-visits/map").get_json()["data"]["projects"]}
     assert by["Ireo Victory Valley"]["pin_status"] == "auto" and by["Ireo Victory Valley"]["latitude"] == 28.39  # Gurgaon = Gurugram
     assert by["Godrej Air"]["pin_status"] == "approx" and by["Godrej Air"]["latitude"] == 28.49  # the Mumbai one is skipped, the sector is used
@@ -152,3 +153,26 @@ def test_projects_place_themselves_from_their_address(client, monkeypatch):
     client.patch(f"/api/v1/projects/{ids['Ireo Victory Valley']}", json={"sector": "Sector 67"})
     r = client.post("/api/v1/site-visits/auto-pin", json={"project_id": ids["Ireo Victory Valley"]})
     assert r.get_json()["data"]["found"]["auto"] == 1
+
+
+def test_short_searches_find_what_a_long_address_misses(client, monkeypatch):
+    """The free map search returns nothing when any word of the search is unknown, so shorter searches are tried after the full one."""
+    from app.services import geocode
+    known = {
+        "sector 67, gurugram": [{"lat": 28.385, "lng": 77.06, "label": "Sector 67, Gurugram, Haryana, India"}],
+        "godrej aria, gurugram": [{"lat": 28.37, "lng": 76.99, "label": "Godrej Aria, Sector 79, Gurugram, Haryana, India"}],
+    }
+    asked = []
+
+    def search(q):
+        asked.append(q)
+        return known.get(q.lower(), [])
+    monkeypatch.setattr(geocode, "_search", search)
+    m3m = client.post("/api/v1/projects", json={"name": "M3M Urbana Business Park", "city": "Gurgaon", "sector": "Sector 67",
+                                                "locality": "Golf Course Ext. Road"}).get_json()["data"]
+    godrej = client.post("/api/v1/projects", json={"name": "Godrej Aria", "city": "Gurgaon", "sector": "Sector 79", "locality": "New Gurgaon"}).get_json()["data"]
+    client.post("/api/v1/site-visits/auto-pin", json={})
+    by = {p["id"]: p for p in client.get("/api/v1/site-visits/map").get_json()["data"]["projects"]}
+    assert by[m3m["id"]]["pin_status"] == "approx" and by[m3m["id"]]["latitude"] == 28.385
+    assert by[godrej["id"]]["pin_status"] == "auto" and by[godrej["id"]]["latitude"] == 28.37
+    assert asked[0] == "M3M Urbana Business Park, Sector 67, Gurgaon"  # the exact search is still tried first

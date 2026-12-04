@@ -136,7 +136,7 @@ def map_data(ws) -> dict:
     return {"office": office(ws), "projects": out}
 
 
-def auto_pin(ws, project_id=None, limit: int = 3) -> dict:
+def auto_pin(ws, project_id=None, limit: int = 2) -> dict:
     """Place projects not looked up yet (or one named project, to try again) from their name and address. A few per call,
     because the free map search allows one lookup a second; the Map page calls again while some are left."""
     from app.services import geocode

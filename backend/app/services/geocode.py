@@ -91,21 +91,57 @@ def _search(q: str) -> list[dict]:
         return []
 
 
+# short forms the map search doesn't know ("Golf Course Ext. Road" is "Golf Course Extension Road" on the map)
+_SPELL = [(r"\bext\b\.?", "extension"), (r"\brd\b\.?", "road"), (r"\bsec\b\.?\s*(?=\d)", "sector "), (r"\bsect\b\.?\s*(?=\d)", "sector ")]
+
+
+def _clean(s: str | None) -> str:
+    s = (s or "").strip()
+    for pat, to in _SPELL:
+        s = re.sub(pat, to, s, flags=re.I)
+    return re.sub(r"\s+", " ", s).strip(" ,")
+
+
+def _cities(p: Project) -> list[str]:
+    """The project's city as written, then its other name ("Gurgaon" is "Gurugram" on the map)."""
+    c = _clean(p.city or p.state)
+    names = [c] if c else []
+    for group in _SAME_PLACE:
+        if c.lower() in group:
+            names += [n.title() for n in sorted(group) if n != c.lower()]
+    return names
+
+
+def _queries(p: Project) -> tuple[list[str], list[str]]:
+    """Searches for the society itself, then for its area, from most to least exact. The free map search only returns a place
+    when every word of the search matches, so a long address with one odd word finds nothing; shorter searches follow."""
+    cities = _cities(p) or [""]
+    sector, locality = _clean(p.sector), _clean(p.locality)
+    join = lambda *xs: ", ".join(x for x in xs if x)  # noqa: E731
+    name = _clean(p.name)
+    by_name = [join(name, sector, cities[0]), *(join(name, c) for c in cities), name]
+    area = [join(_clean(p.address), cities[0]) if p.address else "",
+            *(join(sector, c) for c in cities if sector), *(join(locality, c) for c in cities if locality)]
+    keep = lambda qs: [q for q in dict.fromkeys(qs) if q]  # noqa: E731
+    return keep(by_name), keep(area)
+
+
 def locate(p: Project) -> tuple[str, float | None, float | None, str | None]:
     """(status, lat, lng, what was found) for a project, from its name and address."""
-    place = ", ".join(x for x in (p.sector, p.locality, p.region, p.city, p.state, p.country) if x)
     keys = _key_words(p.name)
-    # 1) the society by name in its area (then with just the city, in case the sector is written differently on the map)
+    by_name, area = _queries(p)
+    seen: set[str] = set()
+    # 1) the society by name, in its city and sector (a same-named society elsewhere is skipped)
     if keys:
-        for q in dict.fromkeys(x for x in (", ".join(y for y in (p.name, place) if y), place and f"{p.name}, {p.city or p.state or ''}") if x):
+        for q in by_name:
             for hit in _search(q):
-                label_words = set(_words(hit["label"]))
-                if len(keys & label_words) >= min(2, len(keys)) and _in_place(hit["label"], p) and _sector_ok(hit["label"], p):
+                if hit["label"] in seen:
+                    continue
+                seen.add(hit["label"])
+                if len(keys & set(_words(hit["label"]))) >= min(2, len(keys)) and _in_place(hit["label"], p) and _sector_ok(hit["label"], p):
                     return "auto", round(hit["lat"], 6), round(hit["lng"], 6), hit["label"][:300]
-    # 2) only the area: the written address, else sector/locality in the city
-    for q in (p.address and ", ".join(x for x in (p.address, p.city) if x), place if (p.sector or p.locality) else None):
-        if not q:
-            continue
+    # 2) only the area: the written address, else the sector, else the locality, in the city
+    for q in area:
         for hit in _search(q):
             if _in_place(hit["label"], p) and _sector_ok(hit["label"], p):
                 return "approx", round(hit["lat"], 6), round(hit["lng"], 6), hit["label"][:300]
