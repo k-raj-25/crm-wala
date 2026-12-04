@@ -1,4 +1,4 @@
-import { Activity, BarChart3, BookOpen, Bot, Building2, CalendarDays, CheckSquare, Clock, DoorOpen, FileClock, GraduationCap, Home, Kanban, Landmark, Megaphone, MessageSquareHeart, MessagesSquare, Plug, School, Settings, Sprout, UserRound, Users, Workflow } from "lucide-react";
+import { Activity, BarChart3, BookOpen, Bot, Building2, CalendarDays, CheckSquare, Clock, DoorOpen, FileClock, GraduationCap, Home, Kanban, Landmark, Megaphone, MessagesSquare, Plug, School, Settings, Sprout, UserRound, Users, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export type NavGroup = "work" | "sales" | "properties" | "insights" | "learn" | "tools";
@@ -23,7 +23,6 @@ export const NAV: NavItem[] = [
   { href: "/app/leads", label: "Leads", icon: Users, perm: "leads.read", chord: "l", group: "sales" },
   { href: "/app/contacts", label: "Clients", icon: UserRound, perm: "contacts.read", chord: "c", group: "sales" },
   { href: "/app/pipeline", label: "Pipeline", icon: Kanban, perm: "deals.read", chord: "p", group: "sales" },
-  { href: "/app/visit-feedback", label: "Visit feedback", icon: MessageSquareHeart, perm: "meetings.read", chord: "f", group: "sales" },
   { href: "/app/campaigns", label: "Campaigns", icon: Megaphone, perm: "campaigns.manage", feature: "whatsapp_integration", chord: "m", group: "sales" },
   { href: "/app/projects", label: "Projects", icon: Building2, perm: "projects.read", chord: "b", group: "properties" },
   { href: "/app/inventory", label: "Inventory", icon: DoorOpen, perm: "units.read", chord: "v", group: "properties" },

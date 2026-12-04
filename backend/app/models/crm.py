@@ -953,36 +953,3 @@ class LearnProgress(Base, UUIDPk, Tenant, Serializable):
     item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("learn_items.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     completed_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=text("now()"))
-
-
-class VisitFeedback(Base, UUIDPk, Timestamps, Tenant, Related, Serializable):
-    """The client's feedback after a site visit: made (pending) the moment the visit is marked done, filled in by the sales rep.
-
-    One per site visit (`meeting_id`). It carries the visit's client, project, flat and rep so every answer stays tied to them.
-    `status`: pending | completed. Reminders go to the rep until it is completed (services/visit_feedback.py)."""
-
-    __tablename__ = "visit_feedback"
-
-    meeting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("meetings.id", ondelete="CASCADE"), unique=True)
-    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True)
-    unit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("units.id", ondelete="SET NULL"), index=True)
-    rep_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
-    task_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tasks.id", ondelete="SET NULL"))  # the "collect feedback" task
-    status: Mapped[str] = mapped_column(String(12), default="pending", server_default="pending", index=True)
-    rating: Mapped[int | None] = mapped_column(Integer)  # overall satisfaction, 1-5
-    property_rating: Mapped[int | None] = mapped_column(Integer)  # 1-5
-    location_rating: Mapped[int | None] = mapped_column(Integer)  # 1-5
-    liked: Mapped[str | None] = mapped_column(Text)
-    disliked: Mapped[str | None] = mapped_column(Text)
-    interest: Mapped[str | None] = mapped_column(String(15))  # buy|rent|both|undecided|not_interested
-    concerns: Mapped[str | None] = mapped_column(Text)
-    next_action: Mapped[str | None] = mapped_column(String(20))  # another_visit|call_back|send_details|negotiate|book|think|none
-    answers: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # [{question, answer}] from the checklist
-    confirmation_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("files.id", ondelete="SET NULL"))
-    confirmation_kind: Mapped[str | None] = mapped_column(String(10))  # signature|photo
-    follow_up_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
-    follow_up_task_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tasks.id", ondelete="SET NULL"))
-    reminders: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # [{"at": iso}] each reminder sent to the rep
-    last_reminder_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
-    completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
-    completed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

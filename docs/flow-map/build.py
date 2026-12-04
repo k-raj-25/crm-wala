@@ -248,8 +248,7 @@ MENU = [("Home", "Dashboard for Team or Me: key numbers strip, Do this next and 
         ("Inbox", "Emails sent and received through the CRM.", "Work"), ("Calendar", "Site visits, meetings and follow-ups.", "Work"),
         ("Attendance", "Check in and out, leave, register, team locations.", "Work"),
         ("Leads", "Every enquiry; filters (including location and project), Do next column, Awaiting review.", "Sales"), ("Clients", "People who became clients, with full history.", "Sales"),
-        ("Pipeline", "Deals as cards on a board; drag between stages. A card shows the client's site-visit feedback status.", "Sales"),
-        ("Visit feedback", "Client feedback after every site visit: pending, follow-up required and completed, with reminders sent; owner and admins edit the suggested questions.", "Sales"),
+        ("Pipeline", "Deals as cards on a board; drag between stages.", "Sales"),
         ("Campaigns", "Owner only: WhatsApp campaigns to many buyers, templates, daily limit and sending hours.", "Sales"),
         ("Projects", "Societies, towers and flats, drawn as a building; details in a popup. Filter by location; bulk upload and compare from here.", "Properties"),
         ("Inventory", "Every flat from every project in one list, filtered by location, project, status, size and budget.", "Properties"),
@@ -259,7 +258,7 @@ MENU = [("Home", "Dashboard for Team or Me: key numbers strip, Do this next and 
         ("AI Assistant", "Chat that reads your data and proposes changes.", "Tools"), ("Automations", "When X happens, do Y.", "Tools"),
         ("Integrations", "WhatsApp, Exotel or Twilio calling, 99acres, Google, Slack, webhooks and more.", "Tools"),
         ("Help", "At the bottom of the menu (More on a phone): the step-by-step guide, a chat that answers how-to questions, the tour, try-its and Training."),
-        ("Settings", "Pinned at the bottom of the menu. Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, lead visibility (owner), welcome messages, first-call speed, quiet leads, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
+        ("Settings", "Pinned at the bottom of the menu. Profile, appearance and language (theme, text size, sunlight mode, the language of the screens), security, install the app, team, roles, lead assignment, lead visibility (owner), welcome messages, first-call speed, training (owner), motivation and monthly targets, rent reminders, statuses, pipelines, email, AI, attendance, reminders, import and export, audit log, billing.")]
 
 PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parking, discount); a manager approves; they print on the booking form PDF. Plugs into step 3 and Deals.", "PR #19"),
            ("Lead leakage radar", "Owner page that spots leads leaving with a rep (lost leads that came back, unusual number reveals) and a Monday report. Plugs into the owner band.", "PR #20"),
@@ -270,10 +269,6 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
-    ("3 Dec 2026", "Quiet leads: the owner picks a number of days (7 to 30) and a day of the week in Settings, Quiet leads. On that day each sales rep gets a pop-up with their own leads that have had no answered call, no site visit and no note saying the client is interested for that long, and can tick them and mark them as dead leads (Lost) in one go. New enquiries nobody has contacted yet are never listed."),
-    ("3 Dec 2026", "Feedback after a site visit. Marking a site visit done now opens a short feedback survey for the sales rep, tied to the client, project, flat and rep, with a Collect feedback task in Today's Plan. "
-                   "It asks for a star rating, the property and location, likes and dislikes, buy or rent, concerns, the client's next step and the team's suggested questions, and can take the client's signature or a photo. "
-                   "A next follow-up date books a follow-up task. Reps get a gentle reminder until it is filled in. The new Visit feedback page and the deal's pipeline card show Feedback Pending, Follow-up Required or Feedback Completed."),
     ("16 Nov 2026", "The AI assistant now covers the rest of the CRM's set-up. Anyone can ask it to change their own settings (light or dark, text size, language, notifications, profile); "
                     "owners and admins can ask for any company settings page (first-call clock, lead visibility, celebrations and targets, rent reminders, campaign sending rules, company details, look and language), "
                     "deal pipelines and stages, automations (when this happens, do these steps), custom fields, teams and custom roles. Rows pasted from Excel are imported like Settings > Import, "
@@ -460,8 +455,8 @@ def page():
 <nav class="toc" aria-label="Sections">
 <a href="#overview">Big picture</a><a href="#roles">Who does what</a><a href="#setup">Getting set up</a><a href="#intake">Leads coming in</a>
 <a href="#routing">Who gets the lead</a><a href="#visibility">Who sees which lead</a><a href="#welcome">Welcome messages</a><a href="#campaigns">WhatsApp campaigns</a>
-<a href="#statuses">Lead statuses</a><a href="#lead-view">Opening a lead</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#quiet-leads">Quiet leads</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
-<a href="#followups">Follow-ups</a><a href="#visitfeedback">Visit feedback</a><a href="#inventory">Projects and flats</a><a href="#rentals">Rentals</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a><a href="#motivation">Motivation</a>
+<a href="#statuses">Lead statuses</a><a href="#lead-view">Opening a lead</a><a href="#next">Do this next</a><a href="#first-call">First-call speed</a><a href="#calling">Calling</a><a href="#whatsapp">WhatsApp</a><a href="#email">Email</a>
+<a href="#followups">Follow-ups</a><a href="#inventory">Projects and flats</a><a href="#rentals">Rentals</a><a href="#sharing">Sharing with buyers</a><a href="#pipeline">Deals</a><a href="#motivation">Motivation</a>
 <a href="#privacy">Phone privacy</a><a href="#attendance">Attendance</a><a href="#oversight">Owner's view</a><a href="#automations">Automations</a>
 <a href="#ai">AI assistant</a><a href="#help">Help</a><a href="#training">Tour and training</a><a href="#clock">Background jobs</a><a href="#appearance">Appearance</a><a href="#language">Language</a><a href="#phone-app">Phone app</a><a href="#billing">Account and billing</a><a href="#menu">Menu map</a>
 <a href="#coming">Coming next</a><a href="#unverified">Not verified</a><a href="#changes">Change log</a></nav>
@@ -522,9 +517,6 @@ def page():
     S.append(area("first-call", "First-call speed",
                   "Fresh leads go cold fast, so the CRM times the first call. On by default with a 60-second limit; the owner can change it.",
                   fig(D.first_call(), "Top: the clock and what stops it. Bottom: what happens when it runs out.")))
-    S.append(area("quiet-leads", "Quiet leads",
-                  "Leads that stop responding clutter every list. Once a week, on the day the owner picks in Settings, Quiet leads, each rep is shown their own leads that have gone quiet (7 to 30 days, 15 by default) and can mark the dead ones in one go.",
-                  fig(D.quiet_leads(), "Top: the weekly check. Below: closing the pop-up without marking anything.")))
     S.append(area("calling", "Calling through the company number",
                   "Once Exotel or Twilio is connected (the owner picks one in Integrations), the Call button never shows anyone's number to the other side, so the client stays with the company if a rep leaves. With Twilio the owner can also let reps talk right in the CRM with a headset or the computer's microphone.",
                   fig(D.calling(), "Three phones, read top to bottom. Outgoing calls ring the rep first, then the client. Callbacks ring whoever handles that lead.")))
@@ -538,13 +530,6 @@ def page():
     S.append(area("followups", "Follow-ups and reminders",
                   "Anything with a time gets a reminder pop-up for the person it belongs to, a few minutes before. The owner can see who saw and who ignored each one.",
                   fig(D.followups(), "From scheduling something to the owner's reminder log.")))
-    S.append(area("visitfeedback", "Feedback after a site visit",
-                  "When a sales rep marks a site visit done, the CRM opens a short feedback survey for that visit, already tied to the client, project, flat and rep. "
-                  "The rep fills it in on the phone: how happy the client was (stars), the property and location, likes and dislikes, buy or rent, concerns, the next step the client wants "
-                  "and the team's suggested questions, with the client's finger signature or a photo as confirmation. Picking a next follow-up date books a follow-up task. "
-                  "Until the survey is in, the rep gets a gentle reminder. The Visit feedback page (Sales menu) lists Feedback Pending, Follow-up Required and Completed with the reminders sent, "
-                  "and the same label shows on the deal's card in the Pipeline.",
-                  fig(D.visit_feedback(), "From a finished site visit to a clear next step.")))
     S.append(area("inventory", "Projects, towers and flats",
                   "Each project (society) holds where it is (country, state, city, region, locality, sector), its brochure, photos, RERA number, amenities, sizes, "
                   "floor plans and any fields the owner added in Settings, Custom fields. Flats are drawn as a building, coloured by status, and the Inventory page "

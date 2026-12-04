@@ -1,7 +1,7 @@
 """Tiny SVG helpers for the CRM flow map. Every colour comes from page CSS classes so both themes work."""
 from html import escape
 
-UPDATED = "3 Dec 2026"  # bump whenever the map changes
+UPDATED = "16 Nov 2026"  # bump whenever the map changes
 
 
 class Fig:
