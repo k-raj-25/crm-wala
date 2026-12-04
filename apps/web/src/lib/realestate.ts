@@ -68,6 +68,7 @@ export type Project = {
   locality: string | null; sector: string | null; address: string | null; custom: Record<string, unknown>;
   rera_id: string | null; amenities: string[]; description: string | null; owner_id: string | null; tags: string[]; possession_date: string | null;
   summary: Summary; towers: TowerLite[]; starting_price: number | null; available_bhks?: string[]; cover_url?: string | null; created_at: string; sizes: ProjectSize[]; video_url: string | null;
+  latitude?: number | null; longitude?: number | null;
 };
 export type ProjectSize = { label: string; area_sqft: number | null; floor_plan_file_id: string | null; defaults?: Record<string, unknown> };
 export type StoredFile = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; url: string };

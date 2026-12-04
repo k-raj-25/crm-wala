@@ -129,6 +129,7 @@ class ProjectResource(CrudResource):
             data[k] = places.tidy(data.get(k))
         data["sizes"] = _sizes(data.get("sizes"))
         data["video_url"] = _video(data.get("video_url"))
+        _pin(data, None)
         return data
 
     def prepare_update(self, obj, changes):
@@ -140,6 +141,7 @@ class ProjectResource(CrudResource):
             changes["sizes"] = _sizes(changes["sizes"], obj.id)
         if "video_url" in changes:
             changes["video_url"] = _video(changes["video_url"])
+        _pin(changes, obj)
         return changes
 
     def after_update(self, p, before, changes):
@@ -151,6 +153,20 @@ class ProjectResource(CrudResource):
 
     def after_delete(self, p):
         db.session.query(Unit).filter(Unit.project_id == p.id, Unit.deleted_at.is_(None)).update({"deleted_at": utcnow()}, synchronize_session=False)
+
+
+def _pin(data: dict, obj: Project | None) -> None:
+    """A map pin needs both halves: latitude -90..90 and longitude -180..180. Clearing one clears the other."""
+    if "latitude" not in data and "longitude" not in data:
+        return
+    lat = data.get("latitude", obj.latitude if obj else None)
+    lng = data.get("longitude", obj.longitude if obj else None)
+    if lat is None or lng is None:
+        data["latitude"] = data["longitude"] = None
+        return
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180) or (lat == 0 and lng == 0):
+        raise bad_request("That isn't a place on the map. Paste a Google Maps link or numbers like 28.4089, 77.0418", "invalid_location")
+    data["latitude"], data["longitude"] = round(float(lat), 6), round(float(lng), 6)
 
 
 def _video(v: str | None) -> str | None:
