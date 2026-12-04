@@ -1,5 +1,5 @@
-"""Demo data for three screens, added to a workspace that already exists (the dev server's demo company, or anyone's on a
-test server): Reports › Marketing & ROI, Today's Plan (with its Performance tab) and Learn & Grow.
+"""Demo data for four screens, added to a workspace that already exists (the dev server's demo company, or anyone's on a
+test server): Reports › Marketing & ROI, Today's Plan (with its Performance tab), Learn & Grow and the Gurgaon societies.
 
 - Marketing & ROI: four months of spend (daily ad rows for Meta and Google, monthly portal packages, an SEO retainer),
   monthly budgets, and the CRM side to match: leads from each platform's sources, some of them visited, booked and bought.
@@ -7,15 +7,21 @@ test server): Reports › Marketing & ROI, Today's Plan (with its Performance ta
   start/pause times), their own and assigned tasks, and today's plan in progress.
 - Learn & Grow: the existing learn demo (seeds/learn_demo.py), plus putting its video clips back after a server whose disk is
   wiped on every deploy (Render's free plan) has lost them.
+- Societies: every named housing society and township in Gurgaon that OpenStreetMap has (seeds/data/gurgaon_societies.csv,
+  see seeds/data/README.md), added as projects with their sector and the pin on Properties › Map. A society the workspace
+  already has (same name, or the name with its builder in front) is left alone. Builder only where the map name says it.
 
 Everything is marked so it can be taken out again with `flask demo-data --remove`: demo leads carry the tag `demo`, demo tasks
 and mandatory tasks end their description with "Demo data", spend rows share one import batch (so Undo import works too) and
-budgets have the note "Demo data". Each part runs once per workspace (flags in `settings.demo_data`)."""
+budgets have the note "Demo data", societies carry the tag `demo` and end their description with "Demo data". Each part runs once per workspace (flags in `settings.demo_data`)."""
 from __future__ import annotations
 
+import csv
 import datetime as dt
 import random
+import re
 import uuid
+from pathlib import Path
 
 from sqlalchemy import or_
 
@@ -38,6 +44,7 @@ from app.models import (
     Role,
     Task,
     TaskRoutine,
+    Tower,
     User,
     Workspace,
     WorkspaceMember,
@@ -45,7 +52,7 @@ from app.models import (
 from app.models.base import utcnow
 
 VERSION = 1
-PARTS = ("marketing", "plan", "learn")
+PARTS = ("marketing", "plan", "learn", "societies")
 TAG = "demo"
 MARK = "Demo data"
 _BATCH_NS = uuid.UUID("6f1c2a9e-0d7b-4c55-9a51-3e2b8d1f4c70")
@@ -477,6 +484,56 @@ def restore_clips(ws: Workspace) -> int:
     return n
 
 
+# ==== Gurgaon societies ================================================================================================
+
+SOCIETIES_CSV = Path(__file__).parent / "data" / "gurgaon_societies.csv"
+SOCIETY_NOTE = "Housing society in {where}. Location from OpenStreetMap (© OpenStreetMap contributors, ODbL)."
+
+
+def _plain(name: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", name.lower()))
+
+
+def societies() -> list[dict]:
+    with SOCIETIES_CSV.open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def seed_societies(ws: Workspace, owner: User, now: dt.datetime) -> dict:
+    """Every Gurgaon society from the list as a project, pinned on the map. Skips names the workspace already has."""
+    if _flags(ws).get("societies"):
+        return {"skipped": "already added"}
+    have = [_plain(n) for (n,) in db.session.query(Project.name).filter(Project.workspace_id == ws.id, Project.deleted_at.is_(None))]
+    added = 0
+    for r in societies():
+        name = _plain(r["name"])
+        if any(h == name or h.endswith(" " + name) or name.endswith(" " + h) for h in have):  # "Ireo Victory Valley" is "Victory Valley"
+            continue
+        where = f"{r['sector']}, Gurgaon" if r["sector"] else "Gurgaon"
+        db.session.add(Project(
+            workspace_id=ws.id, name=r["name"], developer=r["developer"] or None, kind="residential", stage="ready",
+            country="India", state="Haryana", city="Gurgaon", sector=r["sector"] or None,
+            address=f"{r['name']}, {where}, Haryana", owner_id=owner.id, tags=[TAG],
+            description=_marked(SOCIETY_NOTE.format(where=where)),
+            latitude=float(r["latitude"]), longitude=float(r["longitude"]), pin_status="auto",
+            pin_label=f"{r['name']}, {where} (OpenStreetMap)", created_at=now,
+        ))
+        added += 1
+    _set_flag(ws, "societies", VERSION)
+    db.session.flush()
+    return {"societies": added}
+
+
+def remove_societies(ws: Workspace) -> int:
+    """Societies the demo added that nobody has built on yet (no towers or flats)."""
+    rows = db.session.query(Project).filter(Project.workspace_id == ws.id, Project.tags.any(TAG), Project.description.like(f"%{MARK}"),
+                                            ~Project.id.in_(db.session.query(Tower.project_id).filter(Tower.workspace_id == ws.id))).all()
+    for p in rows:
+        db.session.delete(p)
+    _set_flag(ws, "societies", None)
+    return len(rows)
+
+
 # ==== together ========================================================================================================
 
 def seed(ws: Workspace, parts=PARTS, now: dt.datetime | None = None) -> dict:
@@ -493,6 +550,8 @@ def seed(ws: Workspace, parts=PARTS, now: dt.datetime | None = None) -> dict:
         restored = restore_clips(ws)
         if restored:
             out["learn clips restored"] = restored
+    if "societies" in parts:
+        out["societies"] = seed_societies(ws, owner, now)
     return out
 
 
@@ -547,5 +606,7 @@ def remove(ws: Workspace, parts=PARTS) -> dict:
         settings["learn"] = {k: v for k, v in (settings.get("learn") or {}).items() if k != "demo"}
         ws.settings = settings
         out["learn"] = {"items": len(items), "builders": builders}
+    if "societies" in parts:
+        out["societies"] = remove_societies(ws)
     db.session.flush()
     return out
