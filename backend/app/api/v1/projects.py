@@ -142,6 +142,10 @@ class ProjectResource(CrudResource):
         if "video_url" in changes:
             changes["video_url"] = _video(changes["video_url"])
         _pin(changes, obj)
+        # A new name or address: a pin the map search set is looked up again (a person's pin stays where they put it).
+        moved = any(k in changes and changes[k] != getattr(obj, k) for k in ("name", "address", *PLACE_FIELDS))
+        if moved and "latitude" not in changes and obj.pin_status != "manual":
+            changes.update(latitude=None, longitude=None, pin_status=None, pin_label=None)
         return changes
 
     def after_update(self, p, before, changes):
@@ -163,10 +167,12 @@ def _pin(data: dict, obj: Project | None) -> None:
     lng = data.get("longitude", obj.longitude if obj else None)
     if lat is None or lng is None:
         data["latitude"] = data["longitude"] = None
+        data["pin_status"] = data["pin_label"] = None  # looked up again from the address next time the Map opens
         return
     if not (-90 <= lat <= 90 and -180 <= lng <= 180) or (lat == 0 and lng == 0):
         raise bad_request("That isn't a place on the map. Paste a Google Maps link or numbers like 28.4089, 77.0418", "invalid_location")
     data["latitude"], data["longitude"] = round(float(lat), 6), round(float(lng), 6)
+    data["pin_status"], data["pin_label"] = "manual", None  # a person placed it: lookups never move it
 
 
 def _video(v: str | None) -> str | None:

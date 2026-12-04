@@ -443,3 +443,4 @@ tr[data-selected] > .sticky-cell { background: linear-gradient(color-mix(in okla
 .dark .site-map .sm-office { background: #f4f5f7; color: #11141a; border-color: #11141a; }
 /* dark mode: the light road map, turned dark (Google has no dark tiles without a key) */
 .site-map.is-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.6); }
+.site-map .sm-pin.is-approx { background: var(--warning); border-style: dashed; }

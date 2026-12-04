@@ -200,7 +200,7 @@ function PinField({ value, onChange }: { value: string; onChange: (v: string) =>
   return (
     <Field label="Map location" error={err ?? (bad ? "Paste a Google Maps link, or numbers like 28.3897, 77.0617" : undefined)}
       hint={busy ? "Finding the place in that link…" : at ? <span>Pinned at {at.lat.toFixed(5)}, {at.lng.toFixed(5)} · <a href={placeUrl(at)} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">Check in Google Maps</a></span>
-        : "Open the society in Google Maps, tap Share, copy the link and paste it here. It puts the society on Properties › Map."}>
+        : "Leave empty and the society is found on the map from its name and address. To set it yourself, paste its Google Maps link here."}>
       <Input icon={<MapPin />} value={value} onChange={(e) => { setErr(null); onChange(e.target.value); }} onBlur={resolve}
         maxLength={1000} placeholder="https://maps.app.goo.gl/… or 28.3897, 77.0617" />
     </Field>
@@ -236,8 +236,10 @@ export async function saveDetails(projectId: string, v: DetailsDraft, before?: D
     pin = r ? { lat: r.latitude, lng: r.longitude } : null;
   }
   if (v.pin.trim() && !pin) throw new Error("We couldn't read the map location. Paste a Google Maps link or numbers like 28.3897, 77.0617.");
+  // Only a changed map location is sent: an untouched one stays as it was (a pin found from the address keeps updating with it).
+  const pinChanged = !before || v.pin.trim() !== before.pin.trim();
   const saved = await api.patch<Project>(`/api/v1/projects/${projectId}`, { ...extra, rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, amenities: v.amenities, sizes,
-    latitude: pin?.lat ?? null, longitude: pin?.lng ?? null });
+    ...(pinChanged && (pin || before) ? { latitude: pin?.lat ?? null, longitude: pin?.lng ?? null } : {}) });
   // An API that predates size defaults drops them without an error: say so instead of looking saved.
   if (sizes.some((z) => Object.keys(z.defaults ?? {}).length) && !(saved?.sizes ?? []).some((z) => z.defaults && Object.keys(z.defaults).length))
     throw new Error("The server didn't keep the default extras. It may be running an older version: restart it and try again.");

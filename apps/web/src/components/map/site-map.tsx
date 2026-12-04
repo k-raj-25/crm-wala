@@ -7,7 +7,7 @@ import * as React from "react";
 import { cn, useTheme } from "@crm/ui";
 import type { LatLng } from "@/lib/map";
 
-export type MapPin = { id: string; name: string; at: LatLng; stop?: number; dim?: boolean; selected?: boolean };
+export type MapPin = { id: string; name: string; at: LatLng; stop?: number; dim?: boolean; selected?: boolean; approx?: boolean; draggable?: boolean };
 export type Tiles = "street" | "satellite";
 
 type Props = {
@@ -20,6 +20,8 @@ type Props = {
   focus?: { at: LatLng; zoom?: number; key: number } | null;
   fitKey?: string;
   onPin?: (id: string) => void;
+  /** a pin was dragged to a new spot (only pins marked draggable) */
+  onMove?: (id: string, at: LatLng) => void;
   onMapClick?: (at: LatLng) => void;
   className?: string;
   interactive?: boolean;
@@ -37,13 +39,13 @@ const TILE = {
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const OFFICE_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>';
 
-export function SiteMap({ pins, office, ring, route = [], tiles = "street", placing, focus, fitKey, onPin, onMapClick, className, interactive = true }: Props) {
+export function SiteMap({ pins, office, ring, route = [], tiles = "street", placing, focus, fitKey, onPin, onMove, onMapClick, className, interactive = true }: Props) {
   const el = React.useRef<HTMLDivElement>(null);
   const [L, setL] = React.useState<typeof Leaflet | null>(null);
   const map = React.useRef<Leaflet.Map | null>(null);
   const layers = React.useRef<{ tiles?: Leaflet.TileLayer; pins?: Leaflet.LayerGroup; extra?: Leaflet.LayerGroup }>({});
-  const handlers = React.useRef({ onPin, onMapClick });
-  handlers.current = { onPin, onMapClick };
+  const handlers = React.useRef({ onPin, onMove, onMapClick });
+  handlers.current = { onPin, onMove, onMapClick };
   const { resolved } = useTheme();
 
   // load Leaflet and make the map once
@@ -110,10 +112,11 @@ export function SiteMap({ pins, office, ring, route = [], tiles = "street", plac
     const rank = (p: MapPin) => (p.selected ? 3 : p.stop ? 2 : p.dim ? 0 : 1);
     [...pins].sort((a, b) => rank(a) - rank(b)).forEach((p) => {
       const size = p.stop ? 28 : p.selected ? 22 : 16;
-      const html = p.stop ? `<div class="sm-pin sm-stop${p.selected ? " is-on" : ""}">${p.stop}</div>` : `<div class="sm-pin${p.selected ? " is-on" : ""}${p.dim ? " is-dim" : ""}"></div>`;
-      L.marker([p.at.lat, p.at.lng], { icon: L.divIcon({ className: "sm-icon", html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }), zIndexOffset: rank(p) * 100, title: p.name, riseOnHover: true })
+      const html = p.stop ? `<div class="sm-pin sm-stop${p.selected ? " is-on" : ""}">${p.stop}</div>` : `<div class="sm-pin${p.selected ? " is-on" : ""}${p.dim ? " is-dim" : ""}${p.approx ? " is-approx" : ""}"></div>`;
+      L.marker([p.at.lat, p.at.lng], { icon: L.divIcon({ className: "sm-icon", html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }), zIndexOffset: rank(p) * 100, title: p.name, riseOnHover: true, draggable: !!p.draggable && !!p.selected, autoPan: true })
         .bindTooltip(esc(p.name), { direction: "top", offset: [0, -size / 2 - 2], className: "sm-tip", permanent: !!p.stop || !!p.selected })
         .on("click", (e) => { L.DomEvent.stopPropagation(e); handlers.current.onPin?.(p.id); })
+        .on("dragend", (e) => { const ll = (e.target as Leaflet.Marker).getLatLng(); handlers.current.onMove?.(p.id, { lat: Math.round(ll.lat * 1e6) / 1e6, lng: Math.round(ll.lng * 1e6) / 1e6 }); })
         .addTo(g);
     });
   }, [L, pins, office, ring, route]);

@@ -537,6 +537,10 @@ class Project(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     # Where the society's gate is, for the Map page (Properties > Map)
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
+    # How the pin was set: auto (found by name), approx (only the area was found), manual (a person placed it),
+    # not_found (the address didn't match anything), None (not looked up yet). See services/geocode.py.
+    pin_status: Mapped[str | None] = mapped_column(String(12))
+    pin_label: Mapped[str | None] = mapped_column(String(300))  # what the map search matched, shown under the pin
 
     towers: Mapped[list["Tower"]] = relationship(back_populates="project", order_by="Tower.position", cascade="all, delete-orphan")
 

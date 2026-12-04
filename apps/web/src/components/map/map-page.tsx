@@ -4,7 +4,7 @@ import { Building2, Check, ChevronDown, Crosshair, ExternalLink, Layers, LocateF
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { ApiError, Badge, Button, Card, EmptyState, ErrorState, Input, Segmented, Skeleton, cn, formatMoneyCompact, useToast } from "@crm/ui";
+import { ApiError, Badge, Button, Card, EmptyState, ErrorState, Input, Segmented, Skeleton, Spinner, cn, formatMoneyCompact, useToast } from "@crm/ui";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
 import { MAX_SOCIETIES, societyCompare, useSocietyCompare } from "@/lib/compare";
@@ -91,7 +91,37 @@ function MapView() {
   const notPinned = shortlist.filter((s) => byId.has(s.id) && !pointOf(byId.get(s.id)!));
 
   const ids = new Set(shown.map((p) => p.id));
-  const pins: Pin[] = pinned.map((p) => ({ id: p.id, name: p.name, at: pointOf(p)!, stop: stopNo.get(p.id), dim: !ids.has(p.id) && !stopNo.has(p.id), selected: p.id === selected }));
+  const pins: Pin[] = pinned.map((p) => ({ id: p.id, name: p.name, at: pointOf(p)!, stop: stopNo.get(p.id), dim: !ids.has(p.id) && !stopNo.has(p.id), selected: p.id === selected,
+    approx: p.pin_status === "approx", draggable: can("projects.update") }));
+  const notFound = unplaced.filter((p) => p.pin_status === "not_found");
+  const lookingUp = unplaced.filter((p) => p.pin_status == null);
+
+  // Projects not looked up yet are placed from their name and address, a few at a time (the free map search allows one lookup a second).
+  const [finding, setFinding] = React.useState(false);
+  React.useEffect(() => {
+    if (!lookingUp.length || finding) return;
+    let stop = false;
+    setFinding(true);
+    (async () => {
+      for (let i = 0; i < 60 && !stop; i++) {
+        const r = await api.post<{ left: number }>("/api/v1/site-visits/auto-pin", {}).catch(() => null);
+        await qc.invalidateQueries({ queryKey: ["site-map"] });
+        if (!r || !r.left) break;
+      }
+      setFinding(false);
+    })();
+    return () => { stop = true; };
+  }, [lookingUp.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const findAgain = async (p: MapProject) => {
+    try {
+      const r = await api.post<{ found: Record<string, number> }>("/api/v1/site-visits/auto-pin", { project_id: p.id });
+      await qc.invalidateQueries({ queryKey: ["site-map"] });
+      if (r.found.auto) { toast.success(`${p.name} found on the map`); setSelected(p.id); }
+      else if (r.found.approx) { toast.toast({ tone: "info", title: `Only the area of ${p.name} was found`, description: "Check the pin and drag it to the gate if needed." }); setSelected(p.id); }
+      else toast.error(`${p.name}: location not found`, "Check the society name and sector in Edit details, or pin it by hand.");
+    } catch (e) { toast.error(e instanceof ApiError ? e.message : "Couldn't look it up"); }
+  };
+  const movePin = (id: string, at: LatLng) => { const p = byId.get(id); if (p) void savePin({ kind: "project", id, name: p.name }, at); };
   const fitKey = `${pinned.length}:${office ? 1 : 0}:${radius ?? "any"}:${center?.lat ?? ""}`;
 
   const toggle = (p: MapProject) => {
@@ -198,16 +228,21 @@ function MapView() {
                 })}
               </ul>
             )}
-          {unplaced.length > 0 && (
+          {finding && lookingUp.length > 0 && (
+            <p className="flex items-center gap-2 border-t border-border px-4 py-2.5 text-sm text-fg-muted"><Spinner className="size-4" />Finding {lookingUp.length} {lookingUp.length === 1 ? "society" : "societies"} on the map from their address…</p>
+          )}
+          {notFound.length > 0 && (
             <div className="border-t border-border">
-              <button type="button" onClick={() => setShowUnplaced((s) => !s)} aria-expanded={showUnplaced} className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-fg-muted hover:bg-surface-hover">
-                <MapPinOff className="size-4" /><span className="flex-1">{unplaced.length} not on the map yet</span><ChevronDown className={cn("size-4 transition-transform", showUnplaced && "rotate-180")} />
+              <button type="button" onClick={() => setShowUnplaced((s) => !s)} aria-expanded={showUnplaced} className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-warning hover:bg-surface-hover">
+                <MapPinOff className="size-4" /><span className="flex-1">Location not found for {notFound.length}</span><ChevronDown className={cn("size-4 transition-transform", showUnplaced && "rotate-180")} />
               </button>
               {showUnplaced && (
                 <ul className="divide-y divide-border border-t border-border bg-bg-subtle/40">
-                  {unplaced.map((p) => (
-                    <li key={p.id} className="flex items-center gap-3 px-4 py-2">
+                  <li className="px-4 py-2 text-xs text-fg-subtle">The map search couldn't match these addresses. Pin them by hand, or fix the name or sector and press Find again.</li>
+                  {notFound.map((p) => (
+                    <li key={p.id} className="flex items-center gap-2 px-4 py-2">
                       <span className="min-w-0 flex-1"><span className="block truncate text-sm">{p.name}</span><span className="block truncate text-xs text-fg-subtle">{p.where || "No area added"}</span></span>
+                      {canPin && <Button size="sm" variant="ghost" onClick={() => findAgain(p)}><Search /> Find again</Button>}
                       {canPin && <Button size="sm" variant={placing?.kind === "project" && placing.id === p.id ? "soft" : "secondary"} onClick={() => setPlacing({ kind: "project", id: p.id, name: p.name })}><Crosshair /> Pin</Button>}
                     </li>
                   ))}
@@ -221,7 +256,7 @@ function MapView() {
       {/* ---- the map ---- */}
       <div className="relative order-1 h-[58dvh] min-h-[360px] overflow-hidden rounded-2xl border border-border lg:sticky lg:top-28 lg:order-2 lg:h-[min(calc(100dvh-8rem),860px)] lg:min-h-[520px] lg:self-start">
         <SiteMap className="absolute inset-0" pins={pins} office={office} ring={radius != null && center ? { at: center, km: radius } : null} route={routePts}
-          tiles={tiles} placing={!!placing} focus={focus} fitKey={fitKey} onPin={pick} onMapClick={onMapClick} />
+          tiles={tiles} placing={!!placing} focus={focus} fitKey={fitKey} onPin={pick} onMove={movePin} onMapClick={onMapClick} />
 
         <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex items-start justify-between gap-2">
           {placing ? (
@@ -238,7 +273,7 @@ function MapView() {
         </div>
 
         {sel && <SelectedCard p={sel} dist={dist(sel)} fromOffice={!!office && centerId === "office"} stop={stopNo.get(sel.id)} inVisit={shortlist.some((s) => s.id === sel.id)}
-          onToggle={() => toggle(sel)} onClose={() => setSelected(null)} onAround={() => { setCenterId(sel.id); if (radius == null) setRadius(5); }} />}
+          canPin={canPin} onFindAgain={() => findAgain(sel)} onToggle={() => toggle(sel)} onClose={() => setSelected(null)} onAround={() => { setCenterId(sel.id); if (radius == null) setRadius(5); }} />}
         {q.isLoading && <div className="absolute inset-0 z-[400] grid place-items-center bg-bg-subtle/60"><Skeleton className="h-10 w-40" /></div>}
       </div>
 
@@ -255,8 +290,8 @@ function Chip({ on, children, ...p }: React.ButtonHTMLAttributes<HTMLButtonEleme
   );
 }
 
-function SelectedCard({ p, dist, fromOffice, stop, inVisit, onToggle, onClose, onAround }: {
-  p: MapProject; dist: number | null; fromOffice: boolean; stop?: number; inVisit: boolean; onToggle: () => void; onClose: () => void; onAround: () => void;
+function SelectedCard({ p, dist, fromOffice, stop, inVisit, canPin, onFindAgain, onToggle, onClose, onAround }: {
+  p: MapProject; dist: number | null; fromOffice: boolean; stop?: number; inVisit: boolean; canPin: boolean; onFindAgain: () => void; onToggle: () => void; onClose: () => void; onAround: () => void;
 }) {
   const at = pointOf(p)!;
   return (
@@ -281,12 +316,29 @@ function SelectedCard({ p, dist, fromOffice, stop, inVisit, onToggle, onClose, o
           </div>
         </div>
         {p.sizes.length > 0 && <p className="truncate border-t border-border px-3 py-1.5 text-xs text-fg-muted">{p.sizes.join(" · ")}</p>}
+        <PinNote p={p} canPin={canPin} onFindAgain={onFindAgain} />
         <div className="flex flex-wrap gap-2 border-t border-border p-2.5">
           <Button size="sm" variant={inVisit ? "soft" : "primary"} onClick={onToggle}>{inVisit ? <><Check /> Stop {stop ?? ""} on the visit</> : <><Plus /> Add to visit</>}</Button>
           <Button size="sm" variant="secondary" onClick={onAround}><Crosshair /> Around here</Button>
           <Button size="sm" variant="ghost" asChild><a href={placeUrl(at)} target="_blank" rel="noopener noreferrer"><ExternalLink /> Google Maps</a></Button>
         </div>
       </Card>
+    </div>
+  );
+}
+
+/** Where the pin came from, so a wrong one gets fixed: found by name, only the area, or placed by a person. */
+function PinNote({ p, canPin, onFindAgain }: { p: MapProject; canPin: boolean; onFindAgain: () => void }) {
+  const drag = canPin ? " Wrong spot? Drag the pin to the gate." : "";
+  const text = p.pin_status === "approx" ? `Only the area was found${p.pin_label ? ` (${p.pin_label.split(",").slice(0, 2).join(",")})` : ""}, not the society itself.${drag}`
+    : p.pin_status === "auto" ? `Placed from its address.${drag}`
+    : p.pin_status === "manual" ? "Pinned by your team." : null;
+  if (!text) return null;
+  return (
+    <div className={cn("flex items-start gap-2 border-t border-border px-3 py-2 text-xs", p.pin_status === "approx" ? "bg-warning-soft/60 text-warning" : "text-fg-subtle")}>
+      <MapPin className="mt-0.5 size-3.5 shrink-0" />
+      <span className="min-w-0 flex-1">{text}</span>
+      {canPin && p.pin_status !== "manual" && <button type="button" onClick={onFindAgain} className="shrink-0 font-medium text-primary hover:underline">Find again</button>}
     </div>
   );
 }

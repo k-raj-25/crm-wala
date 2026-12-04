@@ -128,12 +128,32 @@ def map_data(ws) -> dict:
         cover = covers.get(p.id)
         out.append({
             "id": str(p.id), "name": p.name, "developer": p.developer, "stage": p.stage, "kind": p.kind, "where": _where(p),
-            "city": p.city, "region": p.region, "latitude": p.latitude, "longitude": p.longitude,
+            "city": p.city, "region": p.region, "latitude": p.latitude, "longitude": p.longitude, "pin_status": p.pin_status, "pin_label": p.pin_label,
             "starting_price": inventory.money(prices.get(p.id)), "available": s.get("available", 0), "flats": s.get("total", 0),
             "sizes": [z.get("label") for z in (p.sizes or []) if z.get("label")],
             "cover_url": st.signed_url(cover.storage_key, cover.filename, expires=3600) if cover else None,
         })
     return {"office": office(ws), "projects": out}
+
+
+def auto_pin(ws, project_id=None, limit: int = 3) -> dict:
+    """Place projects not looked up yet (or one named project, to try again) from their name and address. A few per call,
+    because the free map search allows one lookup a second; the Map page calls again while some are left."""
+    from app.services import geocode
+
+    q = db.session.query(Project).filter(Project.workspace_id == ws.id, Project.deleted_at.is_(None))
+    if project_id:
+        rows = q.filter(Project.id == project_id).all()
+    else:
+        rows = q.filter(Project.pin_status.is_(None)).order_by(Project.created_at).limit(limit).all()
+    found = {"auto": 0, "approx": 0, "not_found": 0}
+    for p in rows:
+        st = geocode.apply(p)
+        if st in found:
+            found[st] += 1
+    db.session.flush()
+    left = 0 if project_id else q.filter(Project.pin_status.is_(None)).count()
+    return {"checked": len(rows), "found": found, "left": left}
 
 
 # ---- signed visits ----------------------------------------------------------------------------------------------------
