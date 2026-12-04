@@ -202,12 +202,12 @@ def register_cli(app: Flask) -> None:
     @app.cli.command("demo-data")
     @click.option("--workspace", "targets", default=None,
                   help="Workspace slug, or the email of its owner; several comma-separated. Default: the demo workspace")
-    @click.option("--only", default=None, help="Some of: marketing, plan, learn (comma-separated). Default: all three")
+    @click.option("--only", default=None, help="Some of: marketing, plan, learn, societies (comma-separated). Default: all four")
     @click.option("--remove", is_flag=True, help="Take the demo data out again")
     @click.option("--refresh", is_flag=True, help="Take it out and add it again, dated from today")
     @click.option("--force", is_flag=True, help="Allow in production (not recommended)")
     def demo_data_cmd(targets, only, remove, refresh, force):
-        """Demo data for Reports › Marketing & ROI, Today's Plan (with Performance) and Learn & Grow in a workspace that
+        """Demo data for Reports › Marketing & ROI, Today's Plan (with Performance), Learn & Grow and Gurgaon's societies in a workspace that
         already exists. Each part is added once, so running it again (on every deploy, say) changes nothing."""
         from app.config import Config
 
@@ -222,7 +222,7 @@ def register_cli(app: Flask) -> None:
         parts = tuple(p.strip() for p in (only or ",".join(feature_demo.PARTS)).split(",") if p.strip())
         bad = set(parts) - set(feature_demo.PARTS)
         if bad:
-            raise click.ClickException(f"Unknown part {', '.join(sorted(bad))}. Use marketing, plan or learn.")
+            raise click.ClickException(f"Unknown part {', '.join(sorted(bad))}. Use marketing, plan, learn or societies.")
         with bypass_scope():
             found: list = []
             for t in [x.strip() for x in (targets or SLUG).split(",") if x.strip()]:
