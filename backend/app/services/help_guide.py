@@ -735,7 +735,7 @@ ARTICLES: list[dict] = [
     _a("project-map", "projects", "See your societies on the Map",
        "Properties › Map shows every pinned project on a map, with your office, distances and a radius search.",
        ["Open Map under Properties in the left menu. Each dot is a society; the dark square is the office.",
-        "Societies place themselves: the Map looks each project up from its name, sector and city. A dashed amber pin means only the area was found, not the society itself.",
+        "Societies place themselves: the Map looks each project up by its name in its sector and city (the sector comes first: a society the map knows somewhere else in the city is not used). A dashed amber pin means only the area was found, not the society itself.",
         "A pin in the wrong spot: press it, then drag it to the gate. A pin you place or drag stays put; one found from the address moves again when you change the name or address.",
         "Location not found: the address didn't match the map (for example the map knows the society in another sector). Open “Location not found”, then press Pin and click the gate, or fix the name or sector and press Find again.",
         "You can also paste a Google Maps link (or numbers like 28.3897, 77.0617) in Edit details › Map location.",

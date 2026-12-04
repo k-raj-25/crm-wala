@@ -175,4 +175,30 @@ def test_short_searches_find_what_a_long_address_misses(client, monkeypatch):
     by = {p["id"]: p for p in client.get("/api/v1/site-visits/map").get_json()["data"]["projects"]}
     assert by[m3m["id"]]["pin_status"] == "approx" and by[m3m["id"]]["latitude"] == 28.385
     assert by[godrej["id"]]["pin_status"] == "auto" and by[godrej["id"]]["latitude"] == 28.37
-    assert asked[0] == "M3M Urbana Business Park, Sector 67, Gurgaon"  # the exact search is still tried first
+    assert asked[0] == "M3M Urbana Business Park, Sector 67, Gurgaon"  # the society in its sector is searched first
+
+
+def test_sector_comes_first(client, monkeypatch):
+    """A society found by name and city only is used only when it's in or next to the project's sector."""
+    from app.services import geocode
+    known = {
+        "sector 79, gurugram": [{"lat": 28.371, "lng": 76.985, "label": "Sector 79, Gurugram, Haryana, India"}],
+        "sector 37d, gurugram": [{"lat": 28.44, "lng": 76.97, "label": "Sector 37D, Gurugram, Haryana, India"}],
+        # the map has these by name but doesn't say which sector they're in
+        "godrej aria, gurugram": [{"lat": 28.37, "lng": 76.99, "label": "Godrej Aria, Gurugram, Haryana, India"}],
+        "sobha city, gurugram": [{"lat": 28.52, "lng": 77.03, "label": "Sobha City, Gurugram, Haryana, India"}],
+    }
+    asked = []
+
+    def search(q):
+        asked.append(q)
+        return known.get(q.lower(), [])
+    monkeypatch.setattr(geocode, "_search", search)
+    near = client.post("/api/v1/projects", json={"name": "Godrej Aria", "city": "Gurgaon", "sector": "Sector 79"}).get_json()["data"]
+    far = client.post("/api/v1/projects", json={"name": "Sobha City", "city": "Gurgaon", "sector": "Sector 37D"}).get_json()["data"]
+    client.post("/api/v1/site-visits/auto-pin", json={})
+    by = {p["id"]: p for p in client.get("/api/v1/site-visits/map").get_json()["data"]["projects"]}
+    assert asked[:2] == ["Godrej Aria, Sector 79, Gurgaon", "Godrej Aria, Sector 79, Gurugram"]
+    assert by[near["id"]]["pin_status"] == "auto" and by[near["id"]]["latitude"] == 28.37  # under 1 km from Sector 79
+    # the one the map knows is ~9 km from Sector 37D: the pin goes to the sector instead, for someone to check
+    assert by[far["id"]]["pin_status"] == "approx" and by[far["id"]]["latitude"] == 28.44
