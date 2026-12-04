@@ -25,13 +25,14 @@ type Props = {
   interactive?: boolean;
 };
 
+// Google Maps tiles (no key): roads, and satellite photos with road and place names. Dark mode shows the road map with its colours turned
+// down (see .site-map.is-dark in globals.css). NEXT_PUBLIC_MAP_TILES swaps in another tile server; OpenStreetMap is the fallback.
+const GOOGLE = { attribution: 'Map data &copy; <a href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Google</a>', maxZoom: 20, subdomains: "0123" };
 const TILE = {
-  // NEXT_PUBLIC_MAP_TILES swaps in a paid tile server once the team grows (same setting as the attendance map); OSM's own tiles are for light use
-  street: { url: process.env.NEXT_PUBLIC_MAP_TILES || "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19 },
-  backup: { url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>', maxZoom: 20 },
-  dark: { url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>', maxZoom: 20 },
-  satellite: { url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics", maxZoom: 19 },
-} as const;
+  street: process.env.NEXT_PUBLIC_MAP_TILES ? { url: process.env.NEXT_PUBLIC_MAP_TILES, attribution: "", maxZoom: 19, subdomains: "abc" } : { url: "https://mt{s}.google.com/vt/lyrs=m&hl=en&x={x}&y={y}&z={z}", ...GOOGLE },
+  satellite: { url: "https://mt{s}.google.com/vt/lyrs=y&hl=en&x={x}&y={y}&z={z}", ...GOOGLE },
+  backup: { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19, subdomains: "abc" },
+};
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const OFFICE_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>';
@@ -75,16 +76,17 @@ export function SiteMap({ pins, office, ring, route = [], tiles = "street", plac
   // street (light or dark to match the CRM) or satellite tiles
   React.useEffect(() => {
     const m = map.current; if (!L || !m) return;
-    const t = tiles === "satellite" ? TILE.satellite : resolved === "dark" ? TILE.dark : TILE.street;
+    const t = tiles === "satellite" ? TILE.satellite : TILE.street;
     layers.current.tiles?.remove();
-    const layer = L.tileLayer(t.url, { attribution: t.attribution, maxZoom: t.maxZoom, subdomains: "abcd", detectRetina: true }).addTo(m);
+    const make = (x: typeof t) => L.tileLayer(x.url, { attribution: x.attribution, maxZoom: x.maxZoom, maxNativeZoom: Math.min(x.maxZoom, 19), subdomains: x.subdomains, detectRetina: true });
+    const layer = make(t).addTo(m);
     layers.current.tiles = layer;
-    // if a tile server refuses us (blocked network, rate limit), switch to a second free server so it never looks like a blank page
+    // if the tile server refuses us (blocked network, rate limit), switch to OpenStreetMap so it never looks like a blank page
     let errors = 0;
     layer.on("tileerror", () => {
-      if (++errors !== 4 || tiles === "satellite" || layers.current.tiles !== layer) return;
+      if (++errors !== 4 || layers.current.tiles !== layer) return;
       layer.remove();
-      layers.current.tiles = L.tileLayer(TILE.backup.url, { attribution: TILE.backup.attribution, maxZoom: TILE.backup.maxZoom, subdomains: "abcd", detectRetina: true }).addTo(m);
+      layers.current.tiles = make(TILE.backup).addTo(m);
     });
   }, [L, tiles, resolved]);
 
@@ -137,7 +139,7 @@ export function SiteMap({ pins, office, ring, route = [], tiles = "street", plac
   }, [L, focus?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className={cn("site-map relative isolate overflow-hidden bg-bg-subtle", placing && "is-placing", className)}>
+    <div className={cn("site-map relative isolate overflow-hidden bg-bg-subtle", placing && "is-placing", resolved === "dark" && tiles !== "satellite" && "is-dark", className)}>
       <div ref={el} className="absolute inset-0" />
     </div>
   );
