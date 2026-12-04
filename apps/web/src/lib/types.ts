@@ -55,7 +55,7 @@ export type Task = {
 export type TaskRoutine = {
   id: Id; title: string; description: string | null; assign_mode: "everyone" | "roles" | "people"; role_keys: string[]; user_ids: Id[]; people: { id: Id; name: string }[];
   days: string[]; due_time: string; target_minutes: number | null; priority: Task["priority"]; link: string | null; active: boolean; next_on: string | null;
-  today: { total: number; done: number }; created_by_name: string | null; created_at: string; made_today?: number;
+  today: { total: number; done: number }; created_by_name: string | null; created_at: string; made_today?: number; made_late?: boolean;
 };
 export type Note = { id: Id; body: string; author: PersonRef | null; pinned: boolean; created_at: string; related: Related[] };
 export type Call = { id: Id; direction: string; status: string; outcome: string | null; phone: string | null; scheduled_at: string | null; occurred_at: string | null; duration_seconds: number | null; notes: string | null; owner: PersonRef | null; created_at: string; related: Related[]; has_recording?: boolean; data?: { ai?: import("./team-chat").AiNotes | null } };
