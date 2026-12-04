@@ -19,19 +19,19 @@ const AMENITY_IDEAS = ["Clubhouse", "Swimming pool", "Gym", "Kids' play area", "
 /** A file picked on this screen (not uploaded yet), or one the project already has. */
 type Picked = { key: string; file?: File; stored?: StoredFile; preview?: string };
 type SizeDraft = { key: string; label: string; area: string; plan: Picked | null; defaults: Record<string, unknown> };
-export type DetailsDraft = { rera: string; video: string; pin: string; amenities: string[]; sizes: SizeDraft[]; brochure: Picked | null; photos: Picked[] };
+export type DetailsDraft = { rera: string; video: string; pin: string; amenities: string[]; sizes: SizeDraft[]; brochure: Picked | null; photos: Picked[]; logo: Picked | null };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const picked = (file: File): Picked => ({ key: uid(), file, preview: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined });
 const stored = (f: StoredFile): Picked => ({ key: f.id, stored: f, preview: f.mime_type.startsWith("image/") ? f.url : undefined });
 const nameOf = (p: Picked) => p.file?.name ?? p.stored?.filename ?? "";
-export const emptyDetails = (): DetailsDraft => ({ rera: "", video: "", pin: "", amenities: [], sizes: [], brochure: null, photos: [] });
+export const emptyDetails = (): DetailsDraft => ({ rera: "", video: "", pin: "", amenities: [], sizes: [], brochure: null, photos: [], logo: null });
 const tooBig = (f: File) => f.size > MAX_MB * 1024 * 1024;
 
 export function draftFrom(p: Project, m: ProjectMedia): DetailsDraft {
   const plans = new Map(m.floor_plans.map((f) => [f.id, f]));
   return {
-    rera: p.rera_id ?? "", video: p.video_url ?? "", pin: p.latitude != null && p.longitude != null ? `${p.latitude}, ${p.longitude}` : "", amenities: p.amenities ?? [], brochure: m.brochures.length ? stored(m.brochures[m.brochures.length - 1]) : null, photos: m.photos.map(stored),
+    rera: p.rera_id ?? "", video: p.video_url ?? "", pin: p.latitude != null && p.longitude != null ? `${p.latitude}, ${p.longitude}` : "", amenities: p.amenities ?? [], brochure: m.brochures.length ? stored(m.brochures[m.brochures.length - 1]) : null, photos: m.photos.map(stored), logo: m.logo ? stored(m.logo) : null,
     sizes: (p.sizes ?? []).map((z) => ({ key: uid(), label: z.label, area: z.area_sqft != null ? String(z.area_sqft) : "", plan: z.floor_plan_file_id && plans.get(z.floor_plan_file_id) ? stored(plans.get(z.floor_plan_file_id)!) : null, defaults: z.defaults ?? {} })),
   };
 }
@@ -42,6 +42,7 @@ export function DetailsFields({ v, onChange }: { v: DetailsDraft; onChange: (v: 
   const set = <K extends keyof DetailsDraft>(k: K, val: DetailsDraft[K]) => onChange({ ...v, [k]: val });
   const photoInput = React.useRef<HTMLInputElement>(null);
   const brochureInput = React.useRef<HTMLInputElement>(null);
+  const logoInput = React.useRef<HTMLInputElement>(null);
   const [amenity, setAmenity] = React.useState("");
 
   const addAmenity = (raw: string) => { const a = raw.trim().replace(/,$/, "").slice(0, 60); if (a && !v.amenities.some((x) => x.toLowerCase() === a.toLowerCase())) set("amenities", [...v.amenities, a]); setAmenity(""); };
@@ -59,6 +60,14 @@ export function DetailsFields({ v, onChange }: { v: DetailsDraft; onChange: (v: 
     if (f.type !== "application/pdf" || tooBig(f)) { toast.error("Upload the brochure as a PDF", `Up to ${MAX_MB} MB.`); return; }
     set("brochure", picked(f));
     if (brochureInput.current) brochureInput.current.value = "";
+  };
+  const pickLogo = async (f?: File) => {
+    if (logoInput.current) logoInput.current.value = "";
+    if (!f) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type) || tooBig(f)) { toast.error("Upload the logo as a JPG, PNG or WebP image", `Up to ${MAX_MB} MB.`); return; }
+    const small = await squareLogo(f).catch(() => null);
+    if (!small) { toast.error("Couldn't read that image", "Try another file."); return; }
+    set("logo", picked(small));
   };
   const setSize = (i: number, patch: Partial<SizeDraft>) => set("sizes", v.sizes.map((z, j) => (j === i ? { ...z, ...patch } : z)));
   const addSize = () => { const used = new Set(v.sizes.map((z) => z.label)); set("sizes", [...v.sizes, { key: uid(), label: BHK_OPTIONS.find((b) => !used.has(b)) ?? "", area: "", plan: null, defaults: {} }]); };
@@ -79,7 +88,17 @@ export function DetailsFields({ v, onChange }: { v: DetailsDraft; onChange: (v: 
             <input ref={brochureInput} type="file" accept="application/pdf" hidden onChange={(e) => pickBrochure(e.target.files?.[0])} />
           </div>
         </Field>
-        <div className="sm:col-span-2"><Field label="Video link" hint="A walkthrough or drone video on YouTube, Google Drive or Instagram"><Input icon={<Video />} type="url" inputMode="url" value={v.video} onChange={(e) => set("video", e.target.value)} onBlur={() => { const t = v.video.trim(); if (t && !/^https?:\/\//i.test(t)) set("video", `https://${t}`); }} maxLength={500} placeholder="https://youtu.be/…" /></Field></div>
+        <Field label="Society logo" hint="Shown on the society's pin on Properties › Map">
+          <div className="flex h-9 items-center gap-2">
+            {v.logo?.preview ? <img src={v.logo.preview} alt="" className="size-9 shrink-0 rounded-lg border border-border bg-white object-contain p-0.5" /> : null}
+            {v.logo ? <>
+              <Button type="button" variant="secondary" size="sm" onClick={() => logoInput.current?.click()}>Replace</Button>
+              <Button type="button" variant="ghost" size="sm" aria-label="Remove logo" onClick={() => set("logo", null)}><X /> Remove</Button>
+            </> : <Button type="button" variant="secondary" className="w-full justify-start" onClick={() => logoInput.current?.click()}><ImagePlus /> Upload logo</Button>}
+            <input ref={logoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => pickLogo(e.target.files?.[0])} />
+          </div>
+        </Field>
+        <div><Field label="Video link" hint="A walkthrough or drone video on YouTube, Google Drive or Instagram"><Input icon={<Video />} type="url" inputMode="url" value={v.video} onChange={(e) => set("video", e.target.value)} onBlur={() => { const t = v.video.trim(); if (t && !/^https?:\/\//i.test(t)) set("video", `https://${t}`); }} maxLength={500} placeholder="https://youtu.be/…" /></Field></div>
         <div className="sm:col-span-2"><PinField value={v.pin} onChange={(pin) => set("pin", pin)} /></div>
       </section>
 
@@ -207,15 +226,31 @@ function PinField({ value, onChange }: { value: string; onChange: (v: string) =>
   );
 }
 
+/** A logo made small for the map: fitted into a 256 px square PNG (transparent edges kept), so 300+ pins stay light. */
+function squareLogo(f: File): Promise<File> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(f); const img = new Image();
+    img.onload = () => {
+      const S = 256; const c = document.createElement("canvas"); c.width = c.height = S;
+      const k = Math.min(S / img.width, S / img.height, 1) || 1; const w = img.width * k, h = img.height * k;
+      c.getContext("2d")!.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+      URL.revokeObjectURL(url);
+      c.toBlob((b) => (b ? resolve(new File([b], f.name.replace(/\.[^.]+$/, "") + "-logo.png", { type: "image/png" })) : reject(new Error("no image"))), "image/png");
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad image")); };
+    img.src = url;
+  });
+}
+
 /** Uploads new files, removes dropped ones and saves RERA, amenities and sizes. Returns the names of files that couldn't be uploaded. */
 export async function saveDetails(projectId: string, v: DetailsDraft, before?: DetailsDraft, onProgress?: (done: number, total: number) => void, extra?: Record<string, unknown>): Promise<string[]> {
   const failed: string[] = [];
-  const keep = new Set([v.brochure, ...v.photos, ...v.sizes.map((z) => z.plan)].filter(Boolean).map((p) => p!.stored?.id).filter(Boolean));
-  const dropped = before ? [before.brochure, ...before.photos, ...before.sizes.map((z) => z.plan)].filter((p) => p?.stored && !keep.has(p.stored.id)) : [];
+  const keep = new Set([v.brochure, v.logo, ...v.photos, ...v.sizes.map((z) => z.plan)].filter(Boolean).map((p) => p!.stored?.id).filter(Boolean));
+  const dropped = before ? [before.brochure, before.logo, ...before.photos, ...before.sizes.map((z) => z.plan)].filter((p) => p?.stored && !keep.has(p.stored.id)) : [];
   // Delete first so a full set of photos can be swapped for new ones
   await Promise.all(dropped.map((p) => api.delete(`/api/v1/files/${p!.stored!.id}`).catch(() => undefined)));
 
-  const uploads: [Picked, string][] = [...(v.brochure?.file ? [[v.brochure, "brochure"] as [Picked, string]] : []), ...v.photos.filter((p) => p.file).map((p) => [p, "photo"] as [Picked, string]),
+  const uploads: [Picked, string][] = [...(v.brochure?.file ? [[v.brochure, "brochure"] as [Picked, string]] : []), ...(v.logo?.file ? [[v.logo, "logo"] as [Picked, string]] : []), ...v.photos.filter((p) => p.file).map((p) => [p, "photo"] as [Picked, string]),
     ...v.sizes.filter((z) => z.plan?.file).map((z) => [z.plan!, "floor_plan"] as [Picked, string])];
   const ids = new Map<string, string>();
   let done = 0;

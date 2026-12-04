@@ -176,3 +176,28 @@ def test_short_searches_find_what_a_long_address_misses(client, monkeypatch):
     assert by[m3m["id"]]["pin_status"] == "approx" and by[m3m["id"]]["latitude"] == 28.385
     assert by[godrej["id"]]["pin_status"] == "auto" and by[godrej["id"]]["latitude"] == 28.37
     assert asked[0] == "M3M Urbana Business Park, Sector 67, Gurgaon"  # the exact search is still tried first
+
+
+def test_map_badges_show_the_society_logo_or_its_initials(client):
+    from tests.test_realestate import _file as _upload
+
+    a, b = _projects(client)
+    by = {p["name"]: p for p in client.get("/api/v1/site-visits/map").get_json()["data"]["projects"]}
+    assert by["Ireo Victory Valley"]["initials"] == "IV" and by["M3M Golf Estate"]["initials"] == "MG"
+    assert by["Ireo Victory Valley"]["color"].startswith("#") and by["Ireo Victory Valley"]["logo_url"] is None
+    # the same society keeps the same colour
+    assert client.get("/api/v1/site-visits/map").get_json()["data"]["projects"][0]["color"] == sorted(by.values(), key=lambda p: p["name"])[0]["color"]
+    # a logo must be an image on a project
+    assert _upload(client, "logo.pdf", "application/pdf", project_id=a["id"], doc_kind="logo").status_code == 415
+    r = _upload(client, "logo.png", "image/png", project_id=a["id"], doc_kind="logo")
+    assert r.status_code == 201, r.get_json()
+    by = {p["name"]: p for p in client.get("/api/v1/site-visits/map").get_json()["data"]["projects"]}
+    assert by["Ireo Victory Valley"]["logo_url"] and by["M3M Golf Estate"]["logo_url"] is None
+    media = client.get(f"/api/v1/projects/{a['id']}/media").get_json()["data"]
+    assert media["logo"]["id"] == r.get_json()["data"]["id"] and media["photos"] == []
+
+
+def test_initials_skip_filler_words():
+    from app.services.site_visits import initials
+
+    assert initials("DLF The Crest") == "DC" and initials("M3M") == "M3" and initials("Tower") == "TO" and initials("") == "?"
