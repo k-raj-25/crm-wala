@@ -11,6 +11,7 @@ A pin a person placed or dragged (manual) is never moved by a lookup.
 """
 from __future__ import annotations
 
+import math
 import os
 import re
 import threading
@@ -112,35 +113,67 @@ def _cities(p: Project) -> list[str]:
     return names
 
 
-def _queries(p: Project) -> tuple[list[str], list[str]]:
-    """Searches for the society itself, then for its area, from most to least exact. The free map search only returns a place
-    when every word of the search matches, so a long address with one odd word finds nothing; shorter searches follow."""
+SECTOR_KM = 3  # a society found by name without its sector on the map must be this close to the sector
+
+
+def _km(a: tuple[float, float], b: tuple[float, float]) -> float:
+    la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(h))
+
+
+def _queries(p: Project) -> tuple[list[str], list[str], list[str]]:
+    """Searches for the society itself, for its sector, and for its wider area, most exact first. The sector comes first:
+    "Godrej Aria, Sector 79, Gurgaon" before "Godrej Aria, Gurgaon". The free map search only returns a place when every word
+    of the search matches, so shorter searches follow a long one."""
     cities = _cities(p) or [""]
     sector, locality = _clean(p.sector), _clean(p.locality)
     join = lambda *xs: ", ".join(x for x in xs if x)  # noqa: E731
     name = _clean(p.name)
-    by_name = [join(name, sector, cities[0]), *(join(name, c) for c in cities), name]
-    area = [join(_clean(p.address), cities[0]) if p.address else "",
-            *(join(sector, c) for c in cities if sector), *(join(locality, c) for c in cities if locality)]
     keep = lambda qs: [q for q in dict.fromkeys(qs) if q]  # noqa: E731
-    return keep(by_name), keep(area)
+    by_name = [*(join(name, sector, c) for c in cities if sector), *(join(name, c) for c in cities), name]
+    in_sector = [join(sector, c) for c in cities if sector]
+    area = [join(_clean(p.address), cities[0]) if p.address else "", *(join(locality, c) for c in cities if locality)]
+    return keep(by_name), keep(in_sector), keep(area)
 
 
 def locate(p: Project) -> tuple[str, float | None, float | None, str | None]:
-    """(status, lat, lng, what was found) for a project, from its name and address."""
+    """(status, lat, lng, what was found) for a project, from its name and address.
+
+    When the project names a sector, the sector decides: the society is searched in that sector first, and a match found
+    without the sector (by name and city only) is used only if it sits in or next to that sector on the map."""
     keys = _key_words(p.name)
-    by_name, area = _queries(p)
+    by_name, in_sector, area = _queries(p)
+    sector_no = re.search(r"sector\s*-?\s*(\d+[a-z]?)", (p.sector or "").lower())
+    sector_hit: list[dict | None] = []  # looked up once, only when needed
+
+    def sector_spot() -> dict | None:
+        if not sector_hit:
+            sector_hit.append(next((h for q in in_sector for h in _search(q) if _in_place(h["label"], p) and _sector_ok(h["label"], p)), None))
+        return sector_hit[0]
+
+    def in_its_sector(hit: dict) -> bool:
+        if not sector_no:
+            return True
+        if sector_no.group(1) in re.findall(r"sector\s*-?\s*(\d+[a-z]?)", hit["label"].lower()):
+            return True  # the map itself says it's in that sector
+        spot = sector_spot()
+        return spot is not None and _km((hit["lat"], hit["lng"]), (spot["lat"], spot["lng"])) <= SECTOR_KM
+
     seen: set[str] = set()
-    # 1) the society by name, in its city and sector (a same-named society elsewhere is skipped)
+    # 1) the society by name: in its sector, then in its city (a same-named society elsewhere, or in another sector, is skipped)
     if keys:
         for q in by_name:
             for hit in _search(q):
                 if hit["label"] in seen:
                     continue
                 seen.add(hit["label"])
-                if len(keys & set(_words(hit["label"]))) >= min(2, len(keys)) and _in_place(hit["label"], p) and _sector_ok(hit["label"], p):
+                if (len(keys & set(_words(hit["label"]))) >= min(2, len(keys)) and _in_place(hit["label"], p)
+                        and _sector_ok(hit["label"], p) and in_its_sector(hit)):
                     return "auto", round(hit["lat"], 6), round(hit["lng"], 6), hit["label"][:300]
-    # 2) only the area: the written address, else the sector, else the locality, in the city
+    # 2) only the area: the sector first, then the written address, then the locality, in the city
+    if in_sector and (spot := sector_spot()):
+        return "approx", round(spot["lat"], 6), round(spot["lng"], 6), spot["label"][:300]
     for q in area:
         for hit in _search(q):
             if _in_place(hit["label"], p) and _sector_ok(hit["label"], p):
