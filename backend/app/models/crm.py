@@ -625,6 +625,8 @@ class UnitEvent(Base, UUIDPk, Tenant, Serializable):
     type: Mapped[str] = mapped_column(String(20))  # created|status|note|visit
     from_status: Mapped[str | None] = mapped_column(String(15))
     to_status: Mapped[str | None] = mapped_column(String(15))
+    from_custom: Mapped[str | None] = mapped_column(String(40))  # the owner's own status key (Settings > Flat statuses), if any
+    to_custom: Mapped[str | None] = mapped_column(String(40))
     note: Mapped[str | None] = mapped_column(String(500))
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     lead_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"))

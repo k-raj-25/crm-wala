@@ -125,10 +125,11 @@ def _fallback_status(u: Unit) -> str:
     return "for_sale" if u.sale_price else "for_rent" if u.monthly_rent else "vacant"
 
 
-def log_event(unit: Unit, type_: str, *, from_status=None, to_status=None, note=None, lead_id=None, contact_id=None, user_id=None) -> UnitEvent:
+def log_event(unit: Unit, type_: str, *, from_status=None, to_status=None, from_custom=None, to_custom=None, note=None, lead_id=None, contact_id=None, user_id=None) -> UnitEvent:
+    """Add a row to the flat's History. Rows are never edited or deleted."""
     uid = user_id or (g.user.id if getattr(g, "user", None) else None)
     e = UnitEvent(workspace_id=unit.workspace_id, unit_id=unit.id, type=type_, from_status=from_status, to_status=to_status,
-                  note=(note or None) and note[:500], user_id=uid, lead_id=lead_id, contact_id=contact_id)
+                  from_custom=from_custom, to_custom=to_custom, note=(note or None) and note[:500], user_id=uid, lead_id=lead_id, contact_id=contact_id)
     db.session.add(e)
     return e
 
@@ -141,14 +142,17 @@ def flat_statuses(ws=None) -> list[dict]:
 
 def apply_status(unit: Unit, status: str, *, note: str | None = None, lead_id=None, contact_id=None, hold_hours: int | None = None, user_id=None) -> None:
     custom = next((c for c in flat_statuses() if c["key"] == status), None)
-    unit.custom_status = custom["key"] if custom else None
     if custom:
-        status, note = custom["base"], note or custom["label"]
+        status = custom["base"]
     if status not in STATUSES:
         raise ApiError(422, "validation_error", "Unknown unit status", {"status": "Choose a valid status"})
-    before = unit.status
-    if status == before and status != "on_hold":
+    before, before_custom = unit.status, unit.custom_status
+    after_custom = custom["key"] if custom else None
+    # Nothing changed only when both the built-in status and the owner's own status are the same
+    # ("Ready to move" -> "Call back" share a base but are a real change and must be logged).
+    if status == before and after_custom == before_custom and status != "on_hold":
         return
+    unit.custom_status = after_custom
     now = utcnow()
     if status == "on_hold":
         hours = hold_hours or DEFAULT_HOLD_HOURS
@@ -166,7 +170,8 @@ def apply_status(unit: Unit, status: str, *, note: str | None = None, lead_id=No
     elif status in ("vacant", "for_sale", "for_rent", "on_hold"):
         unit.occupant_contact_id = None if status != "on_hold" else unit.occupant_contact_id
     unit.status, unit.status_changed_at = status, now
-    log_event(unit, "status", from_status=before, to_status=status, note=note, lead_id=lead_id, contact_id=contact_id, user_id=user_id)
+    log_event(unit, "status", from_status=before, to_status=status, from_custom=before_custom, to_custom=after_custom, note=note,
+              lead_id=lead_id, contact_id=contact_id, user_id=user_id)
 
 
 def release_expired_holds(workspace_id=None) -> int:

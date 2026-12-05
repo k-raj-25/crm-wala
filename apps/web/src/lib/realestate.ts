@@ -72,7 +72,7 @@ export type Project = {
 };
 export type ProjectSize = { label: string; area_sqft: number | null; floor_plan_file_id: string | null; defaults?: Record<string, unknown> };
 export type StoredFile = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; url: string };
-export type ProjectMedia = { brochures: StoredFile[]; photos: StoredFile[]; floor_plans: StoredFile[]; max_photos: number };
+export type ProjectMedia = { brochures: StoredFile[]; photos: StoredFile[]; floor_plans: StoredFile[]; logo?: StoredFile | null; max_photos: number };
 export type UnitMini = { id: string; number: string; floor: number; position: number; status: UnitStatus; kind: string; bhk: string | null; area_sqft: number | null; facing: string | null; sale_price: number | null; monthly_rent: number | null; hold_until: string | null };
 export type Building = {
   project: { id: string; name: string; city: string | null; locality: string | null; sector: string | null; developer: string | null; stage: string };
@@ -86,7 +86,11 @@ export type Unit = UnitMini & {
   owner_contact: Person | null; occupant_contact: Person | null; hold_lead: { id: string; name: string } | null; held_by_name: string | null; days_in_status: number | null;
   owner_contact_id: string | null; tags: string[]; status_label?: string | null; status_color?: string | null; custom_status?: string | null; custom?: Record<string, unknown>; is_approved: boolean; assigned_to_id: string | null; assigned_to_name?: string | null; follow_up_at: string | null; match?: { score: number; reasons: string[] };
 };
-export type UnitEvent = { id: string; type: string; from_status: UnitStatus | null; to_status: UnitStatus | null; note: string | null; user_name: string | null; created_at: string };
+export type UnitEvent = {
+  id: string; type: string; from_status: UnitStatus | null; to_status: UnitStatus | null; note: string | null; user_name: string | null; created_at: string;
+  /** The owner's own status name/colour (Settings > Flat statuses) when the flat used one. */
+  from_label: string | null; from_color: string | null; to_label: string | null; to_color: string | null;
+};
 export type UnitRemark = { id: string; body: string; created_at: string; author_id: string | null; author_name: string | null };
 export type MatchLead = { id: string; name: string; phone: string | null; intent: string | null; bhk: string | null; budget_min: number | null; budget_max: number | null; status: string; score: number; reasons: string[] };
 

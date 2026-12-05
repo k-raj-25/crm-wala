@@ -7,7 +7,11 @@ import * as React from "react";
 import { cn, useTheme } from "@crm/ui";
 import type { LatLng } from "@/lib/map";
 
-export type MapPin = { id: string; name: string; at: LatLng; stop?: number; dim?: boolean; selected?: boolean; approx?: boolean; draggable?: boolean };
+export type MapPin = {
+  id: string; name: string; at: LatLng; stop?: number; dim?: boolean; selected?: boolean; approx?: boolean; draggable?: boolean;
+  /** the society's logo; without one the badge shows `initials` on `color` */
+  logo?: string | null; initials?: string; color?: string;
+};
 export type Tiles = "street" | "satellite";
 
 type Props = {
@@ -47,6 +51,7 @@ export function SiteMap({ pins, office, ring, route = [], tiles = "street", plac
   const handlers = React.useRef({ onPin, onMove, onMapClick });
   handlers.current = { onPin, onMove, onMapClick };
   const { resolved } = useTheme();
+  const [zoom, setZoom] = React.useState(11);
 
   // load Leaflet and make the map once
   React.useEffect(() => {
@@ -57,6 +62,7 @@ export function SiteMap({ pins, office, ring, route = [], tiles = "street", plac
       const m = lf.map(el.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: interactive, dragging: interactive, tap: true } as Leaflet.MapOptions)
         .setView([28.4595, 77.0266], 11);
       lf.control.zoom({ position: "bottomright" }).addTo(m);
+      m.on("zoomend", () => setZoom(Math.round(m.getZoom()))); // pins are redrawn for the new zoom only, not while panning
       m.attributionControl.setPrefix(false);
       m.on("click", (e: Leaflet.LeafletMouseEvent) => handlers.current.onMapClick?.({ lat: Math.round(e.latlng.lat * 1e6) / 1e6, lng: Math.round(e.latlng.lng * 1e6) / 1e6 }));
       layers.current.pins = lf.layerGroup().addTo(m);
@@ -108,18 +114,73 @@ export function SiteMap({ pins, office, ring, route = [], tiles = "street", plac
       L.marker([office.lat, office.lng], { icon: L.divIcon({ className: "sm-icon", html: `<div class="sm-office">${OFFICE_SVG}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] }), zIndexOffset: 900, keyboard: false })
         .bindTooltip(esc(office.name), { direction: "top", offset: [0, -16], className: "sm-tip" }).addTo(g);
     }
-    // later pins draw on top: dimmed first, then plain, then route stops, then the picked one
+    // What each zoom shows (Properties › Map can hold 300+ societies):
+    //   city (≤12): plain dots, and dots close together become one count bubble;
+    //   area (13–14): round logo / initials badges, close ones still grouped, names on hover;
+    //   street (≥15): badge + name, a name that would cover one already drawn is hidden (still shown on hover/tap).
+    // Route stops and the picked society are never grouped and always show their name.
+    const z = m.getZoom();
+    const level = z <= 12 ? "city" : z <= 14 ? "area" : "street";
     const rank = (p: MapPin) => (p.selected ? 3 : p.stop ? 2 : p.dim ? 0 : 1);
-    [...pins].sort((a, b) => rank(a) - rank(b)).forEach((p) => {
-      const size = p.stop ? 28 : p.selected ? 22 : 16;
-      const html = p.stop ? `<div class="sm-pin sm-stop${p.selected ? " is-on" : ""}">${p.stop}</div>` : `<div class="sm-pin${p.selected ? " is-on" : ""}${p.dim ? " is-dim" : ""}${p.approx ? " is-approx" : ""}"></div>`;
+    const px = (p: MapPin) => m.project([p.at.lat, p.at.lng], z);
+    const special = pins.filter((p) => p.stop || p.selected);
+    const plain = pins.filter((p) => !p.stop && !p.selected);
+    const R = level === "city" ? 34 : level === "area" ? 28 : 22; // badges that would sit on top of each other always group
+    const groups: { pts: MapPin[]; at: Leaflet.Point }[] = [];
+    // busier (not dimmed) societies claim their spot first; dimmed ones only group with dimmed ones
+    [...plain].sort((a, b) => rank(b) - rank(a)).forEach((p) => {
+      const at = px(p);
+      const hit = R ? groups.find((g2) => !!g2.pts[0].dim === !!p.dim && g2.at.distanceTo(at) < R) : undefined;
+      if (hit) hit.pts.push(p); else groups.push({ pts: [p], at });
+    });
+    const singles = groups.filter((g2) => g2.pts.length === 1).map((g2) => g2.pts[0]);
+    groups.filter((g2) => g2.pts.length > 1).forEach((g2) => {
+      const n = g2.pts.length; const size = n < 10 ? 30 : n < 50 ? 36 : 42;
+      const ll = L.latLngBounds(g2.pts.map((p) => [p.at.lat, p.at.lng] as [number, number]));
+      L.marker(ll.getCenter(), { icon: L.divIcon({ className: "sm-icon", html: `<div class="sm-cluster${g2.pts[0].dim ? " is-dim" : ""}">${n}</div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }),
+        zIndexOffset: g2.pts[0].dim ? 0 : 150, title: `${n} societies`, keyboard: true })
+        .bindTooltip(esc(g2.pts.slice(0, 4).map((p) => p.name).join(", ") + (n > 4 ? ` and ${n - 4} more` : "")), { direction: "top", offset: [0, -size / 2 - 2], className: "sm-tip" })
+        .on("click", (e) => { L.DomEvent.stopPropagation(e); const sw = ll.getSouthWest(), ne = ll.getNorthEast(); if (sw.equals(ne)) m.setView(sw, Math.min(z + 2, 18)); else m.fitBounds(ll, { padding: [60, 60], maxZoom: Math.max(z + 1, 15) }); })
+        .addTo(g);
+    });
+
+    // names on the street level: the picked one and route stops first, then busier ones; a name that overlaps one already placed is skipped
+    const taken: { x1: number; y1: number; x2: number; y2: number }[] = [];
+    const nameBox = (p: MapPin, size: number, above: boolean) => {
+      const at = px(p); const w = Math.min(160, p.name.length * 6.6 + 16);
+      return above ? { x1: at.x - w / 2, y1: at.y - size / 2 - 26, x2: at.x + w / 2, y2: at.y - size / 2 - 2 } : { x1: at.x - w / 2, y1: at.y + size / 2 + 2, x2: at.x + w / 2, y2: at.y + size / 2 + 24 };
+    };
+    const badgeSize = (p: MapPin) => (p.stop ? 28 : level === "city" ? (p.selected ? 22 : 16) : level === "area" ? (p.selected ? 34 : 30) : (p.selected ? 38 : 34));
+    special.forEach((p) => taken.push(nameBox(p, badgeSize(p), true)));
+    // badges are never covered by a name either
+    [...singles, ...special].forEach((p) => { const at = px(p); const h = badgeSize(p) / 2 + 1; taken.push({ x1: at.x - h, y1: at.y - h, x2: at.x + h, y2: at.y + h }); });
+    groups.filter((g2) => g2.pts.length > 1).forEach((g2) => { const c = m.project(L.latLngBounds(g2.pts.map((p) => [p.at.lat, p.at.lng] as [number, number])).getCenter(), z); taken.push({ x1: c.x - 22, y1: c.y - 22, x2: c.x + 22, y2: c.y + 22 }); });
+    const named = new Set<string>();
+    if (level === "street") [...singles].sort((a, b) => rank(b) - rank(a)).forEach((p) => {
+      const r = nameBox(p, badgeSize(p), false); const own = badgeSize(p) / 2 + 1; const at = px(p);
+      const others = taken.filter((t) => !(t.x1 === at.x - own && t.y1 === at.y - own)); // its own badge doesn't count
+      if (!others.some((t) => r.x1 < t.x2 && r.x2 > t.x1 && r.y1 < t.y2 && r.y2 > t.y1)) { taken.push(r); named.add(p.id); }
+    });
+
+    const badge = (p: MapPin) => {
+      const ini = esc(p.initials || p.name.slice(0, 2).toUpperCase());
+      const img = p.logo ? `<img src="${esc(p.logo)}" alt="" loading="lazy" decoding="async" draggable="false" onerror="this.remove()">` : "";
+      const cls = `sm-badge${p.selected ? " is-on" : ""}${p.dim ? " is-dim" : ""}${p.approx ? " is-approx" : ""}${p.logo ? " has-logo" : ""}`;
+      return `<div class="${cls}" style="--sm-c:${esc(p.color || "var(--primary)")}"><span>${ini}</span>${img}</div>${named.has(p.id) ? `<div class="sm-name${p.dim ? " is-dim" : ""}">${esc(p.name)}</div>` : ""}`;
+    };
+    // later pins draw on top: dimmed first, then plain, then route stops, then the picked one
+    [...singles, ...special].sort((a, b) => rank(a) - rank(b)).forEach((p) => {
+      const size = badgeSize(p);
+      const html = p.stop ? `<div class="sm-pin sm-stop${p.selected ? " is-on" : ""}">${p.stop}</div>`
+        : level === "city" ? `<div class="sm-pin${p.selected ? " is-on" : ""}${p.dim ? " is-dim" : ""}${p.approx ? " is-approx" : ""}"></div>` : badge(p);
+      const always = !!p.stop || !!p.selected;
       L.marker([p.at.lat, p.at.lng], { icon: L.divIcon({ className: "sm-icon", html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }), zIndexOffset: rank(p) * 100, title: p.name, riseOnHover: true, draggable: !!p.draggable && !!p.selected, autoPan: true })
-        .bindTooltip(esc(p.name), { direction: "top", offset: [0, -size / 2 - 2], className: "sm-tip", permanent: !!p.stop || !!p.selected })
+        .bindTooltip(esc(p.name), { direction: "top", offset: [0, -size / 2 - 2], className: "sm-tip", permanent: always })
         .on("click", (e) => { L.DomEvent.stopPropagation(e); handlers.current.onPin?.(p.id); })
         .on("dragend", (e) => { const ll = (e.target as Leaflet.Marker).getLatLng(); handlers.current.onMove?.(p.id, { lat: Math.round(ll.lat * 1e6) / 1e6, lng: Math.round(ll.lng * 1e6) / 1e6 }); })
         .addTo(g);
     });
-  }, [L, pins, office, ring, route]);
+  }, [L, pins, office, ring, route, zoom]);
 
   // fit everything in view when the set of pins changes (not on every redraw)
   React.useEffect(() => {

@@ -246,10 +246,29 @@ def set_status(ident):
 @bp.get("/<uuid:ident>/history")
 @protect("units.read")
 def history(ident):
+    """The flat's History, newest first, 30 at a time (`?page=2` for older entries). Same paging as remarks."""
     u = unit_res.get_or_404(ident)
-    rows = db.session.query(UnitEvent).filter(UnitEvent.unit_id == u.id).order_by(UnitEvent.created_at.desc()).limit(50).all()
+    page = max(1, request.args.get("page", 1, type=int) or 1)
+    per = 30
+    q = db.session.query(UnitEvent).filter(UnitEvent.unit_id == u.id)
+    rows = q.order_by(UnitEvent.created_at.desc(), UnitEvent.id.desc()).offset((page - 1) * per).limit(per + 1).all()
     names = inventory.user_names({r.user_id for r in rows})
-    return ok([{**r.to_dict(), "user_name": names.get(r.user_id)} for r in rows])
+    mine = {c["key"]: c for c in inventory.flat_statuses()}
+    return ok([_event_dict(r, names, mine) for r in rows[:per]], {"page": page, "has_more": len(rows) > per, "total": q.count()})
+
+
+def _custom_look(key: str | None, mine: dict) -> tuple[str | None, str | None]:
+    """The owner's name and colour for one of their statuses; a status they later removed still reads sensibly."""
+    if not key:
+        return None, None
+    c = mine.get(key)
+    return (c["label"], c.get("color")) if c else (key.removeprefix("c_").replace("_", " ").capitalize(), None)
+
+
+def _event_dict(r: UnitEvent, names: dict, mine: dict) -> dict:
+    fl, fc = _custom_look(r.from_custom, mine)
+    tl, tc = _custom_look(r.to_custom, mine)
+    return {**r.to_dict(), "user_name": names.get(r.user_id), "from_label": fl, "from_color": fc, "to_label": tl, "to_color": tc}
 
 
 def _remark_dict(r: UnitRemark, names: dict) -> dict:

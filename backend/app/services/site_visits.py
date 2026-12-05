@@ -108,6 +108,29 @@ def _where(p: Project) -> str:
     return ", ".join(x for x in (p.sector, p.locality, p.city) if x)
 
 
+_STOP = {"the", "by", "at", "of", "and", "in", "phase", "tower", "towers", "residency", "residences", "apartments", "apartment", "society", "chs"}
+# Calm, readable badge colours (white text passes contrast on each); a society keeps the same one every time.
+_BADGE = ("#2563eb", "#0f766e", "#7c3aed", "#c2410c", "#be185d", "#15803d", "#b45309", "#0e7490", "#4338ca", "#9f1239", "#4d7c0f", "#6d28d9")
+
+
+def initials(name: str) -> str:
+    """'DLF The Crest' -> 'DC', 'Ireo Victory Valley' -> 'IV', 'M3M' -> 'M3'. What a society's map badge shows when it has no logo."""
+    words = [w for w in re.findall(r"[A-Za-z0-9]+", name or "")]
+    keep = [w for w in words if w.lower() not in _STOP] or words
+    if not keep:
+        return "?"
+    if len(keep) == 1:
+        return keep[0][:2].upper()
+    return (keep[0][0] + keep[1][0]).upper()
+
+
+def badge_color(name: str) -> str:
+    h = 0
+    for ch in (name or "").lower():
+        h = (h * 31 + ord(ch)) & 0xFFFFFFFF
+    return _BADGE[h % len(_BADGE)]
+
+
 def map_data(ws) -> dict:
     """Every project, pinned or not, with what a popup needs: price from, free flats, sizes, first photo."""
     projects = db.session.query(Project).filter(Project.workspace_id == ws.id, Project.deleted_at.is_(None)).order_by(Project.name).all()
@@ -117,21 +140,27 @@ def map_data(ws) -> dict:
         Unit.project_id.in_(pids), Unit.deleted_at.is_(None), Unit.status.in_(inventory.AVAILABLE), Unit.sale_price.isnot(None)
     ).group_by(Unit.project_id).all()) if pids else {}
     covers: dict = {}
+    logos: dict = {}
     if pids:
         for f in db.session.query(FileAsset).filter(FileAsset.project_id.in_(pids), FileAsset.unit_id.is_(None), FileAsset.deleted_at.is_(None),
-                                                    FileAsset.doc_kind == "photo").order_by(FileAsset.created_at):
-            covers.setdefault(f.project_id, f)
-    st = storage.get_storage() if covers else None
+                                                    FileAsset.doc_kind.in_(("photo", "logo"))).order_by(FileAsset.created_at):
+            if f.doc_kind == "photo":
+                covers.setdefault(f.project_id, f)
+            else:
+                logos[f.project_id] = f  # the newest logo wins
+    st = storage.get_storage() if covers or logos else None
     out = []
     for p in projects:
         s = inventory.summarize(by_project[p.id]) if pids else {"available": 0, "total": 0}
-        cover = covers.get(p.id)
+        cover, logo = covers.get(p.id), logos.get(p.id)
         out.append({
             "id": str(p.id), "name": p.name, "developer": p.developer, "stage": p.stage, "kind": p.kind, "where": _where(p),
             "city": p.city, "region": p.region, "latitude": p.latitude, "longitude": p.longitude, "pin_status": p.pin_status, "pin_label": p.pin_label,
             "starting_price": inventory.money(prices.get(p.id)), "available": s.get("available", 0), "flats": s.get("total", 0),
             "sizes": [z.get("label") for z in (p.sizes or []) if z.get("label")],
             "cover_url": st.signed_url(cover.storage_key, cover.filename, expires=3600) if cover else None,
+            "logo_url": st.signed_url(logo.storage_key, logo.filename, expires=3600) if logo else None,
+            "initials": initials(p.name), "color": badge_color(p.name),
         })
     return {"office": office(ws), "projects": out}
 

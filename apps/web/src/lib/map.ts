@@ -5,6 +5,8 @@ export type Office = { name: string; address: string | null; latitude: number; l
 export type MapProject = {
   id: string; name: string; developer: string | null; stage: string; kind: string; where: string; city: string | null; region: string | null;
   latitude: number | null; longitude: number | null; pin_status: PinStatus; pin_label: string | null; starting_price: number | null; available: number; flats: number; sizes: string[]; cover_url: string | null;
+  /** The society's logo (Edit details › Society logo); without one the map shows `initials` on `color`. */
+  logo_url?: string | null; initials?: string; color?: string;
 };
 /** How a pin was set: found by name, only the area found, placed by a person, not matched, or not looked up yet. */
 export type PinStatus = "auto" | "approx" | "manual" | "not_found" | null;
