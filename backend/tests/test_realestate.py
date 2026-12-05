@@ -212,3 +212,28 @@ def test_floor_counts_are_validated(client):
     assert r.status_code == 422
     r = client.post(f"/api/v1/projects/{pid}/towers", json={"name": "T", "floors": 2, "units_per_floor": 4, "floor_units": {"1": 0}})
     assert r.status_code == 201 and r.get_json()["data"]["units_created"] == 8
+
+
+def test_history_keeps_owner_statuses_and_pages(client):
+    """A change between two owner statuses that behave the same is still logged, with the owner's names; History pages 30 at a time."""
+    pid, tid = _project(client)
+    uid = client.get(f"/api/v1/projects/{pid}/towers/{tid}/building").get_json()["data"]["floors"][0]["units"][0]["id"]
+    body = {"statuses": [{"label": "Ready to move", "color": "#16a34a", "base": "for_sale"}, {"label": "Call back", "color": "#ff8800", "base": "for_sale"}]}
+    assert client.put("/api/v1/settings/flat-statuses", json=body).status_code == 200
+    client.post(f"/api/v1/units/{uid}/status", json={"status": "for_sale"})
+    client.post(f"/api/v1/units/{uid}/status", json={"status": "c_ready_to_move"})
+    client.post(f"/api/v1/units/{uid}/status", json={"status": "c_ready_to_move"})  # no change, not logged
+    client.post(f"/api/v1/units/{uid}/status", json={"status": "c_call_back"})
+    hist = client.get(f"/api/v1/units/{uid}/history").get_json()
+    rows = [e for e in hist["data"] if e["type"] == "status"]
+    assert len(rows) == 3
+    assert (rows[0]["from_label"], rows[0]["to_label"], rows[0]["to_color"]) == ("Ready to move", "Call back", "#ff8800")
+    assert rows[0]["from_status"] == rows[0]["to_status"] == "for_sale"
+    assert rows[1]["from_label"] is None and rows[1]["to_label"] == "Ready to move"
+    assert hist["meta"]["has_more"] is False
+    for i in range(32):
+        client.post(f"/api/v1/units/{uid}/status", json={"status": "sold" if i % 2 else "for_sale"})
+    first = client.get(f"/api/v1/units/{uid}/history").get_json()
+    second = client.get(f"/api/v1/units/{uid}/history", query_string={"page": 2}).get_json()
+    assert len(first["data"]) == 30 and first["meta"]["has_more"] is True and first["meta"]["total"] == len(first["data"]) + len(second["data"])
+    assert not {e["id"] for e in first["data"]} & {e["id"] for e in second["data"]}

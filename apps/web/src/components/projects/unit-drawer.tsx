@@ -1,11 +1,12 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { CalendarPlus, Check, EyeOff, Handshake, History, Pencil, Phone, Scale, Sparkles, UserRound, Wand2 } from "lucide-react";
+import { CalendarPlus, Check, EyeOff, Handshake, Pencil, Phone, Scale, Sparkles, UserRound, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { ApiError, Button, Drawer, Field, Input, NativeSelect, PriceInput, Skeleton, Textarea, cn, formatDate, timeAgo, useTheme, useToast, WhatsAppIcon, currencySymbol, formatMoney } from "@crm/ui";
+import { ApiError, Button, Drawer, Field, Input, NativeSelect, PriceInput, Skeleton, Textarea, cn, formatDate, useTheme, useToast, WhatsAppIcon, currencySymbol, formatMoney } from "@crm/ui";
+import { UnitHistory } from "./unit-history";
 import { UnitRemarks } from "./unit-remarks";
 import { ListingWriter } from "@/components/ai/listing-writer";
 import { AsyncSelect, toLocalInput } from "@/components/forms/fields";
@@ -20,7 +21,7 @@ import { api } from "@/lib/api";
 import { MAX_COMPARE, compare, useCompare } from "@/lib/compare";
 import { celebrate, useMotivationPrefs } from "@/components/motivation/celebration";
 import { BHK_OPTIONS, FACINGS, STATUS, STATUS_ORDER, UNIT_KINDS, holdLeft, money, priceLine, sizeMatches, unitFieldsFor } from "@/lib/realestate";
-import type { MatchLead, Project, Unit, UnitEvent, UnitStatus } from "@/lib/realestate";
+import type { MatchLead, Project, Unit, UnitStatus } from "@/lib/realestate";
 import { CallButton, useCanCall } from "@/components/calls/calling";
 
 const HOLDS = [[24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]] as const;
@@ -65,7 +66,6 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
   const unit = useQuery({ queryKey: ["unit", unitId], enabled: !!unitId, queryFn: () => api.get<Unit>(`/api/v1/units/${unitId}`) });
   const u = unit.data;
   const extras = u && has("custom_fields") ? unitFieldsFor(flatDefs, u.kind, u.bhk) : [];
-  const history = useQuery({ queryKey: ["unit-history", unitId], enabled: !!unitId, queryFn: () => api.get<UnitEvent[]>(`/api/v1/units/${unitId}/history`) });
   const sellable = !!u && ["vacant", "for_sale", "for_rent", "on_hold"].includes(u.status);
   const matches = useQuery({ queryKey: ["unit-matches", unitId, u?.status, u?.sale_price, u?.bhk], enabled: !!unitId && sellable, queryFn: () => api.get<MatchLead[]>(`/api/v1/units/${unitId}/matches`) });
 
@@ -278,21 +278,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
             </section>
           )}
 
-          <section aria-label="History">
-            <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><History className="size-4 text-fg-muted" /> History</h3>
-            {history.isLoading ? <Skeleton className="h-20 w-full" /> : !(history.data?.length) ? <p className="text-sm text-fg-muted">Nothing yet.</p> : (
-              <ol className="relative space-y-3 border-l border-border pl-4">
-                {history.data.map((e) => (
-                  <li key={e.id} className="relative text-sm">
-                    <span className="absolute -left-[21px] top-1.5 size-2.5 rounded-full border-2 border-surface" style={{ background: e.to_status ? STATUS[e.to_status].bg : "var(--fg-subtle)" }} />
-                    <p>{e.type === "status" && e.to_status ? <>Marked <b>{STATUS[e.to_status].label.toLowerCase()}</b>{e.from_status ? <span className="text-fg-muted"> (was {STATUS[e.from_status].label.toLowerCase()})</span> : null}</> : e.type === "visit" ? "Site visit" : e.type === "created" ? "Added to inventory" : e.note}</p>
-                    {e.note && e.type !== "note" && <p className="text-[0.8125rem] text-fg-muted">{e.note}</p>}
-                    <p className="text-xs text-fg-subtle" title={formatDate(e.created_at, "datetime")}>{e.user_name ? `${e.user_name} · ` : ""}{timeAgo(e.created_at)}</p>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
+          <UnitHistory unitId={u.id} />
         </div>
       )}
       {writer && u && <ListingWriter open={writing} onOpenChange={setWriting} unitId={u.id} projectId={u.project_id} label={`${u.name}${u.tower_name ? `, ${u.tower_name}` : ""}`} />}

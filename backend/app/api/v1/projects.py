@@ -256,15 +256,16 @@ def totals():
 @bp.get("/<uuid:pid>/media")
 @protect("projects.read")
 def media(pid):
-    """The project's brochure, society photos and floor plans, with short-lived links to show or download them."""
+    """The project's brochure, society photos, floor plans and logo, with short-lived links to show or download them."""
     project = res.get_or_404(pid)
     rows = db.session.query(FileAsset).filter(FileAsset.project_id == project.id, FileAsset.unit_id.is_(None), FileAsset.deleted_at.is_(None),
-                                              FileAsset.doc_kind.in_(("brochure", "photo", "floor_plan"))).order_by(FileAsset.created_at).all()
+                                              FileAsset.doc_kind.in_(("brochure", "photo", "floor_plan", "logo"))).order_by(FileAsset.created_at).all()
     st = storage.get_storage()
-    out: dict[str, list] = {"brochure": [], "photo": [], "floor_plan": []}
+    out: dict[str, list] = {"brochure": [], "photo": [], "floor_plan": [], "logo": []}
     for f in rows:
         out[f.doc_kind].append({**f.to_dict(), "url": st.signed_url(f.storage_key, f.filename, expires=3600)})
-    return ok({"brochures": out["brochure"], "photos": out["photo"], "floor_plans": out["floor_plan"], "max_photos": inventory.MAX_PROJECT_PHOTOS})
+    return ok({"brochures": out["brochure"], "photos": out["photo"], "floor_plans": out["floor_plan"], "logo": out["logo"][-1] if out["logo"] else None,
+               "max_photos": inventory.MAX_PROJECT_PHOTOS})
 
 
 @bp.post("/<uuid:pid>/cover")

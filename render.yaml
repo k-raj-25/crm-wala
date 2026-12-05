@@ -65,7 +65,7 @@ services:
       - key: SEED_DEMO               # "true" loads the demo workspace (demo@demo.crmwala.dev / Demo@12345). Staging only.
         value: "false"
       - key: DEMO_DATA_WORKSPACES    # optional: workspace slugs or owner emails (comma-separated) that get demo data for Marketing & ROI,
-        sync: false                  # Today's Plan and Learn & Grow on boot (once each; `flask demo-data --remove` takes it out). Staging only.
+        sync: false                  # Today's Plan, Learn & Grow and Gurgaon societies on boot (once each; `flask demo-data --remove` takes it out). Staging only.
       - key: COOKIE_SECURE
         value: "true"
       - key: ADMIN_REQUIRE_2FA

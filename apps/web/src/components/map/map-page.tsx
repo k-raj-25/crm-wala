@@ -92,7 +92,7 @@ function MapView() {
 
   const ids = new Set(shown.map((p) => p.id));
   const pins: Pin[] = pinned.map((p) => ({ id: p.id, name: p.name, at: pointOf(p)!, stop: stopNo.get(p.id), dim: !ids.has(p.id) && !stopNo.has(p.id), selected: p.id === selected,
-    approx: p.pin_status === "approx", draggable: can("projects.update") }));
+    approx: p.pin_status === "approx", draggable: can("projects.update"), logo: p.logo_url, initials: p.initials, color: p.color }));
   const notFound = unplaced.filter((p) => p.pin_status === "not_found");
   const lookingUp = unplaced.filter((p) => p.pin_status == null);
 
