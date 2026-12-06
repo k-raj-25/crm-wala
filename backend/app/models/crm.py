@@ -622,11 +622,13 @@ class UnitEvent(Base, UUIDPk, Tenant, Serializable):
     __tablename__ = "unit_events"
 
     unit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("units.id", ondelete="CASCADE"), index=True)
-    type: Mapped[str] = mapped_column(String(20))  # created|status|note|visit
+    type: Mapped[str] = mapped_column(String(20))  # created|status|edited|remark|note|visit|follow_up
     from_status: Mapped[str | None] = mapped_column(String(15))
     to_status: Mapped[str | None] = mapped_column(String(15))
     from_custom: Mapped[str | None] = mapped_column(String(40))  # the owner's own status key (Settings > Flat statuses), if any
     to_custom: Mapped[str | None] = mapped_column(String(40))
+    # "edited" rows: every field one save of Edit details changed, [{field, label, kind, from, to}] (kind: text|money|area)
+    changes: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     note: Mapped[str | None] = mapped_column(String(500))
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     lead_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"))
