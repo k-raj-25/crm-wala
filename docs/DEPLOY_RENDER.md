@@ -147,6 +147,6 @@ Then: add custom domains (`app.example.com`, `admin.example.com`) under each web
 - **Why the API is private:** the apps proxy `/api` and `/admin-api` to it, which keeps cookies same-site (no CORS) and keeps the admin API off the public internet. `TRUSTED_PROXY_HOPS=2` tells the API to trust the Render load balancer *and* the Next.js proxy when reading client IPs; keep the API private or the header can be spoofed.
 - **Restrict the admin console further** with `ADMIN_ALLOWED_IPS` (comma-separated). Note this checks the visitor's IP, so use fixed office/VPN addresses.
 - **One worker only.** The worker embeds the scheduler (`-B`). Don't scale it above 1 instance; scale the API instead.
-- **Migrations** run on every API start (`flask db upgrade`). With more than one API instance, move that to a Render *pre-deploy command* so only one process migrates.
+- **Migrations** run on every API start (`flask db upgrade heads`, so two open migration branches never stop the boot). With more than one API instance, move that to a Render *pre-deploy command* so only one process migrates.
 - **Backups:** enable Postgres PITR / scheduled backups on a paid database plan, and follow `docs/OPERATIONS.md`.
 - This blueprint was written against Render's documented Blueprint spec but **has not been deployed from this environment**; if Render's validator rejects a field name (plans and property names change), fix that line and re-sync.
