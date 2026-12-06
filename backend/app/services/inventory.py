@@ -129,8 +129,105 @@ def log_event(unit: Unit, type_: str, *, from_status=None, to_status=None, from_
     """Add a row to the flat's History. Rows are never edited or deleted."""
     uid = user_id or (g.user.id if getattr(g, "user", None) else None)
     e = UnitEvent(workspace_id=unit.workspace_id, unit_id=unit.id, type=type_, from_status=from_status, to_status=to_status,
-                  from_custom=from_custom, to_custom=to_custom, note=(note or None) and note[:500], user_id=uid, lead_id=lead_id, contact_id=contact_id)
+                  from_custom=from_custom, to_custom=to_custom, note=(note or None) and note[:500], user_id=uid, lead_id=lead_id, contact_id=contact_id,
+                  changes=[])
     db.session.add(e)
+    return e
+
+
+# What Edit details can change, in the order History lists them, and how each value is shown there.
+# "money" and "area" values stay numbers so the app can write them in the workspace's currency/units.
+EDIT_FIELDS: list[tuple[str, str, str]] = [
+    ("number", "Unit number", "text"), ("kind", "Type", "kind"), ("bhk", "Size", "text"), ("area_sqft", "Area (sq ft)", "area"),
+    ("facing", "Facing", "text"), ("sale_price", "Sale price", "money"), ("monthly_rent", "Monthly rent", "money"),
+    ("owner_contact_id", "Flat owner", "contact"), ("assigned_to_id", "Assigned to", "user"), ("follow_up_at", "Next follow-up", "date"),
+    ("is_approved", "Visible in inventory", "bool"), ("tags", "Tags", "list"), ("notes", "Notes", "text"),
+]
+_TEXT_MAX = 300  # long notes are cut in History; the full text stays on the flat
+
+
+def _plain(v, kind: str, people: dict, users: dict, tz) -> object:
+    """A stored value as History shows it. None means it was empty."""
+    if v is None or v == "" or v == []:
+        return None
+    if kind in ("money", "area"):
+        return float(v)
+    if kind == "kind":
+        return str(v).replace("_", " ").capitalize()
+    if kind == "contact":
+        return people.get(str(v)) or "Someone removed"
+    if kind == "user":
+        return users.get(str(v)) or "Someone removed"
+    if kind == "bool":
+        return "Yes" if v else "No"
+    if kind == "list":
+        return ", ".join(str(x) for x in v)
+    if kind == "date":
+        try:
+            d = dt.datetime.fromisoformat(str(v))
+            return (d.astimezone(tz) if tz and d.tzinfo else d).date().isoformat()
+        except ValueError:
+            return str(v)[:10]
+    s = str(v)
+    return s if len(s) <= _TEXT_MAX else s[: _TEXT_MAX - 1] + "…"
+
+
+def _custom_plain(d, v) -> object:
+    if v is None or v == "" or v == []:
+        return None
+    if d is not None and d.field_type == "checkbox":
+        return "Yes" if v else "No"
+    if d is not None and d.field_type == "currency":
+        return float(v)
+    if isinstance(v, list):
+        return ", ".join(str(x) for x in v)
+    s = str(v)
+    return s if len(s) <= _TEXT_MAX else s[: _TEXT_MAX - 1] + "…"
+
+
+def edit_changes(unit: Unit, before: dict) -> list[dict]:
+    """Every field Edit details changed on this flat: [{field, label, kind, from, to}]. Status has its own History row."""
+    from zoneinfo import ZoneInfo
+
+    from app.models import CustomFieldDef
+
+    after = unit.to_dict()
+    ws = getattr(g, "workspace", None)
+    try:
+        tz = ZoneInfo((ws.timezone if ws is not None else None) or "Asia/Kolkata")
+    except Exception:  # noqa: BLE001 - a bad zone name must never stop a save
+        tz = None
+    changed = [(f, label, kind) for f, label, kind in EDIT_FIELDS if before.get(f) != after.get(f)]
+    ids = {k: {str(x) for f, _, kind in changed if kind == k for x in (before.get(f), after.get(f)) if x} for k in ("contact", "user")}
+    people = {str(r.id): f"{r.first_name} {r.last_name or ''}".strip()
+              for r in db.session.query(Contact.id, Contact.first_name, Contact.last_name).filter(Contact.id.in_(ids["contact"])).all()} if ids["contact"] else {}
+    users = {str(k): v for k, v in user_names(ids["user"]).items()}
+    out = []
+    for f, label, kind in changed:
+        a, b = _plain(before.get(f), kind, people, users, tz), _plain(after.get(f), kind, people, users, tz)
+        if a != b:
+            out.append({"field": f, "label": label, "kind": "money" if kind == "money" else "area" if kind == "area" else "text", "from": a, "to": b})
+    old_c, new_c = before.get("custom") or {}, after.get("custom") or {}
+    keys = [k for k in dict.fromkeys([*old_c, *new_c]) if old_c.get(k) != new_c.get(k)]
+    if keys:
+        defs = {d.key: d for d in db.session.query(CustomFieldDef).filter(CustomFieldDef.workspace_id == unit.workspace_id,
+                                                                         CustomFieldDef.entity_type == "unit", CustomFieldDef.key.in_(keys)).all()}
+        for k in keys:
+            d = defs.get(k)
+            a, b = _custom_plain(d, old_c.get(k)), _custom_plain(d, new_c.get(k))
+            if a != b:
+                out.append({"field": f"custom.{k}", "label": d.label if d else k.replace("_", " ").capitalize(),
+                            "kind": "money" if d is not None and d.field_type == "currency" else "text", "from": a, "to": b})
+    return out
+
+
+def log_edit(unit: Unit, before: dict, *, note: str | None = None) -> UnitEvent | None:
+    """One History row for one save of Edit details, listing every field it changed (old -> new). Nothing changed, no row."""
+    changes = edit_changes(unit, before)
+    if not changes:
+        return None
+    e = log_event(unit, "edited", note=note)
+    e.changes = changes
     return e
 
 

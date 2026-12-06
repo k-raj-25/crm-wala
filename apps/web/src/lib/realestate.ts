@@ -90,7 +90,10 @@ export type UnitEvent = {
   id: string; type: string; from_status: UnitStatus | null; to_status: UnitStatus | null; note: string | null; user_name: string | null; created_at: string;
   /** The owner's own status name/colour (Settings > Flat statuses) when the flat used one. */
   from_label: string | null; from_color: string | null; to_label: string | null; to_color: string | null;
+  /** "edited" rows: every field one save of Edit details changed. money/area values are numbers, the rest are ready to show. */
+  changes?: UnitChange[];
 };
+export type UnitChange = { field: string; label: string; kind: "text" | "money" | "area"; from: string | number | null; to: string | number | null };
 export type UnitRemark = { id: string; body: string; created_at: string; author_id: string | null; author_name: string | null };
 export type MatchLead = { id: string; name: string; phone: string | null; intent: string | null; bhk: string | null; budget_min: number | null; budget_max: number | null; status: string; score: number; reasons: string[] };
 

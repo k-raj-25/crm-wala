@@ -209,8 +209,8 @@ class UnitResource(CrudResource):
             inventory.apply_status(unit, st)
         if "follow_up_at" in changes or "assigned_to_id" in changes:
             inventory.sync_follow_up_task(unit)
-        if "follow_up_at" in changes and changes["follow_up_at"] != before.get("follow_up_at"):
-            inventory.log_event(unit, "follow_up", note=("Next follow-up set" if unit.follow_up_at else "Next follow-up cleared"))
+        db.session.flush()
+        inventory.log_edit(unit, before)  # every changed field, old -> new, in the flat's History (follow-up date included)
 
 
 def _where(p) -> str:
@@ -300,6 +300,7 @@ def add_remark(ident):
         raise bad_request("Write something first")
     r = UnitRemark(workspace_id=g.workspace.id, unit_id=u.id, author_id=g.user.id, body=body)
     db.session.add(r)
+    inventory.log_event(u, "remark", note=body)  # History shows that a remark was added, and its first 500 characters
     db.session.commit()
     db.session.refresh(r)
     return created(_remark_dict(r, inventory.user_names({g.user.id})))
