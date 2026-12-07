@@ -13,7 +13,7 @@ NOTIFICATION_TYPES = {
     "new_lead": "New lead", "task_assigned": "Assigned task", "task_completed": "Tasks your team finishes (owner and admins)", "deal_update": "Deal update", "mention": "Mention",
     "meeting_reminder": "Meeting reminder", "automation": "Automation result", "payment_issue": "Payment issue",
     "trial_ending": "Trial ending", "call": "Calls (incoming, missed, handed to you)",
-    "client_viewing": "A client opens a page you shared", "first_call": "Fresh leads not called in time",
+    "client_viewing": "A client opens a page you shared", "site_visit_signed": "A client signs a site visit (owner and admins)", "first_call": "Fresh leads not called in time",
     "first_call_report": "Daily first-call misses (managers)", "leave": "Leave requests and decisions",
     "rental_expiry": "Rent agreements ending soon", "rental_escalation": "Undecided rent renewals in your team (managers)", "training": "Training reminders from the owner",
     "team_chat": "Team chat messages (pop-ups and phone alerts)", "team_call": "Team calls (missed calls)", "system": "System notification",

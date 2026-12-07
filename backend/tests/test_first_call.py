@@ -187,3 +187,16 @@ def test_closing_time_summary_goes_to_managers_once_a_day(app):
         assert first_call.send_summaries(now=late)["sent"] == 0
     assert "Today's first-call misses" in _titles(mgr)
     assert "Today's first-call misses" not in _titles(rep)
+
+
+def test_a_late_clock_stops_nagging_after_half_a_day_even_if_the_job_never_ran(app):
+    owner, mgr, rep = _setup(app)
+    _lead(owner, owner_id=_user_id(rep))
+    assert len(rep.get("/api/v1/first-call/waiting").get_json()["data"]["items"]) == 1
+    with app.app_context(), bypass_scope():
+        fc = db.session.query(FirstCall).one()
+        fc.started_at -= dt.timedelta(hours=75)
+        fc.due_at -= dt.timedelta(hours=75)
+        db.session.commit()
+        assert fc.status == "pending"  # the minute job didn't run (no worker)
+    assert rep.get("/api/v1/first-call/waiting").get_json()["data"]["items"] == []

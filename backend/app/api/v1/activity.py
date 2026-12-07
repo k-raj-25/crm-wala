@@ -159,8 +159,10 @@ def upload_file():
     if rel.get("unit_id"):  # a unit's documents also belong to its project
         rel["project_id"] = db.session.query(Unit.project_id).filter(Unit.id == rel["unit_id"]).scalar()
     doc_kind = request.form.get("doc_kind") or None
-    if doc_kind and doc_kind not in ("brochure", "floor_plan", "price_list", "photo", "other"):
+    if doc_kind and doc_kind not in ("brochure", "floor_plan", "price_list", "photo", "logo", "other"):
         raise bad_request("Invalid document type")
+    if doc_kind == "logo" and (not mime.startswith("image/") or not rel.get("project_id") or rel.get("unit_id")):
+        raise ApiError(415, "unsupported_file_type", "A society logo must be a JPG, PNG or WebP image on a project.")
     if doc_kind == "photo":
         if not mime.startswith("image/"):
             raise ApiError(415, "unsupported_file_type", "Photos must be JPG, PNG, WebP or GIF images.")

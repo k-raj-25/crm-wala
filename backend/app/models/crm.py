@@ -5,7 +5,7 @@ import decimal
 import uuid
 
 from sqlalchemy import (
-    ARRAY, BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text,
+    ARRAY, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship, validates
@@ -372,6 +372,25 @@ class Meeting(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializabl
     ai: Mapped[dict | None] = mapped_column(JSONB)  # AI notes from the recording: {"status", "summary", "action_items", ...}
 
 
+class VisitSignoff(Base, UUIDPk, Timestamps, Tenant, Related, Serializable):
+    """A client's signed site-visit sheet from Client mode: how they rated each society they saw, the one they liked most, and their signature."""
+
+    __tablename__ = "visit_signoffs"
+
+    meeting_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("meetings.id", ondelete="SET NULL"), index=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)  # the advisor who showed the sites
+    client_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    client_phone: Mapped[str | None] = mapped_column(String(40))
+    # [{"project_id", "name", "ratings": {"location": 1-5, "space": .., "lifestyle": .., "value": ..}, "score": 4.25}]
+    societies: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    preferred_project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"))
+    satisfaction: Mapped[int | None] = mapped_column(Integer)  # 1-5, how the visit went
+    requests: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))  # "Floor plans", "Price and loan" ...
+    notes: Mapped[str | None] = mapped_column(Text)
+    signature: Mapped[str] = mapped_column(Text, nullable=False)  # a PNG data URL drawn by the client's finger
+    signed_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=text("now()"))
+
+
 class Email(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializable):
     __tablename__ = "emails"
 
@@ -515,6 +534,13 @@ class Project(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     sizes: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     video_url: Mapped[str | None] = mapped_column(String(500))  # walkthrough / drone video (YouTube, Drive, ...)
     custom: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))  # owner-defined fields (Settings > Custom fields > Projects)
+    # Where the society's gate is, for the Map page (Properties > Map)
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
+    # How the pin was set: auto (found by name), approx (only the area was found), manual (a person placed it),
+    # not_found (the address didn't match anything), None (not looked up yet). See services/geocode.py.
+    pin_status: Mapped[str | None] = mapped_column(String(12))
+    pin_label: Mapped[str | None] = mapped_column(String(300))  # what the map search matched, shown under the pin
 
     towers: Mapped[list["Tower"]] = relationship(back_populates="project", order_by="Tower.position", cascade="all, delete-orphan")
 
@@ -596,9 +622,13 @@ class UnitEvent(Base, UUIDPk, Tenant, Serializable):
     __tablename__ = "unit_events"
 
     unit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("units.id", ondelete="CASCADE"), index=True)
-    type: Mapped[str] = mapped_column(String(20))  # created|status|note|visit
+    type: Mapped[str] = mapped_column(String(20))  # created|status|edited|remark|note|visit|follow_up
     from_status: Mapped[str | None] = mapped_column(String(15))
     to_status: Mapped[str | None] = mapped_column(String(15))
+    from_custom: Mapped[str | None] = mapped_column(String(40))  # the owner's own status key (Settings > Flat statuses), if any
+    to_custom: Mapped[str | None] = mapped_column(String(40))
+    # "edited" rows: every field one save of Edit details changed, [{field, label, kind, from, to}] (kind: text|money|area)
+    changes: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     note: Mapped[str | None] = mapped_column(String(500))
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     lead_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"))
@@ -953,3 +983,36 @@ class LearnProgress(Base, UUIDPk, Tenant, Serializable):
     item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("learn_items.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     completed_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=text("now()"))
+
+
+class VisitFeedback(Base, UUIDPk, Timestamps, Tenant, Related, Serializable):
+    """The client's feedback after a site visit: made (pending) the moment the visit is marked done, filled in by the sales rep.
+
+    One per site visit (`meeting_id`). It carries the visit's client, project, flat and rep so every answer stays tied to them.
+    `status`: pending | completed. Reminders go to the rep until it is completed (services/visit_feedback.py)."""
+
+    __tablename__ = "visit_feedback"
+
+    meeting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("meetings.id", ondelete="CASCADE"), unique=True)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True)
+    unit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("units.id", ondelete="SET NULL"), index=True)
+    rep_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    task_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tasks.id", ondelete="SET NULL"))  # the "collect feedback" task
+    status: Mapped[str] = mapped_column(String(12), default="pending", server_default="pending", index=True)
+    rating: Mapped[int | None] = mapped_column(Integer)  # overall satisfaction, 1-5
+    property_rating: Mapped[int | None] = mapped_column(Integer)  # 1-5
+    location_rating: Mapped[int | None] = mapped_column(Integer)  # 1-5
+    liked: Mapped[str | None] = mapped_column(Text)
+    disliked: Mapped[str | None] = mapped_column(Text)
+    interest: Mapped[str | None] = mapped_column(String(15))  # buy|rent|both|undecided|not_interested
+    concerns: Mapped[str | None] = mapped_column(Text)
+    next_action: Mapped[str | None] = mapped_column(String(20))  # another_visit|call_back|send_details|negotiate|book|think|none
+    answers: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # [{question, answer}] from the checklist
+    confirmation_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("files.id", ondelete="SET NULL"))
+    confirmation_kind: Mapped[str | None] = mapped_column(String(10))  # signature|photo
+    follow_up_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    follow_up_task_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tasks.id", ondelete="SET NULL"))
+    reminders: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # [{"at": iso}] each reminder sent to the rep
+    last_reminder_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

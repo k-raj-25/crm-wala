@@ -209,8 +209,8 @@ class UnitResource(CrudResource):
             inventory.apply_status(unit, st)
         if "follow_up_at" in changes or "assigned_to_id" in changes:
             inventory.sync_follow_up_task(unit)
-        if "follow_up_at" in changes and changes["follow_up_at"] != before.get("follow_up_at"):
-            inventory.log_event(unit, "follow_up", note=("Next follow-up set" if unit.follow_up_at else "Next follow-up cleared"))
+        db.session.flush()
+        inventory.log_edit(unit, before)  # every changed field, old -> new, in the flat's History (follow-up date included)
 
 
 def _where(p) -> str:
@@ -246,10 +246,29 @@ def set_status(ident):
 @bp.get("/<uuid:ident>/history")
 @protect("units.read")
 def history(ident):
+    """The flat's History, newest first, 30 at a time (`?page=2` for older entries). Same paging as remarks."""
     u = unit_res.get_or_404(ident)
-    rows = db.session.query(UnitEvent).filter(UnitEvent.unit_id == u.id).order_by(UnitEvent.created_at.desc()).limit(50).all()
+    page = max(1, request.args.get("page", 1, type=int) or 1)
+    per = 30
+    q = db.session.query(UnitEvent).filter(UnitEvent.unit_id == u.id)
+    rows = q.order_by(UnitEvent.created_at.desc(), UnitEvent.id.desc()).offset((page - 1) * per).limit(per + 1).all()
     names = inventory.user_names({r.user_id for r in rows})
-    return ok([{**r.to_dict(), "user_name": names.get(r.user_id)} for r in rows])
+    mine = {c["key"]: c for c in inventory.flat_statuses()}
+    return ok([_event_dict(r, names, mine) for r in rows[:per]], {"page": page, "has_more": len(rows) > per, "total": q.count()})
+
+
+def _custom_look(key: str | None, mine: dict) -> tuple[str | None, str | None]:
+    """The owner's name and colour for one of their statuses; a status they later removed still reads sensibly."""
+    if not key:
+        return None, None
+    c = mine.get(key)
+    return (c["label"], c.get("color")) if c else (key.removeprefix("c_").replace("_", " ").capitalize(), None)
+
+
+def _event_dict(r: UnitEvent, names: dict, mine: dict) -> dict:
+    fl, fc = _custom_look(r.from_custom, mine)
+    tl, tc = _custom_look(r.to_custom, mine)
+    return {**r.to_dict(), "user_name": names.get(r.user_id), "from_label": fl, "from_color": fc, "to_label": tl, "to_color": tc}
 
 
 def _remark_dict(r: UnitRemark, names: dict) -> dict:
@@ -281,6 +300,7 @@ def add_remark(ident):
         raise bad_request("Write something first")
     r = UnitRemark(workspace_id=g.workspace.id, unit_id=u.id, author_id=g.user.id, body=body)
     db.session.add(r)
+    inventory.log_event(u, "remark", note=body)  # History shows that a remark was added, and its first 500 characters
     db.session.commit()
     db.session.refresh(r)
     return created(_remark_dict(r, inventory.user_names({g.user.id})))

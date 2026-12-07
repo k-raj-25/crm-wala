@@ -162,6 +162,14 @@ def daily_plan():
     return svc.run_all()
 
 
+@job("visit_feedback_reminders")
+def visit_feedback_reminders():
+    """Gently remind sales reps of client feedback still to fill in after a site visit."""
+    from app.services import visit_feedback
+
+    return visit_feedback.send_reminders()
+
+
 @job("check_first_calls")
 def check_first_calls():
     from app.services import first_call

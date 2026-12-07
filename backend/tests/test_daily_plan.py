@@ -133,14 +133,44 @@ def test_only_the_owner_and_admins_set_mandatory_tasks(app):
     assert rep.delete(f"{R}/{r['id']}").status_code == 403
 
 
-def test_a_routine_made_after_its_deadline_starts_on_its_next_day(app):
+def test_a_routine_saved_after_its_deadline_is_still_given_today_due_by_end_of_day(app):
     owner, rep, mgr = _team(app)
     now = dt.datetime.now(IST)
-    if now.hour < 2:  # just after midnight every deadline is still ahead; nothing to check
+    if now.hour < 2 or (now.hour, now.minute) >= (23, 58):  # deadline still ahead, or the day is over: nothing to check
         return
     made = _routine(owner, due_time="01:00")
-    assert made["made_today"] == 0 and made["next_on"] == (_today() + dt.timedelta(days=1)).isoformat()
-    assert _mandatory(rep) == []
+    assert made["made_today"] == 2 and made["made_late"] is True
+    eod = dt.datetime.combine(_today(), dt.time(23, 59), IST)
+    for cl in (rep, mgr):
+        (t,) = _mandatory(cl)
+        assert dt.datetime.fromisoformat(t["due_at"]) == eod and t["outcome"] == "pending"
+    # the daily hand-out itself still never gives a routine out after its deadline (a member who joins later gets it tomorrow)
+    with app.app_context(), bypass_scope():
+        ws = db.session.get(Workspace, _ws_id(owner))
+        assert daily_plan.ensure_day(ws, force=True)["created"] == 0
+
+
+def test_a_manager_added_next_to_the_owner_after_the_deadline_sees_it_today(app):
+    """Kamal 2026-12-04: a mandatory task for the owner and a manager showed in the owner's plan but not the manager's."""
+    owner, rep, mgr = _team(app)
+    now = dt.datetime.now(IST)
+    if now.hour < 2:
+        return
+    me = owner.get("/api/v1/auth/me").get_json()["data"]["user"]["id"]
+    if now.hour >= 22:
+        return
+    r = _routine(owner, due_time="22:00", assign_mode="people", user_ids=[me])  # the owner's own copy, given before the deadline
+    assert len(_mandatory(owner)) == 1 and _mandatory(mgr) == []
+    # later in the day: an earlier deadline (already passed) and the manager added
+    ch = owner.patch(f"{R}/{r['id']}", json={"due_time": "01:00", "user_ids": [me, _user_id(mgr)]}).get_json()["data"]
+    assert ch["made_today"] == 1 and ch["made_late"] is True and ch["today"]["total"] == 2
+    (t,) = _mandatory(mgr)
+    assert t["outcome"] == "pending" and t["assignee_id"] == _user_id(mgr)
+    # the owner's own copy follows the deadline they set, as before; the manager's keeps its end-of-day one on later edits
+    assert _mandatory(owner)[0]["outcome"] == "overdue"
+    owner.patch(f"{R}/{r['id']}", json={"title": "Check 99acres"})
+    (t,) = _mandatory(mgr)
+    assert t["title"] == "Check 99acres" and t["outcome"] == "pending"
 
 
 def test_changing_pausing_and_removing_a_routine_follows_through_today(app):

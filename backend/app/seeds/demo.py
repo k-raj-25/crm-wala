@@ -213,7 +213,7 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
     with bypass_scope(), first_call.paused():  # demo leads get made-up first-call history below, not live clocks
         existing = db.session.query(Workspace).filter_by(slug=SLUG).first()
         if existing:
-            # top up what newer screens need (Marketing & ROI, Today's Plan, Learn & Grow); each part is added once
+            # top up what newer screens need (Marketing & ROI, Today's Plan, Learn & Grow, Gurgaon societies); each part is added once
             from app.seeds import feature_demo
 
             with tenant_scope(existing.id):
@@ -460,7 +460,7 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
             db.session.flush()
             from app.seeds import feature_demo
 
-            feature_demo.seed(ws, ("marketing", "plan"), now)  # Marketing & ROI, Today's Plan
+            feature_demo.seed(ws, ("marketing", "plan", "societies"), now)  # Marketing & ROI, Today's Plan, Gurgaon societies on the Map
             ws.last_activity_at = now
             db.session.commit()
             counts = {"projects": len(projects), "units": len(all_units), "leads": len(leads), "contacts": len(contacts), "deals": db.session.query(Deal).count()}

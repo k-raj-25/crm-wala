@@ -61,3 +61,28 @@ def _days_ago(cl, n):
 
     today = dt.date.fromisoformat(cl.get("/api/v1/plan/report").get_json()["data"]["today"])
     return (today - dt.timedelta(days=n)).isoformat()
+
+
+def test_demo_data_adds_gurgaon_societies_pinned_on_the_map_once_and_takes_them_out(app):
+    from app.seeds import feature_demo
+
+    owner, _ = signup(app)
+    _project(owner)  # the workspace's own "Ireo Victory Valley" stays, and OSM's "Victory Valley" isn't added next to it
+    rows = feature_demo.societies()
+    assert len(rows) > 300 and len({r["name"].lower() for r in rows}) == len(rows)
+    assert all(28.3 < float(r["latitude"]) < 28.6 and 76.8 < float(r["longitude"]) < 77.2 for r in rows)
+    slug = owner.get("/api/v1/workspace").get_json()["data"]["slug"]
+
+    _run(app, "--workspace", slug, "--only", "societies")
+    m = owner.get("/api/v1/site-visits/map").get_json()["data"]["projects"]
+    demo = [p for p in m if p["pin_status"] == "auto"]
+    assert len(demo) == len(rows) - 1 and not any(p["name"] == "Victory Valley" for p in m) and all(p["latitude"] and p["longitude"] for p in demo)
+    vg = next(p for p in demo if p["name"] == "Vipul Greens")
+    assert vg["developer"] == "Vipul Ltd" and "Sector 48" in (vg["where"] or "")
+
+    _run(app, "--workspace", slug, "--only", "societies")  # again: nothing new
+    assert len(owner.get("/api/v1/site-visits/map").get_json()["data"]["projects"]) == len(m)
+
+    _run(app, "--workspace", slug, "--only", "societies", "--remove")
+    left = owner.get("/api/v1/site-visits/map").get_json()["data"]["projects"]
+    assert len(left) == len(m) - len(demo) and {p["name"] for p in left} >= {"Ireo Victory Valley"}

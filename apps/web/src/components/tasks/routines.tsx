@@ -67,7 +67,7 @@ const toDraft = (r: TaskRoutine): Draft => ({ id: r.id, title: r.title, descript
 /** What the owner is told after saving: whose plan it reached today, or when it starts. */
 function reach(r: TaskRoutine, today: string) {
   const n = r.made_today ?? 0;
-  if (n > 0) return n === 1 ? "Added to 1 person's plan for today." : `Added to ${n} people's plans for today.`;
+  if (n > 0) return `${n === 1 ? "Added to 1 person's plan for today." : `Added to ${n} people's plans for today.`}${r.made_late ? " Today's deadline had passed, so today it's due by 11:59 PM." : ""}`;
   if (!r.active) return "It's paused, so nobody gets it until you turn it back on.";
   if (r.next_on && r.next_on > today) return r.next_on === addDays(today, 1) ? "It starts tomorrow." : `It starts on ${dayShort(r.next_on)}.`;
   return undefined;

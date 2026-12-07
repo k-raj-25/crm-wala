@@ -12,13 +12,13 @@ from app.core.crud import CrudResource
 from app.core.errors import ApiError, not_found
 from app.core.responses import created, no_content, ok
 from app.extensions import db, limiter
-from app.models import Call, Company, Contact, Deal, Email, EmailTemplate, FileAsset, Lead, Meeting, Note, Project, Task, Unit, User
+from app.models import Call, Company, Contact, Deal, Email, EmailTemplate, FileAsset, Lead, Meeting, Note, Project, Task, Unit, User, VisitFeedback
 from app.models.base import utcnow
 from app.schemas.common import parse
 from app.schemas.crm import (
     CallIn, CallPatch, EmailLogIn, EmailSendIn, EmailTemplateIn, MeetingIn, MeetingPatch, NoteIn, NotePatch,
 )
-from app.services import activities, audit, events, inventory, mailbox, notifications
+from app.services import activities, audit, events, inventory, mailbox, notifications, visit_feedback
 from app.services.related import attach_related
 from app.services.usage import check_limit
 
@@ -162,6 +162,11 @@ class MeetingResource(_Related):
             d["has_transcript"] = bool(d.pop("transcript", None))  # long; asked for on its own at /meetings/<id>/transcript
             if d.get("ai"):
                 d["ai"] = privacy.scrub(d["ai"])
+        visits = [o.id for o in objs if o.kind == "site_visit"]
+        if visits:  # the feedback badge on each site visit: Feedback Pending / Follow-up Required / Feedback Completed
+            fbs = visit_feedback.summary(db.session.query(VisitFeedback).filter(VisitFeedback.meeting_id.in_(visits)).all())
+            for o, d in zip(objs, out):
+                d["feedback"] = fbs.get(o.id)
         return out
 
     create_schema, patch_schema = MeetingIn, MeetingPatch
@@ -192,6 +197,7 @@ class MeetingResource(_Related):
             activities.log_activity("meeting", f"Meeting completed: {m.title}", body=m.summary, lead_id=m.lead_id, contact_id=m.contact_id,
                                     company_id=m.company_id, deal_id=m.deal_id, data={"meeting_id": str(m.id)})
             mailbox.touch_contacted(m, utcnow())
+            visit_feedback.on_visit_completed(m)  # a site visit done: the client's feedback is now pending
 
 
 class EmailResource(_Related):

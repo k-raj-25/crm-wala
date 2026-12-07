@@ -129,6 +129,7 @@ class ProjectResource(CrudResource):
             data[k] = places.tidy(data.get(k))
         data["sizes"] = _sizes(data.get("sizes"))
         data["video_url"] = _video(data.get("video_url"))
+        _pin(data, None)
         return data
 
     def prepare_update(self, obj, changes):
@@ -140,6 +141,11 @@ class ProjectResource(CrudResource):
             changes["sizes"] = _sizes(changes["sizes"], obj.id)
         if "video_url" in changes:
             changes["video_url"] = _video(changes["video_url"])
+        _pin(changes, obj)
+        # A new name or address: a pin the map search set is looked up again (a person's pin stays where they put it).
+        moved = any(k in changes and changes[k] != getattr(obj, k) for k in ("name", "address", *PLACE_FIELDS))
+        if moved and "latitude" not in changes and obj.pin_status != "manual":
+            changes.update(latitude=None, longitude=None, pin_status=None, pin_label=None)
         return changes
 
     def after_update(self, p, before, changes):
@@ -151,6 +157,22 @@ class ProjectResource(CrudResource):
 
     def after_delete(self, p):
         db.session.query(Unit).filter(Unit.project_id == p.id, Unit.deleted_at.is_(None)).update({"deleted_at": utcnow()}, synchronize_session=False)
+
+
+def _pin(data: dict, obj: Project | None) -> None:
+    """A map pin needs both halves: latitude -90..90 and longitude -180..180. Clearing one clears the other."""
+    if "latitude" not in data and "longitude" not in data:
+        return
+    lat = data.get("latitude", obj.latitude if obj else None)
+    lng = data.get("longitude", obj.longitude if obj else None)
+    if lat is None or lng is None:
+        data["latitude"] = data["longitude"] = None
+        data["pin_status"] = data["pin_label"] = None  # looked up again from the address next time the Map opens
+        return
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180) or (lat == 0 and lng == 0):
+        raise bad_request("That isn't a place on the map. Paste a Google Maps link or numbers like 28.4089, 77.0418", "invalid_location")
+    data["latitude"], data["longitude"] = round(float(lat), 6), round(float(lng), 6)
+    data["pin_status"], data["pin_label"] = "manual", None  # a person placed it: lookups never move it
 
 
 def _video(v: str | None) -> str | None:
@@ -234,15 +256,16 @@ def totals():
 @bp.get("/<uuid:pid>/media")
 @protect("projects.read")
 def media(pid):
-    """The project's brochure, society photos and floor plans, with short-lived links to show or download them."""
+    """The project's brochure, society photos, floor plans and logo, with short-lived links to show or download them."""
     project = res.get_or_404(pid)
     rows = db.session.query(FileAsset).filter(FileAsset.project_id == project.id, FileAsset.unit_id.is_(None), FileAsset.deleted_at.is_(None),
-                                              FileAsset.doc_kind.in_(("brochure", "photo", "floor_plan"))).order_by(FileAsset.created_at).all()
+                                              FileAsset.doc_kind.in_(("brochure", "photo", "floor_plan", "logo"))).order_by(FileAsset.created_at).all()
     st = storage.get_storage()
-    out: dict[str, list] = {"brochure": [], "photo": [], "floor_plan": []}
+    out: dict[str, list] = {"brochure": [], "photo": [], "floor_plan": [], "logo": []}
     for f in rows:
         out[f.doc_kind].append({**f.to_dict(), "url": st.signed_url(f.storage_key, f.filename, expires=3600)})
-    return ok({"brochures": out["brochure"], "photos": out["photo"], "floor_plans": out["floor_plan"], "max_photos": inventory.MAX_PROJECT_PHOTOS})
+    return ok({"brochures": out["brochure"], "photos": out["photo"], "floor_plans": out["floor_plan"], "logo": out["logo"][-1] if out["logo"] else None,
+               "max_photos": inventory.MAX_PROJECT_PHOTOS})
 
 
 @bp.post("/<uuid:pid>/cover")

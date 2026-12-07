@@ -47,6 +47,9 @@ class ProjectIn(Schema):
     sizes: list[ProjectSize] = Field(default_factory=list, max_length=20)
     video_url: str | None = Field(default=None, max_length=500)
     custom: dict[str, Any] = Field(default_factory=dict)
+    # The society's pin on Properties > Map
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
 
     @field_validator("amenities", "tags")
     @classmethod

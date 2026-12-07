@@ -195,11 +195,13 @@ def for_leads(lead_ids) -> dict:
 
 
 def waiting_for(ws_id, user_id, now: dt.datetime | None = None) -> list[dict]:
-    """My fresh leads still waiting for their first call: ticking ones, then missed ones nobody has called yet."""
+    """My fresh leads still waiting for their first call: ticking ones, then late ones nobody has called yet (for STILL_NAG after the deadline)."""
     now = now or utcnow()
     rows = (db.session.query(FirstCall, Lead).join(Lead, Lead.id == FirstCall.lead_id)
             .filter(FirstCall.workspace_id == ws_id, FirstCall.user_id == user_id, FirstCall.called_at.is_(None), Lead.deleted_at.is_(None),
-                    Lead.status.notin_(CLOSED), (FirstCall.status == "pending") | ((FirstCall.status == "missed") & (FirstCall.due_at > now - STILL_NAG)))
+                    Lead.status.notin_(CLOSED), FirstCall.status.in_(("pending", "missed")),
+                    # stop nagging after a while even when the minute job hasn't marked a late clock missed yet
+                    FirstCall.due_at > now - STILL_NAG)
             .order_by(FirstCall.due_at).limit(10).all())
     return [{"lead": {"id": str(lead.id), "name": lead.name, "source": lead.source}, **view(fc)} for fc, lead in rows]
 

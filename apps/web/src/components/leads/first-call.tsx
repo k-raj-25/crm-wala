@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, PhoneCall, PhoneMissed, Timer, UserX } from "lucide-react";
+import { ChevronDown, ChevronUp, PhoneCall, PhoneMissed, Timer, UserX, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
@@ -89,6 +89,18 @@ export function FirstCallBanner({ fc, call }: { fc?: FirstCall | null; call: Rea
 
 type Waiting = FirstCall & { lead: { id: string; name: string; source: string | null } };
 
+/** Alerts the rep closed with ×, per lead and clock, kept a day in this browser. */
+const HIDDEN_KEY = "crm.first-call.hidden";
+const DAY = 86_400_000;
+const hideKey = (i: Waiting) => `${i.lead.id}:${i.due_at}`;
+function readHidden(): Record<string, number> {
+  try {
+    const all = JSON.parse(localStorage.getItem(HIDDEN_KEY) || "{}") as Record<string, number>;
+    return Object.fromEntries(Object.entries(all).filter(([, at]) => Date.now() - at < DAY));
+  } catch { return {}; }
+}
+function saveHidden(h: Record<string, number>) { try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(h)); } catch { /* private window */ } }
+
 /** Bottom corner card for the rep while a fresh lead of theirs waits for its first call. Rings once per new lead. */
 export function CallNowPopup() {
   const { me, restricted } = useAccess(); const router = useRouter(); const path = usePathname(); const canCall = useCanCall();
@@ -97,6 +109,9 @@ export function CallNowPopup() {
   const q = useQuery({ queryKey: ["first-call-waiting"], enabled: !!me?.workspace && !restricted, refetchInterval: 15_000, refetchIntervalInBackground: bgPoll,
     queryFn: () => api.get<{ items: Waiting[] }>("/api/v1/first-call/waiting") });
   const [small, setSmall] = React.useState(false);
+  const [hidden, setHidden] = React.useState<Record<string, number>>({});
+  React.useEffect(() => setHidden(readHidden()), []);
+  const hide = (i: Waiting) => { const h = { ...readHidden(), [hideKey(i)]: Date.now() }; saveHidden(h); setHidden(h); };
   const rung = React.useRef<Set<string>>(new Set());
   const items = q.data?.items ?? [];
   const now = useNow(items.length > 0);
@@ -105,7 +120,7 @@ export function CallNowPopup() {
     if (fresh.length) { fresh.forEach((i) => rung.current.add(i.lead.id)); setSmall(false); playReminderSound("bell", 70); }
   }, [items]);
   // still ticking first (those can be saved), then late ones; not the lead already open on screen, which has its own countdown
-  const live = items.filter((i) => !state(i, now).waiting && !path.endsWith(i.lead.id));
+  const live = items.filter((i) => !state(i, now).waiting && !path.endsWith(i.lead.id) && !hidden[hideKey(i)]);
   const cur = live.find((i) => state(i, now).ticking) ?? live[0];
   if (!cur) return null;
   const s = state(cur, now);
@@ -121,6 +136,7 @@ export function CallNowPopup() {
           <p className="text-xs text-fg-muted">{s.late ? `First call ${dur(-s.left)} overdue` : <>Call within <b className="tabular text-danger">{clock(s.left)}</b></>}{more > 0 ? ` · ${more} more waiting` : ""}</p>
         </div>
         <Button size="icon-sm" variant="ghost" aria-label={small ? "Show more" : "Show less"} onClick={() => setSmall(!small)}>{small ? <ChevronUp /> : <ChevronDown />}</Button>
+        <Button size="icon-sm" variant="ghost" aria-label="Dismiss" title="Dismiss this alert" onClick={() => hide(cur)}><X /></Button>
       </div>
       {!small && <div className="mt-3 flex gap-2">
         {canCall ? <CallButton entity="lead" id={cur.lead.id} name={cur.lead.name} size="sm" variant="primary" className="flex-1" /> : null}
