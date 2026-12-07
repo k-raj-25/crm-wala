@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import {
-  Avatar, Badge, Button, Card, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, Drawer, EmptyState, ErrorState, Field, Input, NativeSelect, PriceInput,
-  Segmented, Skeleton, Textarea, cn, currencySymbol, formatMoney, timeAgo, useDebounce, useToast,
+  Avatar, Badge, Button, Card, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, Drawer, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, EmptyState, ErrorState, Field, Input, NativeSelect, PriceInput,
+  Segmented, Skeleton, Textarea, cn, currencySymbol, formatMoney, timeAgo, useDebounce, useMediaQuery, useToast,
 } from "@crm/ui";
 import { AsyncSelect, MemberSelect } from "@/components/forms/fields";
 import { PageContainer, PageHeader } from "@/components/shell/page";
@@ -70,10 +70,12 @@ export function priceLabel(r: Pick<BrokerRequirement, "kind" | "deal" | "price_m
   return null;
 }
 
-function FollowUpChip({ r, today }: { r: BrokerRequirement; today?: string }) {
+function FollowUpChip({ r, today, short }: { r: BrokerRequirement; today?: string; short?: boolean }) {
   if (!r.follow_up_date || r.status === "closed" || r.status === "dropped") return null;
   const overdue = today ? r.follow_up_date < today : false;
-  return <Badge tone={r.follow_up_due ? "danger" : "outline"} className="tabular"><CalendarClock className="size-3" />{r.follow_up_date === today ? "Follow up today" : overdue ? `Follow-up was ${dateLabel(r.follow_up_date)}` : `Follow up ${dateLabel(r.follow_up_date)}`}</Badge>;
+  const d = short ? day(r.follow_up_date).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : dateLabel(r.follow_up_date);
+  const text = r.follow_up_date === today ? (short ? "Today" : "Follow up today") : short ? d : overdue ? `Follow-up was ${d}` : `Follow up ${d}`;
+  return <Badge tone={r.follow_up_due ? "danger" : "outline"} className="tabular"><CalendarClock className="size-3" />{text}</Badge>;
 }
 
 /* ---------- add / edit ---------- */
@@ -181,17 +183,20 @@ export function RequirementDialog({ open, onOpenChange, row, kind = "needs_prope
 
 function Row({ r, today, onOpen, active }: { r: BrokerRequirement; today?: string; onOpen: () => void; active: boolean }) {
   const price = priceLabel(r);
+  const chip = <ColorChip color={STATUS[r.status].color}>{STATUS[r.status].label}</ColorChip>;
   return (
     <li id={`broker-req-${r.id}`}>
-      <button type="button" onClick={onOpen} className={cn("flex w-full flex-col gap-2 px-4 py-3.5 text-left hover:bg-surface-hover sm:flex-row sm:items-center sm:gap-4", active && "bg-primary-soft/40")}>
+      <button type="button" onClick={onOpen} className={cn("flex w-full flex-col gap-1 px-3.5 py-2.5 text-left hover:bg-surface-hover sm:flex-row sm:items-center sm:gap-4 sm:px-4 sm:py-3.5", active && "bg-primary-soft/40")}>
         <span className={cn("hidden size-9 shrink-0 place-items-center rounded-lg sm:grid [&_svg]:size-4", r.kind === "has_property" ? "bg-info-soft text-info" : "bg-warning-soft text-warning")} aria-hidden>{KIND[r.kind].icon}</span>
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium">{r.title}</span><ColorChip color={STATUS[r.status].color}>{STATUS[r.status].label}</ColorChip></span>
+          <span className="flex items-center gap-2"><span className="truncate font-medium sm:whitespace-normal">{r.title}</span><span className="hidden sm:inline-flex">{chip}</span></span>
           <span className="mt-0.5 block truncate text-[0.8125rem] text-fg-muted">
             <span className="sm:hidden">{KIND[r.kind].short} · </span>{r.broker_name}{r.broker_firm ? ` (${r.broker_firm})` : ""}{price ? ` · ${price}` : ""}
           </span>
         </span>
-        <span className="flex items-center gap-3 sm:w-[300px] sm:justify-end">
+        {/* phone: status, follow-up and who on one line */}
+        <span className="flex items-center gap-2 sm:hidden">{chip}<FollowUpChip r={r} today={today} short />{r.owner_name && <span className="ml-auto"><Avatar name={r.owner_name} size={18} /></span>}</span>
+        <span className="hidden items-center gap-3 sm:flex sm:w-[300px] sm:justify-end">
           <FollowUpChip r={r} today={today} />
           <span className="flex items-center gap-1.5 text-xs text-fg-subtle">{r.owner_name ? <><Avatar name={r.owner_name} size={16} />{r.owner_name}</> : "Nobody yet"}</span>
         </span>
@@ -354,25 +359,39 @@ export function BrokerRequirementsPage() {
   const open = (id: string | null) => router.replace(id ? `/app/broker-requirements?open=${id}` : "/app/broker-requirements", { scroll: false });
   const c = d?.counts;
   const add = can("leads.create");
+  const phone = useMediaQuery("(max-width: 639px)");
   return (
     <PageContainer>
-      <PageHeader title="Broker Requirements" description="Queries from brokers outside the CRM: a flat looking for a buyer or tenant, or a client looking for a flat."
-        actions={add ? <div className="flex gap-2">
+      <PageHeader title="Broker Requirements" className="mb-3 sm:mb-6"
+        actions={add ? (phone ? (
+          <DropdownMenu>
+            <DropdownTrigger asChild><Button size="sm"><Plus /> Add</Button></DropdownTrigger>
+            <DropdownContent align="end">
+              <DropdownItem icon={<House />} onSelect={() => setAdding("has_property")}>Broker has a flat</DropdownItem>
+              <DropdownItem icon={<UserSearch />} onSelect={() => setAdding("needs_property")}>Broker has a client</DropdownItem>
+            </DropdownContent>
+          </DropdownMenu>
+        ) : <div className="flex gap-2">
           <Button variant="secondary" onClick={() => setAdding("has_property")}><House /> Broker has a flat</Button>
           <Button onClick={() => setAdding("needs_property")}><Plus /> Broker has a client</Button>
-        </div> : undefined} />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Segmented value={kind} onChange={setKind} options={[
-          { value: "all", label: "All", icon: <Users /> },
-          { value: "has_property", label: <><span className="sm:hidden">Has a flat</span><span className="hidden sm:inline">Broker has a flat</span>{c?.has_property ? <span className="tabular text-fg-subtle">{c.has_property}</span> : null}</>, icon: <Building2 /> },
-          { value: "needs_property", label: <><span className="sm:hidden">Has a client</span><span className="hidden sm:inline">Broker has a client</span>{c?.needs_property ? <span className="tabular text-fg-subtle">{c.needs_property}</span> : null}</>, icon: <UserRound /> }]} />
-        <Segmented size="sm" value={view} onChange={setView} options={[
+        </div>) : undefined} />
+      {/* phone: two short rows (kind, then search + view + person) so the list starts on the first screen */}
+      <div className="mb-3 flex flex-wrap items-center gap-2 sm:mb-4">
+        <Segmented size={phone ? "sm" : "md"} className="w-full sm:w-auto" value={kind} onChange={setKind} options={[
+          { value: "all", label: "All", icon: phone ? undefined : <Users /> },
+          { value: "has_property", label: <><span className="sm:hidden">Has a flat</span><span className="hidden sm:inline">Broker has a flat</span>{c?.has_property ? <span className="tabular text-fg-subtle">{c.has_property}</span> : null}</>, icon: phone ? undefined : <Building2 /> },
+          { value: "needs_property", label: <><span className="sm:hidden">Has a client</span><span className="hidden sm:inline">Broker has a client</span>{c?.needs_property ? <span className="tabular text-fg-subtle">{c.needs_property}</span> : null}</>, icon: phone ? undefined : <UserRound /> }]} />
+        {!phone && <Segmented size="sm" value={view} onChange={setView} options={[
           { value: "open", label: <>Open{c?.open ? <span className="tabular text-fg-subtle">{c.open}</span> : null}</> },
           { value: "due", label: <>Follow-up due{c?.due ? <span className="tabular text-danger">{c.due}</span> : null}</> },
-          { value: "closed", label: "Closed" }, { value: "all", label: "All" }]} />
-        <div className="w-full sm:ml-auto sm:w-56"><Input className="h-8" placeholder="Search broker, area, BHK" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search" /></div>
-        {!!d?.team.length && <div className="w-full sm:w-44"><NativeSelect size="sm" value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Looked after by">
-          <option value="">Everyone</option>{d.team.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</NativeSelect></div>}
+          { value: "closed", label: "Closed" }, { value: "all", label: "All" }]} />}
+        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+          <Input className="h-8 min-w-0 flex-1 sm:w-56 sm:flex-none" placeholder={phone ? "Search" : "Search broker, area, BHK"} value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search" />
+          {phone && <div className="w-[7.5rem] shrink-0"><NativeSelect size="sm" value={view} onChange={(e) => setView(e.target.value as View)} aria-label="Show">
+            <option value="open">Open{c?.open ? ` (${c.open})` : ""}</option><option value="due">Due{c?.due ? ` (${c.due})` : ""}</option><option value="closed">Closed</option><option value="all">All</option></NativeSelect></div>}
+          {!!d?.team.length && <div className="w-[7.5rem] shrink-0 sm:w-44"><NativeSelect size="sm" value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Looked after by">
+            <option value="">Everyone</option>{d.team.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</NativeSelect></div>}
+        </div>
       </div>
       {res.isError ? <ErrorState onRetry={() => res.refetch()} /> : !d ? <Skeleton className="h-72 rounded-2xl" /> : !items.length ? (
         <Card><EmptyState icon={<Handshake />} title={view === "due" ? "No follow-ups due" : view === "closed" ? "Nothing closed yet" : "No broker requirements yet"}
@@ -383,7 +402,7 @@ export function BrokerRequirementsPage() {
           {items.map((r) => <Row key={r.id} r={r} today={d.today} active={r.id === openId} onOpen={() => open(r.id)} />)}
         </ul></Card>
       )}
-      <p className="mt-3 flex items-center gap-1.5 text-xs text-fg-subtle"><CalendarClock className="size-3.5" />A follow-up date puts a task in Today's Plan at 9 AM that day. Deal done or Dropped closes it.</p>
+      <p className="mt-3 hidden items-center gap-1.5 text-xs text-fg-subtle sm:flex"><CalendarClock className="size-3.5" />A follow-up date puts a task in Today's Plan at 9 AM that day. Deal done or Dropped closes it.</p>
       <RequirementDrawer r={current} today={d?.today} onClose={() => open(null)} onEdit={() => current && setEditing(current)} onDelete={() => current && setDeleting(current)} />
       <RequirementDialog open={!!adding} onOpenChange={(o) => !o && setAdding(null)} kind={adding ?? "needs_property"} onSaved={(r) => open(r.id)} />
       <RequirementDialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)} row={editing} />
