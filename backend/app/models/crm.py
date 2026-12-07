@@ -857,6 +857,42 @@ class RentalAgreement(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable
 Index("ix_rental_agreements_ws_status_end", RentalAgreement.workspace_id, RentalAgreement.renewal_status, RentalAgreement.end_date)
 
 
+class BrokerRequirement(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
+    """A query from a broker outside the CRM (Broker Requirements page). Two kinds on one list:
+    `has_property` = the broker has a flat and wants a buyer or tenant; `needs_property` = the broker has a client and wants a flat.
+    Tracked by status and a follow-up date (a 9 AM follow-up task), with an add-only `updates` log and the leads, flats or other
+    brokers' entries it was `shared` with. Matching lives in services/broker_requirements.py."""
+
+    __tablename__ = "broker_requirements"
+
+    kind: Mapped[str] = mapped_column(String(15), nullable=False)  # has_property | needs_property
+    deal: Mapped[str] = mapped_column(String(6), default="sale", server_default="sale")  # sale | rent
+    broker_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    broker_phone: Mapped[str | None] = mapped_column(String(40))
+    broker_firm: Mapped[str | None] = mapped_column(String(160))
+    client_name: Mapped[str | None] = mapped_column(String(160))  # the broker's client, or the flat's owner
+    property_type: Mapped[str | None] = mapped_column(String(20))  # apartment|villa|plot|office|shop|other
+    bhk: Mapped[str | None] = mapped_column(String(20))
+    area_sqft: Mapped[decimal.Decimal | None] = mapped_column(Numeric(10, 2))
+    location: Mapped[str | None] = mapped_column(String(300))  # society / sector / area, typed in
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True)
+    price_min: Mapped[decimal.Decimal | None] = mapped_column(Numeric(16, 2))  # budget from (needs_property)
+    price_max: Mapped[decimal.Decimal | None] = mapped_column(Numeric(16, 2))  # budget up to, or the asking price / rent (has_property)
+    details: Mapped[str | None] = mapped_column(Text)
+    commission: Mapped[str | None] = mapped_column(String(120))  # how the brokerage is split, e.g. "50-50"
+    status: Mapped[str] = mapped_column(String(10), default="new", server_default="new", index=True)  # new|working|shared|closed|dropped
+    follow_up_date: Mapped[dt.date | None] = mapped_column(Date, index=True)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)  # who looks after it
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    task_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # its open follow-up task
+    closed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    updates: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # [{at, by, text}] newest last, add-only
+    shared: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # [{type: lead|unit|broker, id, label, at, by}]
+
+
+Index("ix_broker_requirements_ws_kind_status", BrokerRequirement.workspace_id, BrokerRequirement.kind, BrokerRequirement.status)
+
+
 class WhatsAppTemplate(Base, UUIDPk, Timestamps, Tenant, Serializable):
     """A WhatsApp message template written in the CRM and sent to Meta for approval. Templates made in Meta's WhatsApp
     Manager aren't stored here; campaigns read approved ones straight from Meta. See services/wa_templates.py."""
