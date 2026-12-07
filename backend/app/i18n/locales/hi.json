@@ -1041,5 +1041,7 @@
 "Open Map under Properties in the left menu. The dark square is the office. Zoomed out, societies close together join into one numbered bubble; press it to zoom in on them.": "बाएँ मेन्यू में Properties के नीचे Map खोलें। गहरा चौकोर ऑफ़िस है। ज़ूम आउट होने पर पास-पास की सोसाइटी एक गिनती वाले बबल में जुड़ जाती हैं; उन पर ज़ूम करने के लिए बबल दबाएँ।",
 "Zoom in and each society shows its logo (or its initials on its own colour); closer still, its name too. A name that would cover another is hidden: point at or tap the pin to see it. Add a logo in Edit details › Society logo.": "ज़ूम इन करें तो हर सोसाइटी अपना लोगो दिखाती है (या अपने रंग पर अपने शुरुआती अक्षर); और पास जाने पर उसका नाम भी। जो नाम दूसरे को ढक दे वह छिप जाता है: देखने के लिए पिन पर पॉइंटर ले जाएँ या टैप करें। लोगो Edit details › Society logo में जोड़ें।",
 "See your societies on the Map": "अपनी सोसाइटी Map पर देखें",
-"Properties › Map shows every pinned project on a map, with your office, distances and a radius search.": "Properties › Map पर हर पिन की हुई प्रोजेक्ट नक्शे पर दिखती है, साथ में आपका ऑफ़िस, दूरी और दायरे वाली खोज।"
+"Properties › Map shows every pinned project on a map, with your office, distances and a radius search.": "Properties › Map पर हर पिन की हुई प्रोजेक्ट नक्शे पर दिखती है, साथ में आपका ऑफ़िस, दूरी और दायरे वाली खोज।",
+"Pin societies you're working on": "जिन सोसाइटी पर काम कर रहे हैं उन्हें पिन करें",
+"Keep up to 8 societies at the top of Projects for 7 days, 1 month or forever.": "8 तक सोसाइटी को 7 दिन, 1 महीने या हमेशा के लिए Projects में सबसे ऊपर रखें।"
 }
