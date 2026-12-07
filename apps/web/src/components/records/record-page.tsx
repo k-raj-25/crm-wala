@@ -35,6 +35,7 @@ import { WA_GREEN, WhatsAppTab } from "../whatsapp/whatsapp";
 import { WaCallButton } from "../whatsapp/wa-call";
 import { TeamChatButton } from "../chat/share";
 import { ScorePill } from "../list/cells";
+import { ShortlistsCard } from "../shortlists/lead-shortlists";
 
 type Entity = "lead" | "contact" | "company" | "deal";
 const PLURAL: Record<Entity, string> = { lead: "leads", contact: "contacts", company: "companies", deal: "deals" };
@@ -278,6 +279,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
             <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2 text-sm"><dt className="pt-1.5 text-[0.8125rem] text-fg-muted">Tags</dt><dd><TagInput value={rec.tags ?? []} onChange={(t) => save({ tags: t })} /></dd></div>
             {entity !== "deal" || true ? <InlineField label="Notes" multiline value={rec.description} onSave={(v) => save({ description: v })} editable={canEdit} placeholder="Add a description…" /> : null}
           </Section>
+          {entity === "contact" && <ShortlistsCard contactId={id} name={name} email={contact.email} />}
           {(customDefs.data?.length ?? 0) > 0 && has("custom_fields") && (
             <Section title="Custom fields">{customDefs.data!.map((d) => <CustomRow key={d.id} def={d} value={custom?.[d.key]} canEdit={canEdit} onSave={(v) => save({ custom: { [d.key]: v } })} />)}</Section>
           )}

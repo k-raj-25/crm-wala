@@ -893,6 +893,47 @@ class BrokerRequirement(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializab
 Index("ix_broker_requirements_ws_kind_status", BrokerRequirement.workspace_id, BrokerRequirement.kind, BrokerRequirement.status)
 
 
+class Shortlist(Base, UUIDPk, Timestamps, Tenant, Related, Serializable):
+    """A set of flats a rep picked for one lead or client, sent as a no-login link (/l/<token>). The client marks each one
+    Like / Maybe / Not for me; opens, views and answers go on the lead's timeline. See services/shortlists.py."""
+
+    __tablename__ = "shortlists"
+
+    token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)  # random, so a link can be turned off or expire
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    title: Mapped[str | None] = mapped_column(String(160))
+    message: Mapped[str | None] = mapped_column(Text)  # a line from the rep shown at the top of the page
+    hide_prices: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    expires_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    first_opened_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    last_opened_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    open_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    answered_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))  # the client pressed "Send my choices"
+    visit_requested_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class ShortlistItem(Base, UUIDPk, Tenant, Serializable):
+    """One card on a shortlist: a flat from Inventory (unit), a whole society (project), or a flat an outside broker has (broker)."""
+
+    __tablename__ = "shortlist_items"
+
+    shortlist_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shortlists.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)  # unit | project | broker
+    unit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("units.id", ondelete="SET NULL"))
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"))
+    broker_requirement_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("broker_requirements.id", ondelete="SET NULL"))
+    label: Mapped[str] = mapped_column(String(200), nullable=False)  # what the rep saw when picking, kept if the flat is later removed
+    note: Mapped[str | None] = mapped_column(String(300))  # the rep's line for the client: "East facing, best view"
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    reaction: Mapped[str | None] = mapped_column(String(10))  # like | maybe | no
+    reason: Mapped[str | None] = mapped_column(String(40))
+    comment: Mapped[str | None] = mapped_column(String(500))
+    viewed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    reacted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class WhatsAppTemplate(Base, UUIDPk, Timestamps, Tenant, Serializable):
     """A WhatsApp message template written in the CRM and sent to Meta for approval. Templates made in Meta's WhatsApp
     Manager aren't stored here; campaigns read approved ones straight from Meta. See services/wa_templates.py."""

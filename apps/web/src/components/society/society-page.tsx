@@ -23,7 +23,7 @@ export type SocietyPageData = {
   shared_with: string | null;
 };
 
-type View = { title: string; items: PublicFile[]; i: number };
+export type View = { title: string; items: PublicFile[]; i: number };
 const isImage = (f: PublicFile) => f.mime_type.startsWith("image/");
 const mb = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const AMENITY_ICONS: [RegExp, React.ElementType][] = [
@@ -307,7 +307,7 @@ function Gallery({ photos, name, onOpen }: { photos: PublicFile[]; name: string;
   );
 }
 
-function Lightbox({ view, onClose, onMove }: { view: View | null; onClose: () => void; onMove: (i: number) => void }) {
+export function Lightbox({ view, onClose, onMove }: { view: View | null; onClose: () => void; onMove: (i: number) => void }) {
   const n = view?.items.length ?? 0;
   const f = view?.items[view.i];
   const go = React.useCallback((d: number) => view && onMove((view.i + d + n) % n), [view, n, onMove]);
