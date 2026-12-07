@@ -1,7 +1,7 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { CalendarPlus, Check, EyeOff, Handshake, Pencil, Phone, Scale, Sparkles, UserRound, Wand2 } from "lucide-react";
+import { CalendarPlus, Check, EyeOff, Handshake, Lock, Pencil, Phone, Scale, Sparkles, UserRound, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -35,7 +35,7 @@ function StatusPill({ status, big, label, color }: { status: UnitStatus; big?: b
   return <span className={cn("inline-flex items-center gap-1.5 rounded-full font-semibold", big ? "px-3 py-1 text-sm" : "px-2 py-0.5 text-xs")} style={own ? { background: color!, color: "#fff" } : { background: resolved === "dark" ? s.bgDark : s.bg, color: resolved === "dark" ? s.inkDark : s.ink }}><Icon className={big ? "size-4" : "size-3"} />{own ? label : s.label}</span>;
 }
 
-export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null; onClose: () => void; canEdit: boolean }) {
+export function UnitDrawer({ unitId, onClose, canEdit: mayEdit }: { unitId: string | null; onClose: () => void; canEdit: boolean }) {
   const qc = useQueryClient();
   const toast = useToast(); const cheer = useMotivationPrefs();
   const router = useRouter();
@@ -65,6 +65,8 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
 
   const unit = useQuery({ queryKey: ["unit", unitId], enabled: !!unitId, queryFn: () => api.get<Unit>(`/api/v1/units/${unitId}`) });
   const u = unit.data;
+  // A flat of a project not assigned to this person (Settings > Project access): details only, nothing can be changed.
+  const canEdit = mayEdit && !u?.read_only;
   const extras = u && has("custom_fields") ? unitFieldsFor(flatDefs, u.kind, u.bhk) : [];
   const sellable = !!u && ["vacant", "for_sale", "for_rent", "on_hold"].includes(u.status);
   const matches = useQuery({ queryKey: ["unit-matches", unitId, u?.status, u?.sale_price, u?.bhk], enabled: !!unitId && sellable, queryFn: () => api.get<MatchLead[]>(`/api/v1/units/${unitId}/matches`) });
@@ -133,6 +135,11 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
         : <StatusPill status={u.status} label={u.status_label} color={u.status_color} />) : undefined} description={u ? `${u.floor_label} · ${u.project_name}${u.project_city ? `, ${u.project_city}` : ""}` : undefined}>
       {!u ? <div className="space-y-4"><Skeleton className="h-16 w-full" /><Skeleton className="h-40 w-full" /><Skeleton className="h-32 w-full" /></div> : (
         <div className="space-y-6">
+          {u.read_only && (
+            <p className="flex items-start gap-2 rounded-xl bg-bg-subtle px-3 py-2.5 text-[0.8125rem] text-fg-muted" role="note">
+              <Lock className="mt-0.5 size-4 shrink-0" /><span><b className="text-fg">View only.</b> {u.project_name ?? "This project"} isn&apos;t assigned to you, so you can see this flat&apos;s details but can&apos;t change anything. Ask the owner to assign it if you need to.</span>
+            </p>
+          )}
           <section className="rounded-xl border border-border bg-surface-2 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <StatusPill status={u.status} big label={u.status_label} color={u.status_color} />
@@ -227,7 +234,7 @@ export function UnitDrawer({ unitId, onClose, canEdit }: { unitId: string | null
           <section className="flex flex-wrap gap-2" aria-label="Actions">
             {canEdit && <Button variant="secondary" size="sm" onClick={() => setVisit({ lead: null, at: toLocalInput(new Date(Date.now() + 864e5).toISOString().replace(/T.*/, "T11:00:00")) })}><CalendarPlus /> Schedule site visit</Button>}
             {canEdit && <Button variant="secondary" size="sm" loading={busy} onClick={startDeal}><Handshake /> Start a deal</Button>}
-            {writer && <Button variant="secondary" size="sm" onClick={() => setWriting(true)}><Wand2 /> Write listing</Button>}
+            {writer && !u.read_only && <Button variant="secondary" size="sm" onClick={() => setWriting(true)}><Wand2 /> Write listing</Button>}
             <CompareButton u={u} />
           </section>
           {visit && (

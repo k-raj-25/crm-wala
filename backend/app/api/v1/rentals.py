@@ -125,6 +125,13 @@ def create_rental():
     data = provided(d)
     data["owner_id"] = data.get("owner_id") or g.user.id
     svc.check_owner(_scope(), data["owner_id"])
+    if data.get("unit_id"):  # a flat of a project that isn't yours is read-only
+        from app.models import Unit
+        from app.services import project_access
+
+        u = db.session.get(Unit, data["unit_id"])
+        if u is not None:
+            project_access.ensure_unit_editable(u)
     ag = RentalAgreement(workspace_id=g.workspace.id, created_by=g.user.id)
     svc.apply(ag, g.workspace, data)
     db.session.add(ag)

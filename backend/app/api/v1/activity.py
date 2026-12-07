@@ -156,8 +156,13 @@ def upload_file():
             except ValueError:
                 raise bad_request(f"Invalid {k}")
             ensure_ref(m, rel[k], k)
+    from app.services import project_access
+
     if rel.get("unit_id"):  # a unit's documents also belong to its project
+        project_access.ensure_unit_editable(db.session.get(Unit, rel["unit_id"]))  # not on a flat of a project that isn't yours
         rel["project_id"] = db.session.query(Unit.project_id).filter(Unit.id == rel["unit_id"]).scalar()
+    elif rel.get("project_id"):
+        project_access.ensure_project_editable(rel["project_id"])
     doc_kind = request.form.get("doc_kind") or None
     if doc_kind and doc_kind not in ("brochure", "floor_plan", "price_list", "photo", "logo", "other"):
         raise bad_request("Invalid document type")
@@ -248,13 +253,16 @@ def search():
         from sqlalchemy import literal_column as _lc
 
         from app.models import Project, Tower, Unit
+        from app.services import project_access
 
-        rows = db.session.query(Project).filter(Project.workspace_id == ws, Project.deleted_at.is_(None), _lc("(coalesce(projects.name,'') || ' ' || coalesce(projects.developer,'') || ' ' || coalesce(projects.sector,'') || ' ' || coalesce(projects.locality,''))").ilike(like)).order_by(Project.name).limit(limit).all()
+        rows = project_access.apply(db.session.query(Project).filter(Project.workspace_id == ws, Project.deleted_at.is_(None))).filter(_lc("(coalesce(projects.name,'') || ' ' || coalesce(projects.developer,'') || ' ' || coalesce(projects.sector,'') || ' ' || coalesce(projects.locality,''))").ilike(like)).order_by(Project.name).limit(limit).all()
         out["projects"] = [{"id": str(r.id), "title": r.name, "subtitle": " · ".join(x for x in (r.developer, r.sector, r.city) if x), "url": f"/app/projects/{r.id}"} for r in rows]
         if can("units.read"):
             rows = db.session.query(Unit, Tower.name, Project.name).join(Tower, Tower.id == Unit.tower_id).join(Project, Project.id == Unit.project_id).filter(
                 Unit.workspace_id == ws, Unit.deleted_at.is_(None), Unit.number.ilike(f"{term[:20]}%")).order_by(Unit.number).limit(limit).all()
-            out["units"] = [{"id": str(u.id), "title": f"Unit {u.number} · {tn}", "subtitle": f"{pn} · {u.status.replace('_', ' ')}", "url": f"/app/projects/{u.project_id}?tower={u.tower_id}&unit={u.id}"} for u, tn, pn in rows]
+            # a flat of a project that isn't yours opens read-only on the Inventory page
+            out["units"] = [{"id": str(u.id), "title": f"Unit {u.number} · {tn}", "subtitle": f"{pn} · {u.status.replace('_', ' ')}",
+                             "url": f"/app/projects/{u.project_id}?tower={u.tower_id}&unit={u.id}" if project_access.can_open(u.project_id) else f"/app/inventory?unit={u.id}"} for u, tn, pn in rows]
     if can("contacts.read"):
         rows = db.session.query(Contact).filter(Contact.workspace_id == ws, Contact.deleted_at.is_(None), search_expr.CONTACTS.ilike(like)).order_by(Contact.updated_at.desc()).limit(limit).all()
         out["contacts"] = [{"id": str(r.id), "title": r.name, "subtitle": " · ".join(x for x in (r.job_title, r.company.name if r.company else None, r.email) if x), "url": f"/app/contacts/{r.id}"} for r in rows]

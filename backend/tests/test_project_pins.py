@@ -53,7 +53,9 @@ def test_pins_are_personal_limited_and_expire(app):
     r = owner.put(f"/api/v1/projects/{ids[8]}/pin", json={"duration": "7d"})
     assert r.status_code == 409 and "Unpin one first" in r.get_json()["error"]["message"]
 
-    # another person's pins are their own
+    # another person's pins are their own (a sales rep pins a project assigned to them: Settings > Project access)
+    rep_id = rep.get("/api/v1/auth/me").get_json()["data"]["user"]["id"]
+    assert owner.put(f"/api/v1/project-access/people/{rep_id}", json={"project_ids": [ids[8]]}).status_code == 200
     assert _pinned(rep) == []
     assert rep.put(f"/api/v1/projects/{ids[8]}/pin", json={"duration": "7d"}).status_code == 200
     assert _pinned(rep) == ["Society 8"]

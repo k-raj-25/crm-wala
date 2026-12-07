@@ -37,7 +37,9 @@ def load_projects(ids: list[uuid.UUID]) -> list[Project]:
         raise ApiError(422, "validation_error", "Pick at least one society to compare", {"societies": "Pick at least one society"})
     if len(ids) > MAX_SOCIETIES:
         raise ApiError(422, "validation_error", f"You can compare up to {MAX_SOCIETIES} societies at a time", {"societies": f"Up to {MAX_SOCIETIES} societies"})
-    rows = {p.id: p for p in db.session.query(Project).filter(Project.id.in_(ids), Project.workspace_id == g.workspace.id, Project.deleted_at.is_(None)).all()}
+    from app.services import project_access
+
+    rows = {p.id: p for p in project_access.apply(db.session.query(Project).filter(Project.id.in_(ids), Project.workspace_id == g.workspace.id, Project.deleted_at.is_(None))).all()}
     missing = [i for i in ids if i not in rows]
     if missing:
         raise ApiError(404, "not_found", "One of these societies no longer exists. Remove it from the comparison and try again.", {"missing": [str(i) for i in missing]})

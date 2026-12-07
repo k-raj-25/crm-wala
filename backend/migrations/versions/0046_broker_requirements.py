@@ -1,14 +1,14 @@
 """Broker Requirements: queries from outside brokers (a flat looking for a buyer or tenant, or a client looking for a flat).
 
-Revision ID: 0045_broker_requirements
-Revises: 0044_merge_0042_0043
+Revision ID: 0046_broker_requirements
+Revises: 0045_project_assignments
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql as pg
 
-revision = "0045_broker_requirements"
-down_revision = "0044_merge_0042_0043"
+revision = "0046_broker_requirements"
+down_revision = "0045_project_assignments"
 branch_labels = None
 depends_on = None
 PREDICATE = (
