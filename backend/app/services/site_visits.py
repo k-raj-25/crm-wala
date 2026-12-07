@@ -133,7 +133,10 @@ def badge_color(name: str) -> str:
 
 def map_data(ws) -> dict:
     """Every project, pinned or not, with what a popup needs: price from, free flats, sizes, first photo."""
-    projects = db.session.query(Project).filter(Project.workspace_id == ws.id, Project.deleted_at.is_(None)).order_by(Project.name).all()
+    from app.services import project_access
+
+    # managers and sales reps see the pins of their assigned projects only
+    projects = project_access.apply(db.session.query(Project).filter(Project.workspace_id == ws.id, Project.deleted_at.is_(None))).order_by(Project.name).all()
     pids = [p.id for p in projects]
     by_project = inventory.counts_by(Unit.project_id, pids) if pids else {}
     prices = dict(db.session.query(Unit.project_id, func.min(Unit.sale_price)).filter(

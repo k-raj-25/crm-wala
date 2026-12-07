@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import uuid
 
 from flask import Blueprint, g, request
 from sqlalchemy import func, literal_column, select
@@ -15,7 +16,7 @@ from app.models import Contact, Lead, Project, Tower, Unit, UnitEvent, UnitRemar
 from app.models.base import utcnow
 from app.schemas.common import parse
 from app.schemas.realestate import StatusIn, UnitIn, UnitPatchIn, UnitRemarkIn
-from app.services import audit, custom_fields, inventory, lead_visibility, places
+from app.services import audit, custom_fields, inventory, lead_visibility, places, project_access
 
 bp = Blueprint("units", __name__, url_prefix="/api/v1/units")
 
@@ -100,6 +101,8 @@ class UnitResource(CrudResource):
             c = custom.get(o.custom_status)
             d["status_label"], d["status_color"] = (c["label"], c["color"]) if c else (None, None)
             d["days_in_status"] = (now - o.status_changed_at).days if o.status_changed_at else None
+            # A flat of a project not assigned to this rep: shown on the Inventory, but nothing on it can be changed.
+            d["read_only"] = not project_access.can_edit_unit(o)
             m = getattr(o, "_match", None)
             if m:
                 d["match"] = m
@@ -159,6 +162,7 @@ class UnitResource(CrudResource):
     def prepare_create(self, data):
         self._guard_approval(data)
         t = self._tower_of(data["tower_id"])
+        project_access.ensure_project_editable(t.project_id)
         self._unique(t.id, data["number"])
         inventory.free_number(t.id, data["number"])
         data["project_id"] = t.project_id
@@ -176,11 +180,13 @@ class UnitResource(CrudResource):
         custom_fields.fill_size_defaults(db.session.get(Project, u.project_id), [u])
 
     def before_delete(self, unit):
+        project_access.ensure_unit_editable(unit)
         if unit.status not in inventory.REMOVABLE:
             label = inventory.STATUSES[unit.status]["label"].lower()
             raise conflict(f"{unit.name} is {label}. Make it vacant or for sale before removing it from the floor.")
 
     def prepare_update(self, unit, changes):
+        project_access.ensure_unit_editable(unit)
         if "is_approved" in changes and changes["is_approved"] != unit.is_approved and not inventory.can_approve():
             raise forbidden("Only the owner can approve or hide flats.")
         if "number" in changes and changes["number"] != unit.number:
@@ -213,6 +219,19 @@ class UnitResource(CrudResource):
         inventory.log_edit(unit, before)  # every changed field, old -> new, in the flat's History (follow-up date included)
 
 
+    def bulk(self):
+        # Tags are changed in bulk without prepare_update: check every picked flat first.
+        if project_access.limited_user():
+            raw = (request.get_json(silent=True) or {}).get("ids") or []
+            try:
+                ids = [uuid.UUID(str(i)) for i in raw] if isinstance(raw, list) else []
+            except ValueError:
+                ids = []
+            for u in db.session.query(Unit).filter(Unit.workspace_id == g.workspace.id, Unit.id.in_(ids[:500])):
+                project_access.ensure_unit_editable(u)
+        return super().bulk()
+
+
 def _where(p) -> str:
     """'Sector 67, Golf Course Ext. Road, Gurgaon', with a name typed twice shown once."""
     parts: list[str] = []
@@ -230,6 +249,7 @@ unit_res.register(bp)
 @protect("units.update")
 def set_status(ident):
     u = unit_res.get_or_404(ident)
+    project_access.ensure_unit_editable(u)
     d = parse(StatusIn)
     before = u.status
     if d.contact_id and not db.session.query(Contact.id).filter(Contact.id == d.contact_id, Contact.workspace_id == g.workspace.id).first():
@@ -294,6 +314,7 @@ def remarks(ident):
 def add_remark(ident):
     """Add a remark. The time is the server's, so it can't be backdated. Remarks are add-only."""
     u = unit_res.get_or_404(ident)
+    project_access.ensure_unit_editable(u)
     d = parse(UnitRemarkIn)
     body = d.body.strip()
     if not body:

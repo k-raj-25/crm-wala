@@ -16,7 +16,7 @@ from app.models import FileAsset, Project, Tower, Unit
 from app.models.base import utcnow
 from app.schemas.common import parse, provided
 from app.schemas.realestate import AddFloorsIn, CoverIn, ProjectIn, ProjectPatch, TowerIn, TowerPatch
-from app.services import activities, audit, custom_fields, inventory, places, project_pins, storage
+from app.services import activities, audit, custom_fields, inventory, places, project_access, project_pins, storage
 
 bp = Blueprint("projects", __name__, url_prefix="/api/v1/projects")
 
@@ -54,6 +54,11 @@ class ProjectResource(CrudResource):
         ("Towers", lambda o: "; ".join(o._towers)), ("Flats in total", lambda o: o._flats), ("Flats still available", lambda o: o._available),
         ("Owner", lambda o: o._owner_name), ("Owner email", lambda o: o._owner_email), ("Created", lambda o: o.created_at.isoformat()),
     ]
+
+    def base_query(self):
+        # Managers and sales reps open only the projects assigned to them (services/project_access.py); everything that
+        # finds a project through this resource (list, page, totals, media, towers, export) follows.
+        return project_access.apply(super().base_query())
 
     def export_prepare(self, rows):
         ids = [o.id for o in rows]
@@ -126,6 +131,8 @@ class ProjectResource(CrudResource):
 
     def after_create(self, p, data):
         activities.log_activity("created", f"Project created: {p.name}", touch=False)
+        if project_access.limited_user():  # a rep who adds a project can open it
+            project_access.assign(p.id, g.user.id)
 
     def prepare_create(self, data):
         data["owner_id"] = data.get("owner_id") or g.user.id
@@ -330,6 +337,7 @@ def set_cover(pid):
 # ---- towers ----------------------------------------------------------------------------------------------------------
 
 def _tower(project_id, tower_id) -> Tower:
+    project_access.ensure_open(project_id)
     t = db.session.query(Tower).filter(Tower.id == tower_id, Tower.project_id == project_id, Tower.workspace_id == g.workspace.id).one_or_none()
     if t is None:
         raise not_found("Tower")

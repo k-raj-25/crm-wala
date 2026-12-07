@@ -53,6 +53,9 @@ def share(pid):
     p = db.session.query(Project).filter(Project.id == pid, Project.workspace_id == g.workspace.id, Project.deleted_at.is_(None)).one_or_none()
     if p is None:
         raise not_found("Project")
+    from app.services import project_access
+
+    project_access.ensure_open(p.id)
     rel: dict = {}
     if d.lead_id:
         ensure_ref(Lead, d.lead_id, "lead_id")

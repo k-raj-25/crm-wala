@@ -545,6 +545,17 @@ class Project(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     towers: Mapped[list["Tower"]] = relationship(back_populates="project", order_by="Tower.position", cascade="all, delete-orphan")
 
 
+class ProjectAssignment(Base, UUIDPk, Timestamps, Tenant, Serializable):
+    """A manager or sales rep the owner gave this project to (Settings > Project access). While that setting is on, managers and
+    reps open only their assigned projects; the Inventory still lists every flat, and flats of other projects are read-only."""
+
+    __tablename__ = "project_assignments"
+    __table_args__ = (UniqueConstraint("project_id", "user_id", name="uq_project_assignment"),)
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+
+
 class Tower(Base, UUIDPk, Timestamps, Tenant, Serializable):
     __tablename__ = "towers"
     __table_args__ = (UniqueConstraint("project_id", "name", name="uq_tower_project_name"),)
