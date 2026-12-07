@@ -126,6 +126,8 @@ function ProjectRow({ p }: { p: Project }) {
 
 export function ProjectList() {
   const { can, has } = useAccess();
+  // Managers and sales reps see only the projects the owner assigned them (Settings > Project access).
+  const limited = useQuery({ queryKey: ["project-access"], staleTime: 5 * 60_000, queryFn: () => api.get<{ limited: boolean }>("/api/v1/project-access/settings") }).data?.limited;
   const sp = useSearchParams(); const router = useRouter();
   const [q, setQ] = React.useState(sp.get("q") ?? ""); const dq = useDebounce(q);
   // Every filter lives in the address bar, so opening a project and coming back keeps them. Place filters (country…sector,
@@ -209,10 +211,10 @@ export function ProjectList() {
       )}
       {list.isLoading ? <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),23.75rem))]">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[300px] rounded-[11px]" />)}</div>
         : list.isError ? <ErrorState kind="unavailable" onRetry={() => list.refetch()} />
-        : !items.length ? <Card><EmptyState icon={<Building2 />} title={narrowed ? "No projects match" : "Add your first project"}
-            description={narrowed ? "Try a different search, or loosen a filter." : "Create a project, tell us how many floors and flats it has, and we'll draw the building for you."}
-            action={narrowed ? <Button variant="secondary" onClick={clear}><X /> Clear filters</Button> : can("projects.create") ? <Button onClick={() => setOpen(true)}><Plus /> New project</Button> : undefined}
-            secondary={!narrowed && can("projects.create") && can("data.import") ? <Button variant="secondary" asChild><Link href="/app/settings/data?import=projects"><FileUp /> Import from a spreadsheet</Link></Button> : undefined} /></Card>
+        : !items.length ? <Card><EmptyState icon={<Building2 />} title={narrowed ? "No projects match" : limited ? "No projects assigned to you yet" : "Add your first project"}
+            description={narrowed ? "Try a different search, or loosen a filter." : limited ? "The owner chooses which projects you work on. Ask them to assign you some. Meanwhile, every flat is on the Inventory page to look at." : "Create a project, tell us how many floors and flats it has, and we'll draw the building for you."}
+            action={narrowed ? <Button variant="secondary" onClick={clear}><X /> Clear filters</Button> : limited ? <Button variant="secondary" asChild><Link href="/app/inventory">Open inventory</Link></Button> : can("projects.create") ? <Button onClick={() => setOpen(true)}><Plus /> New project</Button> : undefined}
+            secondary={!narrowed && !limited && can("projects.create") && can("data.import") ? <Button variant="secondary" asChild><Link href="/app/settings/data?import=projects"><FileUp /> Import from a spreadsheet</Link></Button> : undefined} /></Card>
         : view === "list"
           ? <Card className="overflow-hidden p-0" data-table="projects">
               <div className="hidden grid-cols-[minmax(0,2.2fr)_9.5rem_minmax(0,1.4fr)_minmax(0,1.1fr)_6.5rem_1rem] gap-x-4 border-b border-border px-4 py-2 text-[0.6875rem] font-medium uppercase tracking-wide text-fg-subtle md:grid">
