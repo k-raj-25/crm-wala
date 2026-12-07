@@ -460,7 +460,7 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
             db.session.flush()
             from app.seeds import feature_demo
 
-            feature_demo.seed(ws, ("marketing", "plan", "societies"), now)  # Marketing & ROI, Today's Plan, Gurgaon societies on the Map
+            feature_demo.seed(ws, ("marketing", "plan", "societies", "brokers"), now)  # Marketing & ROI, Today's Plan, Gurgaon societies on the Map, Broker Requirements
             ws.last_activity_at = now
             db.session.commit()
             counts = {"projects": len(projects), "units": len(all_units), "leads": len(leads), "contacts": len(contacts), "deals": db.session.query(Deal).count()}
