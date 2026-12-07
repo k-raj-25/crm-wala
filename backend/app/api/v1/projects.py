@@ -16,7 +16,7 @@ from app.models import FileAsset, Project, Tower, Unit
 from app.models.base import utcnow
 from app.schemas.common import parse, provided
 from app.schemas.realestate import AddFloorsIn, CoverIn, ProjectIn, ProjectPatch, TowerIn, TowerPatch
-from app.services import activities, audit, custom_fields, inventory, places, storage
+from app.services import activities, audit, custom_fields, inventory, places, project_pins, storage
 
 bp = Blueprint("projects", __name__, url_prefix="/api/v1/projects")
 
@@ -111,7 +111,11 @@ class ProjectResource(CrudResource):
                                                     FileAsset.doc_kind == "photo").order_by(FileAsset.created_at):
             covers.setdefault(f.project_id, f)
         st = storage.get_storage() if covers else None
+        pinned = project_pins.until_by_id()
         for d, o in zip(out, objs):
+            # This person's own pin on the society (None = not pinned); "forever" pins have pinned_until None too, so `pinned` says which.
+            d["pinned"] = str(o.id) in pinned
+            d["pinned_until"] = pinned.get(str(o.id))
             d["summary"] = inventory.summarize(by_project[o.id])
             d["starting_price"] = inventory.money(prices.get(o.id))
             d["available_bhks"] = sorted(bhks.get(o.id, []))
@@ -214,6 +218,44 @@ def _uuid(v: str) -> bool:
 
 res = ProjectResource()
 res.register(bp)
+
+
+@bp.get("/pins")
+@protect("projects.read")
+def pins():
+    """The societies this person pinned (newest pin first), with the same card data as the list. Expired pins are dropped here."""
+    live = project_pins.current()
+    ids = [p["id"] for p in live]
+    rows = db.session.scalars(res.base_query().where(Project.id.in_(ids))).all() if ids else []
+    live = project_pins.drop_missing({str(o.id) for o in rows})
+    db.session.commit()
+    by_id = {str(o.id): o for o in rows}
+    objs = [by_id[p["id"]] for p in live if p["id"] in by_id]
+    return ok({"items": res.serialize_many(objs), "max": project_pins.MAX_PINS})
+
+
+@bp.put("/<uuid:pid>/pin")
+@protect("projects.read")
+def pin_project(pid):
+    """Pin a society to the top of this person's Projects for 7 days, 1 month (30 days) or forever. Pinning again changes the time."""
+    project = res.get_or_404(pid)
+    duration = str((request.get_json(silent=True) or {}).get("duration") or "")
+    if duration not in project_pins.DURATIONS:
+        raise bad_request("duration must be 7d, 1m or forever")
+    try:
+        entry = project_pins.pin(project.id, duration)
+    except ValueError:
+        raise conflict(f"You can pin up to {project_pins.MAX_PINS} societies. Unpin one first.")
+    db.session.commit()
+    return ok({"id": entry["id"], "pinned": True, "pinned_until": entry["until"]})
+
+
+@bp.delete("/<uuid:pid>/pin")
+@protect("projects.read")
+def unpin_project(pid):
+    project_pins.unpin(pid)
+    db.session.commit()
+    return ok({"id": str(pid), "pinned": False, "pinned_until": None})
 
 
 @bp.get("/<uuid:pid>/size-flats")
