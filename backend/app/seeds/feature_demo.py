@@ -1,5 +1,6 @@
 """Demo data for four screens, added to a workspace that already exists (the dev server's demo company, or anyone's on a
-test server): Reports › Marketing & ROI, Today's Plan (with its Performance tab), Learn & Grow and the Gurgaon societies.
+test server): Reports › Marketing & ROI, Today's Plan (with its Performance tab), Learn & Grow, the Gurgaon societies and
+Broker Requirements.
 
 - Marketing & ROI: four months of spend (daily ad rows for Meta and Google, monthly portal packages, an SEO retainer),
   monthly budgets, and the CRM side to match: leads from each platform's sources, some of them visited, booked and bought.
@@ -10,10 +11,13 @@ test server): Reports › Marketing & ROI, Today's Plan (with its Performance ta
 - Societies: every named housing society and township in Gurgaon that OpenStreetMap has (seeds/data/gurgaon_societies.csv,
   see seeds/data/README.md), added as projects with their sector and the pin on Properties › Map. A society the workspace
   already has (same name, or the name with its builder in front) is left alone. Builder only where the map name says it.
+- Broker Requirements: outside brokers' flats (sale and rent) and clients looking for flats, in every status, with updates,
+  follow-ups (due, today, later; each a 9 AM task in Today's Plan) and a few marked shared. Their details end with "Demo data".
 
 Everything is marked so it can be taken out again with `flask demo-data --remove`: demo leads carry the tag `demo`, demo tasks
 and mandatory tasks end their description with "Demo data", spend rows share one import batch (so Undo import works too) and
-budgets have the note "Demo data", societies carry the tag `demo` and end their description with "Demo data". Each part runs once per workspace (flags in `settings.demo_data`)."""
+budgets have the note "Demo data", societies carry the tag `demo` and end their description with "Demo data", broker requirements end their details with
+"Demo data". Each part runs once per workspace (flags in `settings.demo_data`)."""
 from __future__ import annotations
 
 import csv
@@ -28,6 +32,7 @@ from sqlalchemy import or_
 from app.extensions import db
 from app.models import (
     Activity,
+    BrokerRequirement,
     Company,
     Deal,
     FileAsset,
@@ -52,7 +57,7 @@ from app.models import (
 from app.models.base import utcnow
 
 VERSION = 1
-PARTS = ("marketing", "plan", "learn", "societies")
+PARTS = ("marketing", "plan", "learn", "societies", "brokers")
 TAG = "demo"
 MARK = "Demo data"
 _BATCH_NS = uuid.UUID("6f1c2a9e-0d7b-4c55-9a51-3e2b8d1f4c70")
@@ -534,6 +539,86 @@ def remove_societies(ws: Workspace) -> int:
     return len(rows)
 
 
+# ==== Broker Requirements ==============================================================================================
+
+# kind, deal, broker, phone, firm, client, type, bhk, sqft, where, lo, hi, status, follow-up (days from today or None), details, updates
+BROKERS = [
+    ("needs_property", "sale", "Vikas Mehta", "9810011101", "Mehta Realty", "Mr & Mrs Khanna (NRI, Dubai)", "apartment", "3 BHK", 1900, "Sector 67; Golf Course Ext. Road",
+     2.0e7, 2.6e7, "working", 0, "Ready to move only, high floor, east facing preferred. Client visits Gurgaon on the 20th.",
+     ["Called Vikas, client wants 2 car parks", "Sent Ireo Victory Valley 3 BHK options on WhatsApp"]),
+    ("has_property", "sale", "Neha Gupta", "9810011102", "Gupta Estates", "Mr Arora", "apartment", "3 BHK", 1850, "Ireo Victory Valley, Sector 67",
+     None, 1.95e7, "new", 2, "14th floor, park facing, fully furnished, 2 covered parkings. Owner wants a quick sale.", []),
+    ("has_property", "rent", "Rohan Sethi", "9810011103", "Sethi Properties", "Col. Bhatia", "apartment", "2 BHK", 1250, "DLF Phase 4",
+     None, 4.5e4, "shared", 1, "Semi furnished, family only, available from the 1st.", ["Shared with two of our rent leads", "One lead wants a visit on Saturday"]),
+    ("needs_property", "rent", "Pooja Singh", "9810011104", "Square Feet Realtors", "Expat family (bank CFO)", "apartment", "4 BHK", 3200, "Golf Course Road",
+     None, 1.5e5, "new", -2, "Company lease, 2 years minimum, needs servant room and pet friendly society.", []),
+    ("has_property", "sale", "Amit Chawla", "9810011105", "Chawla & Sons", None, "villa", "4 BHK", 4200, "Sector 57, Gurgaon",
+     None, 5.2e7, "working", 5, "Independent floor with basement and terrace rights, freehold.", ["Owner open to 5 Cr", "Asked for floor plan and registry copy"]),
+    ("needs_property", "sale", "Sanjay Kapoor", "9810011106", "Kapoor Associates", "Investor", "plot", None, None, "Sector 79; Sohna Road",
+     1.0e7, 1.6e7, "new", 3, "Residential plot 150 to 250 sq yd, investment, no loan.", []),
+    ("needs_property", "sale", "Ritu Bhalla", "9810011107", "Bhalla Homes", "Young couple, first home", "apartment", "2 BHK", 1200, "Sector 79, Gurgaon",
+     1.2e7, 1.7e7, "shared", 4, "Under construction is fine if possession is within 18 months. Home loan approved.", ["Shared 2 BHK options from our inventory"]),
+    ("has_property", "rent", "Kunal Arora", "9810011108", "Prime Property Hub", None, "office", None, 1500, "Udyog Vihar Phase 4",
+     None, 1.2e5, "new", None, "Furnished office, 22 workstations, 2 cabins, power backup.", []),
+    ("needs_property", "rent", "Meenakshi Rao", "9810011109", None, "Software engineer", "apartment", "3 BHK", 1700, "Sector 67; Sector 65",
+     6.0e4, 8.0e4, "working", 1, "Moving from Bengaluru next month, near Golf Course Ext. Road.", ["Broker says the client can stretch to 85k for a furnished flat"]),
+    ("has_property", "sale", "Harpreet Gill", "9810011110", "Gill Realty", "Mrs Malhotra", "apartment", "3 BHK", 2050, "Sector 65, Gurgaon",
+     None, 2.4e7, "closed", None, "Corner flat, 9th floor.", ["Our lead Kartik Bansal liked it", "Token paid, deal done. Commission 50-50"]),
+    ("needs_property", "sale", "Deepak Yadav", "9810011111", "Yadav Estates", "Doctor couple", "apartment", "4 BHK", 2800, "Golf Course Road",
+     4.0e7, 5.5e7, "dropped", None, "Wanted a ready 4 BHK in a premium society.", ["Client bought through another broker"]),
+    ("has_property", "rent", "Simran Kohli", "9810011112", "Kohli Realty", None, "shop", None, 450, "Sector 56 market",
+     None, 8.5e4, "new", 7, "Ground floor shop on the main road, good for a pharmacy or café.", []),
+]
+
+
+def seed_brokers(ws: Workspace, owner: User, team: list[User], now: dt.datetime) -> dict:
+    """A dozen broker requirements of both kinds, in every status, with updates and follow-ups (and their Today's Plan tasks)."""
+    if _flags(ws).get("brokers"):
+        return {"skipped": "already added"}
+    from app.services import broker_requirements as svc
+
+    today = svc.today(ws)
+    sellers = [u for u in team if u.id != owner.id] or [owner]
+    added = []
+    for n, (kind, deal, name, phone, firm, client, ptype, bhk, sqft, where, lo, hi, status, due, details, notes) in enumerate(BROKERS):
+        made = now - dt.timedelta(days=12 - n, hours=n % 5)
+        who = sellers[n % len(sellers)]
+        r = BrokerRequirement(workspace_id=ws.id, kind=kind, deal=deal, broker_name=name, broker_phone=f"+91 {phone[:5]} {phone[5:]}", broker_firm=firm, client_name=client,
+                              property_type=ptype, bhk=bhk, area_sqft=sqft, location=where, price_min=lo, price_max=hi, details=_marked(details),
+                              commission="50-50" if n % 3 == 0 else "1% each side" if n % 3 == 1 else None, status=status,
+                              follow_up_date=today + dt.timedelta(days=due) if due is not None else None, owner_id=who.id, created_by=owner.id,
+                              created_at=made, updated_at=made, closed_at=made + dt.timedelta(days=3) if status in ("closed", "dropped") else None)
+        log = [{"at": made.isoformat(), "by": str(owner.id), "text": "Added"}]
+        for i, text in enumerate(notes):
+            log.append({"at": (made + dt.timedelta(days=i + 1, hours=2)).isoformat(), "by": str(who.id), "text": text})
+        if status != "new":
+            log.append({"at": (made + dt.timedelta(days=len(notes) + 1)).isoformat(), "by": str(who.id), "text": f"Status: New → {svc.STATUSES[status]}"})
+        r.updates = log
+        r.shared = []
+        db.session.add(r)
+        db.session.flush()
+        svc.sync_task(r, ws)
+        added.append(r)
+    # put two of them in touch: Vikas's client fits Neha's flat
+    vikas, neha = added[0], added[1]
+    neha.shared = [{"type": "broker", "id": str(vikas.id), "label": f"{vikas.broker_name} · {svc.title(vikas)}", "at": (now - dt.timedelta(hours=5)).isoformat(),
+                    "by": str(neha.owner_id)}]
+    _set_flag(ws, "brokers", VERSION)
+    db.session.flush()
+    return {"broker requirements": len(added)}
+
+
+def remove_brokers(ws: Workspace) -> int:
+    rows = db.session.query(BrokerRequirement).filter(BrokerRequirement.workspace_id == ws.id, BrokerRequirement.details.like(f"%{MARK}")).all()
+    tasks = [r.task_id for r in rows if r.task_id]
+    if tasks:
+        db.session.query(Task).filter(Task.id.in_(tasks)).delete(synchronize_session=False)
+    for r in rows:
+        db.session.delete(r)
+    _set_flag(ws, "brokers", None)
+    return len(rows)
+
+
 # ==== together ========================================================================================================
 
 def seed(ws: Workspace, parts=PARTS, now: dt.datetime | None = None) -> dict:
@@ -552,6 +637,8 @@ def seed(ws: Workspace, parts=PARTS, now: dt.datetime | None = None) -> dict:
             out["learn clips restored"] = restored
     if "societies" in parts:
         out["societies"] = seed_societies(ws, owner, now)
+    if "brokers" in parts:
+        out["brokers"] = seed_brokers(ws, owner, team, now)
     return out
 
 
@@ -608,5 +695,7 @@ def remove(ws: Workspace, parts=PARTS) -> dict:
         out["learn"] = {"items": len(items), "builders": builders}
     if "societies" in parts:
         out["societies"] = remove_societies(ws)
+    if "brokers" in parts:
+        out["brokers"] = remove_brokers(ws)
     db.session.flush()
     return out
