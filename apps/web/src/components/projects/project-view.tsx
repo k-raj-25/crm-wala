@@ -26,6 +26,7 @@ import type { Spot } from "./building";
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import { TowerArt } from "./tower-art";
 import { UnitDrawer } from "./unit-drawer";
+import { PinSocietyButton } from "./pin-society";
 
 type View = "building" | "list" | "analytics";
 
@@ -162,10 +163,11 @@ export function ProjectView() {
           {p && <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.9375rem] text-fg-muted"><span className="inline-flex items-center gap-1"><MapPin className="size-4" />{where(p) || "No address yet"}</span>{p.developer && <span>by {p.developer}</span>}<span>{PROJECT_KINDS.find((k) => k[0] === p.kind)?.[1]}</span></p>}
           </div>
         </div>
-        {p && !canEdit && <div className="flex items-center gap-2"><Button variant="secondary" onClick={() => setDialog("info")}><Info /> Details</Button><ShareSocietyButton p={p} /><SocietyCompareButton p={p} /><TeamChatButton record={{ type: "project", id: p.id, name: p.name }} iconOnly />{writer && <Button variant="secondary" onClick={() => setWriting(true)}><Wand2 /> Write listing</Button>}</div>}
+        {p && !canEdit && <div className="flex items-center gap-2"><Button variant="secondary" onClick={() => setDialog("info")}><Info /> Details</Button><PinSocietyButton p={p} /><ShareSocietyButton p={p} /><SocietyCompareButton p={p} /><TeamChatButton record={{ type: "project", id: p.id, name: p.name }} iconOnly />{writer && <Button variant="secondary" onClick={() => setWriting(true)}><Wand2 /> Write listing</Button>}</div>}
         {canEdit && p && (
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="secondary" onClick={() => setDialog("info")}><Info /> Details</Button>
+            <PinSocietyButton p={p} />
             <ShareSocietyButton p={p} />
             <SocietyCompareButton p={p} />
             <TeamChatButton record={{ type: "project", id: p.id, name: p.name }} iconOnly />
