@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   applicationName: "CRM Wala",
   // installed on an iPhone: opens full screen, named "CRM Wala" under its icon (Android reads app/manifest.ts)
   appleWebApp: { capable: true, title: "CRM Wala", statusBarStyle: "default" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  icons: { icon: { url: "/brand/realtyxpo-mark.svg", type: "image/svg+xml" }, apple: "/icons/apple-touch-icon.png" },
   formatDetection: { telephone: false },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
