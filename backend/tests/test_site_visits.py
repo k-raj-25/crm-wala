@@ -227,3 +227,70 @@ def test_initials_skip_filler_words():
     from app.services.site_visits import initials
 
     assert initials("DLF The Crest") == "DC" and initials("M3M") == "M3" and initials("Tower") == "TO" and initials("") == "?"
+
+
+def _photo(cl, project_id, color):
+    import io
+
+    from PIL import Image as PILImage
+
+    buf = io.BytesIO()
+    PILImage.new("RGB", (64, 48), color).save(buf, "JPEG")
+    r = cl.c.post("/api/v1/files", data={"file": (io.BytesIO(buf.getvalue()), "gate.jpg", "image/jpeg"), "project_id": project_id, "doc_kind": "photo"},
+                  headers=cl._h(), content_type="multipart/form-data")
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()["data"]["id"]
+
+
+def _pdf_text_and_images(raw: bytes) -> tuple[str, int]:
+    import io
+
+    from pypdf import PdfReader
+
+    pages = PdfReader(io.BytesIO(raw)).pages
+    return "\n".join(p.extract_text() for p in pages), sum(len(p.images) for p in pages)
+
+
+def test_branded_visit_report_pdf_and_share(app):
+    owner, _ = signup(app)
+    a, b = _projects(owner)
+    pa, pb = _photo(owner, a["id"], "red"), _photo(owner, b["id"], "blue")
+    rep = _member(app, owner, "sales_rep", "rep@acme.io")
+    lead = rep.post("/api/v1/leads", json={"first_name": "Priya", "last_name": "Sharma", "phone": "+91 98765 43210"}).get_json()["data"]
+    rep.post("/api/v1/notes", json={"lead_id": lead["id"], "body": "INTERNAL: budget is flexible"})
+    s = rep.post("/api/v1/site-visits/signoffs", json={
+        "lead_id": lead["id"], "client_name": "Priya Sharma", "preferred_project_id": a["id"], "satisfaction": 4, "requests": ["Floor plans"],
+        "societies": [{"project_id": a["id"], "ratings": {"location": 5, "space": 4}}, {"project_id": b["id"], "ratings": {"value": 3}}],
+        "notes": "Loved the clubhouse", "signature": _png()}).get_json()["data"]
+
+    # the photos to pick from, per society on the sheet
+    opts = rep.get(f"/api/v1/site-visits/signoffs/{s['id']}/report-photos").get_json()["data"]
+    assert [(o["name"], [p["id"] for p in o["photos"]]) for o in opts] == [("Ireo Victory Valley", [pa]), ("M3M Golf Estate", [pb])]
+
+    # preview: client-facing content only; signature and photos only when chosen
+    r = rep.post(f"/api/v1/site-visits/signoffs/{s['id']}/report.pdf", json={})
+    assert r.status_code == 200 and r.mimetype == "application/pdf" and r.headers["Content-Disposition"].startswith("inline")
+    text, images = _pdf_text_and_images(r.data)
+    for want in ("Site visit report", "Priya Sharma", "Ireo Victory Valley", "M3M Golf Estate", "Liked most", "Floor plans", "Loved the clubhouse", "Your advisor: Rep", "Acme"):
+        assert want in text, want
+    assert "INTERNAL" not in text and "98765" not in text and "CLIENT SIGNATURE" not in text and images == 0
+    stray = "00000000-0000-0000-0000-000000000000"
+    r = rep.post(f"/api/v1/site-visits/signoffs/{s['id']}/report.pdf?download=1", json={"photo_ids": [pa, pb, stray], "include_signature": True})
+    text, images = _pdf_text_and_images(r.data)
+    assert r.headers["Content-Disposition"].startswith("attachment") and "CLIENT SIGNATURE" in text and images == 3
+
+    # share on WhatsApp: saved on the lead, logged, and the CRM chat opens with the link
+    r = rep.post(f"/api/v1/site-visits/signoffs/{s['id']}/share", json={"channel": "whatsapp", "photo_ids": [pa]})
+    assert r.status_code == 200, r.get_json()
+    d = r.get_json()["data"]
+    assert d["chat_url"].startswith(f"/app/leads/{lead['id']}?tab=whatsapp") and "Hi Priya, here is the report of your site visit" in d["text"] and d["pdf_url"] in d["text"]
+    acts = owner.get("/api/v1/timeline", query_string={"entity": "lead", "id": lead["id"]}).get_json()["data"]
+    sent = next(x for x in acts if x["title"] == "Site visit report sent on WhatsApp")
+    assert sent["data"]["signoff_id"] == s["id"]
+    files = owner.get("/api/v1/files", query_string={"lead_id": lead["id"]}).get_json()["data"]
+    assert any(f["filename"].startswith("Site visit report Priya Sharma") for f in files)
+
+    # someone who can't see the sheet can't make or send its report
+    other = _member(app, owner, "sales_rep", "other@acme.io")
+    assert other.post(f"/api/v1/site-visits/signoffs/{s['id']}/report.pdf", json={}).status_code == 404
+    assert other.post(f"/api/v1/site-visits/signoffs/{s['id']}/share", json={"channel": "whatsapp"}).status_code == 404

@@ -6,6 +6,7 @@ import * as React from "react";
 import { Avatar, Button, EmptyState, SkeletonRows, cn, dayLabel, formatDate, timeAgo, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
 import type { Activity } from "@/lib/types";
+import { SignoffReportButton } from "@/components/map/visit-report";
 
 const WaMono = ({ className }: { className?: string }) => <WhatsAppIcon mono className={className} />;
 const MAP: Record<string, [React.ElementType, string]> = {
@@ -72,6 +73,7 @@ export function ActivityCards({ entity, id, max = 6, onAll }: { entity: string; 
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 break-words text-sm font-semibold leading-snug" title={a.title}>{a.title}</p>
               {a.body && <p translate="no" className="mt-1 line-clamp-2 whitespace-pre-line text-[0.8125rem] text-fg-muted">{a.body}</p>}
+              {a.type === "site_visit_signed" && typeof a.data?.signoff_id === "string" && <SignoffReportButton id={a.data.signoff_id} />}
               <p className="mt-1 truncate text-xs text-fg-subtle"><time dateTime={a.occurred_at} title={formatDate(a.occurred_at, "datetime")}>{whenLabel(a.occurred_at)}</time> · {a.user?.name ?? "System"}</p>
             </div>
           </li>
@@ -112,6 +114,7 @@ export function Timeline({ entity, id, types, userId, showRelated }: { entity?: 
                         <time className="mt-1 shrink-0 text-xs tabular text-fg-subtle" dateTime={a.occurred_at} title={formatDate(a.occurred_at, "datetime")}>{formatDate(a.occurred_at, "time")}</time>
                       </div>
                       {a.body && <p translate="no" className="mt-1.5 line-clamp-3 whitespace-pre-line border-l-2 border-border-strong pl-3 text-[0.8125rem] text-fg-muted">{a.body}</p>}
+                      {a.type === "site_visit_signed" && typeof a.data?.signoff_id === "string" && <SignoffReportButton id={a.data.signoff_id} />}
                       <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-fg-subtle">
                         {a.user ? <Avatar name={a.user.name} src={a.user.avatar_url} size={18} /> : <Settings2 className="size-3.5" aria-hidden />}
                         <span className="font-medium text-fg-muted">{a.user?.name ?? "System"}</span>
