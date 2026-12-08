@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import io
+import json
 
 from flask import Blueprint, Response, current_app, g, request
 from pydantic import Field
@@ -134,6 +135,10 @@ def analytics():
     })
 
 
+def _admin_emails(ids: set) -> dict:
+    return dict(db.session.query(AdminUser.id, AdminUser.email).filter(AdminUser.id.in_(ids))) if ids else {}
+
+
 @bp.get("/audit-logs")
 @admin_required()
 def audit_logs():
@@ -144,6 +149,10 @@ def audit_logs():
     for param, col in (("action", AuditLog.action), ("entity_type", AuditLog.entity_type), ("actor_type", AuditLog.actor_type), ("workspace_id", AuditLog.workspace_id), ("actor_id", AuditLog.actor_id)):
         if a.get(param):
             q = q.filter(col.ilike(f"%{a[param]}%") if param == "action" else col == a[param])
+    if a.get("workspace"):  # by name, as typed in the filter box
+        q = q.filter(AuditLog.workspace_id.in_(db.session.query(Workspace.id).filter(Workspace.name.ilike(f"%{a['workspace']}%"))))
+    if a.get("person"):  # name or email of whoever did it
+        q = q.filter(AuditLog.actor_label.ilike(f"%{a['person']}%"))
     if parse_date(a.get("from")):
         q = q.filter(AuditLog.created_at >= parse_date(a["from"]))
     if parse_date(a.get("to"), end=True):
@@ -152,15 +161,21 @@ def audit_logs():
         rows = q.order_by(AuditLog.created_at.desc()).limit(50000).all()
         buf = io.StringIO()
         w = csv.writer(buf)
-        w.writerow(["time", "actor_type", "actor", "action", "entity_type", "entity_id", "workspace_id", "summary", "ip"])
+        wsn = dict(db.session.query(Workspace.id, Workspace.name).filter(Workspace.id.in_({r.workspace_id for r in rows if r.workspace_id}))) if rows else {}
+        imps = _admin_emails({r.impersonator_id for r in rows if r.impersonator_id})
+        w.writerow(["time", "actor_type", "actor", "impersonated_by", "action", "entity_type", "entity_id", "workspace_id", "workspace", "summary",
+                    "before", "after", "ip", "device"])
         for r in rows:
-            w.writerow([r.created_at.isoformat(), r.actor_type, r.actor_label, r.action, r.entity_type, r.entity_id, r.workspace_id, (r.summary or "").replace("\n", " "), r.ip])
+            w.writerow([r.created_at.isoformat(), r.actor_type, r.actor_label, imps.get(r.impersonator_id, r.impersonator_id or ""), r.action, r.entity_type,
+                        r.entity_id, r.workspace_id, wsn.get(r.workspace_id, ""), (r.summary or "").replace("\n", " "),
+                        json.dumps(r.before, default=str) if r.before else "", json.dumps(r.after, default=str) if r.after else "", r.ip, r.user_agent or ""])
         return Response(buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": 'attachment; filename="audit-logs.csv"'})
     page, per = max(int(a.get("page", 1)), 1), min(int(a.get("per_page", 50)), MAX_PER_PAGE)
     total = q.count()
     rows = q.order_by(AuditLog.created_at.desc()).limit(per).offset((page - 1) * per).all()
     wsn = {w.id: w.name for w in db.session.query(Workspace.id, Workspace.name).filter(Workspace.id.in_({r.workspace_id for r in rows if r.workspace_id}))} if rows else {}
-    return ok([{**r.to_dict(), "workspace_name": wsn.get(r.workspace_id)} for r in rows], {"page": page, "per_page": per, "total": total, "pages": max((total + per - 1) // per, 1)})
+    imps = _admin_emails({r.impersonator_id for r in rows if r.impersonator_id})
+    return ok([{**r.to_dict(), "workspace_name": wsn.get(r.workspace_id), "impersonator_label": imps.get(r.impersonator_id)} for r in rows], {"page": page, "per_page": per, "total": total, "pages": max((total + per - 1) // per, 1)})
 
 
 @bp.get("/system")
@@ -336,6 +351,8 @@ def send_test_template(key):
     if t is None:
         raise not_found("Template")
     ok_ = email_service.send_template(key, g.admin.email, _sample_ctx(t))
+    audit.record("admin.email_template_test_sent", entity_type="email_template", entity_id=key,
+                 summary=f"Sent a test of email template {key} to {g.admin.email}" + ("" if ok_ else " (failed)"))
     db.session.commit()
     return ok({"sent": ok_, "to": g.admin.email})
 

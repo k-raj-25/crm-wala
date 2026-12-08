@@ -278,6 +278,8 @@ def create_team():
     d = parse(TeamIn)
     t = Team(workspace_id=g.workspace.id, **d.model_dump())
     db.session.add(t)
+    db.session.flush()
+    audit.record("team.created", entity_type="team", entity_id=t.id, summary=f"Created sales team “{t.name}”", after=d.model_dump())
     db.session.commit()
     return created({**t.to_dict(), "members": 0})
 
@@ -289,7 +291,10 @@ def update_team(tid):
     if t is None:
         raise not_found("Team")
     d = parse(TeamIn)
+    b, a = audit.diff({"name": t.name, "description": t.description}, {"name": d.name, "description": d.description})
     t.name, t.description = d.name, d.description
+    if a:
+        audit.record("team.updated", entity_type="team", entity_id=t.id, summary=f"Updated sales team “{t.name}”", before=b, after=a)
     db.session.commit()
     return ok(t.to_dict())
 
@@ -300,6 +305,7 @@ def delete_team(tid):
     t = db.session.query(Team).filter_by(id=tid, workspace_id=g.workspace.id).one_or_none()
     if t is None:
         raise not_found("Team")
+    audit.record("team.deleted", entity_type="team", entity_id=t.id, summary=f"Deleted sales team “{t.name}”", before={"name": t.name, "description": t.description})
     db.session.delete(t)
     db.session.commit()
     return no_content()

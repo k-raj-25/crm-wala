@@ -156,8 +156,8 @@ def login():
             accounts.auth_event("mfa_challenge", email=email, subject_id=user.id)
             db.session.commit()
             return ok({"mfa_required": True, "mfa_token": accounts.signed_token("mfa", str(user.id), 5)})
-        accounts.auth_event("login_success", email=email, subject_id=user.id)
         wid = _pick_workspace(user)
+        accounts.auth_event("login_success", email=email, subject_id=user.id, workspace_id=wid)
         return _respond_with_session(user, wid)
 
 
@@ -181,8 +181,9 @@ def login_2fa():
                 accounts.auth_event("2fa_failed", email=user.email, subject_id=user.id)
                 db.session.commit()
             raise unauthorized("That code didn't work. Try again.", "invalid_2fa")
-        accounts.auth_event("login_success", email=user.email, subject_id=user.id)
-        return _respond_with_session(user, _pick_workspace(user))
+        wid = _pick_workspace(user)
+        accounts.auth_event("login_success", email=user.email, subject_id=user.id, workspace_id=wid)
+        return _respond_with_session(user, wid)
 
 
 @bp.post("/refresh")
@@ -222,7 +223,13 @@ def logout():
             s = db.session.query(UserSession).filter_by(token_hash=crypto.sha256(raw)).one_or_none()
             if s and s.revoked_at is None:
                 s.revoked_at = utcnow()
-                accounts.auth_event("logout", subject_id=s.user_id)
+                u = db.session.get(User, s.user_id)
+                if s.impersonator_admin_id:
+                    audit.record("admin.impersonation_ended", entity_type="user", entity_id=s.user_id, workspace_id=s.workspace_id,
+                                 summary=f"Impersonation session ended for {u.email if u else s.user_id}", actor_type="admin",
+                                 actor_id=s.impersonator_admin_id, actor_label=_admin_email(s.impersonator_admin_id))
+                else:
+                    accounts.auth_event("logout", email=u.email if u else None, subject_id=s.user_id, workspace_id=s.workspace_id)
                 db.session.commit()
     return clear_auth_cookies(make_response(jsonify({"data": {"ok": True}})))
 
@@ -245,7 +252,12 @@ def switch_workspace():
         raise forbidden("You're not a member of that workspace", "not_a_member")
     if db.session.get(Workspace, data.workspace_id).sandbox_of:
         raise forbidden("Open your training workspace from Training.", "training_workspace")
+    old_wid = g.session.workspace_id
     g.session.workspace_id = data.workspace_id
+    new_ws = db.session.get(Workspace, data.workspace_id)
+    if old_wid != data.workspace_id:
+        audit.record("auth.workspace_switched", entity_type="workspace", entity_id=data.workspace_id, workspace_id=data.workspace_id,
+                     summary=f"Switched to workspace “{new_ws.name}”", before={"workspace_id": old_wid}, after={"workspace_id": data.workspace_id})
     g.user.preferences = {**(g.user.preferences or {}), "last_workspace_id": str(data.workspace_id)}
     db.session.commit()
     g.workspace = db.session.get(Workspace, data.workspace_id)
@@ -426,6 +438,8 @@ def revoke_session(sid):
     if s is None:
         raise not_found("Session")
     s.revoked_at = utcnow()
+    audit.record("auth.session_revoked", entity_type="user", entity_id=g.user.id,
+                 summary=f"Signed out another device ({(s.user_agent or 'unknown device')[:80]}, IP {s.ip or '—'})")
     db.session.commit()
     return ok({"revoked": True})
 
@@ -483,8 +497,8 @@ def google_callback():
         else:
             user.google_sub = user.google_sub or info["sub"]
             user.email_verified_at = user.email_verified_at or utcnow()
-        accounts.auth_event("login_success", email=email, subject_id=user.id)
         wid = _pick_workspace(user)
+        accounts.auth_event("login_success", email=email, subject_id=user.id, workspace_id=wid)
         session, raw = start_session(user, wid)
         user.last_login_at = utcnow()
         db.session.commit()
@@ -556,6 +570,13 @@ def invitation_accept():
 
 # --- Impersonation (started from the Super Admin app) -------------------------------------
 
+def _admin_email(admin_id) -> str | None:
+    from app.models import AdminUser
+
+    a = db.session.get(AdminUser, admin_id) if admin_id else None
+    return a.email if a else None
+
+
 @bp.post("/impersonate/exchange")
 @limiter.limit("20 per hour")
 def impersonate_exchange():
@@ -572,7 +593,7 @@ def impersonate_exchange():
         session, raw = start_session(user, grant.workspace_id, impersonator_id=grant.admin_id, ttl_days=60 / 1440)
         audit.record("admin.impersonation_started", entity_type="user", entity_id=user.id, workspace_id=grant.workspace_id,
                      summary=f"Impersonation session started for {user.email}. Reason: {grant.reason}",
-                     actor_type="admin", actor_id=grant.admin_id)
+                     actor_type="admin", actor_id=grant.admin_id, actor_label=_admin_email(grant.admin_id))
         db.session.commit()
         g.impersonator_id = grant.admin_id
         g.user, g.session = user, session

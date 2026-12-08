@@ -1061,10 +1061,13 @@ ARTICLES: list[dict] = [
        tips=["The token is stored encrypted and is only used to read reports."],
        roles=ADMINS, perm="marketing.manage"),
     _a("audit-log", "owner", "Audit log: who changed what",
-       "Every change is recorded, including every phone number revealed.",
+       "Every change is recorded, including every phone number revealed, every sign-in and sign-out, WhatsApp messages and calls, "
+       "team chat actions (groups, deleted messages, calls and recordings) and signed site visits. Only what was done and by whom is kept, "
+       "never the text of a message.",
        ["Open Settings, Audit log.",
         "Filter by person or record to see what changed and when."],
-       "/app/settings/audit", keywords="audit log history who changed deleted reveal track", perm="audit.read"),
+       "/app/settings/audit", keywords="audit log history who changed deleted reveal track sign in login logout signed out device session "
+       "whatsapp message sent chat deleted message group sales team tower floor site visit", perm="audit.read"),
     _a("automations", "owner", "Build an automation",
        "When something happens, do these steps.",
        ["Open Automations (under Tools in the menu), New automation, or describe it in words.",
