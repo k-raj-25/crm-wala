@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import * as React from "react";
 import { cn } from "../lib/cn";
 import { Button, buttonVariants } from "./button";
-import { LogoMark } from "./logo";
+import { Logo } from "./logo";
 
 export function EmptyState({ icon, title, description, action, secondary, className, compact }: {
   icon?: React.ReactNode; title: string; description?: string; action?: React.ReactNode; secondary?: React.ReactNode; className?: string; compact?: boolean;
@@ -65,8 +65,8 @@ export function PageError({ kind = "error", title, description, onRetry, homeHre
   return (
     <main role={notFound ? undefined : "alert"} className="flex min-h-dvh items-center justify-center px-4 py-10 text-fg">
       <div className="glass w-full max-w-md rounded-3xl border border-border bg-surface p-7 text-center shadow-lg sm:p-9">
-        <a href={homeHref} className="mx-auto mb-7 inline-flex items-center gap-2 text-sm font-semibold tracking-tight text-fg">
-          <LogoMark size={24} /> CRM Wala
+        <a href={homeHref} className="mx-auto mb-7 inline-flex items-center" aria-label="Home">
+          <Logo height={32} />
         </a>
         <div className="relative mx-auto mb-5 size-16">
           <div className={cn("absolute inset-0 -m-2 rounded-full opacity-80 blur-xl", notFound ? "bg-primary-soft" : "bg-danger-soft")} aria-hidden />
