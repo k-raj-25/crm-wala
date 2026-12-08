@@ -154,8 +154,10 @@ def _check_send(d: SendIn) -> dict:
     return rel
 
 
-def _send(d: SendIn, rel: dict, pdf: bytes, name: str, *, what: str, things: str):
-    """Stores the PDF as a file on the lead / client, then emails it or hands back a WhatsApp link to it."""
+def _send(d: SendIn, rel: dict, pdf: bytes, name: str, *, what: str, things: str, lead_in: str | None = None,
+          action: str = "comparison.shared", data: dict | None = None):
+    """Stores the PDF as a file on the lead / client, then emails it or hands back a WhatsApp link to it.
+    lead_in: the default sentence about what's attached (else a comparison of `things`); action/data: audit name and extra activity data."""
     if d.channel == "email" and len(pdf) > soc.EMAIL_LIMIT_MB * 1024 * 1024:
         raise ApiError(422, "too_big_for_email", f"The PDF is {len(pdf) / 1048576:.0f} MB, too big to email (the limit is {soc.EMAIL_LIMIT_MB} MB). "
                        "Leave out some photos or layouts, or send it on WhatsApp.")
@@ -168,7 +170,8 @@ def _send(d: SendIn, rel: dict, pdf: bytes, name: str, *, what: str, things: str
 
     if d.channel == "email":
         subject = d.subject or f"{what}: {{{{first_name}}}}"
-        body = d.message or f"Hi {{{{first_name}}}},\n\nAs discussed, here is a side-by-side comparison of {things}. The PDF is attached.\n\nHappy to arrange site visits for any of these.\n\n{{{{sender_name}}}}"
+        body = d.message or (f"Hi {{{{first_name}}}},\n\n{lead_in[:1].upper()}{lead_in[1:]} The PDF is attached.\n\n{{{{sender_name}}}}" if lead_in else
+                             f"Hi {{{{first_name}}}},\n\nAs discussed, here is a side-by-side comparison of {things}. The PDF is attached.\n\nHappy to arrange site visits for any of these.\n\n{{{{sender_name}}}}")
         ctx = {"sender_name": g.user.name, "first_name": (d.client_name or "").split(" ")[0] or "there"}
         if rel.get("contact_id"):
             c = db.session.get(Contact, rel["contact_id"])
@@ -178,20 +181,20 @@ def _send(d: SendIn, rel: dict, pdf: bytes, name: str, *, what: str, things: str
             ctx.update(first_name=l.first_name, last_name=l.last_name or "", company=l.company_name or "")
         email = mailbox.send_crm_email(g.user, to=d.to, cc=[], subject=mailbox.merge_fields(subject, ctx), body=mailbox.merge_fields(body, ctx),
                                        track=True, related=rel, attachment_file_ids=[str(fa.id)])
-        audit.record("comparison.shared", entity_type="file", entity_id=fa.id, summary=f"Emailed a comparison of {things} to {', '.join(d.to)}")
+        audit.record(action, entity_type="file", entity_id=fa.id, summary=f"Emailed a {what.lower()} of {things} to {', '.join(d.to)}")
         db.session.commit()
         if email.status == "failed":
             raise ApiError(502, "delivery_failed", f"The email couldn't be delivered: {email.error or 'unknown error'}")
         return ok({"channel": "email", "status": email.status, "file_id": str(fa.id), "email_id": str(email.id)})
 
     link = cmp.public_url(fa.id)
-    text = (d.message or f"Hi {(d.client_name or '').split(' ')[0] or 'there'}, here is the comparison of {things} we discussed.").strip() + f"\n\n{link}"
+    text = (d.message or f"Hi {(d.client_name or '').split(' ')[0] or 'there'}, " + (lead_in or f"here is the comparison of {things} we discussed.")).strip() + f"\n\n{link}"
     phone = _phone_digits(d.phone)
-    activities.log_activity("file", f"{what} sent on WhatsApp", body=f"{things}\n{link}", data={"file_id": str(fa.id), "channel": "whatsapp"},
+    activities.log_activity("file", f"{what} sent on WhatsApp", body=f"{things}\n{link}", data={"file_id": str(fa.id), "channel": "whatsapp", **(data or {})},
                             lead_id=rel.get("lead_id"), contact_id=rel.get("contact_id"), company_id=rel.get("company_id"))
     if rel.get("lead_id") or rel.get("contact_id"):
         mailbox.touch_contacted(SimpleNamespace(lead_id=rel.get("lead_id"), contact_id=rel.get("contact_id")), utcnow())
-    audit.record("comparison.shared", entity_type="file", entity_id=fa.id, summary=f"Shared a comparison of {things} on WhatsApp")
+    audit.record(action, entity_type="file", entity_id=fa.id, summary=f"Shared a {what.lower()} of {things} on WhatsApp")
     db.session.commit()
     return ok({"channel": "whatsapp", "file_id": str(fa.id), "pdf_url": link, "text": text,
                "whatsapp_url": f"https://wa.me/{phone}?text={quote(text)}" if phone else f"https://wa.me/?text={quote(text)}",

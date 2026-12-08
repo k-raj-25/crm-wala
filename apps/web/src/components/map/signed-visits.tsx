@@ -1,10 +1,11 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Heart, MapPin, PenLine, Star } from "lucide-react";
+import { FileText, Heart, MapPin, PenLine, Star } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Badge, Button, Card, Drawer, EmptyState, ErrorState, Skeleton, cn, formatDate, timeAgo } from "@crm/ui";
 import { api } from "@/lib/api";
+import { ShareVisitReport } from "./visit-report";
 
 export type Signoff = {
   id: string; lead_id: string | null; lead_name: string | null; meeting_id: string | null; advisor: string | null; client_name: string; client_phone: string | null;
@@ -33,6 +34,7 @@ export function Stars({ value, size = "sm" }: { value: number | null | undefined
 export function SignedVisits({ leadId }: { leadId?: string }) {
   const q = useQuery({ queryKey: ["signoffs", leadId ?? "all"], queryFn: () => api.get<Signoff[]>("/api/v1/site-visits/signoffs", leadId ? { lead_id: leadId } : undefined) });
   const [open, setOpen] = React.useState<string | null>(null);
+  const [share, setShare] = React.useState<Signoff | null>(null);
   if (q.isError) return <ErrorState kind="unavailable" onRetry={() => q.refetch()} />;
   if (q.isLoading) return <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24" />)}</div>;
   const rows = q.data ?? [];
@@ -66,10 +68,14 @@ export function SignedVisits({ leadId }: { leadId?: string }) {
               ))}
             </ul>
             {r.requests.length > 0 && <div className="mt-3 flex flex-wrap gap-1">{r.requests.map((x) => <Badge key={x}>{x}</Badge>)}</div>}
+            <div className="mt-3 border-t border-border pt-3">
+              <Button variant="secondary" size="sm" onClick={(e) => { e.stopPropagation(); setShare(r); }} onKeyDown={(e) => e.stopPropagation()}><FileText /> Share report</Button>
+            </div>
           </Card>
         ))}
       </div>
       <SignoffDrawer id={open} onClose={() => setOpen(null)} />
+      {share && <ShareVisitReport signoff={share} open={!!share} onOpenChange={(o) => { if (!o) setShare(null); }} />}
     </>
   );
 }
@@ -77,11 +83,16 @@ export function SignedVisits({ leadId }: { leadId?: string }) {
 export function SignoffDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const q = useQuery({ queryKey: ["signoff", id], enabled: !!id, queryFn: () => api.get<Signoff>(`/api/v1/site-visits/signoffs/${id}`) });
   const r = q.data;
+  const [share, setShare] = React.useState(false);
   return (
     <Drawer open={!!id} onOpenChange={(o) => { if (!o) onClose(); }} title={r ? `${r.client_name}'s site visit` : "Signed visit"} description={r ? `Signed ${timeAgo(r.signed_at)}${r.advisor ? ` · shown by ${r.advisor}` : ""}` : undefined}>
       {!r ? <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20" />)}</div> : (
         <div className="space-y-5">
-          {r.lead_id && <Button variant="secondary" size="sm" asChild><Link href={`/app/leads/${r.lead_id}`}>Open lead{r.lead_name ? `: ${r.lead_name}` : ""}</Link></Button>}
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => setShare(true)}><FileText /> Share report</Button>
+            {r.lead_id && <Button variant="secondary" size="sm" asChild><Link href={`/app/leads/${r.lead_id}`}>Open lead{r.lead_name ? `: ${r.lead_name}` : ""}</Link></Button>}
+          </div>
+          <ShareVisitReport signoff={r} open={share} onOpenChange={setShare} />
           <section className="space-y-3">
             {r.societies.map((s) => (
               <div key={s.project_id} className={cn("rounded-xl border p-3", s.project_id === r.preferred_project_id ? "border-primary/50 bg-primary-soft/40" : "border-border")}>
