@@ -7,7 +7,7 @@ import io
 
 from flask import Blueprint, Response, current_app, g, request
 from pydantic import Field
-from sqlalchemy import Date, and_, cast, func, or_, text
+from sqlalchemy import Date, String, and_, cast, func, or_, text
 
 from app.admin_api.auth import admin_dict, admin_required
 from app.core import cache
@@ -188,7 +188,7 @@ def system():
     day = now - dt.timedelta(days=1)
     email_stats = dict(s.query(EmailLog.status, func.count()).filter(EmailLog.created_at >= day).group_by(EmailLog.status).all())
     hooks = dict(s.query(WebhookEvent.status, func.count()).filter(WebhookEvent.created_at >= now - dt.timedelta(days=7)).group_by(WebhookEvent.status).all())
-    return ok({
+    out = {
         "checks": checks, "time": now.isoformat(),
         "jobs": {"recent": [j.to_dict() for j in s.query(JobLog).order_by(JobLog.created_at.desc()).limit(20)],
                  "failed": [j.to_dict() for j in s.query(JobLog).filter(JobLog.status == "failed").order_by(JobLog.created_at.desc()).limit(20)]},
@@ -199,7 +199,99 @@ def system():
         "integration_errors": [{"workspace_id": str(i.workspace_id), "provider": i.provider, "status": i.status, "error": i.last_error, "updated_at": i.updated_at.isoformat()} for i in
                                s.query(Integration).filter(Integration.status.in_(("error", "reconnect"))).order_by(Integration.updated_at.desc()).limit(20)],
         "auth_events": [e.to_dict() for e in s.query(AuthEvent).filter(AuthEvent.event.in_(("login_failed", "lockout", "2fa_failed", "refresh_reuse_detected"))).order_by(AuthEvent.created_at.desc()).limit(15)],
-    })
+    }
+    # Name the workspace on every entry that has one, so the cards say whose email/error/connection it was.
+    rows = out["email"]["failures"] + out["api_errors"]["recent"] + out["integration_errors"]
+    ids = {str(r["workspace_id"]) for r in rows if r.get("workspace_id")}
+    names = {str(w.id): w.name for w in s.query(Workspace.id, Workspace.name).filter(Workspace.id.in_(ids))} if ids else {}
+    for r in rows:
+        r["workspace_name"] = names.get(str(r.get("workspace_id") or ""))
+    return ok(out)
+
+
+# ---- system history: every log behind the System health cards, filterable and pageable -------
+
+_AUTH_BAD = ("login_failed", "lockout", "2fa_failed", "refresh_reuse_detected")
+
+
+def _int_row(i: Integration) -> dict:
+    return {"id": str(i.id), "created_at": i.updated_at.isoformat() if i.updated_at else None, "workspace_id": str(i.workspace_id), "provider": i.provider,
+            "status": i.status, "error": i.last_error, "account_label": i.account_label, "last_synced_at": i.last_synced_at.isoformat() if i.last_synced_at else None}
+
+
+# kind -> (model, time column, status column, search columns, csv columns, row builder)
+_HISTORY = {
+    "email": (EmailLog, EmailLog.created_at, EmailLog.status, (EmailLog.to_address, EmailLog.subject, EmailLog.error, EmailLog.template_key),
+              ("created_at", "status", "provider", "to_address", "subject", "template_key", "workspace_name", "error"), lambda r: r.to_dict()),
+    "jobs": (JobLog, JobLog.created_at, JobLog.status, (JobLog.name, JobLog.error),
+             ("created_at", "name", "status", "duration_ms", "error"), lambda r: r.to_dict()),
+    "webhooks": (WebhookEvent, WebhookEvent.created_at, WebhookEvent.status, (WebhookEvent.event_type, WebhookEvent.event_id, WebhookEvent.error, WebhookEvent.provider),
+                 ("created_at", "provider", "event_type", "event_id", "status", "processed_at", "error"), lambda r: r.to_dict(exclude=("payload",))),
+    "api_errors": (ApiErrorLog, ApiErrorLog.created_at, ApiErrorLog.status, (ApiErrorLog.path, ApiErrorLog.message, ApiErrorLog.request_id),
+                   ("created_at", "status", "method", "path", "message", "request_id", "workspace_name"), lambda r: r.to_dict()),
+    "auth": (AuthEvent, AuthEvent.created_at, AuthEvent.event, (AuthEvent.email, AuthEvent.ip, AuthEvent.user_agent),
+             ("created_at", "realm", "event", "email", "ip", "user_agent"), lambda r: r.to_dict()),
+    "integrations": (Integration, Integration.updated_at, Integration.status, (Integration.provider, Integration.last_error, Integration.account_label),
+                     ("created_at", "provider", "status", "account_label", "workspace_name", "last_synced_at", "error"), _int_row),
+}
+
+
+@bp.get("/system/history")
+@admin_required()
+def system_history():
+    """Full history behind each System health card. kind=email|jobs|webhooks|api_errors|auth|integrations;
+    filters: status, q (search), from/to (dates), workspace_id; page/per_page; format=csv for a download."""
+    a = request.args
+    kind = a.get("kind", "email")
+    if kind not in _HISTORY:
+        raise ApiError(422, "validation_error", f"Unknown kind: {kind}", {"kind": "Unknown"})
+    model, at, status_col, search, cols, row = _HISTORY[kind]
+    s = db.session
+    base = s.query(model)
+    if kind == "auth" and a.get("only_bad", "1") == "1":
+        base = base.filter(AuthEvent.event.in_(_AUTH_BAD))
+    if kind == "integrations" and a.get("only_bad", "1") == "1":
+        base = base.filter(Integration.status.in_(("error", "reconnect")))
+    if parse_date(a.get("from")):
+        base = base.filter(at >= parse_date(a["from"]))
+    if parse_date(a.get("to"), end=True):
+        base = base.filter(at <= parse_date(a["to"], end=True))
+    if a.get("workspace_id") and hasattr(model, "workspace_id"):
+        base = base.filter(model.workspace_id == a["workspace_id"])
+    if a.get("q"):
+        like = f"%{a['q'].strip()}%"
+        base = base.filter(or_(*[cast(c, String).ilike(like) for c in search]))
+    # Status counts use every filter except status itself, so the pills show what each choice would give.
+    counts = {str(k): n for k, n in base.with_entities(status_col, func.count()).group_by(status_col).all()}
+    q = base
+    if a.get("status"):
+        statuses = [v for v in a["status"].split(",") if v]
+        q = q.filter(cast(status_col, String).in_(statuses))
+    q = q.order_by(at.desc())
+
+    def with_ws(rows):
+        out = [row(r) for r in rows]
+        ids = {r.get("workspace_id") for r in out if r.get("workspace_id")}
+        names = {str(w.id): w.name for w in s.query(Workspace.id, Workspace.name).filter(Workspace.id.in_(ids))} if ids else {}
+        for r in out:
+            if r.get("workspace_id"):
+                r["workspace_name"] = names.get(str(r["workspace_id"]))
+        return out
+
+    if a.get("format") == "csv":
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(cols)
+        for r in with_ws(q.limit(50000).all()):
+            w.writerow([str(r.get(c) if r.get(c) is not None else "").replace("\n", " ") for c in cols])
+        return Response(buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": f'attachment; filename="system-{kind}.csv"'})
+    try:
+        page, per = max(int(a.get("page", 1)), 1), min(max(int(a.get("per_page", 50)), 1), MAX_PER_PAGE)
+    except ValueError:
+        raise ApiError(422, "validation_error", "page and per_page must be numbers", {})
+    total = q.order_by(None).count()
+    rows = with_ws(q.limit(per).offset((page - 1) * per).all())
+    return ok(rows, {"page": page, "per_page": per, "total": total, "pages": max((total + per - 1) // per, 1), "status_counts": counts})
 
 
 # ---- settings / flags / templates --------------------------------------------------------

@@ -228,3 +228,39 @@ def test_allow_sleep_switch_is_set_in_admin_panel_and_read_publicly(app):
     assert adm.put("/admin-api/v1/settings/allow_sleep", json={"value": {"value": "yes"}}).status_code == 422
     assert adm.put("/admin-api/v1/settings/allow_sleep", json={"value": {"value": True}}).status_code == 200
     assert c.get("/api/v1/public/server-mode").get_json()["data"] == {"allow_sleep": True}
+
+
+def test_system_history_filters_and_old_failures(app):
+    import datetime as dt
+
+    from app.models import EmailLog
+    from app.models.base import utcnow
+
+    _, me = signup(app)
+    wid = me["workspace"]["id"]
+    with app.app_context(), bypass_scope():
+        old = utcnow() - dt.timedelta(days=10)
+        db.session.add_all([
+            EmailLog(to_address="old@x.io", subject="Old", provider="resend", status="failed", error="RESEND_API_KEY is not set", created_at=old, workspace_id=wid),
+            EmailLog(to_address="new@x.io", subject="New", provider="resend", status="sent"),
+        ])
+        db.session.commit()
+    email, pw = make_admin(app)
+    adm = admin_login(app, email, pw)
+    sysd = adm.get("/admin-api/v1/system").get_json()["data"]
+    assert sysd["email"]["last_24h"].get("failed") is None  # counts are 24h only...
+    old_fail = next(e for e in sysd["email"]["failures"] if e["to_address"] == "old@x.io")  # ...the failure list is any age
+    assert old_fail["workspace_name"] and old_fail["created_at"]
+    r = adm.get("/admin-api/v1/system/history?kind=email&status=failed").get_json()
+    assert [e["to_address"] for e in r["data"]] == ["old@x.io"] and r["data"][0]["workspace_name"]
+    assert r["meta"]["status_counts"]["failed"] == 1 and r["meta"]["status_counts"]["sent"] >= 1
+    since = (utcnow() - dt.timedelta(days=2)).date().isoformat()
+    r = adm.get(f"/admin-api/v1/system/history?kind=email&status=failed&from={since}").get_json()
+    assert r["data"] == [] and r["meta"]["total"] == 0
+    r = adm.get("/admin-api/v1/system/history?kind=email&q=RESEND_API").get_json()
+    assert r["meta"]["total"] == 1
+    csv = adm.get("/admin-api/v1/system/history?kind=email&format=csv")
+    assert csv.status_code == 200 and "old@x.io" in csv.get_data(as_text=True)
+    for k in ("jobs", "webhooks", "api_errors", "auth", "integrations"):
+        assert adm.get(f"/admin-api/v1/system/history?kind={k}&q=x&status=failed").status_code == 200, k
+    assert adm.get("/admin-api/v1/system/history?kind=nope").status_code == 422
