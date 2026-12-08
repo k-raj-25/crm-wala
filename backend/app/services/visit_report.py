@@ -115,7 +115,7 @@ def render_pdf(r: VisitSignoff, *, photos: list[tuple[str, FileAsset]], include_
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.utils import ImageReader
-    from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import Flowable, Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     from app.services.society_comparison import _fit_image
 
@@ -132,8 +132,8 @@ def render_pdf(r: VisitSignoff, *, photos: list[tuple[str, FileAsset]], include_
         "soc": ParagraphStyle("so", fontName=bold, fontSize=12, leading=15, textColor=ink),
         "label": ParagraphStyle("l", fontName=regular, fontSize=9.5, leading=13, textColor=muted),
         "cell": ParagraphStyle("c", fontName=regular, fontSize=10, leading=14, textColor=ink),
-        "stars": ParagraphStyle("st", fontName=regular, fontSize=11, leading=14, textColor=star),
-        "fav": ParagraphStyle("f", fontName=bold, fontSize=9, leading=12, textColor=brand),
+        "fav": ParagraphStyle("f", fontName=bold, fontSize=9, leading=12, textColor=brand, alignment=2),
+        "score": ParagraphStyle("sc", fontName=regular, fontSize=9.5, leading=13, textColor=muted, alignment=2),
         "caption": ParagraphStyle("cap", fontName=regular, fontSize=8.5, leading=11, textColor=muted),
         "foot": ParagraphStyle("ft", fontName=regular, fontSize=8, leading=11, textColor=muted),
     }
@@ -147,9 +147,28 @@ def render_pdf(r: VisitSignoff, *, photos: list[tuple[str, FileAsset]], include_
         [uuid.UUID(s["project_id"]) for s in r.societies or [] if s.get("project_id")])).all()}
     preferred = str(r.preferred_project_id) if r.preferred_project_id else None
 
-    def stars(n) -> str:
-        n = max(0, min(5, int(n or 0)))
-        return "★" * n + f"<font color='#{star_off.hexval()[2:]}'>" + "★" * (5 - n) + "</font>"
+    class Stars(Flowable):
+        """Five drawn stars, n filled. Drawn rather than typed: the bundled font has no star sign, and a phone's PDF viewer may lack one too."""
+
+        def __init__(self, n, size=11):
+            super().__init__()
+            self.n, self.size = max(0, min(5, int(n or 0))), size
+            self.width, self.height = 5 * size + 4 * 2.5, size
+
+        def draw(self):
+            import math
+
+            c, r = self.canv, self.size / 2
+            for i in range(5):
+                cx, cy = r + i * (self.size + 2.5), r
+                pts = [(cx + (r if k % 2 == 0 else r * 0.45) * math.sin(k * math.pi / 5), cy + (r if k % 2 == 0 else r * 0.45) * math.cos(k * math.pi / 5)) for k in range(10)]
+                path = c.beginPath()
+                path.moveTo(*pts[0])
+                for pt in pts[1:]:
+                    path.lineTo(*pt)
+                path.close()
+                c.setFillColor(star if i < self.n else star_off)
+                c.drawPath(path, stroke=0, fill=1)
 
     def picture(raw: bytes, max_w: float, max_h: float):
         try:
@@ -176,9 +195,11 @@ def render_pdf(r: VisitSignoff, *, photos: list[tuple[str, FileAsset]], include_
     fav = next((s.get("name") for s in r.societies or [] if s.get("project_id") == preferred), None)
     summary = [[Paragraph("Societies visited", st["label"]), Paragraph(escape(", ".join(seen)) or "—", st["cell"])]]
     if fav:
-        summary.append([Paragraph("Liked most", st["label"]), Paragraph(f"♥ {escape(fav)}", st["cell"])])
+        summary.append([Paragraph("Liked most", st["label"]), Paragraph(f"<b>{escape(fav)}</b>", st["cell"])])
     if r.satisfaction:
-        summary.append([Paragraph("How the visit went", st["label"]), Paragraph(f"<font color='#f59e0b'>{stars(r.satisfaction)}</font>  {FEEL[r.satisfaction - 1]}", st["cell"])])
+        feel = Table([[Stars(r.satisfaction), Paragraph(FEEL[r.satisfaction - 1], st["cell"])]], colWidths=[72, None], hAlign="LEFT",
+                     style=TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+        summary.append([Paragraph("How the visit went", st["label"]), feel])
     if r.requests:
         summary.append([Paragraph("You asked for", st["label"]), Paragraph(escape(", ".join(r.requests)), st["cell"])])
     if r.notes:
@@ -192,12 +213,12 @@ def render_pdf(r: VisitSignoff, *, photos: list[tuple[str, FileAsset]], include_
     for s in r.societies or []:
         p = projects.get(s.get("project_id"))
         where = ", ".join(x for x in ((p.sector, p.locality, p.city) if p else ()) if x)
-        top = [Paragraph(escape(s.get("name") or "") + (f"<br/><font size=8.5 color='#64748b'>{escape(where)}</font>" if where else ""), st["soc"]),
-               Paragraph("♥ LIKED MOST" if s.get("project_id") == preferred else (f"{s['score']:.1f} / 5" if s.get("score") else ""), st["fav"] if s.get("project_id") == preferred else st["label"])]
-        rows = [top] + [[Paragraph(ASPECT_LABELS[k], st["label"]), Paragraph(stars((s.get("ratings") or {}).get(k)) if (s.get("ratings") or {}).get(k) else "<font color='#94a3b8'>Not rated</font>", st["stars"])]
+        top = [Paragraph(escape(s.get("name") or "") + (f"<br/><font name='{regular}' size=8.5 color='#64748b'>{escape(where)}</font>" if where else ""), st["soc"]),
+               Paragraph("LIKED MOST" if s.get("project_id") == preferred else (f"{s['score']:.1f} / 5" if s.get("score") else ""), st["fav"] if s.get("project_id") == preferred else st["score"])]
+        rows = [top] + [[Paragraph(ASPECT_LABELS[k], st["label"]), Stars(n) if (n := (s.get("ratings") or {}).get(k)) else Paragraph("Not rated", st["label"])]
                         for k in ASPECTS]
         card = Table(rows, colWidths=[body_w * 0.62, body_w * 0.38])
-        card.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("ALIGN", (1, 0), (1, 0), "RIGHT"), ("BOX", (0, 0), (-1, -1), 0.8, brand if s.get("project_id") == preferred else line),
+        card.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("ALIGN", (1, 0), (1, -1), "RIGHT"), ("BOX", (0, 0), (-1, -1), 0.8, brand if s.get("project_id") == preferred else line),
                                   ("LINEBELOW", (0, 0), (-1, 0), 0.5, line), ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 10),
                                   ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4), ("TOPPADDING", (0, 0), (-1, 0), 8), ("BOTTOMPADDING", (0, 0), (-1, 0), 8)]))
         els += [KeepTogether([card]), Spacer(1, 8)]
@@ -230,7 +251,7 @@ def render_pdf(r: VisitSignoff, *, photos: list[tuple[str, FileAsset]], include_
     adv = " · ".join(x for x in ((rep.name, rep.phone or rep.email) if rep else ()) if x)  # email only when there's no phone
     els += [Spacer(1, 22), Table([[Paragraph(escape(f"Your advisor: {adv}" if adv else ws.name), st["cell"])]], colWidths=[body_w],
                                  style=TableStyle([("LINEABOVE", (0, 0), (-1, -1), 0.5, line), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 8)])),
-            Spacer(1, 4), Paragraph(escape(f"Thank you for visiting with {ws.name}. Prices and availability can change; please confirm before booking."), st["foot"])]
+            Paragraph(escape(f"Thank you for visiting with {ws.name}. Prices and availability can change; please confirm before booking."), st["foot"])]
 
     buf = io.BytesIO()
     SimpleDocTemplate(buf, pagesize=page, leftMargin=margin, rightMargin=margin, topMargin=margin, bottomMargin=margin,

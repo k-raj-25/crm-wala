@@ -73,6 +73,7 @@ export function ActivityCards({ entity, id, max = 6, onAll }: { entity: string; 
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 break-words text-sm font-semibold leading-snug" title={a.title}>{a.title}</p>
               {a.body && <p translate="no" className="mt-1 line-clamp-2 whitespace-pre-line text-[0.8125rem] text-fg-muted">{a.body}</p>}
+              {a.type === "site_visit_signed" && typeof a.data?.signoff_id === "string" && <SignoffReportButton id={a.data.signoff_id} />}
               <p className="mt-1 truncate text-xs text-fg-subtle"><time dateTime={a.occurred_at} title={formatDate(a.occurred_at, "datetime")}>{whenLabel(a.occurred_at)}</time> · {a.user?.name ?? "System"}</p>
             </div>
           </li>
