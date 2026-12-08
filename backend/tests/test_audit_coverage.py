@@ -121,3 +121,20 @@ def test_admin_test_email_filters_and_csv(app):
     out = adm.get("/admin-api/v1/audit-logs?format=csv").get_data(as_text=True)
     header = next(csv.reader(io.StringIO(out)))
     assert {"before", "after", "device", "workspace", "impersonated_by"} <= set(header)
+
+
+def test_admin_filter_dropdowns(app):
+    a, me_a = signup(app)
+    signup(app, email="b@x.io", name="Bina", company_name="Other Co")
+    a.post("/api/v1/leads", json={"first_name": "Rohit"})
+    email, pw = make_admin(app)
+    adm = admin_login(app, email, pw)
+    f = adm.get("/admin-api/v1/audit-logs/facets").get_json()["data"]
+    assert {"lead.created", "user.signup", "admin.login_success"} <= {x["value"] for x in f["actions"]}
+    assert {w["label"] for w in f["workspaces"]} == {"Acme Studio", "Other Co"}
+    asha = next(p for p in f["people"] if p["label"] == "Asha Rao")
+    assert asha["hint"] == "asha@acme.io" and asha["type"] == "user"
+    wid = next(w["value"] for w in f["workspaces"] if w["label"] == "Acme Studio")
+    rows = adm.get("/admin-api/v1/audit-logs", query_string={"actions": "lead.created,user.signup", "workspace_ids": wid, "actor_ids": asha["value"]}).get_json()["data"]
+    assert sorted(r["action"] for r in rows) == ["lead.created", "user.signup"]
+    assert adm.get("/admin-api/v1/audit-logs", query_string={"actor_ids": "not-a-uuid"}).status_code == 200
