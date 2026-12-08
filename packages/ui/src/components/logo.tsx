@@ -1,25 +1,25 @@
 import * as React from "react";
 import { cn } from "../lib/cn";
 
+// RealtyXpo brand files, served from each app's public/brand folder (apps/web and apps/admin).
+// The square mark goes where only a small square fits (collapsed sidebar, phone header, icons); the long logo everywhere else.
+export const LOGO_MARK_SRC = "/brand/realtyxpo-mark.svg";
+export const LOGO_LONG_SRC = "/brand/realtyxpo-logo.svg";
+const LONG_RATIO = 709 / 228;
+
 export function LogoMark({ className, size = 28 }: { className?: string; size?: number }) {
-  // a unique id per logo: with a shared one, a logo hidden by CSS (the sidebar's on phones) takes every other logo's gradient with it
-  const id = `logo-${React.useId().replace(/:/g, "")}`;
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" className={className} aria-hidden>
-      <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7c74ff" /><stop offset="1" stopColor="#4f46e5" /></linearGradient></defs>
-      <rect width="32" height="32" rx="9" fill={`url(#${id})`} />
-      <path d="M10 21.5c0-3.6 2.6-5.6 6-5.6 2.2 0 3.8.8 4.8 2" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" fill="none" />
-      <circle cx="21.5" cy="11" r="2.4" fill="#fff" />
-      <path d="M11 11.2h5" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" opacity=".55" />
-    </svg>
-  );
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={LOGO_MARK_SRC} width={size} height={size} alt="" aria-hidden className={cn("shrink-0 rounded-[7px]", className)} draggable={false} />;
 }
 
-export function Logo({ className, collapsed, name = "CRM Wala" }: { className?: string; collapsed?: boolean; name?: string }) {
+/** The long RealtyXpo logo; `collapsed` shows the square mark instead. `height` is in pixels (default 36). */
+export function Logo({ className, collapsed, name = "RealtyXpo", height = 36 }: { className?: string; collapsed?: boolean; name?: string; height?: number }) {
   return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <LogoMark />
-      {!collapsed && <span className="text-[1rem] font-semibold tracking-tight text-fg">{name}</span>}
+    <span className={cn("inline-flex items-center", className)}>
+      {collapsed
+        ? <LogoMark />
+        // eslint-disable-next-line @next/next/no-img-element
+        : <img src={LOGO_LONG_SRC} height={height} width={Math.round(height * LONG_RATIO)} alt={name} className="shrink-0" draggable={false} />}
     </span>
   );
 }

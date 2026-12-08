@@ -3,17 +3,19 @@ from __future__ import annotations
 
 import uuid
 
-from flask import Blueprint, g, request
+from flask import Blueprint, Response, g, request
 from pydantic import Field, field_validator
 
+from app.api.v1.comparisons import SendIn, _check_send, _disposition, _send
 from app.core.auth import protect, require
 from app.core.errors import bad_request, not_found
 from app.core.responses import created, ok
-from app.extensions import db
+from app.extensions import db, limiter
 from app.models import Project
 from app.schemas.common import Schema, parse
 from app.services import audit
 from app.services import site_visits as svc
+from app.services import visit_report
 
 bp = Blueprint("site_visits", __name__, url_prefix="/api/v1/site-visits")
 
@@ -129,3 +131,62 @@ def create_signoff():
     r = svc.create_signoff(parse(SignoffIn))
     db.session.commit()
     return created(svc.serialize(r))
+
+
+# ---- branded report for the client (PDF, download or WhatsApp / email) ---------------------------------------------
+
+class ReportIn(Schema):
+    photo_ids: list[uuid.UUID] = Field(default_factory=list, max_length=visit_report.MAX_PHOTOS)
+    include_signature: bool = False
+
+
+class ReportShareIn(ReportIn, SendIn):
+    client_name: str | None = Field(default=None, max_length=120)
+
+
+def _signoff(sid):
+    r = svc.get_signoff(sid)
+    if r is None:
+        raise not_found("Signed visit")
+    return r
+
+
+def _report(r, d: ReportIn) -> bytes:
+    return visit_report.render_pdf(r, photos=visit_report.chosen_photos(r, d.photo_ids), include_signature=d.include_signature)
+
+
+@bp.get("/signoffs/<uuid:sid>/report-photos")
+@protect("meetings.read")
+def report_photos(sid):
+    return ok(visit_report.photo_options(_signoff(sid)))
+
+
+@bp.post("/signoffs/<uuid:sid>/report.pdf")
+@protect("meetings.read")
+@limiter.limit("120 per hour")
+def report_pdf(sid):
+    """Preview / download. Not saved anywhere until it is shared."""
+    r = _signoff(sid)
+    pdf = _report(r, parse(ReportIn))
+    disp = _disposition(visit_report.filename(r))
+    return Response(pdf, mimetype="application/pdf", headers={"Content-Disposition": disp if request.args.get("download") else disp.replace("attachment", "inline", 1)})
+
+
+@bp.post("/signoffs/<uuid:sid>/share")
+@protect("meetings.read")
+@limiter.limit("60 per hour")
+def share_report(sid):
+    """Saves the report on the lead / client, then emails it or returns the WhatsApp link, like comparisons."""
+    r = _signoff(sid)
+    d = parse(ReportShareIn)
+    if not d.lead_id and not d.contact_id:  # filed under the sheet's own lead / client unless another is picked
+        d.lead_id, d.contact_id = r.lead_id, (None if r.lead_id else r.contact_id)
+    d.client_name = d.client_name or r.client_name
+    rel = _check_send(d)
+    pdf = _report(r, d)
+    signed = r.signed_at.astimezone(visit_report._zone(g.workspace)) if r.signed_at else None
+    day = f" on {signed:%d %b}".replace(" 0", " ") if signed else ""
+    names = ", ".join(s.get("name") or "" for s in r.societies or [])
+    return _send(d, rel, pdf, visit_report.filename(r), what="Site visit report", things=names,
+                 lead_in=f"here is the report of your site visit{day} ({names}). Thank you for your time!",
+                 action="visit_report.shared", data={"signoff_id": str(r.id)})

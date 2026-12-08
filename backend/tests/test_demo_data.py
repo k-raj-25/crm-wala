@@ -86,3 +86,23 @@ def test_demo_data_adds_gurgaon_societies_pinned_on_the_map_once_and_takes_them_
     _run(app, "--workspace", slug, "--only", "societies", "--remove")
     left = owner.get("/api/v1/site-visits/map").get_json()["data"]["projects"]
     assert len(left) == len(m) - len(demo) and {p["name"] for p in left} >= {"Ireo Victory Valley"}
+
+
+def test_demo_data_adds_broker_requirements_with_follow_ups_once_and_takes_them_out(app):
+    owner, _ = signup(app)
+    _member(app, owner, "sales_rep", "ravi@acme.io")
+    slug = owner.get("/api/v1/workspace").get_json()["data"]["slug"]
+    _run(app, "--workspace", slug, "--only", "brokers")
+    d = owner.get("/api/v1/broker-requirements", query_string={"view": "all"}).get_json()["data"]
+    items = d["items"]
+    assert len(items) == 12 and {i["kind"] for i in items} == {"has_property", "needs_property"} and {i["deal"] for i in items} == {"sale", "rent"}
+    assert {i["status"] for i in items} == {"new", "working", "shared", "closed", "dropped"} and d["counts"]["due"] >= 2
+    assert any(len(i["updates"]) > 2 for i in items) and any(i["shared"] for i in items)
+    tasks = owner.get("/api/v1/tasks?per_page=100").get_json()["data"]
+    assert sum(t["title"].startswith("Follow up with broker") for t in tasks) == 9  # one per open entry with a follow-up date
+
+    _run(app, "--workspace", slug, "--only", "brokers")  # once only
+    assert len(owner.get("/api/v1/broker-requirements", query_string={"view": "all"}).get_json()["data"]["items"]) == 12
+    _run(app, "--workspace", slug, "--only", "brokers", "--remove")
+    assert owner.get("/api/v1/broker-requirements", query_string={"view": "all"}).get_json()["data"]["items"] == []
+    assert not any(t["title"].startswith("Follow up with broker") for t in owner.get("/api/v1/tasks?per_page=100").get_json()["data"])

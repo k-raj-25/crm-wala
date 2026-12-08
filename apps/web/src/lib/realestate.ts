@@ -69,6 +69,8 @@ export type Project = {
   rera_id: string | null; amenities: string[]; description: string | null; owner_id: string | null; tags: string[]; possession_date: string | null;
   summary: Summary; towers: TowerLite[]; starting_price: number | null; available_bhks?: string[]; cover_url?: string | null; created_at: string; sizes: ProjectSize[]; video_url: string | null;
   latitude?: number | null; longitude?: number | null;
+  /** This person's own pin on the society (Projects › Pin); pinned_until is null for Forever. */
+  pinned?: boolean; pinned_until?: string | null;
 };
 export type ProjectSize = { label: string; area_sqft: number | null; floor_plan_file_id: string | null; defaults?: Record<string, unknown> };
 export type StoredFile = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; url: string };
@@ -84,7 +86,7 @@ export type Person = { id: string; name: string; phone: string | null };
 export type Unit = UnitMini & {
   name: string; project_id: string; tower_id: string; tower_name: string | null; project_name: string | null; project_city: string | null; project_where?: string | null; floor_label: string; notes: string | null;
   owner_contact: Person | null; occupant_contact: Person | null; hold_lead: { id: string; name: string } | null; held_by_name: string | null; days_in_status: number | null;
-  owner_contact_id: string | null; tags: string[]; status_label?: string | null; status_color?: string | null; custom_status?: string | null; custom?: Record<string, unknown>; is_approved: boolean; assigned_to_id: string | null; assigned_to_name?: string | null; follow_up_at: string | null; match?: { score: number; reasons: string[] };
+  owner_contact_id: string | null; tags: string[]; status_label?: string | null; status_color?: string | null; custom_status?: string | null; custom?: Record<string, unknown>; is_approved: boolean; assigned_to_id: string | null; assigned_to_name?: string | null; follow_up_at: string | null; read_only?: boolean; match?: { score: number; reasons: string[] };
 };
 export type UnitEvent = {
   id: string; type: string; from_status: UnitStatus | null; to_status: UnitStatus | null; note: string | null; user_name: string | null; created_at: string;

@@ -1,6 +1,6 @@
 "use client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, DoorOpen, Filter, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, DoorOpen, Filter, Lock, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -17,6 +17,7 @@ import type { PlaceSelection } from "@/lib/places";
 import { useAccess, useCustomFields } from "@/lib/queries";
 import { AVAILABLE, FACINGS, PROJECT_KINDS, PROJECT_STAGES, STATUS, STATUS_ORDER, UNIT_KINDS, money } from "@/lib/realestate";
 import type { Project, Unit, UnitStatus } from "@/lib/realestate";
+import { UnitDrawer } from "@/components/projects/unit-drawer";
 
 const PER_PAGE = 50;
 const BUDGETS = [5e6, 1e7, 1.5e7, 2e7, 3e7, 5e7];
@@ -74,13 +75,19 @@ const COLUMNS = [
 ];
 const sqft = (n: number | null | undefined) => (n ? `${Math.round(n).toLocaleString("en-IN")} sq ft` : "—");
 
+/** Where a flat opens: on its project's building, or (a project not assigned to you) read-only right here on the Inventory. */
+const flatHref = (u: Unit) => (u.read_only ? `/app/inventory?unit=${u.id}` : `/app/projects/${u.project_id}?tower=${u.tower_id}&unit=${u.id}`);
+/** A small lock after the flat number: its project isn't assigned to you, so it opens read-only. */
+const ReadOnlyMark = () => <Lock className="ml-1 inline size-3 align-[-1px] text-fg-subtle" aria-label="View only: this project isn't assigned to you" />;
+
 /** One flat per row on a computer: any of the columns above. Clicking a row opens the flat on its project's building. */
-function FlatTableRow({ u }: { u: Unit }) {
+function FlatTableRow({ u, onPeek }: { u: Unit; onPeek: (id: string) => void }) {
   const router = useRouter();
-  const href = `/app/projects/${u.project_id}?tower=${u.tower_id}&unit=${u.id}`;
+  const href = flatHref(u);
+  const open = (e: React.MouseEvent) => { if (u.read_only) { e.preventDefault(); onPeek(u.id); } };
   return (
-    <TR data-row className="group cursor-pointer hover:bg-surface-hover" onMouseEnter={() => router.prefetch(href)} onClick={(e) => { if ((e.target as HTMLElement).closest("a,button")) return; navigate(router, href); }}>
-      <TD col="flat" className="whitespace-nowrap"><Link href={href} className="font-semibold group-hover:text-primary focus-visible:outline-none focus-visible:underline">{u.number}</Link></TD>
+    <TR data-row className="group cursor-pointer hover:bg-surface-hover" onMouseEnter={() => { if (!u.read_only) router.prefetch(href); }} onClick={(e) => { if ((e.target as HTMLElement).closest("a,button")) return; if (u.read_only) onPeek(u.id); else navigate(router, href); }}>
+      <TD col="flat" className="whitespace-nowrap"><Link href={href} onClick={open} className="font-semibold group-hover:text-primary focus-visible:outline-none focus-visible:underline">{u.number}</Link>{u.read_only && <ReadOnlyMark />}</TD>
       <TD col="floor" className="whitespace-nowrap text-fg-muted">{u.floor_label}</TD>
       <TD col="project" className="max-w-[16rem] truncate font-medium">{u.project_name}</TD>
       <TD col="tower" className="whitespace-nowrap text-fg-muted">{u.tower_name}</TD>
@@ -100,12 +107,12 @@ function FlatTableRow({ u }: { u: Unit }) {
 }
 
 /** A flat as a card on a phone: what it is, where it is, its price and its status. */
-function FlatRow({ u }: { u: Unit }) {
+function FlatRow({ u, onPeek }: { u: Unit; onPeek: (id: string) => void }) {
   return (
-    <Link data-row href={`/app/projects/${u.project_id}?tower=${u.tower_id}&unit=${u.id}`}
+    <Link data-row href={flatHref(u)} onClick={(e) => { if (u.read_only) { e.preventDefault(); onPeek(u.id); } }}
       className="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 transition-colors md:py-2 hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.8fr)_minmax(0,1fr)_7rem_7rem_8.5rem]">
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold group-hover:text-primary">{u.number}<span className="font-normal text-fg-muted"> · {u.floor_label}</span></p>
+        <p className="truncate text-sm font-semibold group-hover:text-primary">{u.number}{u.read_only && <ReadOnlyMark />}<span className="font-normal text-fg-muted"> · {u.floor_label}</span></p>
         <p className="truncate text-xs text-fg-muted md:hidden">{u.project_name} · {u.tower_name}</p>
       </div>
       <p className="hidden min-w-0 truncate text-[0.8125rem] font-medium md:block" title={[u.project_name, u.tower_name, u.project_where].filter(Boolean).join(" · ")}>{u.project_name} <span className="font-normal text-fg-muted">· {u.tower_name}</span>{u.project_where && <span className="text-xs font-normal text-fg-subtle"> · {u.project_where}</span>}</p>
@@ -124,7 +131,7 @@ function FlatRow({ u }: { u: Unit }) {
 export function InventoryList() {
   const sp = useSearchParams(); const router = useRouter();
   const [q, setQ] = React.useState(sp.get("q") ?? ""); const dq = useDebounce(q);
-  const { has } = useAccess();
+  const { has, can } = useAccess();
   const isMobile = useMediaQuery("(max-width: 767px)");
   const colPrefs = useColumnPrefs("inventory", COLUMNS);
   const FILTER_TYPES = ["dropdown", "radio", "multi_select", "checkbox"];
@@ -138,6 +145,8 @@ export function InventoryList() {
     return out;
   });
   const [page, setPage] = React.useState(Number(sp.get("page")) || 1);
+  // A flat of a project that isn't yours opens here, read-only (?unit= keeps it in the address bar).
+  const [peek, setPeek] = React.useState<string | null>(sp.get("unit"));
   const set = (k: string) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setPage(1); };
   const place = placeFrom((k) => f[k] || null);
   // A new place or project can drop the picked towers, which belong to the old project.
@@ -165,9 +174,10 @@ export function InventoryList() {
     if (dq) next.set("q", dq);
     Object.entries(f).forEach(([k, v]) => v && next.set(k, v));
     if (page > 1) next.set("page", String(page));
+    if (peek) next.set("unit", peek);
     const qs = next.toString();
     if (qs !== sp.toString()) router.replace(qs ? `/app/inventory?${qs}` : "/app/inventory", { scroll: false });
-  }, [dq, f, page]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dq, f, page, peek]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => { setPage(1); }, [dq]);
 
   // Typing a price or floor waits a moment before the list reloads.
@@ -240,11 +250,11 @@ export function InventoryList() {
             action={narrowed ? <Button variant="secondary" onClick={clear}><X /> Clear filters</Button> : <Button asChild variant="secondary"><Link href="/app/projects">Open projects</Link></Button>} /></Card>
         : (
           <Card data-table="inventory" className={cn("overflow-hidden p-0 transition-opacity", list.isPlaceholderData && "opacity-60")}>
-            {isMobile ? <div className="divide-y divide-border">{rows.map((u) => <FlatRow key={u.id} u={u} />)}</div> : (
+            {isMobile ? <div className="divide-y divide-border">{rows.map((u) => <FlatRow key={u.id} u={u} onPeek={setPeek} />)}</div> : (
               <div className="overflow-x-auto">
                 <ColumnsScope prefs={colPrefs}><Table>
                   <THead><TR className="border-b-0">{COLUMNS.map((c) => <TH key={c.key} col={c.key} className={["area", "price", "rent", "days"].includes(c.key) ? "text-right" : undefined}>{c.label}</TH>)}</TR></THead>
-                  <tbody>{rows.map((u) => <FlatTableRow key={u.id} u={u} />)}</tbody>
+                  <tbody>{rows.map((u) => <FlatTableRow key={u.id} u={u} onPeek={setPeek} />)}</tbody>
                 </Table></ColumnsScope>
               </div>
             )}
@@ -259,6 +269,7 @@ export function InventoryList() {
             )}
           </Card>
         )}
+      <UnitDrawer unitId={peek} onClose={() => setPeek(null)} canEdit={can("units.update")} />
     </PageContainer>
   );
 }
