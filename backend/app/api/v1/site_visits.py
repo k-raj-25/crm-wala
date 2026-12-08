@@ -129,6 +129,10 @@ def get_signoff(sid):
 @protect("meetings.create")
 def create_signoff():
     r = svc.create_signoff(parse(SignoffIn))
+    names = ", ".join(x.get("name") or "" for x in r.societies or [])
+    audit.record("site_visit.signed", entity_type="site_visit_signoff", entity_id=r.id,
+                 summary=f"{r.client_name or 'Client'} signed a site visit sheet" + (f" ({names})" if names else ""),
+                 after={"lead_id": r.lead_id, "contact_id": r.contact_id, "societies": names or None})
     db.session.commit()
     return created(svc.serialize(r))
 
@@ -169,6 +173,10 @@ def report_pdf(sid):
     r = _signoff(sid)
     pdf = _report(r, parse(ReportIn))
     disp = _disposition(visit_report.filename(r))
+    if request.args.get("download"):  # previews aren't logged, only downloads
+        audit.record("site_visit.report_downloaded", entity_type="site_visit_signoff", entity_id=r.id,
+                     summary=f"Downloaded the site visit report PDF for {r.client_name or 'a client'}")
+        db.session.commit()
     return Response(pdf, mimetype="application/pdf", headers={"Content-Disposition": disp if request.args.get("download") else disp.replace("attachment", "inline", 1)})
 
 

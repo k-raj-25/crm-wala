@@ -19,9 +19,25 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
-def auth_event(event: str, *, email: str | None = None, subject_id=None, realm: str = "user") -> None:
+# Sign-in events that also go to Audit logs (mfa_challenge is just a step; signup is audited on its own).
+_AUDIT_AUTH = {
+    "login_success": "Signed in", "login_failed": "Failed sign-in (wrong email or password)", "2fa_failed": "Failed sign-in (wrong 2FA code)",
+    "lockout": "Account locked after too many failed sign-ins", "logout": "Signed out", "password_reset_requested": "Asked for a password reset email",
+    "password_reset": "Reset password from the email link (all devices signed out)", "refresh_reuse_detected": "Stolen sign-in token suspected: all devices signed out",
+    "email_verified": "Verified email address",
+}
+
+
+def auth_event(event: str, *, email: str | None = None, subject_id=None, realm: str = "user", workspace_id=None) -> None:
     db.session.add(AuthEvent(realm=realm, event=event, email=email, subject_id=subject_id, ip=request.remote_addr,
                              user_agent=(request.headers.get("User-Agent") or "")[:300]))
+    if event in _AUDIT_AUTH:
+        from app.services import audit  # local import: audit is a leaf service, avoid import cycles
+
+        who = email or (str(subject_id) if subject_id else "unknown")
+        audit.record(f"{'admin' if realm == 'admin' else 'auth'}.{event}", entity_type="admin" if realm == "admin" else "user",
+                     entity_id=subject_id, summary=f"{_AUDIT_AUTH[event]}: {who}", workspace_id=workspace_id,
+                     actor_type="admin" if realm == "admin" else ("user" if subject_id else "system"), actor_id=subject_id, actor_label=email)
 
 
 def signed_token(typ: str, subject: str, minutes: int, **extra) -> str:

@@ -190,6 +190,7 @@ def reverify():
     if not g.admin.totp_secret_enc or not pyotp.TOTP(crypto.decrypt(g.admin.totp_secret_enc)).verify(d.code.strip(), valid_window=1):
         raise unauthorized("That code didn't work", "invalid_2fa")
     g.admin_session.mfa_verified_at = utcnow()
+    audit.record("admin.reverified", entity_type="admin", entity_id=g.admin.id, summary="Re-entered 2FA code before a sensitive action")
     db.session.commit()
     return ok({"verified": True})
 
@@ -220,6 +221,8 @@ def logout():
         s = db.session.query(AdminSession).filter_by(token_hash=crypto.sha256(raw)).one_or_none()
         if s and not s.revoked_at:
             s.revoked_at = utcnow()
+            a = db.session.get(AdminUser, s.admin_id)
+            accounts.auth_event("logout", email=a.email if a else None, subject_id=s.admin_id, realm="admin")
             db.session.commit()
     resp = make_response(jsonify({"data": {"ok": True}}))
     clear_cookie(resp, "adm_access")
