@@ -253,6 +253,7 @@ def pin_project(pid):
         entry = project_pins.pin(project.id, duration)
     except ValueError:
         raise conflict(f"You can pin up to {project_pins.MAX_PINS} societies. Unpin one first.")
+    audit.record("project.pinned", entity_type="project", entity_id=project.id, summary=f"Pinned “{project.name}” ({duration})", after={"duration": duration})
     db.session.commit()
     return ok({"id": entry["id"], "pinned": True, "pinned_until": entry["until"]})
 
@@ -261,6 +262,8 @@ def pin_project(pid):
 @protect("projects.read")
 def unpin_project(pid):
     project_pins.unpin(pid)
+    p = db.session.get(Project, pid)
+    audit.record("project.unpinned", entity_type="project", entity_id=pid, summary=f"Unpinned “{p.name if p else pid}”")
     db.session.commit()
     return ok({"id": str(pid), "pinned": False, "pinned_until": None})
 
@@ -330,6 +333,8 @@ def set_cover(pid):
         raise not_found("Photo")
     if photos[0] is not cover:
         cover.created_at = photos[0].created_at - dt.timedelta(seconds=1)
+        audit.record("project.cover_changed", entity_type="project", entity_id=project.id, summary=f"Changed the cover photo of “{project.name}” to {cover.filename}",
+                     before={"file_id": photos[0].id}, after={"file_id": cover.id})
         db.session.commit()
     return ok({"cover_id": str(cover.id)})
 
@@ -371,9 +376,13 @@ def update_tower(pid, tid):
     ch = provided(parse(TowerPatch))
     if "name" in ch and ch["name"] != t.name and db.session.query(Tower.id).filter_by(project_id=pid, name=ch["name"]).first():
         raise conflict("This project already has a tower with that name")
+    before = {k: getattr(t, k) for k in ch}
     for k, v in ch.items():
         if v is not None:
             setattr(t, k, v)
+    b, a = audit.diff(before, {k: getattr(t, k) for k in ch})
+    if a:
+        audit.record("tower.updated", entity_type="project", entity_id=pid, summary=f"Updated tower {t.name}", before=b, after=a)
     db.session.commit()
     return ok(t.to_dict())
 
@@ -404,6 +413,8 @@ def add_floors(pid, tid):
         created_n += len(inventory.add_floor_units(t, t.floors, d.units_per_floor, **base))
     db.session.flush()
     custom_fields.fill_size_defaults(db.session.get(Project, t.project_id))
+    audit.record("tower.floors_added", entity_type="project", entity_id=pid, summary=f"Added {d.count} floor(s) ({created_n} flats) to {t.name}",
+                 after={"floors": t.floors, "units_per_floor": d.units_per_floor})
     db.session.commit()
     return ok({"floors": t.floors, "units_created": created_n})
 

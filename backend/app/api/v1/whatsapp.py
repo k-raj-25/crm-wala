@@ -138,6 +138,7 @@ def call_ask():
     d = parse(CallAskIn)
     etype, e = _recipient(d.lead_id, d.contact_id)
     wa_calling.ask_permission(etype, e)
+    audit.record("whatsapp.call_permission_asked", entity_type=etype, entity_id=e.id, summary=f"Asked {e.name} for permission to call on WhatsApp")
     db.session.commit()
     return ok(wa_calling.status(etype, e))
 
@@ -156,6 +157,7 @@ def call_start():
     d = parse(CallStartIn)
     etype, e = _recipient(d.lead_id, d.contact_id)
     call = wa_calling.start(etype, e, d.sdp)
+    audit.record("whatsapp.call_started", entity_type=etype, entity_id=e.id, summary=f"Started a WhatsApp call to {e.name}", after={"call_id": call.id})
     db.session.commit()
     return created(wa_calling.view(call))
 
@@ -176,6 +178,7 @@ def call_end(call_id):
     _feature()
     c = wa_calling.mine(g.workspace.id, call_id, g.user.id)
     out = wa_calling.hang_up(c)
+    audit.record("whatsapp.call_ended", entity_type="whatsapp_call", entity_id=c.id, summary="Ended a WhatsApp call")
     db.session.commit()
     return ok(out)
 
@@ -430,6 +433,10 @@ def send():
                            else "This template has no document header, so it can't carry a file.", {"file_id": "Mismatch"})
         template = {**t, "params": d.template.params}
     m = svc.send(i, etype, e, text=d.text, template=template, file=file, caption=d.caption, unit=unit)
+    # What was sent, never the text itself: the chat keeps the message, the audit row only says who sent what kind to whom.
+    what = f"template “{template['name']}”" if template else (f"file {file.filename}" if file else "a message")
+    audit.record("whatsapp.message_sent", entity_type=etype, entity_id=e.id, summary=f"Sent {what} to {e.name} on WhatsApp",
+                 after={"message_id": getattr(m, "id", None), "kind": "template" if template else ("file" if file else "text"), "unit_id": d.unit_id})
     db.session.commit()
     return created(_messages([m])[0])
 
@@ -473,6 +480,8 @@ def send_voice():
     db.session.add(fa)
     db.session.flush()
     m = svc.send(i, etype, e, file=fa)
+    audit.record("whatsapp.voice_note_sent", entity_type=etype, entity_id=e.id, summary=f"Sent a voice note to {e.name} on WhatsApp",
+                 after={"message_id": getattr(m, "id", None), "file_id": fa.id})
     db.session.commit()
     return created(_messages([m])[0])
 

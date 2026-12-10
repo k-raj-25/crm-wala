@@ -104,8 +104,8 @@ def test_the_export_maps_by_itself_and_leaves_unit_id_out(app):
     m = d["suggested_mapping"]
     assert m == {"project": "project", "tower": "tower", "number": "unitNumber", "bhk": "typology", "area_sqft": "size", "status": "status", "notes": "remarks",
                  "owner_name": "ownerName", "owner_phone": "mobileNumbers", "owner_email": "email", "assigned_to": "assignedTo", "follow_up_at": "followUpDate",
-                 "approved": "isApproved", "project_kind": "category", "project_stage": "projectCategory", "city": "city", "region": "division", "sector": "sector"}
-    assert "unitId" not in m.values()
+                 "project_kind": "category", "project_stage": "projectCategory", "city": "city", "region": "division", "sector": "sector"}
+    assert "unitId" not in m.values() and "isApproved" not in m.values()  # flats are never hidden until approved
 
 
 def test_without_create_missing_an_unknown_project_is_a_per_row_error(app):
@@ -125,7 +125,7 @@ def test_import_creates_projects_towers_flats_and_owners(app):
     assert errors == []
     assert [(e["row"], e["field"]) for e in v["errors"] if e.get("severity") == "info" and e["field"] == "assigned_to"] == [(9, "assigned_to")]
     assert [(e["row"], e["field"]) for e in v["errors"] if e.get("severity") == "warning"] == [(10, "number")]
-    assert c["created"] == 10 and c["skipped"] == 1 and c["plan"]["new_projects"] == 3 and c["plan"]["new_towers"] == 5 and c["plan"]["hidden"] == 8
+    assert c["created"] == 10 and c["skipped"] == 1 and c["plan"]["new_projects"] == 3 and c["plan"]["new_towers"] == 5
 
     def check():
         projects = {p.name: p for p in _q(Project).all()}
@@ -138,10 +138,10 @@ def test_import_creates_projects_towers_flats_and_owners(app):
         assert (a.floors, a.has_ground) == (4, False) and (b.floors, b.has_ground) == (1, True)  # as many floors as the flats need; ground only where there is a flat
         units = {(u.tower_id, u.number): u for u in _q(Unit).all()}
         u301 = units[(a.id, "301")]
-        assert u301.floor == 3 and u301.status == "vacant" and u301.custom_status == "c_interested_in_calling" and u301.tags == [] and u301.is_approved is True
+        assert u301.floor == 3 and u301.status == "vacant" and u301.custom_status == "c_interested_in_calling" and u301.tags == []
         assert u301.bhk == "2 BHK" and float(u301.area_sqft) == 1435 and u301.notes == "2.90 Cr. full white"
         u302 = units[(a.id, "302")]
-        assert u302.is_approved is False and u302.follow_up_at.isoformat().startswith("2026-12-05T06:00") and u302.assigned_to_id and "ni 14/10/2026" in u302.notes
+        assert u302.follow_up_at.isoformat().startswith("2026-12-05T06:00") and u302.assigned_to_id and "ni 14/10/2026" in u302.notes
         u401 = units[(a.id, "401")]
         assert u401.status == "for_rent" and u401.bhk == "3 BHK" and "Typology: 3 BHK+sq+Terrace" in u401.notes and float(u401.area_sqft) == 2850
         assert units[(b.id, "Ground 001")].floor == 0 and units[(b.id, "Ground 001")].status == "sold" and units[(b.id, "Ground 001")].custom_status is None
@@ -182,38 +182,37 @@ def test_second_import_adds_nothing(app):
     assert not [e for e in second["validate"]["errors"] if e.get("severity") not in ("warning", "info")]
 
 
-def test_only_the_owner_approves_and_approved_flats_show_to_their_assignee(app):
+def test_assigned_flats_show_to_their_person_and_the_rest_to_everyone(app):
+    """There is no approval step: the file's isApproved column is ignored, and only Assigned to decides who sees a flat."""
     cl, _ = signup(app)
     one, two = _team(app, cl, ["Test Agent One", "Test Agent Two"])
-    _run(cl, SAMPLE.read_text())
+    out = _run(cl, SAMPLE.read_text())
+    assert "approved" not in out["parse"]["suggested_mapping"] and "approved" not in out["parse"]["suggested_mapping"].values()
     manager = _member(app, cl, "manager", "mgr@acme.io")
     admin = _member(app, cl, "admin", "adm@acme.io")
-    seen = lambda c: {u["number"] for u in c.get("/api/v1/units", query_string={"per_page": 100}).get_json()["data"]}  # noqa: E731
+    seen = lambda c: {u["number"] for u in c.get("/api/v1/units", query_string={"per_page": 100}).get_json()["data"]}
     allf = cl.get("/api/v1/units", query_string={"per_page": 100}).get_json()["data"]
-    assert len(allf) == 10 and sum(1 for u in allf if not u["is_approved"]) == 8  # the owner sees everything
-    # approved flats: assigned ones show to their person only; nobody else (not even a manager or admin) sees them
-    assert seen(one) == {"301"} and seen(two) == {"Ground 003"} and seen(manager) == set() and seen(admin) == set()
+    assert len(allf) == 10  # the owner sees everything
+    free = {u["number"] for u in allf if u["assigned_to_id"] is None}
+    mine = lambda name: {u["number"] for u in allf if u.get("assigned_to_name") == name}
+    ones, twos = mine("Test Agent One"), mine("Test Agent Two")
+    assert "1B" in free and {"301", "302"} <= ones and "Ground 003" in twos
+    # 302 was "not approved" in the file: it still shows to its assignee straight away
+    assert seen(one) == ones | free and seen(two) == twos | free
+    assert seen(manager) == free and seen(admin) == free
+    # nobody can hide a flat through the API any more
     by_no = {u["number"]: u for u in allf}
-    hidden = by_no["302"]  # assigned to Agent One, not approved
-    assert one.get(f"/api/v1/units/{hidden['id']}").status_code == 404
-    # only the owner can approve
-    for who in (one, manager, admin):
-        assert who.patch(f"/api/v1/units/{hidden['id']}", json={"is_approved": True}).status_code in (403, 404)
-    assert cl.patch(f"/api/v1/units/{hidden['id']}", json={"is_approved": True}).status_code == 200
-    assert seen(one) == {"301", "302"} and seen(two) == {"Ground 003"}  # approved and assigned: only to that person
-    # a flat nobody is assigned to shows to everyone once approved
-    free = by_no["1B"]
-    assert free["assigned_to_id"] is None and "1B" not in seen(manager)
-    assert cl.patch(f"/api/v1/units/{free['id']}", json={"is_approved": True}).status_code == 200
-    assert all("1B" in seen(c) for c in (one, two, manager, admin))
-    # a manager can't import hidden flats
+    cl.patch(f"/api/v1/units/{by_no['1B']['id']}", json={"is_approved": False})
+    assert "1B" in seen(manager)
+    # a manager can import the same file (the isApproved column is simply not used)
     d = _parse(manager, SAMPLE.read_text())
     r = manager.post("/api/v1/import/validate", json={"entity_type": "units", "mapping": d["suggested_mapping"], "rows": d["rows"], "create_missing": True})
-    assert r.status_code == 403
-    # the project's counts follow the same rule
+    assert r.status_code == 200, r.get_json()
+    # the owner's project count includes every flat
     pid = next(p["id"] for p in cl.get("/api/v1/projects").get_json()["data"] if p["name"] == "Sample Heights")
-    assert cl.get(f"/api/v1/projects/{pid}").get_json()["data"]["summary"]["total"] == 6
-    assert one.get(f"/api/v1/projects/{pid}").get_json()["data"]["summary"]["total"] == 3  # 301, 302 and the unassigned 1B
+    total = cl.get(f"/api/v1/projects/{pid}").get_json()["data"]["summary"]["total"]
+    heights = {u["number"] for u in allf if u.get("project_id") == pid}
+    assert total == 6 == len(heights)
 
 
 def test_owner_phones_are_masked_for_people_who_cannot_see_numbers(app):
@@ -233,10 +232,10 @@ def test_owner_phones_are_masked_for_people_who_cannot_see_numbers(app):
     full = cl.get("/api/v1/units/export").get_data(as_text=True)
     rows = list(csv.DictReader(io.StringIO(full)))
     asha = next(r for r in rows if r["Unit number"] == "302")
-    assert asha["Owner phone"].lstrip("'") == "+91 90000 00002" and asha["Visible in inventory"] == "No" and asha["Assigned to"] == "Test Agent One" and asha["City"] == "Gurgaon"
+    assert asha["Owner phone"].lstrip("'") == "+91 90000 00002" and "Visible in inventory" not in asha and asha["Assigned to"] == "Test Agent One" and asha["City"] == "Gurgaon"
     assert asha["Next follow-up"].startswith("2026-12-05")
     # error rows never repeat a phone number
-    v = _run(manager, SAMPLE.read_text(), commit=False, without=("approved",))
+    v = _run(manager, SAMPLE.read_text(), commit=False)
     assert "90000" not in str(v["validate"]["errors"])
 
 
@@ -248,7 +247,7 @@ def test_export_can_be_imported_again_into_a_clean_workspace(app):
     headers = next(csv.reader(io.StringIO(exported)))
     d = _parse(cl, exported)
     mapped = set(d["suggested_mapping"].values())
-    assert {"Project", "Tower", "Unit number", "Flat owner", "Owner phone", "Owner email", "Assigned to", "Next follow-up", "Visible in inventory", "Project type",
+    assert {"Project", "Tower", "Unit number", "Flat owner", "Owner phone", "Owner email", "Assigned to", "Next follow-up", "Project type",
             "Project stage", "City", "Region", "Sector", "Floor", "Notes", "Tags"} <= mapped
     assert set(headers) - mapped <= {"Buyer / tenant", "On hold until", "Status changed on", "Created"}
 
@@ -257,8 +256,8 @@ def test_sample_file_lists_the_new_columns(app):
     cl, _ = signup(app)
     text = cl.get("/api/v1/import/sample", query_string={"entity_type": "units"}).get_data(as_text=True)
     rows = list(csv.DictReader(io.StringIO(text.lstrip("﻿"))))
-    assert {"Flat owner", "Owner phone", "Owner email", "Assigned to", "Next follow-up", "Visible in inventory", "Project type", "City"} <= set(rows[0])
-    assert rows[1]["Visible in inventory"] == "No"
+    assert {"Flat owner", "Owner phone", "Owner email", "Assigned to", "Next follow-up", "Project type", "City"} <= set(rows[0])
+    assert "Visible in inventory" not in rows[0]  # flats are never hidden until approved any more
 
 
 def test_owner_makes_flat_statuses_and_flats_can_use_them(app):
@@ -303,12 +302,10 @@ def test_the_real_export_imports(app):
     assert hard == [] and sum(1 for e in v["errors"] if e["field"] == "assigned_to") == 2
     assert c["total"] == 3539 and c["created"] == 3538 and c["skipped"] == 1  # the one skipped flat appears twice in the file
     assert c["plan"]["new_projects"] == 6 and c["plan"]["new_towers"] == 72
-    approved = sum(1 for r in expected if r["isApproved"] == "True")
 
     def check():
         assert _q(Project).count() == 6 and _q(Tower).count() == 72
         assert _q(Unit).count() == c["created"]
-        assert _q(Unit).filter(Unit.is_approved.is_(True)).count() == approved
         assert _q(Unit).filter(Unit.owner_contact_id.isnot(None)).count() > 3300
         assert _q(Unit).filter(Unit.assigned_to_id.isnot(None)).count() == c["created"] - sum(1 for r in expected if not r["assignedTo"]) - 2
         return True

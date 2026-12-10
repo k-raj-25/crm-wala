@@ -142,6 +142,10 @@ def create_conversation():
         if d.member_ids:
             svc.add_members(conv, g.user, d.member_ids)
     _, me = _conv(conv.id)
+    if d.kind == "group":
+        _chat_audit("group_created", conv, f"Created {_where(conv)}", after={"member_ids": d.member_ids})
+    elif d.kind != "direct" and d.member_ids:
+        _chat_audit("members_added", conv, f"Added {len(d.member_ids)} people to {_where(conv)}", after={"user_ids": d.member_ids})
     db.session.commit()
     return created(svc.conversation_view(g.workspace, conv, me))
 
@@ -168,6 +172,7 @@ def update_conversation(cid):
         raise forbidden("Only the group's admins can change its name.")
     d = parse(ConversationPatch)
     raw = request.get_json(silent=True) or {}
+    before = {"title": conv.title, "description": conv.description}
     if "title" in raw:
         if not d.title:
             raise bad_request("Give the group a name.")
@@ -176,6 +181,9 @@ def update_conversation(cid):
         conv.title = d.title
     if "description" in raw:
         conv.description = d.description
+    b, a = audit.diff(before, {"title": conv.title, "description": conv.description})
+    if a:
+        _chat_audit("group_updated", conv, f"Changed the name or description of {_where(conv)}", before=b, after=a)
     db.session.commit()
     return ok(svc.conversation_view(g.workspace, conv, me))
 
@@ -190,7 +198,9 @@ def add_members(cid):
     conv, me = _conv(cid)
     if conv.kind == "group" and not svc.is_admin(conv, me):
         raise forbidden("Only the group's admins can add people.")
-    svc.add_members(conv, g.user, parse(MembersIn).user_ids)
+    ids = parse(MembersIn).user_ids
+    svc.add_members(conv, g.user, ids)
+    _chat_audit("members_added", conv, f"Added {len(ids)} people to {_where(conv)}", after={"user_ids": ids})
     db.session.commit()
     return ok(svc.conversation_view(g.workspace, conv, me))
 
@@ -200,6 +210,8 @@ def add_members(cid):
 def remove_member(cid, uid):
     conv, me = _conv(cid)
     svc.remove_member(conv, g.user, me, uid)
+    _chat_audit("member_left" if uid == g.user.id else "member_removed", conv,
+                f"Left {_where(conv)}" if uid == g.user.id else f"Removed a member from {_where(conv)}", before={"user_id": uid})
     db.session.commit()
     return no_content()
 
@@ -217,7 +229,9 @@ def member_role(cid, uid):
     target = db.session.query(ChatMember).filter_by(conversation_id=conv.id, user_id=uid, left_at=None).one_or_none()
     if target is None:
         raise not_found("Member")
-    target.role = parse(RoleIn).role
+    old_role, target.role = target.role, parse(RoleIn).role
+    if old_role != target.role:
+        _chat_audit("member_role_changed", conv, f"Made a member {target.role} of {_where(conv)}", before={"user_id": uid, "role": old_role}, after={"user_id": uid, "role": target.role})
     db.session.commit()
     return ok(svc.conversation_view(g.workspace, conv, me))
 
@@ -303,6 +317,17 @@ class MessageIn(Schema):
     card: CardIn | None = None
 
 
+def _where(conv: ChatConversation) -> str:
+    """How an audit row names a chat: the group's name, or the kind of chat (no message text ever goes in the audit log)."""
+    if conv.kind == "group":
+        return f"group “{conv.title}”"
+    return "a one-to-one chat" if conv.kind == "direct" else f"the {conv.record_type or 'record'} discussion"
+
+
+def _chat_audit(action: str, conv: ChatConversation, summary: str, **kw) -> None:
+    audit.record(f"chat.{action}", entity_type="chat_conversation", entity_id=conv.id, summary=summary, **kw)
+
+
 def _send(conv: ChatConversation, d: MessageIn) -> ChatMessage:
     card = svc.build_card(d.card.type, d.card.id) if d.card else None
     return svc.post_message(conv, g.user, kind="card" if card else "text", body=d.body, card=card, reply_to_id=d.reply_to_id, mentions=d.mentions)
@@ -314,6 +339,7 @@ def _send(conv: ChatConversation, d: MessageIn) -> ChatMessage:
 def send_message(cid):
     conv, _ = _conv(cid)
     m = _send(conv, parse(MessageIn))
+    _chat_audit("message_sent", conv, f"Sent a message in {_where(conv)}", after={"message_id": m.id, "kind": m.kind})
     db.session.commit()
     return created(svc.message_views([m], g.user.id)[0])
 
@@ -336,6 +362,7 @@ def send_to():
     else:
         raise bad_request("Who should it go to?")
     m = _send(conv, d)
+    _chat_audit("message_sent", conv, f"Sent a message in {_where(conv)}", after={"message_id": m.id, "kind": m.kind})
     db.session.commit()
     return created({**svc.message_views([m], g.user.id)[0], "conversation_id": str(conv.id)})
 
@@ -384,6 +411,8 @@ def send_file(cid):
     reply = _uuid(request.form["reply_to_id"]) if request.form.get("reply_to_id") else None
     mentions = [x for x in (request.form.get("mentions") or "").split(",") if x]
     m = svc.post_message(conv, g.user, kind="voice" if voice else "file", body=request.form.get("body"), attachments=[att], reply_to_id=reply, mentions=mentions)
+    _chat_audit("voice_note_sent" if voice else "file_sent", conv, f"Sent {'a voice note' if voice else f'file {fa.filename}'} in {_where(conv)}",
+                after={"message_id": m.id, "file_id": fa.id})
     db.session.commit()
     return created(svc.message_views([m], g.user.id)[0])
 
@@ -464,8 +493,9 @@ def message_receipts(mid):
 @bp.patch("/messages/<uuid:mid>")
 @protect()
 def edit_message(mid):
-    m, _, _ = _msg(mid)
+    m, conv, _ = _msg(mid)
     svc.edit_message(m, g.user.id, parse(EditIn).body)
+    _chat_audit("message_edited", conv, f"Edited a message in {_where(conv)}", after={"message_id": m.id})
     db.session.commit()
     return ok(svc.message_views([m], g.user.id)[0])
 
@@ -474,7 +504,10 @@ def edit_message(mid):
 @protect()
 def delete_message(mid):
     m, conv, me = _msg(mid)
+    had_files = [a.get("name") for a in (m.attachments or []) if isinstance(a, dict)]
     svc.delete_message(conv, me, m)
+    _chat_audit("message_deleted", conv, f"Deleted {'a file' if had_files else 'a message'} in {_where(conv)}"
+                + ("" if m.sender_id == g.user.id else " (sent by someone else)"), before={"message_id": m.id, "sender_id": m.sender_id, "files": had_files or None})
     db.session.commit()
     return no_content()
 
@@ -505,6 +538,7 @@ def pin(mid):
         svc.system_message(conv, f"{g.user.name} pinned a message.", sender_id=g.user.id, data={"pinned": str(m.id)})
     elif not on:
         m.pinned_at = m.pinned_by = None
+    _chat_audit("message_pinned" if on else "message_unpinned", conv, f"{'Pinned' if on else 'Unpinned'} a message in {_where(conv)}", after={"message_id": m.id})
     db.session.commit()
     return ok(svc.message_views([m], g.user.id)[0])
 
@@ -544,6 +578,7 @@ def to_note(mid):
     db.session.add(n)
     db.session.flush()
     activities.log_activity("note", "Note added from team chat", body=body[:500], **{f"{rtype}_id": row.id}, data={"note_id": str(n.id), "chat_message_id": str(m.id)})
+    _chat_audit("message_saved_as_note", conv, f"Saved a chat message as a note on a {rtype}", after={"message_id": m.id, "note_id": n.id, f"{rtype}_id": row.id})
     db.session.commit()
     return created({"note_id": str(n.id), "record_type": rtype, "record_id": str(row.id), "url": svc.record_url(rtype, row.id)})
 
@@ -582,6 +617,7 @@ class CallIn(Schema):
 def start_call(cid):
     conv, _ = _conv(cid)
     call = svc.start_call(g.workspace, conv, g.user, parse(CallIn, request.get_json(silent=True) or {}).media)
+    _chat_audit("call_started", conv, f"Started {'a video' if call.media == 'video' else 'an audio'} call in {_where(conv)}", after={"call_id": call.id})
     db.session.commit()
     return created(svc.call_view(call, g.user.id))
 
@@ -678,6 +714,7 @@ def start_recording(call_id):
         raise ApiError(409, "already_recording", "Someone else is already recording this call.")
     call.recording_by, call.recording_started_at = g.user.id, utcnow()
     svc.system_message(conv, f"{g.user.name} started recording this call.", sender_id=g.user.id, data={"call_id": str(call.id), "recording": True})
+    _chat_audit("recording_started", conv, f"Started recording a call in {_where(conv)}", after={"call_id": call.id})
     db.session.commit()
     return ok(svc.call_view(call, g.user.id))
 
@@ -685,9 +722,10 @@ def start_recording(call_id):
 @bp.post("/calls/<uuid:call_id>/recording/stop")
 @protect()
 def stop_recording(call_id):
-    call, _, _ = _call(call_id)
+    call, conv, _ = _call(call_id)
     if call.recording_by == g.user.id:
         call.recording_by = None
+        _chat_audit("recording_stopped", conv, f"Stopped recording a call in {_where(conv)}", after={"call_id": call.id})
     db.session.commit()
     return ok(svc.call_view(call, g.user.id))
 

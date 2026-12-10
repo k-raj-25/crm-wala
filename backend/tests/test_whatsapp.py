@@ -146,6 +146,8 @@ def test_templates_brochures_and_replies_on_timeline(client, meta):
     assert r.status_code == 201 and r.get_json()["data"]["body"] == "Hi Rohit, see you at Victory Valley."
     assert meta.messages[-1]["template"]["components"][0]["parameters"][1] == {"type": "text", "parameter_name": "project", "text": "Victory Valley"}
     assert client.post("/api/v1/whatsapp/send", json={"lead_id": lead["id"], "template": {"name": "book_now", "language": "en"}}).status_code == 422
+    sent = [l for l in client.get("/api/v1/audit-logs?action=whatsapp.message_sent").get_json()["data"]]
+    assert len(sent) == 2 and sent[0]["summary"] == "Sent template “visit_named” to Rohit Sharma on WhatsApp"  # what kind, never the text
 
     # documents on the unit and its project; outside the 24h window a file needs the brochure template
     pid, uid = _unit(client)
