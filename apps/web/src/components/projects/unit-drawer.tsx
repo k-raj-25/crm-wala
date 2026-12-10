@@ -1,7 +1,7 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { CalendarPlus, Check, EyeOff, Handshake, Lock, Pencil, Phone, Scale, Sparkles, UserRound, Wand2 } from "lucide-react";
+import { CalendarPlus, Check, Handshake, Lock, Pencil, Phone, Scale, Sparkles, UserRound, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -90,10 +90,6 @@ export function UnitDrawer({ unitId, onClose, canEdit: mayEdit }: { unitId: stri
       refresh();
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
-  const approve = async () => {
-    setBusy(true);
-    try { await api.patch(`/api/v1/units/${unitId}`, { is_approved: true }); toast.success(`${u?.name ?? "Flat"} is now visible in the inventory`); refresh(); } catch (e) { fail(e); } finally { setBusy(false); }
-  };
   const pick = (s: UnitStatus) => {
     if (!canEdit || !u || (s === u.status && !u.custom_status)) return;
     if (s === "on_hold" || NEEDS_CLIENT.includes(s)) setPending(s); else setStatus(s);
@@ -145,12 +141,6 @@ export function UnitDrawer({ unitId, onClose, canEdit: mayEdit }: { unitId: stri
               <StatusPill status={u.status} big label={u.status_label} color={u.status_color} />
               <p className="text-right text-xs text-fg-muted">{u.days_in_status != null && (u.days_in_status === 0 ? "Changed today" : `For ${u.days_in_status} day${u.days_in_status === 1 ? "" : "s"}`)}</p>
             </div>
-            {!u.is_approved && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
-                <span className="flex items-center gap-2"><EyeOff className="size-4 shrink-0" />Not approved yet: only the owner sees it. After approval it shows to the assigned person only, or to everyone if nobody is assigned.</span>
-                {me?.role?.key === "owner" && <Button size="sm" variant="secondary" loading={busy} onClick={approve}>Approve and show</Button>}
-              </div>
-            )}
             {u.status === "on_hold" && (
               <p className="mt-3 rounded-lg px-3 py-2 text-sm" style={{ background: "color-mix(in srgb, #7c3aed 12%, transparent)" }}>
                 Held {u.hold_lead ? <>for <Link href={`/app/leads/${u.hold_lead.id}`} className="font-medium text-primary hover:underline">{u.hold_lead.name}</Link></> : "for a client"}{u.held_by_name ? ` by ${u.held_by_name}` : ""} · <b>{holdLeft(u.hold_until)}</b>

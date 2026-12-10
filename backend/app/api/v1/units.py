@@ -9,7 +9,7 @@ from sqlalchemy import func, literal_column, select
 
 from app.core.auth import protect
 from app.core.crud import CrudResource, csv_list
-from app.core.errors import bad_request, conflict, forbidden, not_found
+from app.core.errors import bad_request, conflict, not_found
 from app.core.responses import created, ok
 from app.extensions import db
 from app.models import Contact, Lead, Project, Tower, Unit, UnitEvent, UnitRemark
@@ -38,7 +38,7 @@ class UnitResource(CrudResource):
         "project_id": ("in", Unit.project_id), "tower_id": ("in", Unit.tower_id), "status": ("in", Unit.status), "bhk": ("in", Unit.bhk),
         "kind": ("in", Unit.kind), "floor": ("in", Unit.floor), "facing": ("in", Unit.facing), "sale_price": ("num", Unit.sale_price),
         "monthly_rent": ("num", Unit.monthly_rent), "area_sqft": ("num", Unit.area_sqft), "owner_contact_id": ("in", Unit.owner_contact_id),
-        "tags": ("array", Unit.tags), "is_approved": ("bool", Unit.is_approved), "assigned_to_id": ("in", Unit.assigned_to_id),
+        "tags": ("array", Unit.tags), "assigned_to_id": ("in", Unit.assigned_to_id),
         "follow_up_at": ("date", Unit.follow_up_at),
     }
     refs = {"owner_contact_id": Contact}
@@ -50,7 +50,6 @@ class UnitResource(CrudResource):
                       ("Flat owner", lambda o: o._people.get(o.owner_contact_id)), ("Owner phone", lambda o: o._phones.get(o.owner_contact_id)),
                       ("Owner email", lambda o: o._emails.get(o.owner_contact_id)), ("Buyer / tenant", lambda o: o._people.get(o.occupant_contact_id)),
                       ("Assigned to", lambda o: o._team.get(o.assigned_to_id)), ("Next follow-up", lambda o: o.follow_up_at.isoformat() if o.follow_up_at else ""),
-                      ("Visible in inventory", lambda o: "Yes" if o.is_approved else "No"),
                       ("Project type", lambda o: o._place.get("kind")), ("Project stage", lambda o: o._place.get("stage")), ("City", lambda o: o._place.get("city")),
                       ("Region", lambda o: o._place.get("region")), ("Sector", lambda o: o._place.get("sector")),
                       ("On hold until", (lambda o: o.hold_until.isoformat() if o.hold_until else "")), ("Tags", lambda o: o.tags), ("Notes", lambda o: o.notes),
@@ -155,12 +154,7 @@ class UnitResource(CrudResource):
         if q.first():
             raise conflict(f"Unit {number} already exists in this tower")
 
-    def _guard_approval(self, data: dict) -> None:
-        if "is_approved" in data and not inventory.can_approve() and data["is_approved"] is not True:
-            raise forbidden("Only the owner can hide or approve flats.")
-
     def prepare_create(self, data):
-        self._guard_approval(data)
         t = self._tower_of(data["tower_id"])
         project_access.ensure_project_editable(t.project_id)
         self._unique(t.id, data["number"])
@@ -187,8 +181,6 @@ class UnitResource(CrudResource):
 
     def prepare_update(self, unit, changes):
         project_access.ensure_unit_editable(unit)
-        if "is_approved" in changes and changes["is_approved"] != unit.is_approved and not inventory.can_approve():
-            raise forbidden("Only the owner can approve or hide flats.")
         if "number" in changes and changes["number"] != unit.number:
             self._unique(unit.tower_id, changes["number"], unit.id)
             inventory.free_number(unit.tower_id, changes["number"])

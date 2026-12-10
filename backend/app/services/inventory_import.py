@@ -38,7 +38,6 @@ FIELDS = {
         {"key": "owner_email", "label": "Owner email", "hint": "Several emails in one cell are fine"},
         {"key": "assigned_to", "label": "Assigned to", "hint": "The team member looking after this flat: their email or name"},
         {"key": "follow_up_at", "label": "Next follow-up", "hint": "2026-12-31 or 31/12/2026 10:30"},
-        {"key": "approved", "label": "Visible in inventory", "hint": "Yes/True shows the flat. No/False hides it from everyone but the owner until the owner approves it. Blank: shown"},
         {"key": "project_kind", "label": "Project type", "hint": "Only when the project is new: residential, commercial, villa, plotted, mixed"},
         {"key": "project_stage", "label": "Project stage", "hint": "Only when the project is new: ready, under construction, upcoming"},
         {"key": "city", "label": "City", "hint": "Only when the project is new"}, {"key": "region", "label": "Region", "hint": "Only when the project is new, e.g. Golf Course Ext. Road"},
@@ -70,7 +69,6 @@ ALIASES = {
     "owner_phone": ["owner phone", "owner mobile", "owner number", "mobile numbers", "mobilenumbers", "mobile number", "mobile", "phone", "phone number", "phones", "contact number"],
     "owner_email": ["owner email", "email", "email address", "email id"], "assigned_to": ["assigned to", "assignedto", "assignee", "agent", "handled by", "responsible", "relationship manager"],
     "follow_up_at": ["follow up", "follow up date", "followupdate", "next follow up", "next follow up date", "callback", "next call"],
-    "approved": ["approved", "isapproved", "is approved", "visible", "visible in inventory", "show in inventory", "published"],
     "project_kind": ["project type", "project category type", "category", "projectkind", "project kind"], "project_stage": ["project stage", "project category", "projectcategory", "project status", "construction status"],
     "city": ["town", "project city"], "region": ["division", "zone", "micro market", "micromarket", "area zone"], "sector": ["sector", "project sector"],
     "property_label": ["property name", "flat", "address", "premises", "unit label"], "tenant_name": ["tenant", "renter", "lessee", "tenant name", "occupant"],
@@ -130,7 +128,7 @@ class _Towers:
         for t in db.session.query(Tower).filter(Tower.workspace_id == ws).order_by(Tower.position):
             self.towers.setdefault(t.project_id, {})[t.name.strip().lower()] = t
         self.units: dict[tuple, Any] = {}
-        # Flats nobody may see yet (not approved) still hold their number, so they are read too
+        # Flats this person may not see (assigned to someone else) still hold their number, so they are read too
         for tid, number, uid in db.session.query(Unit.tower_id, Unit.number, Unit.id).filter(Unit.workspace_id == ws, Unit.deleted_at.is_(None)).execution_options(include_hidden=True):
             self.units[(tid, number.lower())] = uid
         self.custom = {_key(c["label"]): c for c in inventory.flat_statuses()}  # statuses the owner made, by name
@@ -292,11 +290,6 @@ def _unit(ctx: _Towers, d: dict[str, Any], errors: dict[str, str], notices: list
             out["follow_up_at"] = when
         except ValueError:
             errors["follow_up_at"] = "Use a date like 2026-12-31 or 31/12/2026 10:30"
-    if d.get("approved") is not None:
-        try:
-            out["is_approved"] = iu.yes_no(str(d["approved"]))
-        except ValueError:
-            errors["approved"] = "Use Yes or No (or True or False)"
     # The owner becomes a contact on commit; what can't be read from their cells is told, not fatal
     owner = {"name": " ".join(str(d.get("owner_name", "")).split()) if not owner_parse.blank(d.get("owner_name")) else ""}
     owner["phones"], bad_phones = owner_parse.phones(d.get("owner_phone"))
@@ -401,7 +394,7 @@ def _check(entity: str, mapping: dict[str, str], rows: list[dict], create_missin
 
 
 def _plan(entity: str, ctx: _Towers, todo: list[tuple[int, dict]]) -> dict:
-    """What a flats file would add to the CRM beyond the flats themselves: new projects and towers, new owner contacts, hidden flats."""
+    """What a flats file would add to the CRM beyond the flats themselves: new projects and towers and new owner contacts."""
     if entity != "units":
         return {}
     projects = {o["_new_project"] for _, o in todo if o.get("_new_project")}
@@ -410,7 +403,6 @@ def _plan(entity: str, ctx: _Towers, todo: list[tuple[int, dict]]) -> dict:
     new = sum(1 for _, o in todo if o["_owner"] and owners.find(o["_owner"], remember=True) is None)
     with_owner = sum(1 for _, o in todo if o["_owner"])
     return {"new_projects": len(projects), "new_towers": len(towers), "new_owners": new, "found_owners": with_owner - new,
-            "hidden": sum(1 for _, o in todo if o.get("is_approved") is False),
             "new_statuses": len({o["custom_status"] for _, o in todo if o.get("custom_status") in {c["key"] for c in ctx.new_statuses.values()}}), "assigned": sum(1 for _, o in todo if o.get("assigned_to_id"))}
 
 
@@ -577,13 +569,13 @@ def examples(entity: str, project_name: str) -> list[dict]:
             {"project": project_name, "tower": tower, "number": f"{top}09", "floor": str(top), "kind": "apartment", "bhk": "3 BHK", "area_sqft": "1650", "facing": "East",
              "status": "for sale", "sale_price": "1.2 Cr", "monthly_rent": "", "notes": "Corner flat, park view", "tags": "premium",
              "owner_name": "Rohan Mehta", "owner_phone": "+91 98200 11223, 98200 11224", "owner_email": "rohan.mehta@example.com", "assigned_to": me,
-             "follow_up_at": "2026-12-05 11:00", "approved": "Yes", **blank},
+             "follow_up_at": "2026-12-05 11:00", **blank},
             {"project": project_name, "tower": tower, "number": f"{top}10", "floor": "", "kind": "apartment", "bhk": "2 BHK", "area_sqft": "1200", "facing": "North",
              "status": "for rent", "sale_price": "", "monthly_rent": "35000", "notes": "", "tags": "",
-             "owner_name": "Sneha Kulkarni", "owner_phone": "9850033445", "owner_email": "", "assigned_to": "", "follow_up_at": "", "approved": "No", **blank},
+             "owner_name": "Sneha Kulkarni", "owner_phone": "9850033445", "owner_email": "", "assigned_to": "", "follow_up_at": "", **blank},
             {"project": project_name, "tower": tower, "number": "009", "floor": "G", "kind": "shop", "bhk": "", "area_sqft": "400", "facing": "Main road",
              "status": "vacant", "sale_price": "9500000", "monthly_rent": "", "notes": "Ground-floor retail", "tags": "commercial",
-             "owner_name": "", "owner_phone": "", "owner_email": "", "assigned_to": "", "follow_up_at": "", "approved": "", **blank},
+             "owner_name": "", "owner_phone": "", "owner_email": "", "assigned_to": "", "follow_up_at": "", **blank},
         ]
     real = db.session.query(Unit.number, Tower.name, Project.name).join(Tower, Tower.id == Unit.tower_id).join(Project, Project.id == Unit.project_id).filter(
         Unit.workspace_id == g.workspace.id, Unit.deleted_at.is_(None)).order_by(Unit.created_at).first()

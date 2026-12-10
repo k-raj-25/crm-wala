@@ -113,7 +113,6 @@ class UnitIn(Schema):
     owner_contact_id: uuid.UUID | None = None
     notes: str | None = Field(default=None, max_length=5000)
     tags: list[str] = Field(default_factory=list, max_length=25)
-    is_approved: bool = True
     assigned_to_id: uuid.UUID | None = None
     follow_up_at: dt.datetime | None = None
     custom: dict[str, Any] = Field(default_factory=dict)
@@ -131,7 +130,6 @@ class UnitPatchIn(Schema):
     owner_contact_id: uuid.UUID | None = None
     notes: str | None = Field(default=None, max_length=5000)
     tags: list[str] | None = Field(default=None, max_length=25)
-    is_approved: bool | None = None
     assigned_to_id: uuid.UUID | None = None
     follow_up_at: dt.date | dt.datetime | None = None  # the app sends a date; the server turns it into 9 AM in the workspace time zone
     custom: dict[str, Any] | None = None

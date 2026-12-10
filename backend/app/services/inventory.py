@@ -6,7 +6,7 @@ import decimal
 import re
 
 from flask import g, has_request_context
-from sqlalchemy import and_, event, func, or_
+from sqlalchemy import event, func, or_
 from sqlalchemy.orm import Session, with_loader_criteria
 
 from app.core.errors import ApiError
@@ -37,17 +37,17 @@ def _in_member_request() -> bool:
     return has_request_context() and getattr(g, "user", None) is not None and getattr(g, "workspace", None) is not None
 
 
-def can_approve() -> bool:
-    """Only the workspace owner approves flats, and sees every flat. Always true outside a member's request (imports, background jobs)."""
+def sees_every_flat() -> bool:
+    """The workspace owner sees every flat. Always true outside a member's request (imports, background jobs)."""
     return not _in_member_request() or "*" in getattr(g, "permissions", set())
 
 
 @event.listens_for(Session, "do_orm_execute")
 def _hide_flats(state) -> None:
     """Who sees which flat, in every query a team member makes (Inventory page, building views, counts, search, matching, AI, exports):
-    the owner sees all. Everyone else sees only flats that are approved and either not assigned to anyone or assigned to them.
+    the owner sees all. Everyone else sees only flats that are either not assigned to anyone or assigned to them.
     Imports and other server work pass `include_hidden` to see everything."""
-    if not state.is_select or state.execution_options.get("include_hidden") or g.get("_flat_hook_busy") or can_approve():
+    if not state.is_select or state.execution_options.get("include_hidden") or g.get("_flat_hook_busy") or sees_every_flat():
         return
     g._flat_hook_busy = True  # reading g.user.id can itself load the user: that query must not come back here
     try:
@@ -55,7 +55,7 @@ def _hide_flats(state) -> None:
     finally:
         g._flat_hook_busy = False
     state.statement = state.statement.options(with_loader_criteria(
-        Unit, lambda cls: and_(cls.is_approved.is_(True), or_(cls.assigned_to_id.is_(None), cls.assigned_to_id == me)), include_aliases=True))
+        Unit, lambda cls: or_(cls.assigned_to_id.is_(None), cls.assigned_to_id == me), include_aliases=True))
 
 
 def unit_number(floor: int, n: int) -> str:
@@ -141,7 +141,7 @@ EDIT_FIELDS: list[tuple[str, str, str]] = [
     ("number", "Unit number", "text"), ("kind", "Type", "kind"), ("bhk", "Size", "text"), ("area_sqft", "Area (sq ft)", "area"),
     ("facing", "Facing", "text"), ("sale_price", "Sale price", "money"), ("monthly_rent", "Monthly rent", "money"),
     ("owner_contact_id", "Flat owner", "contact"), ("assigned_to_id", "Assigned to", "user"), ("follow_up_at", "Next follow-up", "date"),
-    ("is_approved", "Visible in inventory", "bool"), ("tags", "Tags", "list"), ("notes", "Notes", "text"),
+    ("tags", "Tags", "list"), ("notes", "Notes", "text"),
 ]
 _TEXT_MAX = 300  # long notes are cut in History; the full text stays on the flat
 
