@@ -5,6 +5,7 @@ import csv
 import datetime as dt
 import io
 import json
+import uuid
 
 from flask import Blueprint, Response, current_app, g, request
 from pydantic import Field
@@ -135,6 +136,41 @@ def analytics():
     })
 
 
+def _csv(v: str | None) -> list[str]:
+    return [x.strip() for x in (v or "").split(",") if x.strip()][:200]
+
+
+def _uuids(v: str | None) -> list[uuid.UUID]:
+    out = []
+    for x in _csv(v):
+        try:
+            out.append(uuid.UUID(x))
+        except ValueError:
+            pass
+    return out
+
+
+@bp.get("/audit-logs/facets")
+@admin_required()
+def audit_log_facets():
+    """Choices for the Audit logs dropdowns: every action, and the workspaces and people that appear in the log, most active first."""
+    s = db.session
+    actions = s.query(AuditLog.action, func.count()).group_by(AuditLog.action).order_by(AuditLog.action).all()
+    ws = (s.query(AuditLog.workspace_id, Workspace.name, func.count()).join(Workspace, Workspace.id == AuditLog.workspace_id)
+          .group_by(AuditLog.workspace_id, Workspace.name).order_by(func.count().desc()).limit(1000).all())
+    people = (s.query(AuditLog.actor_id, AuditLog.actor_type, func.max(AuditLog.actor_label), func.count()).filter(AuditLog.actor_id.isnot(None))
+              .group_by(AuditLog.actor_id, AuditLog.actor_type).order_by(func.count().desc()).limit(1000).all())
+    uids = [p[0] for p in people if p[1] == "user"]
+    emails = dict(s.query(User.id, User.email).filter(User.id.in_(uids))) if uids else {}
+    emails |= _admin_emails({p[0] for p in people if p[1] == "admin"})
+    return ok({
+        "actions": [{"value": a, "count": n} for a, n in actions],
+        "workspaces": [{"value": str(w), "label": name, "count": n} for w, name, n in ws],
+        "people": [{"value": str(i), "label": (lbl or emails.get(i) or str(i)).replace(" (via AI assistant)", ""), "hint": emails.get(i), "type": t, "count": n}
+                   for i, t, lbl, n in people],
+    })
+
+
 def _admin_emails(ids: set) -> dict:
     return dict(db.session.query(AdminUser.id, AdminUser.email).filter(AdminUser.id.in_(ids))) if ids else {}
 
@@ -149,6 +185,12 @@ def audit_logs():
     for param, col in (("action", AuditLog.action), ("entity_type", AuditLog.entity_type), ("actor_type", AuditLog.actor_type), ("workspace_id", AuditLog.workspace_id), ("actor_id", AuditLog.actor_id)):
         if a.get(param):
             q = q.filter(col.ilike(f"%{a[param]}%") if param == "action" else col == a[param])
+    if _csv(a.get("actions")):  # picked from the Action dropdown: exact names
+        q = q.filter(AuditLog.action.in_(_csv(a["actions"])))
+    if _uuids(a.get("workspace_ids")):
+        q = q.filter(AuditLog.workspace_id.in_(_uuids(a["workspace_ids"])))
+    if _uuids(a.get("actor_ids")):
+        q = q.filter(AuditLog.actor_id.in_(_uuids(a["actor_ids"])))
     if a.get("workspace"):  # by name, as typed in the filter box
         q = q.filter(AuditLog.workspace_id.in_(db.session.query(Workspace.id).filter(Workspace.name.ilike(f"%{a['workspace']}%"))))
     if a.get("person"):  # name or email of whoever did it
