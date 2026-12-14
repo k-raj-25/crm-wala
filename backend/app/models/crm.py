@@ -534,6 +534,9 @@ class Project(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     sizes: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     video_url: Mapped[str | None] = mapped_column(String(500))  # walkthrough / drone video (YouTube, Drive, ...)
     custom: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))  # owner-defined fields (Settings > Custom fields > Projects)
+    # What the society comparison lines up beyond the basics (schemas.realestate.ProjectFacts): target market, land, ceiling,
+    # lifts, clubhouse, nearby places with km, the team's 4 scores out of 25 and its verdict. Blank keys are left out.
+    facts: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
     # Where the society's gate is, for the Map page (Properties > Map)
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)

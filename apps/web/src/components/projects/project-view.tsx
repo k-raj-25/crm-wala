@@ -41,7 +41,8 @@ export function ProjectView() {
   const canEditProject = can("projects.update");
   const [spot, setSpot] = React.useState<Spot>(NO_SPOT);
   const [unitId, setUnitId] = React.useState<string | null>(sp.get("unit"));
-  const [dialog, setDialog] = React.useState<null | "tower" | "floors" | "unit" | "delete" | "details" | "info">(null);
+  // ?edit=details (from the comparison page) opens the details form straight away
+  const [dialog, setDialog] = React.useState<null | "tower" | "floors" | "unit" | "delete" | "details" | "info">(sp.get("edit") === "details" ? "details" : null);
   const [flash, setFlash] = React.useState<number | null>(null);
   const writer = useAiFeature("writer"); const [writing, setWriting] = React.useState(false);
   const floorEls = React.useRef(new Map<number, HTMLElement>());

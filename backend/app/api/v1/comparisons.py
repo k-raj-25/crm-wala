@@ -53,7 +53,9 @@ class ShareIn(PdfIn, SendIn):
 
 class SocietyPick(Schema):
     project_id: uuid.UUID
-    sizes: list[str] | None = Field(default=None, max_length=20)  # layouts to show and attach; None means all
+    size: str | None = Field(default=None, max_length=40)  # the layout (unit configuration) to compare; None = the project's first
+    sizes: list[str] | None = Field(default=None, max_length=20)  # older clients: the first listed is the layout, [] means none
+    floor_plan: bool = True  # attach that layout's floor plan to the PDF
     photo_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
 
 

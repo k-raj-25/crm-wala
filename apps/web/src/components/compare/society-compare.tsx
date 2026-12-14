@@ -1,29 +1,37 @@
 "use client";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
-import { motion } from "framer-motion";
-import { Building2, Check, Download, ImageOff, LayoutTemplate, Minus, Plus, Scale, Search, Share2, Trash2, X } from "lucide-react";
+import { AlertTriangle, Building2, Check, Download, ImageOff, Info, LayoutTemplate, Plus, Scale, Search, Share2, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { ApiError, Button, Card, Dialog, DialogContent, DialogFooter, EmptyState, ErrorState, Input, Skeleton, Spinner, Switch, cn, formatMoneyCompact, useDebounce, useToast } from "@crm/ui";
+import { ApiError, Button, Card, EmptyState, ErrorState, Input, NativeSelect, Skeleton, Spinner, Switch, cn, formatMoneyCompact, useDebounce, useToast } from "@crm/ui";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { navigate } from "@/components/shell/pending-nav";
 import { api } from "@/lib/api";
+import { useAccess } from "@/lib/queries";
 import { DEFAULT_PHOTOS, MAX_SOCIETIES, societyCompare, useSocietyCompare } from "@/lib/compare";
 import type { CompareSociety } from "@/lib/compare";
 import { where } from "@/lib/realestate";
 import type { Project, ProjectMedia, StoredFile } from "@/lib/realestate";
+import { CompareHero, ParamBar, ParamRow, PickerLabel, ScoreBar, ScoreRing, Section, SubHead, gridCols } from "./compare-layout";
+import type { CompareRow } from "./compare-layout";
 import { CompareTabs } from "./compare-tabs";
 import { ShareComparison, comparisonPdf } from "./share-dialog";
 
 type SocietySize = { label: string; area_sqft: number | null; has_floor_plan: boolean };
+type Score = { total: number | null; parts: { key: string; label: string; value: number | null }[] };
 export type SocietyComparison = {
-  societies: { id: string; name: string; subtitle: string; sizes: SocietySize[]; chosen_sizes: string[] }[];
-  rows: { group: "overview" | "layouts" | "amenities"; key: string; label: string; values: string[]; best: number[]; same: boolean }[];
+  societies: { id: string; name: string; subtitle: string; developer: string | null; target_market: string | null; stage: string; sizes: SocietySize[]; size: string | null; size_text: string | null;
+    score: Score | null; best_for: string | null; strengths: string[]; watch_outs: string[] }[];
+  rows: (CompareRow & { group: string; same: boolean })[];
+  sections: { key: string; title: string }[];
+  best_pick: { index: number; score: number } | null;
+  tier: string | null;
 };
 
-const GROUPS: Record<string, string> = { layouts: "Layouts", amenities: "Amenities" };
 const toastFull = (toast: ReturnType<typeof useToast>) => toast.error(`You can compare up to ${MAX_SOCIETIES} societies`, "Remove one to add another.");
+const sizeText = (z: SocietySize) => (z.area_sqft ? `${z.label} (${Math.round(z.area_sqft).toLocaleString("en-IN")} sq ft)` : z.label);
+const PILL: Record<string, string> = { target: "bg-warning-soft text-warning", stage: "bg-primary-soft text-primary" };
 
 /** The photos that go in the PDF: the ones the user ticked (still on the project), or the first few until they choose. */
 const photoIds = (s: CompareSociety, m?: ProjectMedia) => {
@@ -34,15 +42,17 @@ const photoIds = (s: CompareSociety, m?: ProjectMedia) => {
 export function SocietyComparePage({ openPicker }: { openPicker?: boolean }) {
   const list = useSocietyCompare();
   const toast = useToast();
-  const [picker, setPicker] = React.useState(false);
+  const { has } = useAccess();
   const [share, setShare] = React.useState(false);
   const [diffOnly, setDiffOnly] = React.useState(false);
   const [downloading, setDownloading] = React.useState(false);
+  const [closed, setClosed] = React.useState<Set<string>>(new Set());
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
-  React.useEffect(() => { if (mounted && openPicker && !list.length) setPicker(true); }, [mounted]); // eslint-disable-line react-hooks/exhaustive-deps
+  const search = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => { if (mounted && openPicker && !list.length) search.current?.focus(); }, [mounted]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pick = list.map((s) => ({ project_id: s.id, sizes: s.sizes }));
+  const pick = list.map((s) => ({ project_id: s.id, size: s.size ?? null }));
   const q = useQuery({ queryKey: ["society-comparison", pick], enabled: list.length > 0, placeholderData: keepPreviousData, retry: false,
     queryFn: () => api.post<SocietyComparison>("/api/v1/comparisons/societies/preview", { societies: pick }) });
   const media = useQueries({ queries: list.map((s) => ({ queryKey: ["project", s.id, "media"], staleTime: 30 * 60_000, queryFn: () => api.get<ProjectMedia>(`/api/v1/projects/${s.id}/media`) })) });
@@ -58,7 +68,7 @@ export function SocietyComparePage({ openPicker }: { openPicker?: boolean }) {
     }
   }, [q.error]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const body = { societies: list.map((s, i) => ({ project_id: s.id, sizes: s.sizes, photo_ids: photoIds(s, mediaOf(i)) })) };
+  const body = { societies: list.map((s, i) => ({ project_id: s.id, size: s.size ?? null, floor_plan: s.plan !== false, photo_ids: photoIds(s, mediaOf(i)) })) };
   const download = async () => {
     setDownloading(true);
     try {
@@ -69,136 +79,228 @@ export function SocietyComparePage({ openPicker }: { openPicker?: boolean }) {
 
   const d = q.data;
   const idx = list.map((s) => d?.societies.findIndex((x) => x.id === s.id) ?? -1);
-  const rows = (d?.rows ?? []).map((r) => ({ ...r, cells: idx.map((i) => (i < 0 ? null : { v: r.values[i], best: r.best.includes(i) })) }));
-  const visible = diffOnly && list.length > 1 ? rows.filter((r) => new Set(r.cells.map((c) => c?.v)).size > 1) : rows;
+  const metaOf = (i: number) => (idx[i] >= 0 ? d?.societies[idx[i]] : undefined);
+  const cells = idx.map((i) => (i < 0 ? null : { i }));
+  const slot = list.length < MAX_SOCIETIES;
+  const cols = gridCols(list.length, slot);
+  const rows = (d?.rows ?? []).filter((r) => !diffOnly || list.length < 2 || new Set(idx.map((i) => (i < 0 ? null : r.values[i]))).size > 1);
   const label = list.map((s) => s.name).join(", ");
-  const attached = list.reduce((a, s, i) => a + photoIds(s, mediaOf(i)).length, 0);
+  const pickName = d?.best_pick ? d.societies[d.best_pick.index]?.name : null;
+  const toggle = (k: string) => setClosed((c) => { const n = new Set(c); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const canEdit = has("projects.update");
+  const anyVerdict = d?.societies.some((s) => s.best_for || s.strengths.length || s.watch_outs.length || s.score);
 
   return (
     <PageContainer>
-      <PageHeader title="Compare societies" tabs={<CompareTabs value="societies" />}
-        more={mounted && list.length > 0 ? <>
-          <Button variant="secondary" onClick={() => setPicker(true)} disabled={list.length >= MAX_SOCIETIES}><Plus /> Add societies</Button>
-          <Button variant="secondary" onClick={download} loading={downloading}><Download /> PDF</Button>
-        </> : undefined} actions={mounted && list.length > 0 ? <Button onClick={() => setShare(true)}><Share2 /> Share</Button> : undefined} />
+      <PageHeader title="Compare societies" tabs={<CompareTabs value="societies" />} />
 
-      {!mounted ? <Skeleton className="h-96" />
-        : !list.length ? (
-          <Card>
-            <EmptyState icon={<Building2 />} title="Pick societies to compare" description="Search your projects by name, builder or area, or open a project and tap Compare."
-              action={<Button onClick={() => setPicker(true)}><Plus /> Search societies</Button>} secondary={<Button variant="secondary" asChild><Link href="/app/projects"><Building2 /> Browse projects</Link></Button>} />
-          </Card>
-        ) : q.isError && !d ? <ErrorState kind="unavailable" onRetry={() => q.refetch()} />
-        : (
-          <Card className="overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-              <label className="flex items-center gap-2.5 text-sm text-fg-muted"><Switch checked={diffOnly} onCheckedChange={setDiffOnly} aria-label="Only show differences" />Only show differences</label>
-              <button type="button" onClick={() => societyCompare.clear()} className="inline-flex items-center gap-1.5 text-sm text-fg-muted hover:text-danger"><Trash2 className="size-4" /> Clear all</button>
+      {!mounted ? <Skeleton className="h-96" /> : (
+        <div className="space-y-4">
+          <CompareHero tag="Society comparison" title={list.length ? list.map((s) => s.name).join(" vs ") : "Compare societies side by side"}
+            subtitle={list.length ? "Layout, carpet efficiency, prices, nearby places and our team's scores, one layout per society." : "Pick up to 4 societies below. Each is compared on the layout you choose."}
+            pick={pickName && d?.best_pick ? { name: pickName, score: d.best_pick.score } : null}
+            actions={list.length ? <>
+              <Button onClick={download} loading={downloading} className="bg-amber-500 text-slate-950 hover:bg-amber-400"><Download /> Export as PDF</Button>
+              <Button variant="secondary" onClick={() => setShare(true)}><Share2 /> Share</Button>
+            </> : undefined} />
+
+          {/* the picker stays in view while the sections scroll under it */}
+          <div className="z-20 -mx-1 overflow-x-auto sm:sticky sm:top-0 rounded-xl border border-border bg-surface/95 px-4 py-3 shadow-xs backdrop-blur supports-[backdrop-filter]:bg-surface/85">
+            <div className="grid items-center gap-x-4 gap-y-3 min-w-max sm:min-w-0" style={cols}>
+              <PickerLabel title="Select societies" hint={`Add up to ${MAX_SOCIETIES} to compare`} />
+              {list.map((s, i) => {
+                const m = metaOf(i);
+                return (
+                  <div key={s.id} className="flex min-w-0 items-start gap-2.5 rounded-lg border border-border bg-surface p-2.5">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-bg-subtle text-xs font-semibold text-fg-muted">{i + 1}</span>
+                    <Link href={`/app/projects/${s.id}`} className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold hover:text-primary">{m?.name ?? s.name}</span>
+                      <span className="block truncate text-xs text-fg-muted">{m?.developer || m?.subtitle || s.where || "\u00a0"}</span>
+                      {m?.target_market && <span className="block truncate text-[0.6875rem] text-fg-subtle">{m.target_market}</span>}
+                    </Link>
+                    <button type="button" onClick={() => societyCompare.remove(s.id)} aria-label={`Remove ${s.name}`} className="grid size-7 shrink-0 place-items-center rounded-md text-fg-subtle hover:bg-surface-hover hover:text-fg"><X className="size-4" /></button>
+                  </div>
+                );
+              })}
+              {slot && <SocietySearch inputRef={search} />}
+
+              {list.length > 0 && <>
+                <PickerLabel title="Unit configuration" hint="Compare one layout per society" />
+                {list.map((s, i) => {
+                  const m = metaOf(i);
+                  if (!m) return <Skeleton key={s.id} className="h-9" />;
+                  if (!m.sizes.length) return <p key={s.id} className="text-xs text-fg-subtle">No layouts added to this project yet{canEdit ? <> · <Link href={`/app/projects/${s.id}?edit=details`} className="text-primary hover:underline">Add sizes</Link></> : null}</p>;
+                  return (
+                    <NativeSelect key={s.id} aria-label={`Layout for ${s.name}`} value={m.sizes.findIndex((z) => z.label === m.size)}
+                      onChange={(e) => societyCompare.update(s.id, { size: m.sizes[Number(e.target.value)]?.label ?? null })}>
+                      {m.sizes.map((z, k) => <option key={k} value={k}>{sizeText(z)}</option>)}
+                    </NativeSelect>
+                  );
+                })}
+                {slot && <span />}
+              </>}
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[calc(96px+var(--n)*170px)] table-fixed border-separate border-spacing-0 text-sm sm:min-w-[calc(150px+var(--n)*220px)]" style={{ ["--n" as string]: list.length }}>
-                <thead>
-                  <tr>
-                    <th scope="col" className="sticky left-0 z-10 w-[96px] border-b border-border bg-surface-solid px-4 py-3 text-left align-bottom text-xs font-medium uppercase tracking-wide text-fg-subtle sm:w-[150px]">Society</th>
-                    {list.map((s, i) => {
-                      const meta = d?.societies.find((x) => x.id === s.id);
-                      const cover = mediaOf(i)?.photos[0];
-                      return (
-                        <th key={s.id} scope="col" className="border-b border-l border-border p-2 text-left align-top font-normal sm:p-3">
-                          <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-                            <div className="relative mb-2 aspect-[16/9] overflow-hidden rounded-lg bg-bg-subtle">
-                              {cover ? <img src={cover.url} alt="" className="size-full object-cover" /> : media[i]?.isLoading ? <Skeleton className="size-full" /> : <span className="grid size-full place-items-center text-fg-subtle"><Building2 className="size-6" /></span>}
-                              <button type="button" onClick={() => societyCompare.remove(s.id)} aria-label={`Remove ${s.name}`} className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-black/50 text-white backdrop-blur hover:bg-black/70"><X className="size-4" /></button>
+          </div>
+
+          {!list.length ? (
+            <Card>
+              <EmptyState icon={<Building2 />} title="Pick societies to compare" description="Type a society, builder or area in the box above, or open a project and tap Compare society."
+                action={<Button onClick={() => search.current?.focus()}><Search /> Search societies</Button>} secondary={<Button variant="secondary" asChild><Link href="/app/projects"><Building2 /> Browse projects</Link></Button>} />
+            </Card>
+          ) : q.isError && !d ? <ErrorState kind="unavailable" onRetry={() => q.refetch()} />
+          : (
+            <div className="space-y-3 overflow-x-auto pb-1">
+              <div className="min-w-max space-y-3 sm:min-w-0">
+                <ParamBar cols={cols} items={list.map((s, i) => ({ key: s.id, name: metaOf(i)?.name ?? s.name, sub: metaOf(i)?.size_text }))} empty={slot ? `Society ${list.length + 1}` : null} />
+                <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+                  <label className="flex items-center gap-2.5 text-sm text-fg-muted"><Switch checked={diffOnly} onCheckedChange={setDiffOnly} aria-label="Only show differences" />Only show differences</label>
+                  <button type="button" onClick={() => societyCompare.clear()} className="inline-flex items-center gap-1.5 text-sm text-fg-muted hover:text-danger"><Trash2 className="size-4" /> Clear all</button>
+                </div>
+
+                {(d?.sections ?? [{ key: "overview", title: "Project overview" }]).map((sec, si) => {
+                  const rs = rows.filter((r) => r.group === sec.key);
+                  if (d && !rs.length) return null;
+                  const subs = sec.key === "nearby" ? [["landmarks", "City landmarks"], ["essentials", "Nearest essentials"]] : [[undefined, null]];
+                  return (
+                    <Section key={sec.key} n={si + 1} title={sec.title} open={!closed.has(sec.key)} onToggle={() => toggle(sec.key)}>
+                      {!d ? <div className="space-y-3 py-2">{[0, 1, 2, 3].map((k) => <Skeleton key={k} className="h-5" />)}</div>
+                        : subs.map(([sub, cap]) => {
+                          const part = sub ? rs.filter((r) => r.sub === sub) : rs;
+                          if (!part.length) return null;
+                          return (
+                            <div key={sub ?? "all"} role="table" aria-label={cap ?? sec.title}>
+                              {cap && <SubHead>{cap}</SubHead>}
+                              {part.map((r) => <ParamRow key={r.key} row={r} cols={cols} cells={cells} slot={slot}
+                                render={PILL[r.key] ? (v) => (v === "—" ? v : <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", PILL[r.key])}>{v}</span>) : undefined} />)}
                             </div>
-                            <Link href={`/app/projects/${s.id}`} className="block truncate text-base font-semibold tracking-tight hover:text-primary">{meta?.name ?? s.name}</Link>
-                            <p className="truncate text-xs text-fg-muted">{meta?.subtitle || s.where}</p>
-                          </motion.div>
-                        </th>
-                      );
-                    })}
-                  </tr>
-                </thead>
-                <tbody>
-                  {!d ? Array.from({ length: 7 }).map((_, i) => <tr key={i}><td className="sticky left-0 bg-surface-solid px-4 py-3"><Skeleton className="h-4 w-20" /></td>{list.map((s) => <td key={s.id} className="border-l border-border px-4 py-3"><Skeleton className="h-4 w-24" /></td>)}</tr>)
-                    : visible.map((r, ri) => {
-                      const head = GROUPS[r.group] && visible[ri - 1]?.group !== r.group;
-                      const yesNo = r.group === "amenities" && r.key !== "amenity_count";
-                      return (
-                        <React.Fragment key={r.key}>
-                          {head && <GroupRow n={list.length} title={GROUPS[r.group]} hint={r.group === "layouts" ? "Untick a layout at the bottom to leave it out" : undefined} />}
-                          <tr className={cn(ri % 2 === 1 && "[&>td]:bg-surface-2")}>
-                            <th scope="row" className="sticky left-0 z-10 border-t border-border bg-surface-solid px-3 py-2.5 text-left text-[0.8125rem] font-normal text-fg-muted sm:px-4">{r.label}</th>
-                            {r.cells.map((c, i) => (
-                              <td key={list[i].id} className={cn("border-l border-t border-border px-3 py-2.5 align-top sm:px-4", c?.best && "font-semibold text-success", r.key === "price" && "text-[0.9375rem] font-semibold")}>
-                                {!c ? <Skeleton className="h-4 w-20" />
-                                  : yesNo ? (c.v === "Yes" ? <Check className="size-4 text-success" aria-label="Yes" /> : <Minus className="size-4 text-fg-subtle" aria-label="No" />)
-                                  : <span className="inline-flex max-w-full items-start gap-1"><span className="min-w-0 [overflow-wrap:anywhere]">{c.v}</span>{c.best && <Check className="mt-0.5 size-3.5 shrink-0" aria-label="best" />}</span>}
-                              </td>
-                            ))}
-                          </tr>
-                        </React.Fragment>
-                      );
-                    })}
-                  {d && !visible.length && <tr><td colSpan={list.length + 1} className="px-4 py-8 text-center text-sm text-fg-muted">These societies are the same on every detail we have.</td></tr>}
+                          );
+                        })}
+                    </Section>
+                  );
+                })}
+                {d && !rows.length && <Card className="px-4 py-8 text-center text-sm text-fg-muted">These societies are the same on every detail we have.</Card>}
+                {d && sectionsHint(d, canEdit)}
 
-                  {d && <>
-                    <GroupRow n={list.length} title="What to send" hint={`One PDF: the table above, then each society's ticked floor plans and photos${attached ? ` (${attached} photos so far)` : ""}`} primary />
-                    <tr>
-                      <th scope="row" className="sticky left-0 z-10 border-t border-border bg-surface-solid px-3 py-3 text-left align-top text-[0.8125rem] font-normal text-fg-muted sm:px-4">Layouts</th>
-                      {list.map((s) => <td key={s.id} className="border-l border-t border-border p-3 align-top"><LayoutPicker s={s} meta={d.societies.find((x) => x.id === s.id)} /></td>)}
-                    </tr>
-                    <tr>
-                      <th scope="row" className="sticky left-0 z-10 border-t border-border bg-surface-solid px-3 py-3 text-left align-top text-[0.8125rem] font-normal text-fg-muted sm:px-4">Photos</th>
-                      {list.map((s, i) => <td key={s.id} className="border-l border-t border-border p-3 align-top"><PhotoPicker s={s} m={mediaOf(i)} loading={!!media[i]?.isLoading} /></td>)}
-                    </tr>
-                  </>}
-                </tbody>
-              </table>
+                {d && (
+                  <Section n={(d.sections.filter((x) => rows.some((r) => r.group === x.key)).length) + 1} title="Scores" open={!closed.has("scores")} onToggle={() => toggle("scores")}>
+                    <div className="py-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-primary">Score breakdown</p>
+                      <h3 className="text-lg font-semibold tracking-tight">Our team&apos;s score</h3>
+                      <p className="text-xs text-fg-muted">Four parts, each out of 25. {canEdit ? "Set them in each project's Details › Comparison details." : "Set by the owner on each project."}</p>
+                      <div className="mt-4 grid gap-3" style={{ gridTemplateColumns: `repeat(${list.length + (slot ? 1 : 0)}, minmax(12rem, 1fr))` }}>
+                        {list.map((s, i) => {
+                          const m = metaOf(i);
+                          return (
+                            <div key={s.id} className="rounded-xl border border-border border-l-4 border-l-warning bg-surface p-4">
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="min-w-0 truncate text-sm font-semibold">{m?.name ?? s.name}</p>
+                                <div className="text-right"><p className="text-2xl font-bold leading-none tabular-nums text-success">{m?.score?.total ?? "—"}</p><p className="mt-1 text-[0.625rem] text-fg-subtle">out of 100</p></div>
+                              </div>
+                              {m?.score ? <div className="mt-3 space-y-2.5">{m.score.parts.map((x) => <ScoreBar key={x.key} label={x.label} value={x.value} />)}</div>
+                                : <p className="mt-3 text-xs text-fg-subtle">Not scored yet.</p>}
+                            </div>
+                          );
+                        })}
+                        {slot && <div className="grid place-items-center rounded-xl border border-dashed border-border p-4 text-center text-xs text-fg-subtle"><span><b className="block text-[0.6875rem] uppercase tracking-wide">Society {list.length + 1}</b>Use the search above to add one</span></div>}
+                      </div>
+
+                      {anyVerdict && <>
+                        <p className="mt-8 text-xs font-semibold uppercase tracking-wide text-primary">Advisory summary</p>
+                        <h3 className="text-lg font-semibold tracking-tight">Our verdict</h3>
+                        <p className="text-xs text-fg-muted">Who each society suits, its strengths and what to watch out for.</p>
+                        <div className="mt-4 grid gap-3" style={{ gridTemplateColumns: `repeat(${list.length + (slot ? 1 : 0)}, minmax(12rem, 1fr))` }}>
+                          {list.map((s, i) => {
+                            const m = metaOf(i);
+                            const best = d.best_pick?.index === idx[i];
+                            return (
+                              <div key={s.id} className={cn("rounded-xl border border-border border-t-4 bg-surface p-4", best ? "border-t-success" : "border-t-warning")}>
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0"><p className="truncate font-semibold">{m?.name ?? s.name}</p>{best && <p className="text-xs font-semibold text-success">Best overall pick</p>}</div>
+                                  <ScoreRing value={m?.score?.total ?? null} />
+                                </div>
+                                {m?.best_for && <p className="mt-3 text-sm"><span className="text-fg-muted">Best for: </span>{m.best_for}</p>}
+                                {!!m?.strengths.length && <ul className="mt-3 space-y-1 text-sm">{m.strengths.map((x) => <li key={x} className="flex gap-1.5"><Check className="mt-0.5 size-3.5 shrink-0 text-success" />{x}</li>)}</ul>}
+                                {!!m?.watch_outs.length && <ul className="mt-2 space-y-1 text-sm">{m.watch_outs.map((x) => <li key={x} className="flex gap-1.5"><AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warning" />{x}</li>)}</ul>}
+                                {m && !m.best_for && !m.strengths.length && !m.watch_outs.length && <p className="mt-3 text-xs text-fg-subtle">No verdict written yet.</p>}
+                              </div>
+                            );
+                          })}
+                          {slot && <div className="grid place-items-center rounded-xl border border-dashed border-border p-4 text-center text-xs text-fg-subtle"><span><b className="block text-[0.6875rem] uppercase tracking-wide">Society {list.length + 1}</b>Use the search above to add one</span></div>}
+                        </div>
+                      </>}
+                    </div>
+                  </Section>
+                )}
+
+                {d && (
+                  <Section title="What goes in the PDF" open={!closed.has("send")} onToggle={() => toggle("send")}>
+                    <p className="pt-2 text-xs text-fg-muted">One PDF: the report above, then each society&apos;s ticked photos and the floor plan of its chosen layout.</p>
+                    <div className="grid gap-x-4 py-3" style={cols}>
+                      <p className="text-sm text-fg-muted">Floor plan</p>
+                      {list.map((s, i) => {
+                        const m = metaOf(i);
+                        const z = m?.sizes.find((x) => x.label === m.size);
+                        return <div key={s.id}>{!z ? <p className="text-xs text-fg-subtle">No layout chosen</p> : !z.has_floor_plan ? <p className="text-xs text-fg-subtle">No floor plan uploaded for {z.label}</p>
+                          : <label className="flex items-center gap-2 text-sm"><Switch checked={s.plan !== false} onCheckedChange={(v) => societyCompare.update(s.id, { plan: v })} aria-label={`Attach the ${z.label} floor plan of ${s.name}`} /><LayoutTemplate className="size-4 text-fg-muted" />{z.label}</label>}</div>;
+                      })}
+                      {slot && <span />}
+                    </div>
+                    <div className="grid gap-x-4 border-t border-border py-3" style={cols}>
+                      <p className="text-sm text-fg-muted">Photos</p>
+                      {list.map((s, i) => <PhotoPicker key={s.id} s={s} m={mediaOf(i)} loading={!!media[i]?.isLoading} />)}
+                      {slot && <span />}
+                    </div>
+                  </Section>
+                )}
+              </div>
             </div>
-            {list.length === 1 && <div className="border-t border-border bg-primary-soft/50 px-4 py-3 text-sm">Add at least one more society to see them side by side. <button type="button" onClick={() => setPicker(true)} className="font-medium text-primary hover:underline">Add societies</button></div>}
-          </Card>
-        )}
+          )}
+        </div>
+      )}
 
-      <SocietyPicker open={picker} onOpenChange={setPicker} />
       <ShareComparison open={share} onOpenChange={setShare} kind="societies" body={body} label={label} />
     </PageContainer>
   );
 }
 
-function GroupRow({ n, title, hint, primary }: { n: number; title: string; hint?: string; primary?: boolean }) {
-  return (
-    <tr>
-      <td colSpan={n + 1} className={cn("border-t border-border px-0 py-0", primary ? "bg-primary-soft/60" : "bg-bg-subtle/70")}>
-        {/* sticky so the heading stays in view while the columns scroll sideways on a phone */}
-        <div className="sticky left-0 flex w-max max-w-[calc(100vw-48px)] flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-2 sm:px-4">
-          <span className={cn("text-xs font-semibold uppercase tracking-wide", primary ? "text-primary" : "text-fg-muted")}>{title}</span>
-          {hint && <span className="text-xs text-fg-subtle">{hint}</span>}
-        </div>
-      </td>
-    </tr>
-  );
+/** Says which rows stay empty until the details are filled in, so a sparse report doesn't look broken. */
+function sectionsHint(d: SocietyComparison, canEdit: boolean) {
+  const keys = new Set(d.rows.map((r) => r.key));
+  const missing = [!keys.has("carpet_eff") && "carpet area", !keys.has("ceiling") && "ceiling height", !d.rows.some((r) => r.group === "nearby") && "nearby places", !d.societies.some((s) => s.score) && "scores"].filter(Boolean);
+  if (!missing.length) return null;
+  return <p className="flex items-start gap-2 px-1 text-xs text-fg-muted"><Info className="mt-0.5 size-3.5 shrink-0" />No {missing.join(", ")} yet for these societies. {canEdit ? "Add them in each project's Details (Comparison details and Sizes) and they appear here and in the PDF." : "Ask the owner to add them to the projects."}</p>;
 }
 
-function LayoutPicker({ s, meta }: { s: CompareSociety; meta?: SocietyComparison["societies"][number] }) {
-  if (!meta) return <Skeleton className="h-7 w-28" />;
-  if (!meta.sizes.length) return <p className="text-xs text-fg-subtle">No sizes added to this project yet.</p>;
-  const chosen = new Set(meta.chosen_sizes);
-  const toggle = (label: string) => {
-    const next = chosen.has(label) ? meta.chosen_sizes.filter((x) => x !== label) : meta.sizes.map((z) => z.label).filter((x) => chosen.has(x) || x === label);
-    societyCompare.update(s.id, { sizes: next });
-  };
+/** Type a society, builder or area; pick from the list to add it as the next column. */
+function SocietySearch({ inputRef }: { inputRef: React.RefObject<HTMLInputElement | null> }) {
+  const list = useSocietyCompare();
+  const toast = useToast();
+  const [q, setQ] = React.useState("");
+  const [open, setOpen] = React.useState(false);
+  const dq = useDebounce(q, 200);
+  const res = useQuery({ queryKey: ["compare-society-picker", dq], enabled: open, staleTime: 15_000, queryFn: () => api.page<Project>("/api/v1/projects", { q: dq, per_page: 20 }) });
+  const picked = new Set(list.map((s) => s.id));
+  const rows = (res.data?.data ?? []).filter((p) => !picked.has(p.id));
+  const add = (p: Project) => { if (societyCompare.toggle({ id: p.id, name: p.name, where: where(p) }) === "full") toastFull(toast); setQ(""); setOpen(false); };
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {meta.sizes.map((z, i) => {
-        const on = chosen.has(z.label);
-        const twin = meta.sizes.filter((y) => y.label === z.label).length > 1;
-        return (
-          <button key={`${z.label}-${i}`} type="button" onClick={() => toggle(z.label)} aria-pressed={on} title={z.has_floor_plan ? "Floor plan goes in the PDF" : "No floor plan uploaded"}
-            className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors", on ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:border-border-strong hover:text-fg")}>
-            {on ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}{z.label}{twin && z.area_sqft ? <span className="font-normal opacity-75">{Math.round(z.area_sqft).toLocaleString("en-IN")}</span> : null}{z.has_floor_plan && <LayoutTemplate className="size-3 opacity-70" aria-label="has a floor plan" />}
-          </button>
-        );
-      })}
+    <div className="relative min-w-0" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false); }}>
+      <Input ref={inputRef} icon={<Search />} value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} placeholder="Type a society name…" aria-label="Search societies to add"
+        onKeyDown={(e) => { if (e.key === "Enter" && rows[0]) { e.preventDefault(); add(rows[0]); } if (e.key === "Escape") setOpen(false); }} />
+      {open && (
+        <ul className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 min-w-64 overflow-y-auto rounded-lg border border-border bg-surface-solid py-1 shadow-lg" aria-label="Societies">
+          {res.isLoading && <li className="flex justify-center py-6"><Spinner /></li>}
+          {!res.isLoading && !rows.length && <li className="px-3 py-6 text-center text-sm text-fg-muted">No societies match.</li>}
+          {rows.map((p) => (
+            <li key={p.id}>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => add(p)} className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-surface-hover">
+                <Plus className="size-3.5 shrink-0 text-fg-subtle" />
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{p.name}</span><span className="block truncate text-xs text-fg-subtle">{[p.developer, where(p)].filter(Boolean).join(" · ") || "No details yet"}</span></span>
+                {p.starting_price != null && <span className="shrink-0 text-xs tabular-nums text-fg-muted">from {formatMoneyCompact(p.starting_price)}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -227,53 +329,6 @@ function PhotoPicker({ s, m, loading }: { s: CompareSociety; m?: ProjectMedia; l
         <button type="button" className="font-medium text-primary hover:underline" onClick={() => societyCompare.update(s.id, { photos: on.size === m.photos.length ? [] : m.photos.map((p) => p.id) })}>{on.size === m.photos.length ? "None" : "All"}</button>
       </div>
     </div>
-  );
-}
-
-/** Search projects and tick the ones to compare. Ticks apply at once, so "Done" just closes. */
-export function SocietyPicker({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const list = useSocietyCompare();
-  const toast = useToast();
-  const [q, setQ] = React.useState("");
-  const dq = useDebounce(q, 200);
-  const res = useQuery({ queryKey: ["compare-society-picker", dq], enabled: open, staleTime: 15_000, queryFn: () => api.page<Project>("/api/v1/projects", { q: dq, per_page: 40 }) });
-  const rows = res.data?.data ?? [];
-  const picked = new Set(list.map((s) => s.id));
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg" title="Add societies to compare" description={`Pick up to ${MAX_SOCIETIES}. Search by name, builder or area.`}>
-        <div className="space-y-3">
-          <Input autoFocus icon={<Search />} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Society, builder or area, e.g. Sector 67" aria-label="Search societies" />
-          <ul className="max-h-[50vh] divide-y divide-border overflow-y-auto rounded-xl border border-border" aria-label="Societies">
-            {res.isLoading && <li className="flex justify-center py-10"><Spinner /></li>}
-            {!res.isLoading && !rows.length && <li className="px-4 py-10 text-center text-sm text-fg-muted">No societies match. Try another search.</li>}
-            {rows.map((p) => {
-              const on = picked.has(p.id);
-              return (
-                <li key={p.id}>
-                  <button type="button" aria-pressed={on} onClick={() => { if (societyCompare.toggle({ id: p.id, name: p.name, where: where(p) }) === "full") toastFull(toast); }}
-                    className={cn("flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover", on && "bg-primary-soft/60")}>
-                    <span className={cn("grid size-5 shrink-0 place-items-center rounded-md border", on ? "border-primary bg-primary text-primary-fg" : "border-border-strong")}>{on && <Check className="size-3.5" />}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{p.name}{p.developer && <span className="ml-2 font-normal text-fg-muted">by {p.developer}</span>}</span>
-                      <span className="block truncate text-xs text-fg-subtle">{[where(p), (p.sizes ?? []).map((z) => z.label).join(", ")].filter(Boolean).join(" · ") || "No details yet"}</span>
-                    </span>
-                    <span className="hidden shrink-0 text-right sm:block">
-                      {p.starting_price != null && <span className="block text-sm font-semibold tabular-nums">from {formatMoneyCompact(p.starting_price)}</span>}
-                      <span className="text-[0.6875rem] font-medium text-success">{p.summary.available} available</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-        <DialogFooter className="items-center sm:justify-between">
-          <span className="text-sm text-fg-muted">{list.length} of {MAX_SOCIETIES} picked</span>
-          <Button onClick={() => onOpenChange(false)}>Done</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
