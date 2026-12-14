@@ -3,7 +3,7 @@ import { AiMarkBadge } from "@/components/ai/ai-mark";
 import { FeedbackBadge, useFeedbackOpener } from "../visits/feedback-form";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Calendar, CalendarPlus, CheckSquare, ChevronDown, Copy, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, MoreHorizontal, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX, X } from "lucide-react";
+import { ArrowLeft, Calendar, ListChecks, CalendarPlus, CheckSquare, ChevronDown, Copy, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, MoreHorizontal, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, Button, Card, CardBody, CardHeader, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
@@ -19,6 +19,7 @@ import { CallButton } from "../calls/calling";
 import { WaCallButton } from "../whatsapp/wa-call";
 import { FirstCallBanner, dur, type FirstCall } from "../leads/first-call";
 import { NextActionCard } from "../leads/next-action";
+import { ShortlistsCard } from "../shortlists/lead-shortlists";
 import { useUI } from "../shell/ui-context";
 import type { WaMessage } from "../whatsapp/whatsapp";
 import { InlineField } from "./inline-field";
@@ -188,6 +189,7 @@ export function LeadView(p: LeadViewProps) {
   const callGo = p.companyCall ? <CallButton entity="lead" id={id} name={name} variant="go" label="Call now" /> : <Button variant="go" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call</Button>;
   const visit = () => ui.openCreate("meeting", { lead_id: id, kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) });
   const followUp = () => ui.openCreate("task", { lead_id: id, kind: "follow_up", title: `Follow up: ${name}` });
+  const [shortlistAsk, setShortlistAsk] = React.useState(0); // the actions menu opens the Shortlists card's Send dialog
 
   const intent = lead.intent ? (INTENTS.find((i) => i[0] === lead.intent)?.[1] ?? label(lead.intent)).replace("Wants to ", "").replace(/^\w/, (c) => c.toUpperCase()) : null;
   const money = (v: number | string) => formatMoneyCompact(v, cur);
@@ -254,6 +256,7 @@ export function LeadView(p: LeadViewProps) {
             {p.companyCall && can("meetings.create") && <DropdownItem icon={<Phone />} onSelect={() => ui.openCreate("call", { lead_id: id })}>Log a call</DropdownItem>}
             {can("tasks.create") && <DropdownItem icon={<CheckSquare />} onSelect={followUp}>Follow up</DropdownItem>}
             {can("meetings.create") && <DropdownItem icon={<CalendarPlus />} onSelect={visit}>Create visit</DropdownItem>}
+            {can("units.read") && <DropdownItem icon={<ListChecks />} onSelect={() => setShortlistAsk((n) => n + 1)}>Send shortlist</DropdownItem>}
             {can("notes.create") && <DropdownItem icon={<StickyNote />} onSelect={() => goTab("notes")}>Add note</DropdownItem>}
             {e && can("emails.create") && <DropdownItem icon={<Mail />} onSelect={() => ui.openCompose({ to: e, lead_id: id })}>Email</DropdownItem>}
             {canEdit && <DropdownItem icon={<Pencil />} onSelect={() => p.setEdit(true)}>Edit all fields</DropdownItem>}
@@ -368,6 +371,7 @@ export function LeadView(p: LeadViewProps) {
       {profile}
       <NotesFollowUps id={id} lead={lead} name={name} setTab={goTab} />
       <Visits id={id} name={name} lead={lead} onAll={() => goTab("meetings")} />
+      <ShortlistsCard leadId={id} name={name} email={lead.email} openSignal={shortlistAsk} />
       {(customDefs.data?.length ?? 0) > 0 && has("custom_fields") && (
         <FoldCard fold="lead-custom" icon={<ListPlus />} title="Custom fields" count={customDefs.data!.length}><dl className="-my-2 divide-y divide-border/60">{customDefs.data!.map((d) => <CustomRow key={d.id} def={d} value={custom?.[d.key]} canEdit={canEdit} onSave={(v) => save({ custom: { [d.key]: v } })} />)}</dl></FoldCard>
       )}
