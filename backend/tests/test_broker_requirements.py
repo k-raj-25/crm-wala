@@ -101,3 +101,32 @@ def test_reps_see_their_own_and_managers_see_their_team(app):
     assert [i["id"] for i in mgr.get(URL).get_json()["data"]["items"]] == [mine["id"]]
     assert {i["id"] for i in owner.get(URL).get_json()["data"]["items"]} == {mine["id"], other["id"]}
     assert rep.post(URL, json={"kind": "needs_property", "broker_name": "X", "owner_id": _user_id(owner)}).status_code == 403
+
+
+def _local_due(app, req_id: str) -> dt.datetime:
+    from app.models import BrokerRequirement, Workspace
+    from app.services import attendance
+
+    with app.app_context(), bypass_scope():
+        r = db.session.get(BrokerRequirement, req_id)
+        return db.session.get(Task, r.task_id).due_at.astimezone(attendance.tz(db.session.get(Workspace, r.workspace_id)))
+
+
+def test_follow_up_time_and_payment_terms_are_saved_shown_and_set_the_task_time(app):
+    owner, _ = signup(app)
+    day = dt.date.today() + dt.timedelta(days=2)
+    r = _add(owner, follow_up_date=day.isoformat(), follow_up_time="16:30", payment_terms="cheque")
+    assert r["follow_up_time"] == "16:30" and r["payment_terms"] == "cheque" and r["payment_terms_label"] == "Cheque"
+    due = _local_due(app, r["id"])
+    assert due.date() == day and (due.hour, due.minute) == (16, 30)
+
+    e = owner.patch(f"{URL}/{r['id']}", json={"payment_terms": "cash", "follow_up_time": "11:00"}).get_json()["data"]
+    assert e["payment_terms"] == "cash" and e["follow_up_time"] == "11:00"
+    assert [u["text"] for u in e["updates"][:2]] == ["Payment terms: Cash", f"Follow-up: {day:%d %b %Y}, 11:00 AM"]
+    assert (_local_due(app, r["id"]).hour, len(_open_tasks(app))) == (11, 1)
+    assert owner.get(f"{URL}/{r['id']}").get_json()["data"]["payment_terms_label"] == "Cash"
+    assert owner.patch(f"{URL}/{r['id']}", json={"payment_terms": "upi"}).status_code == 422
+
+    plain = _add(owner, broker_name="No time", follow_up_date=day.isoformat())
+    assert plain["follow_up_time"] is None and plain["payment_terms"] is None
+    assert _local_due(app, plain["id"]).hour == 9

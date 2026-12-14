@@ -104,6 +104,8 @@ class RequirementIn(Schema):
     commission: str | None = Field(default=None, max_length=120)
     status: str | None = Field(default=None, pattern="^(new|working|shared|closed|dropped)$")
     follow_up_date: dt.date | None = None
+    follow_up_time: dt.time | None = None
+    payment_terms: str | None = Field(default=None, pattern="^(cheque|cash)$")
     owner_id: uuid.UUID | None = None
 
 
@@ -137,8 +139,10 @@ def update_requirement(ident):
             svc.check_owner(_scope(), data["owner_id"])
     before = {k: str(getattr(r, k)) for k in data}
     svc.apply(r, g.workspace, data)
-    if "follow_up_date" in data and str(data["follow_up_date"]) != before.get("follow_up_date"):
-        svc.log(r, f"Follow-up: {r.follow_up_date:%d %b %Y}" if r.follow_up_date else "Follow-up date cleared")
+    if any(k in data and str(data[k]) != before.get(k) for k in ("follow_up_date", "follow_up_time")):
+        svc.log(r, svc.follow_up_text(r))
+    if "payment_terms" in data and str(data["payment_terms"]) != before.get("payment_terms"):
+        svc.log(r, f"Payment terms: {svc.PAYMENT_TERMS[r.payment_terms]}" if r.payment_terms else "Payment terms cleared")
     svc.sync_task(r, g.workspace)
     audit.record("broker_requirement.updated", entity_type="broker_requirement", entity_id=r.id, summary=f"Broker requirement changed: {r.broker_name}",
                  before=before, after={k: str(getattr(r, k)) for k in data})
@@ -149,6 +153,7 @@ def update_requirement(ident):
 class UpdateIn(Schema):
     text: str = Field(min_length=1, max_length=1000)
     follow_up_date: dt.date | None = None
+    follow_up_time: dt.time | None = None
 
 
 @bp.post("/<uuid:ident>/updates")
@@ -160,7 +165,8 @@ def add_update(ident):
     svc.log(r, d.text.strip())
     if d.follow_up_date:
         r.follow_up_date = d.follow_up_date
-        svc.log(r, f"Follow-up: {d.follow_up_date:%d %b %Y}")
+        r.follow_up_time = d.follow_up_time
+        svc.log(r, svc.follow_up_text(r))
     if r.status == "new":
         svc.set_status(r, "working")
     r.updated_at = utcnow()

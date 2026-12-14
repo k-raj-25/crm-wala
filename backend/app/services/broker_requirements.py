@@ -7,7 +7,7 @@ Two kinds:
   other brokers' `has_property` entries.
 
 Each one has a status (New, Working on it, Shared, Deal done, Dropped), a person looking after it, and an optional follow-up
-date: that date becomes one follow-up task at 9 AM in their Today's Plan (so it pops up as a reminder), moved when the date
+date and time: that becomes one follow-up task (9 AM when no time is picked) in their Today's Plan (so it pops up as a reminder), moved when the date
 moves and removed when it's cleared or the entry is closed. What happened is kept in an add-only `updates` log; status changes
 and "shared with" are written there too. Who sees what is the same as Rentals: the owner and admins see all, others see the
 ones they look after or added, and those of the people who report to them.
@@ -31,9 +31,12 @@ KINDS = {"has_property": "Broker has a flat", "needs_property": "Broker has a cl
 DEALS = {"sale": "Sale", "rent": "Rent"}
 STATUSES = {"new": "New", "working": "Working on it", "shared": "Shared", "closed": "Deal done", "dropped": "Dropped"}
 OPEN = ("new", "working", "shared")
+PAYMENT_TERMS = {"cheque": "Cheque", "cash": "Cash"}
+DEFAULT_TIME = dt.time(9, 0)
 PROPERTY_TYPES = ("apartment", "villa", "plot", "office", "shop", "other")
 FIELDS = ("kind", "deal", "broker_name", "broker_phone", "broker_firm", "client_name", "property_type", "bhk", "area_sqft", "location",
-          "project_id", "price_min", "price_max", "details", "commission", "status", "follow_up_date", "owner_id")
+          "project_id", "price_min", "price_max", "details", "commission", "status", "follow_up_date", "follow_up_time",
+          "payment_terms", "owner_id")
 
 
 # ---- who sees what ----------------------------------------------------------------------------
@@ -96,6 +99,8 @@ def rows(items: list[BrokerRequirement], ws: Workspace) -> list[dict]:
             "price_min": _money(i.price_min), "price_max": _money(i.price_max), "details": i.details, "commission": i.commission,
             "status": i.status, "status_label": STATUSES.get(i.status, i.status),
             "follow_up_date": due.isoformat() if due else None,
+            "follow_up_time": i.follow_up_time.strftime("%H:%M") if i.follow_up_time else None,
+            "payment_terms": i.payment_terms, "payment_terms_label": PAYMENT_TERMS.get(i.payment_terms) if i.payment_terms else None,
             "follow_up_due": bool(due and due <= on and i.status in OPEN),
             "owner_id": str(i.owner_id) if i.owner_id else None, "owner_name": users.get(str(i.owner_id)),
             "created_by_name": users.get(str(i.created_by)),
@@ -137,10 +142,20 @@ def apply(r: BrokerRequirement, ws: Workspace, data: dict) -> None:
         raise ApiError(422, "validation_error", "Which broker is it from?", {"broker_name": "Required"})
     if r.kind not in KINDS:
         raise ApiError(422, "validation_error", "Does the broker have a flat or a client?", {"kind": "Pick one"})
+    if r.payment_terms is not None and r.payment_terms not in PAYMENT_TERMS:
+        raise ApiError(422, "validation_error", "Payment terms are Cheque or Cash.", {"payment_terms": "Pick Cheque or Cash"})
     if r.price_min is not None and r.price_max is not None and r.price_min > r.price_max:
         raise ApiError(422, "validation_error", "The budget's lower end is above its upper end.", {"price_min": "Above the maximum"})
     if old_status and r.status != old_status:
         set_status(r, r.status, old_status)
+
+
+def follow_up_text(r: BrokerRequirement) -> str:
+    """'Follow-up: 18 Dec 2026, 4:30 PM' for the updates log."""
+    if not r.follow_up_date:
+        return "Follow-up date cleared"
+    at = f", {r.follow_up_time.strftime('%I:%M %p').lstrip('0')}" if r.follow_up_time else ""
+    return f"Follow-up: {r.follow_up_date:%d %b %Y}{at}"
 
 
 def set_status(r: BrokerRequirement, status: str, old: str | None = None) -> None:
@@ -166,7 +181,7 @@ def sync_task(r: BrokerRequirement, ws: Workspace) -> None:
         return
     from app.services import attendance
 
-    due = dt.datetime.combine(r.follow_up_date, dt.time(9, 0), tzinfo=attendance.tz(ws)).astimezone(dt.timezone.utc)
+    due = dt.datetime.combine(r.follow_up_date, r.follow_up_time or DEFAULT_TIME, tzinfo=attendance.tz(ws)).astimezone(dt.timezone.utc)
     name = f"{r.broker_name}" + (f" ({r.broker_firm})" if r.broker_firm else "")
     ttl = f"Follow up with broker {name}: {title(r)}"[:240]
     if task is None:

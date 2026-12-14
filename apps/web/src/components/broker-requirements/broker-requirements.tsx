@@ -18,13 +18,14 @@ import { useAccess } from "@/lib/queries";
 type Kind = "has_property" | "needs_property";
 type Deal = "sale" | "rent";
 type Status = "new" | "working" | "shared" | "closed" | "dropped";
+type PaymentTerms = "cheque" | "cash";
 type Update = { at: string; by: string | null; by_name: string | null; text: string };
 type Shared = { type: "lead" | "unit" | "broker"; id: string; label: string; at: string };
 export type BrokerRequirement = {
   id: string; kind: Kind; kind_label: string; deal: Deal; title: string; broker_name: string; broker_phone: string | null; broker_firm: string | null; client_name: string | null;
   property_type: string | null; bhk: string | null; area_sqft: number | null; location: string | null; project_id: string | null; project_name: string | null;
   price_min: number | null; price_max: number | null; details: string | null; commission: string | null; status: Status; status_label: string;
-  follow_up_date: string | null; follow_up_due: boolean; owner_id: string | null; owner_name: string | null; created_by_name: string | null;
+  follow_up_date: string | null; follow_up_time: string | null; follow_up_due: boolean; payment_terms: PaymentTerms | null; payment_terms_label: string | null; owner_id: string | null; owner_name: string | null; created_by_name: string | null;
   updates: Update[]; shared: Shared[]; closed_at: string | null; created_at: string | null; updated_at: string | null;
 };
 type View = "open" | "due" | "closed" | "all";
@@ -50,10 +51,17 @@ const KIND: Record<Kind, { label: string; short: string; icon: React.ReactNode; 
   needs_property: { label: "Broker has a client", short: "Has a client", icon: <UserSearch />, hint: "Their client wants a flat." },
 };
 const TYPES = [["apartment", "Apartment"], ["villa", "Villa / house"], ["plot", "Plot"], ["office", "Office"], ["shop", "Shop"], ["other", "Other"]] as const;
+const PAYMENT: Record<PaymentTerms, string> = { cheque: "Cheque", cash: "Cash" };
 const BHKS = ["1 RK", "1 BHK", "2 BHK", "2.5 BHK", "3 BHK", "3.5 BHK", "4 BHK", "5 BHK", "Penthouse"];
 
 const day = (s: string) => new Date(`${s}T00:00:00`);
 const dateLabel = (s: string | null) => s ? day(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
+/** "16:30" -> "4:30 PM" */
+const timeLabel = (t: string | null) => {
+  if (!t) return "";
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
 const digits = (p: string | null) => (p ?? "").replace(/\D/g, "");
@@ -74,7 +82,8 @@ function FollowUpChip({ r, today, short }: { r: BrokerRequirement; today?: strin
   if (!r.follow_up_date || r.status === "closed" || r.status === "dropped") return null;
   const overdue = today ? r.follow_up_date < today : false;
   const d = short ? day(r.follow_up_date).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : dateLabel(r.follow_up_date);
-  const text = r.follow_up_date === today ? (short ? "Today" : "Follow up today") : short ? d : overdue ? `Follow-up was ${d}` : `Follow up ${d}`;
+  const at = r.follow_up_time ? `${short ? " " : ", "}${timeLabel(r.follow_up_time)}` : "";
+  const text = (r.follow_up_date === today ? (short ? "Today" : "Follow up today") : short ? d : overdue ? `Follow-up was ${d}` : `Follow up ${d}`) + at;
   return <Badge tone={r.follow_up_due ? "danger" : "outline"} className="tabular"><CalendarClock className="size-3" />{text}</Badge>;
 }
 
@@ -82,16 +91,18 @@ function FollowUpChip({ r, today, short }: { r: BrokerRequirement; today?: strin
 
 type Form = {
   kind: Kind; deal: Deal; broker_name: string; broker_phone: string; broker_firm: string; client_name: string; property_type: string; bhk: string; area_sqft: string;
-  location: string; project_id: string | null; project_name: string | null; price_min: string; price_max: string; details: string; commission: string; follow_up_date: string; owner_id: string | null; status: Status;
+  location: string; project_id: string | null; project_name: string | null; price_min: string; price_max: string; details: string; commission: string; follow_up_date: string; follow_up_time: string;
+  payment_terms: PaymentTerms | ""; owner_id: string | null; status: Status;
 };
 const blank = (kind: Kind, owner: string | null): Form => ({
   kind, deal: "sale", broker_name: "", broker_phone: "", broker_firm: "", client_name: "", property_type: "apartment", bhk: "", area_sqft: "", location: "", project_id: null, project_name: null,
-  price_min: "", price_max: "", details: "", commission: "", follow_up_date: inDays(1), owner_id: owner, status: "new",
+  price_min: "", price_max: "", details: "", commission: "", follow_up_date: inDays(1), follow_up_time: "09:00", payment_terms: "", owner_id: owner, status: "new",
 });
 const fromRow = (r: BrokerRequirement): Form => ({
   kind: r.kind, deal: r.deal, broker_name: r.broker_name, broker_phone: r.broker_phone ?? "", broker_firm: r.broker_firm ?? "", client_name: r.client_name ?? "", property_type: r.property_type ?? "",
   bhk: r.bhk ?? "", area_sqft: r.area_sqft?.toString() ?? "", location: r.location ?? "", project_id: r.project_id, project_name: r.project_name, price_min: r.price_min?.toString() ?? "",
-  price_max: r.price_max?.toString() ?? "", details: r.details ?? "", commission: r.commission ?? "", follow_up_date: r.follow_up_date ?? "", owner_id: r.owner_id, status: r.status,
+  price_max: r.price_max?.toString() ?? "", details: r.details ?? "", commission: r.commission ?? "", follow_up_date: r.follow_up_date ?? "",
+  follow_up_time: r.follow_up_time ?? (r.follow_up_date ? "09:00" : ""), payment_terms: r.payment_terms ?? "", owner_id: r.owner_id, status: r.status,
 });
 
 export function RequirementDialog({ open, onOpenChange, row, kind = "needs_property", onSaved }: {
@@ -111,11 +122,12 @@ export function RequirementDialog({ open, onOpenChange, row, kind = "needs_prope
       kind: f.kind, deal: f.deal, broker_name: f.broker_name, broker_phone: f.broker_phone || null, broker_firm: f.broker_firm || null, client_name: f.client_name || null,
       property_type: f.property_type || null, bhk: f.bhk || null, area_sqft: num(f.area_sqft), location: f.location || null, project_id: f.project_id,
       price_min: has ? null : num(f.price_min), price_max: num(f.price_max), details: f.details || null, commission: f.commission || null,
-      follow_up_date: f.follow_up_date || null, owner_id: f.owner_id ?? undefined, ...(row ? { status: f.status } : {}),
+      follow_up_date: f.follow_up_date || null, follow_up_time: f.follow_up_date && f.follow_up_time ? f.follow_up_time : null,
+      payment_terms: f.payment_terms || null, owner_id: f.owner_id ?? undefined, ...(row ? { status: f.status } : {}),
     };
     try {
       const r = row ? await api.patch<BrokerRequirement>(`${URL}/${row.id}`, body) : await api.post<BrokerRequirement>(URL, body);
-      toast.success(row ? "Saved" : "Requirement added", !row && r.follow_up_date ? `Follow-up on ${dateLabel(r.follow_up_date)} is in Today's Plan.` : undefined);
+      toast.success(row ? "Saved" : "Requirement added", !row && r.follow_up_date ? `Follow-up on ${dateLabel(r.follow_up_date)}${r.follow_up_time ? ` at ${timeLabel(r.follow_up_time)}` : ""} is in Today's Plan.` : undefined);
       qc.invalidateQueries({ queryKey: KEY });
       onSaved?.(r); onOpenChange(false);
     } catch (e) {
@@ -167,7 +179,14 @@ export function RequirementDialog({ open, onOpenChange, row, kind = "needs_prope
           </div>
           <Field label="Details" hint="Floor, facing, parking, possession, anything the broker said"><Textarea rows={3} maxLength={4000} value={f.details} onChange={(e) => set({ details: e.target.value })} /></Field>
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Follow-up" hint="9 AM task in Today's Plan"><Input type="date" value={f.follow_up_date} onChange={(e) => set({ follow_up_date: e.target.value })} /></Field>
+            <Field label="Follow-up date" hint="A task in Today's Plan"><Input type="date" value={f.follow_up_date}
+              onChange={(e) => set({ follow_up_date: e.target.value, ...(e.target.value && !f.follow_up_time ? { follow_up_time: "09:00" } : {}) })} /></Field>
+            <Field label="Follow-up time" hint={f.follow_up_date ? "Reminder pops up then" : "Pick a date first"}><Input type="time" value={f.follow_up_time} disabled={!f.follow_up_date}
+              onChange={(e) => set({ follow_up_time: e.target.value })} /></Field>
+            <Field label="Payment terms" error={errors.payment_terms}><NativeSelect value={f.payment_terms} onChange={(e) => set({ payment_terms: e.target.value as PaymentTerms | "" })} aria-label="Payment terms">
+              <option value="">Not decided</option>{(Object.keys(PAYMENT) as PaymentTerms[]).map((p) => <option key={p} value={p}>{PAYMENT[p]}</option>)}</NativeSelect></Field>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Looked after by" error={errors.owner_id}><MemberSelect value={f.owner_id} onChange={(v) => set({ owner_id: v })} allowNone={false} /></Field>
             {row && <Field label="Status"><NativeSelect value={f.status} onChange={(e) => set({ status: e.target.value as Status })} aria-label="Status">
               {(Object.keys(STATUS) as Status[]).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}</NativeSelect></Field>}
@@ -262,8 +281,8 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 
 function RequirementDrawer({ r, today, onClose, onEdit, onDelete }: { r: BrokerRequirement | null; today?: string; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
   const { can } = useAccess(); const qc = useQueryClient(); const toast = useToast();
-  const [text, setText] = React.useState(""); const [next, setNext] = React.useState(""); const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => { setText(""); setNext(""); }, [r?.id]);
+  const [text, setText] = React.useState(""); const [next, setNext] = React.useState(""); const [nextTime, setNextTime] = React.useState("09:00"); const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => { setText(""); setNext(""); setNextTime("09:00"); }, [r?.id]);
   const canEdit = can("leads.update");
   const patch = async (body: Record<string, unknown>, done: string) => {
     if (!r) return;
@@ -273,7 +292,7 @@ function RequirementDrawer({ r, today, onClose, onEdit, onDelete }: { r: BrokerR
   const addUpdate = async () => {
     if (!r || !text.trim()) return;
     setBusy(true);
-    try { await api.post(`${URL}/${r.id}/updates`, { text: text.trim(), follow_up_date: next || undefined }); setText(""); setNext(""); qc.invalidateQueries({ queryKey: KEY }); }
+    try { await api.post(`${URL}/${r.id}/updates`, { text: text.trim(), follow_up_date: next || undefined, follow_up_time: next && nextTime ? nextTime : undefined }); setText(""); setNext(""); qc.invalidateQueries({ queryKey: KEY }); }
     catch (e) { toast.error("Couldn't save", (e as Error).message); } finally { setBusy(false); }
   };
   const price = r ? priceLabel(r) : null;
@@ -312,6 +331,8 @@ function RequirementDrawer({ r, today, onClose, onEdit, onDelete }: { r: BrokerR
           <Detail label="Society">{r.project_name && r.project_id ? <Link className="text-primary hover:underline" href={`/app/projects/${r.project_id}`}>{r.project_name}</Link> : null}</Detail>
           <Detail label={r.kind === "has_property" ? "Flat owner" : "Their client"}>{r.client_name}</Detail>
           <Detail label="Commission">{r.commission}</Detail>
+          <Detail label="Payment terms">{r.payment_terms_label}</Detail>
+          <Detail label="Follow-up">{r.follow_up_date ? `${dateLabel(r.follow_up_date)}${r.follow_up_time ? `, ${timeLabel(r.follow_up_time)}` : ""}` : null}</Detail>
         </dl>
         {r.details && <p className="whitespace-pre-wrap rounded-xl bg-bg-subtle px-3.5 py-3 text-sm">{r.details}</p>}
 
@@ -323,6 +344,7 @@ function RequirementDrawer({ r, today, onClose, onEdit, onDelete }: { r: BrokerR
             <Textarea rows={2} maxLength={1000} value={text} placeholder="What did the broker say? e.g. Client liked Tower B, wants a higher floor" onChange={(e) => setText(e.target.value)} aria-label="Add an update" />
             <div className="flex flex-wrap items-center gap-2">
               <label className="flex items-center gap-2 text-xs text-fg-muted">Next follow-up<Input type="date" className="h-8 w-auto" value={next} min={today} onChange={(e) => setNext(e.target.value)} /></label>
+              {next && <Input type="time" className="h-8 w-auto" value={nextTime} onChange={(e) => setNextTime(e.target.value)} aria-label="Next follow-up time" />}
               <Button size="sm" className="ml-auto" onClick={addUpdate} loading={busy} disabled={!text.trim()}>Add update</Button>
             </div>
           </div>}
