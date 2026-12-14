@@ -15,6 +15,7 @@ from app.extensions import db
 from app.models import Project, Tower, Unit
 
 MAX_FLATS = 6
+FLAT_SECTIONS = (("project", "Project overview"), ("flat", "Flat details"), ("price", "Price intelligence"))
 
 STATUS_LABELS = {"vacant": "Vacant", "for_sale": "For sale", "for_rent": "For rent", "on_hold": "On hold", "booked": "Booked",
                  "sold": "Sold", "rented": "Rented", "self_occupied": "Self occupied"}
@@ -149,26 +150,27 @@ def build(units: list[Unit], rupee: str | None = None) -> dict:
     def where(p: Project | None):
         return ", ".join(x for x in (p.sector, p.locality, p.city) if x) if p else None
 
+    # (group, key, label, values, fmt, best): sections run project overview, flat details, price, like the society report
     spec = [
-        ("price", "Price", [num(u.sale_price) for u in units], lambda v: inr(v, rupee), "min"),
-        ("rate", "Price per sq ft", [rate(u) for u in units], lambda v: _plain(round(v), rupee), "min"),
-        ("rent", "Monthly rent", [num(u.monthly_rent) for u in units], lambda v: f"{inr(v, rupee)}/mo", "min"),
-        ("bhk", "Size", [u.bhk for u in units], str, None),
-        ("area", "Area", [num(u.area_sqft) for u in units], lambda v: f"{_indian_digits(round(v))} sq ft", "max"),
-        ("floor", "Floor", [u.floor for u in units], _floor, None),
-        ("facing", "Facing", [u.facing for u in units], str, None),
-        ("status", "Availability", [u.status for u in units], lambda v: STATUS_LABELS.get(v, v), None),
-        ("kind", "Type", [u.kind for u in units] if any(u.kind != "apartment" for u in units) else [None] * len(units), lambda v: KINDS.get(v, v), None),
-        ("tower", "Tower", [towers[u.tower_id].name if u.tower_id in towers else None for u in units], str, None),
-        ("project", "Project", [projects[u.project_id].name if u.project_id in projects else None for u in units], str, None),
-        ("location", "Location", [where(projects.get(u.project_id)) or None for u in units], str, None),
-        ("stage", "Possession", [stage(projects.get(u.project_id)) for u in units], str, None),
-        ("developer", "Developer", [projects[u.project_id].developer if u.project_id in projects else None for u in units], str, None),
-        ("rera", "RERA", [projects[u.project_id].rera_id if u.project_id in projects else None for u in units], str, None),
-        ("amenities", "Amenities", [", ".join(projects[u.project_id].amenities[:6]) if u.project_id in projects and projects[u.project_id].amenities else None for u in units], str, None),
+        ("project", "project", "Project", [projects[u.project_id].name if u.project_id in projects else None for u in units], str, None),
+        ("project", "developer", "Developer", [projects[u.project_id].developer if u.project_id in projects else None for u in units], str, None),
+        ("project", "location", "Location", [where(projects.get(u.project_id)) or None for u in units], str, None),
+        ("project", "stage", "Possession", [stage(projects.get(u.project_id)) for u in units], str, None),
+        ("project", "rera", "RERA", [projects[u.project_id].rera_id if u.project_id in projects else None for u in units], str, None),
+        ("project", "amenities", "Amenities", [", ".join(projects[u.project_id].amenities[:6]) if u.project_id in projects and projects[u.project_id].amenities else None for u in units], str, None),
+        ("flat", "tower", "Tower", [towers[u.tower_id].name if u.tower_id in towers else None for u in units], str, None),
+        ("flat", "bhk", "Size", [u.bhk for u in units], str, None),
+        ("flat", "area", "Area", [num(u.area_sqft) for u in units], lambda v: f"{_indian_digits(round(v))} sq ft", "max"),
+        ("flat", "floor", "Floor", [u.floor for u in units], _floor, None),
+        ("flat", "facing", "Facing", [u.facing for u in units], str, None),
+        ("flat", "status", "Availability", [u.status for u in units], lambda v: STATUS_LABELS.get(v, v), None),
+        ("flat", "kind", "Type", [u.kind for u in units] if any(u.kind != "apartment" for u in units) else [None] * len(units), lambda v: KINDS.get(v, v), None),
+        ("price", "price", "Price", [num(u.sale_price) for u in units], lambda v: inr(v, rupee), "min"),
+        ("price", "rate", "Price per sq ft", [rate(u) for u in units], lambda v: _plain(round(v), rupee), "min"),
+        ("price", "rent", "Monthly rent", [num(u.monthly_rent) for u in units], lambda v: f"{inr(v, rupee)}/mo", "min"),
     ]
     rows = []
-    for key, label, values, fmt, best in spec:
+    for group, key, label, values, fmt, best in spec:
         if all(v is None or v == "" for v in values):
             continue
         present = [v for v in values if v is not None]
@@ -177,8 +179,8 @@ def build(units: list[Unit], rupee: str | None = None) -> dict:
             target = min(present) if best == "min" else max(present)
             winners = [i for i, v in enumerate(values) if v == target]
         texts = [fmt(v) if v is not None and v != "" else "—" for v in values]
-        rows.append({"key": key, "label": label, "values": texts, "raw": values, "best": winners, "same": len(set(texts)) == 1})
-    return {"flats": flats, "rows": rows}
+        rows.append({"group": group, "key": key, "label": label, "values": texts, "raw": values, "best": winners, "same": len(set(texts)) == 1})
+    return {"flats": flats, "rows": rows, "sections": [{"key": k, "title": t} for k, t in FLAT_SECTIONS]}
 
 
 # ---- PDF -------------------------------------------------------------------------------------------------------------
@@ -204,54 +206,84 @@ def _fonts() -> tuple[str, str]:
 
 
 def render_pdf(data: dict, *, title: str, client_name: str | None, prepared_by: str, workspace_name: str, note: str | None = None) -> bytes:
+    """The same report look as the society comparison: dark title band, date / scope strip, a dark bar naming each flat, then
+    one card per section (project overview, flat details, price) that can run onto the next page."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     regular, bold = _fonts()
-    ink, muted, brand, line, good = (colors.HexColor(c) for c in ("#0f172a", "#64748b", "#4f46e5", "#e2e8f0", "#15803d"))
+    ink, muted, line, good, card, night = (colors.HexColor(c) for c in ("#0f172a", "#64748b", "#e2e8f0", "#15803d", "#f8fafc", "#0f172a"))
+    sub_c = colors.HexColor("#a5b4fc")
     st = {
-        "title": ParagraphStyle("t", fontName=bold, fontSize=20, leading=24, textColor=ink),
-        "sub": ParagraphStyle("s", fontName=regular, fontSize=10, leading=14, textColor=muted),
-        "head": ParagraphStyle("h", fontName=bold, fontSize=11, leading=14, textColor=colors.white),
-        "headsub": ParagraphStyle("hs", fontName=regular, fontSize=8, leading=10, textColor=colors.HexColor("#c7d2fe")),
-        "label": ParagraphStyle("l", fontName=regular, fontSize=9, leading=12, textColor=muted),
-        "cell": ParagraphStyle("c", fontName=regular, fontSize=9.5, leading=12.5, textColor=ink),
-        "best": ParagraphStyle("b", fontName=bold, fontSize=9.5, leading=12.5, textColor=good),
-        "foot": ParagraphStyle("f", fontName=regular, fontSize=8, leading=11, textColor=muted),
+        "tag": ParagraphStyle("tag", fontName=bold, fontSize=7.5, leading=10, textColor=sub_c),
+        "title": ParagraphStyle("t", fontName=bold, fontSize=18, leading=22, textColor=colors.white),
+        "sub": ParagraphStyle("s", fontName=regular, fontSize=9, leading=12, textColor=sub_c),
+        "mk": ParagraphStyle("mk", fontName=bold, fontSize=7, leading=9, textColor=muted),
+        "mv": ParagraphStyle("mv", fontName=bold, fontSize=8.5, leading=11, textColor=ink),
+        "bar_k": ParagraphStyle("bk", fontName=bold, fontSize=8, leading=10, textColor=colors.white),
+        "head": ParagraphStyle("h", fontName=bold, fontSize=9.5, leading=12, textColor=colors.white),
+        "sec": ParagraphStyle("sec", fontName=bold, fontSize=12, leading=15, textColor=ink),
+        "label": ParagraphStyle("l", fontName=bold, fontSize=8.8, leading=11.5, textColor=ink),
+        "cell": ParagraphStyle("c", fontName=regular, fontSize=9, leading=12, textColor=ink),
+        "best": ParagraphStyle("b", fontName=bold, fontSize=9, leading=12, textColor=good),
+        "foot": ParagraphStyle("f", fontName=regular, fontSize=7.5, leading=10, textColor=muted),
     }
     page = landscape(A4)
-    margin = 30
+    margin = 28
+    W = page[0] - 2 * margin
     buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=page, leftMargin=margin, rightMargin=margin, topMargin=margin, bottomMargin=margin, title=title, author=prepared_by)
-    today = dt.date.today().strftime("%d %b %Y")
-    els = [Paragraph(escape(title), st["title"]), Spacer(1, 4),
-           Paragraph(escape(" · ".join(x for x in (f"Prepared for {client_name}" if client_name else None, f"by {prepared_by}, {workspace_name}", today) if x)), st["sub"])]
-    if note:
-        els += [Spacer(1, 8), Paragraph(escape(note).replace("\n", "<br/>"), st["cell"])]
-    els.append(Spacer(1, 14))
 
+    def footer(canvas, doc):
+        canvas.saveState()
+        canvas.setFont(regular, 7.5)
+        canvas.setFillColor(muted)
+        canvas.drawString(margin, 14, f"{workspace_name} · Flat comparison")
+        canvas.drawRightString(page[0] - margin, 14, f"Page {doc.page}")
+        canvas.restoreState()
+
+    doc = SimpleDocTemplate(buf, pagesize=page, leftMargin=margin, rightMargin=margin, topMargin=margin, bottomMargin=margin + 6, title=title, author=prepared_by)
+    today = dt.date.today()
     flats, rows = data["flats"], data["rows"]
     n = len(flats)
-    label_w = 110
-    col_w = (page[0] - 2 * margin - label_w) / max(n, 1)
-    header = [Paragraph("", st["label"])] + [Paragraph(f"{escape(f['title'])}<br/><font size=8 color='#c7d2fe'>{escape(f['subtitle'])}</font>", st["head"]) for f in flats]
-    table = [header]
-    for r in rows:
-        cells = [Paragraph(escape(r["label"]), st["label"])]
-        for i, v in enumerate(r["values"]):
-            cells.append(Paragraph(escape(v) + (" ✓" if i in r["best"] else ""), st["best"] if i in r["best"] else st["cell"]))
-        table.append(cells)
-    t = Table(table, colWidths=[label_w] + [col_w] * n, repeatRows=1)
-    t.setStyle(TableStyle([
-        ("BACKGROUND", (1, 0), (-1, 0), brand), ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
-        ("LINEBELOW", (0, 0), (-1, -1), 0.5, line), ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
-        ("TOPPADDING", (0, 0), (-1, -1), 4.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 4.5), ("TOPPADDING", (0, 0), (-1, 0), 9), ("BOTTOMPADDING", (0, 0), (-1, 0), 9),
-    ]))
-    els += [t, Spacer(1, 10), Paragraph("✓ marks the lowest price, lowest rate per sq ft and largest area. Prices and availability are as of " + today + " and can change; please confirm before booking.", st["foot"])]
-    doc.build(els)
+    P = lambda t, k: Paragraph(escape(str(t)), st[k])  # noqa: E731
+
+    def boxed(rows_, widths, bg, extra=()):
+        t = Table(rows_, colWidths=widths)
+        t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), bg), ("BOX", (0, 0), (-1, -1), 0.6, bg if bg == night else line), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                               ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 8), ("TOPPADDING", (0, 0), (-1, -1), 6),
+                               ("BOTTOMPADDING", (0, 0), (-1, -1), 6), *extra]))
+        return t
+
+    custom_title = title and title != "Flat comparison"
+    names = " vs ".join(f["title"] for f in flats)
+    who = " · ".join(x for x in (f"Prepared for {client_name}" if client_name else None, f"by {prepared_by}, {workspace_name}") if x)
+    els = [boxed([[P("FLAT COMPARISON", "tag")], [P(title if custom_title else names, "title")], [P(who, "sub")]], [W], night, [("TOPPADDING", (0, 0), (-1, 0), 14), ("BOTTOMPADDING", (0, -1), (-1, -1), 14)]),
+           Spacer(1, 8),
+           boxed([[P("REPORT DATE", "mk"), P(today.strftime("%d %B %Y"), "mv"), P("SCOPE", "mk"), P(f"{n} flat{'s' if n != 1 else ''} compared", "mv")]], [W * 0.12, W * 0.38, W * 0.08, W * 0.42], card),
+           Spacer(1, 8)]
+    if note:
+        els += [P(note, "cell"), Spacer(1, 8)]
+    label_w = 120
+    col_w = (W - label_w) / max(n, 1)
+    head = [P("PARAMETER", "bar_k")] + [Paragraph(f"{escape(f['title'])}<br/><font size=7.5 color='#a5b4fc'>{escape(f['subtitle'])}</font>", st["head"]) for f in flats]
+    els += [boxed([head], [label_w] + [col_w] * n, night), Spacer(1, 10)]
+    for i, sec in enumerate(data.get("sections") or [{"key": None, "title": "Details"}], 1):
+        rs = [r for r in rows if sec["key"] is None or r.get("group") == sec["key"]]
+        if not rs:
+            continue
+        table = [[P(f"{i:02d} / {sec['title']}", "sec")] + [""] * n]
+        for r in rs:
+            table.append([P(r["label"], "label")] + [P(v + (" ✓" if j in r["best"] else ""), "best" if j in r["best"] else "cell") for j, v in enumerate(r["values"])])
+        t = Table(table, colWidths=[label_w] + [col_w] * n)
+        t.setStyle(TableStyle([("SPAN", (0, 0), (-1, 0)), ("BACKGROUND", (0, 0), (-1, -1), card), ("BOX", (0, 0), (-1, -1), 0.6, line), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                               ("LINEBELOW", (0, 1), (-1, -2), 0.5, line), ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                               ("TOPPADDING", (0, 0), (-1, -1), 4.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 4.5), ("TOPPADDING", (0, 0), (-1, 0), 9), ("BOTTOMPADDING", (0, 0), (-1, 0), 7)]))
+        els += [t, Spacer(1, 10)]
+    els.append(P("✓ marks the lowest price, lowest rate per sq ft and largest area. Prices and availability are as of " + today.strftime("%d %b %Y")
+                 + " and can change; please confirm before booking.", "foot"))
+    doc.build(els, onFirstPage=footer, onLaterPages=footer)
     return buf.getvalue()
 
 

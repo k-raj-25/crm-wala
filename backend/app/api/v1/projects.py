@@ -139,6 +139,7 @@ class ProjectResource(CrudResource):
         for k in PLACE_FIELDS:
             data[k] = places.tidy(data.get(k))
         data["sizes"] = _sizes(data.get("sizes"))
+        data["facts"] = _facts(data.get("facts"))
         data["video_url"] = _video(data.get("video_url"))
         _pin(data, None)
         return data
@@ -152,6 +153,8 @@ class ProjectResource(CrudResource):
             changes["sizes"] = _sizes(changes["sizes"], obj.id)
         if "video_url" in changes:
             changes["video_url"] = _video(changes["video_url"])
+        if "facts" in changes:
+            changes["facts"] = _facts(changes["facts"])
         _pin(changes, obj)
         # A new name or address: a pin the map search set is looked up again (a person's pin stays where they put it).
         moved = any(k in changes and changes[k] != getattr(obj, k) for k in ("name", "address", *PLACE_FIELDS))
@@ -199,6 +202,15 @@ def _video(v: str | None) -> str | None:
     return v
 
 
+def _facts(f) -> dict:
+    """Comparison details as plain JSON, blanks left out so an untouched field never shows as an empty row."""
+    if f is None:
+        return {}
+    d = f if isinstance(f, dict) else f.model_dump()
+    d["nearby"] = [p if isinstance(p, dict) else p.model_dump() for p in d.get("nearby") or []]
+    return {k: v for k, v in d.items() if v not in (None, "", [])}
+
+
 def _sizes(sizes, project_id=None) -> list[dict]:
     """Store sizes as plain JSON. A floor plan must be a file in this workspace (and on this project once it exists)."""
     out = []
@@ -212,6 +224,9 @@ def _sizes(sizes, project_id=None) -> list[dict]:
             if q.first() is None:
                 raise bad_request(f"The floor plan for {z['label']} wasn't found. Upload it again.", "invalid_floor_plan")
         entry = {"label": z["label"].strip(), "area_sqft": z.get("area_sqft"), "floor_plan_file_id": str(fid) if fid else None}
+        for k in ("carpet_sqft", "builtup_sqft"):
+            if z.get(k):
+                entry[k] = z[k]
         defaults = custom_fields.clean_size_defaults(g.workspace.id, entry["label"], z.get("defaults"))
         if defaults:
             entry["defaults"] = defaults

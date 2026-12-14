@@ -2,13 +2,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, Building2, ChevronLeft, ChevronRight, Download, FileText, ImagePlus, Info, LayoutTemplate, MapPin, Pencil, Plus, Ruler, Sparkles, Star, Upload, Video, X } from "lucide-react";
 import * as React from "react";
-import { ApiError, Button, Card, Dialog, DialogContent, DialogFooter, Field, Input, Skeleton, cn, useToast, formatMoney } from "@crm/ui";
+import { ApiError, Button, Card, Dialog, DialogContent, DialogFooter, Field, Input, NativeSelect, Skeleton, Textarea, cn, useToast, formatMoney } from "@crm/ui";
 import { api } from "@/lib/api";
 import { useAccess, useCustomFields } from "@/lib/queries";
 import { BHK_OPTIONS, money, sizeMatches } from "@/lib/realestate";
 import { parseLatLng, placeUrl } from "@/lib/map";
 import { FlatFieldInput } from "@/components/forms/record-form";
-import type { Project, ProjectMedia, ProjectSize, StoredFile } from "@/lib/realestate";
+import { PLACE_KINDS, TARGET_MARKETS } from "@/lib/realestate";
+import type { NearbyPlace, Project, ProjectFacts, ProjectMedia, ProjectSize, StoredFile } from "@/lib/realestate";
 import { PlaceInputs, ProjectCustomFields, customBody, placeBody, placeOf } from "./place-fields";
 import type { PlaceDraft } from "./place-fields";
 
@@ -18,21 +19,43 @@ const AMENITY_IDEAS = ["Clubhouse", "Swimming pool", "Gym", "Kids' play area", "
 
 /** A file picked on this screen (not uploaded yet), or one the project already has. */
 type Picked = { key: string; file?: File; stored?: StoredFile; preview?: string };
-type SizeDraft = { key: string; label: string; area: string; plan: Picked | null; defaults: Record<string, unknown> };
-export type DetailsDraft = { rera: string; video: string; pin: string; amenities: string[]; sizes: SizeDraft[]; brochure: Picked | null; photos: Picked[]; logo: Picked | null };
+type SizeDraft = { key: string; label: string; area: string; carpet: string; builtup: string; plan: Picked | null; defaults: Record<string, unknown> };
+type PlaceDraft2 = { key: string; kind: NearbyPlace["kind"]; name: string; km: string };
+/** Comparison details as typed (numbers stay text until saved). */
+type FactsDraft = { target: string; land: string; units: string; perFloor: string; ceiling: string; lifts: string; club: string; nearby: PlaceDraft2[];
+  sb: string; si: string; sl: string; sp: string; bestFor: string; strengths: string; watchOuts: string };
+export type DetailsDraft = { rera: string; video: string; pin: string; amenities: string[]; sizes: SizeDraft[]; brochure: Picked | null; photos: Picked[]; logo: Picked | null; facts: FactsDraft };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const picked = (file: File): Picked => ({ key: uid(), file, preview: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined });
 const stored = (f: StoredFile): Picked => ({ key: f.id, stored: f, preview: f.mime_type.startsWith("image/") ? f.url : undefined });
 const nameOf = (p: Picked) => p.file?.name ?? p.stored?.filename ?? "";
-export const emptyDetails = (): DetailsDraft => ({ rera: "", video: "", pin: "", amenities: [], sizes: [], brochure: null, photos: [], logo: null });
+const str = (v: unknown) => (v == null ? "" : String(v));
+const factsDraft = (f: ProjectFacts = {}): FactsDraft => ({
+  target: f.target_market ?? "", land: str(f.land_acres), units: str(f.total_units), perFloor: f.flats_per_floor ?? "", ceiling: str(f.ceiling_ft), lifts: f.lifts ?? "", club: str(f.club_sqft),
+  nearby: (f.nearby ?? []).map((x) => ({ key: uid(), kind: x.kind, name: x.name, km: str(x.km) })),
+  sb: str(f.score_builder), si: str(f.score_investment), sl: str(f.score_location), sp: str(f.score_product), bestFor: f.best_for ?? "", strengths: f.strengths ?? "", watchOuts: f.watch_outs ?? "",
+});
+const numOrNull = (v: string, int = false) => { const t = v.replace(/,/g, "").trim(); if (!t) return null; const n = Number(t); return Number.isFinite(n) ? (int ? Math.round(n) : n) : null; };
+/** The facts as the API takes them: blanks dropped, numbers as numbers. */
+const factsBody = (f: FactsDraft): ProjectFacts => {
+  const out: Record<string, unknown> = {
+    target_market: f.target || null, land_acres: numOrNull(f.land), total_units: numOrNull(f.units, true), flats_per_floor: f.perFloor.trim() || null, ceiling_ft: numOrNull(f.ceiling),
+    lifts: f.lifts.trim() || null, club_sqft: numOrNull(f.club, true), score_builder: numOrNull(f.sb, true), score_investment: numOrNull(f.si, true), score_location: numOrNull(f.sl, true),
+    score_product: numOrNull(f.sp, true), best_for: f.bestFor.trim() || null, strengths: f.strengths.trim() || null, watch_outs: f.watchOuts.trim() || null,
+    nearby: f.nearby.filter((x) => x.name.trim() && numOrNull(x.km) != null).map((x) => ({ kind: x.kind, name: x.name.trim(), km: numOrNull(x.km)! })),
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length))) as ProjectFacts;
+};
+export const emptyDetails = (): DetailsDraft => ({ rera: "", video: "", pin: "", amenities: [], sizes: [], brochure: null, photos: [], logo: null, facts: factsDraft() });
 const tooBig = (f: File) => f.size > MAX_MB * 1024 * 1024;
 
 export function draftFrom(p: Project, m: ProjectMedia): DetailsDraft {
   const plans = new Map(m.floor_plans.map((f) => [f.id, f]));
   return {
     rera: p.rera_id ?? "", video: p.video_url ?? "", pin: p.latitude != null && p.longitude != null ? `${p.latitude}, ${p.longitude}` : "", amenities: p.amenities ?? [], brochure: m.brochures.length ? stored(m.brochures[m.brochures.length - 1]) : null, photos: m.photos.map(stored), logo: m.logo ? stored(m.logo) : null,
-    sizes: (p.sizes ?? []).map((z) => ({ key: uid(), label: z.label, area: z.area_sqft != null ? String(z.area_sqft) : "", plan: z.floor_plan_file_id && plans.get(z.floor_plan_file_id) ? stored(plans.get(z.floor_plan_file_id)!) : null, defaults: z.defaults ?? {} })),
+    facts: factsDraft(p.facts),
+    sizes: (p.sizes ?? []).map((z) => ({ key: uid(), label: z.label, area: z.area_sqft != null ? String(z.area_sqft) : "", carpet: str(z.carpet_sqft), builtup: str(z.builtup_sqft), plan: z.floor_plan_file_id && plans.get(z.floor_plan_file_id) ? stored(plans.get(z.floor_plan_file_id)!) : null, defaults: z.defaults ?? {} })),
   };
 }
 
@@ -70,7 +93,7 @@ export function DetailsFields({ v, onChange }: { v: DetailsDraft; onChange: (v: 
     set("logo", picked(small));
   };
   const setSize = (i: number, patch: Partial<SizeDraft>) => set("sizes", v.sizes.map((z, j) => (j === i ? { ...z, ...patch } : z)));
-  const addSize = () => { const used = new Set(v.sizes.map((z) => z.label)); set("sizes", [...v.sizes, { key: uid(), label: BHK_OPTIONS.find((b) => !used.has(b)) ?? "", area: "", plan: null, defaults: {} }]); };
+  const addSize = () => { const used = new Set(v.sizes.map((z) => z.label)); set("sizes", [...v.sizes, { key: uid(), label: BHK_OPTIONS.find((b) => !used.has(b)) ?? "", area: "", carpet: "", builtup: "", plan: null, defaults: {} }]); };
 
   return (
     <div className="space-y-6">
@@ -139,14 +162,76 @@ export function DetailsFields({ v, onChange }: { v: DetailsDraft; onChange: (v: 
       </section>
 
       <section>
-        <div className="mb-2"><h3 className="text-sm font-medium">Sizes and floor plans</h3><p className="text-xs text-fg-muted">Each flat size on offer, with its floor plan (PDF or image).</p></div>
+        <div className="mb-2"><h3 className="text-sm font-medium">Sizes and floor plans</h3><p className="text-xs text-fg-muted">Each flat size on offer: super area, then carpet and built-up area (for carpet efficiency on comparisons), and its floor plan (PDF or image).</p></div>
         <datalist id="size-options">{BHK_OPTIONS.map((b) => <option key={b} value={b} />)}</datalist>
         <div className="space-y-2">
           {v.sizes.map((z, i) => <SizeRow key={z.key} z={z} onChange={(patch) => setSize(i, patch)} onRemove={() => set("sizes", v.sizes.filter((x) => x.key !== z.key))} />)}
         </div>
         {v.sizes.length < 20 && <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={addSize}><Plus /> Add a size</Button>}
       </section>
+
+      <FactsFields v={v.facts} onChange={(f) => set("facts", f)} />
     </div>
+  );
+}
+
+/** What the society comparison lines up beyond the basics. Folded away by default: none of it is needed to sell. */
+function FactsFields({ v, onChange }: { v: FactsDraft; onChange: (v: FactsDraft) => void }) {
+  const filled = [v.target, v.land, v.units, v.perFloor, v.ceiling, v.lifts, v.club, v.sb, v.si, v.sl, v.sp, v.bestFor, v.strengths, v.watchOuts].filter((x) => x.trim()).length + v.nearby.length;
+  const [open, setOpen] = React.useState(false);
+  const set = <K extends keyof FactsDraft>(k: K, val: FactsDraft[K]) => onChange({ ...v, [k]: val });
+  const setPlace = (key: string, patch: Partial<PlaceDraft2>) => set("nearby", v.nearby.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+  const score = (k: "sb" | "si" | "sl" | "sp", label: string) => (
+    <Field label={label} hint="0 to 25"><Input type="number" min={0} max={25} value={v[k]} onChange={(e) => set(k, e.target.value === "" ? "" : String(Math.min(25, Math.max(0, Math.round(Number(e.target.value) || 0)))))} placeholder="—" /></Field>
+  );
+  return (
+    <section className="rounded-xl border border-border">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left">
+        <span><span className="block text-sm font-medium">Comparison details</span><span className="block text-xs text-fg-muted">Target market, land, ceiling, lifts, clubhouse, nearby places, your scores and verdict. Shown on Compare › Societies and its PDF.</span></span>
+        <span className="flex shrink-0 items-center gap-2 text-xs text-fg-subtle">{filled ? `${filled} filled` : "Optional"}<ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} /></span>
+      </button>
+      {open && (
+        <div className="space-y-5 border-t border-border p-3">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Target market"><NativeSelect value={v.target} onChange={(e) => set("target", e.target.value)}><option value="">—</option>{TARGET_MARKETS.map(([a, b]) => <option key={a} value={a}>{b}</option>)}</NativeSelect></Field>
+            <Field label="Land area (acres)"><Input type="number" min={0} step="0.01" value={v.land} onChange={(e) => set("land", e.target.value)} placeholder="4.84" /></Field>
+            <Field label="Total homes" hint="Leave blank to count the flats in the CRM"><Input type="number" min={1} value={v.units} onChange={(e) => set("units", e.target.value)} placeholder="240" /></Field>
+            <Field label="Flats per floor" hint="Blank = counted from the towers"><Input value={v.perFloor} onChange={(e) => set("perFloor", e.target.value)} maxLength={40} placeholder="2–4" /></Field>
+            <Field label="Ceiling height (ft)"><Input type="number" min={0} step="0.1" value={v.ceiling} onChange={(e) => set("ceiling", e.target.value)} placeholder="10.6" /></Field>
+            <Field label="Lifts"><Input value={v.lifts} onChange={(e) => set("lifts", e.target.value)} maxLength={60} placeholder="3 per tower + 1 service" /></Field>
+            <Field label="Clubhouse (sq ft)"><Input type="number" min={0} value={v.club} onChange={(e) => set("club", e.target.value)} placeholder="50000" /></Field>
+          </div>
+
+          <div>
+            <h4 className="text-sm font-medium">Nearby places</h4>
+            <p className="text-xs text-fg-muted">City landmarks (airport, metro, big hospitals) line up by name across societies; for the other kinds the nearest one is shown.</p>
+            <div className="mt-2 space-y-2">
+              {v.nearby.map((x) => (
+                <div key={x.key} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[170px_minmax(0,1fr)_100px_auto]">
+                  <NativeSelect aria-label="Kind of place" value={x.kind} onChange={(e) => setPlace(x.key, { kind: e.target.value as NearbyPlace["kind"] })}>{PLACE_KINDS.map(([a, b]) => <option key={a} value={a}>{b}</option>)}</NativeSelect>
+                  <button type="button" aria-label={`Remove ${x.name || "place"}`} onClick={() => set("nearby", v.nearby.filter((y) => y.key !== x.key))} className="grid size-9 place-items-center rounded-md text-fg-subtle hover:bg-surface-hover hover:text-fg sm:order-last"><X className="size-4" /></button>
+                  <Input aria-label="Place name" value={x.name} onChange={(e) => setPlace(x.key, { name: e.target.value })} maxLength={80} placeholder="IGI Airport" />
+                  <div className="relative"><Input aria-label="Distance in km" type="number" min={0} step="0.1" value={x.km} onChange={(e) => setPlace(x.key, { km: e.target.value })} placeholder="20" className="pr-9" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-fg-subtle">km</span></div>
+                </div>
+              ))}
+            </div>
+            {v.nearby.length < 30 && <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => set("nearby", [...v.nearby, { key: uid(), kind: v.nearby.length ? "healthcare" : "landmark", name: "", km: "" }])}><Plus /> Add a place</Button>}
+          </div>
+
+          <div>
+            <h4 className="text-sm font-medium">Your team&apos;s scores</h4>
+            <p className="text-xs text-fg-muted">Each out of 25, 100 in all. The highest total becomes the comparison&apos;s best overall pick.</p>
+            <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">{score("sb", "Builder credibility")}{score("si", "Investment potential")}{score("sl", "Location")}{score("sp", "Product quality")}</div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2"><Field label="Best for"><Input value={v.bestFor} onChange={(e) => set("bestFor", e.target.value)} maxLength={200} placeholder="Families who want a big club and low density" /></Field></div>
+            <Field label="Strengths" hint="One per line"><Textarea rows={3} value={v.strengths} onChange={(e) => set("strengths", e.target.value)} maxLength={1000} placeholder={"Large clubhouse\nLow density"} /></Field>
+            <Field label="Watch out for" hint="One per line"><Textarea rows={3} value={v.watchOuts} onChange={(e) => set("watchOuts", e.target.value)} maxLength={1000} placeholder={"Possession in 2029"} /></Field>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -170,7 +255,7 @@ function SizeRow({ z, onChange, onRemove }: { z: SizeDraft; onChange: (patch: Pa
     <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_120px_minmax(0,1.2fr)_auto] sm:items-center">
       <Input aria-label="Size" list="size-options" value={z.label} onChange={(e) => onChange({ label: e.target.value })} maxLength={40} placeholder="3 BHK" />
       <button type="button" aria-label={`Remove ${z.label || "size"}`} onClick={onRemove} className="grid size-9 place-items-center rounded-md text-fg-subtle hover:bg-surface-hover hover:text-fg sm:order-last"><X className="size-4" /></button>
-      <div className="relative"><Input aria-label="Area in sq ft" type="number" min={0} value={z.area} onChange={(e) => onChange({ area: e.target.value })} placeholder="1800" className="pr-12" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-fg-subtle">sq ft</span></div>
+      <div className="relative"><Input aria-label="Super area in sq ft" title="Super area" type="number" min={0} value={z.area} onChange={(e) => onChange({ area: e.target.value })} placeholder="1800" className="pr-12" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-fg-subtle">sq ft</span></div>
       <div className="col-span-2 sm:col-span-1">
         {z.plan ? (
           <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-sm shadow-xs">
@@ -181,6 +266,11 @@ function SizeRow({ z, onChange, onRemove }: { z: SizeDraft; onChange: (patch: Pa
         ) : <Button type="button" variant="ghost" className="w-full justify-start border border-dashed border-border" onClick={() => input.current?.click()}><Upload /> Floor plan</Button>}
         <input ref={input} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden onChange={(e) => pick(e.target.files?.[0])} />
       </div>
+    </div>
+    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_120px_120px_minmax(0,1fr)] sm:items-center">
+      <span className="col-span-2 text-xs text-fg-muted sm:col-span-1 sm:text-right">Carpet and built-up area</span>
+      <div className="relative"><Input aria-label="Carpet area in sq ft" type="number" min={0} value={z.carpet} onChange={(e) => onChange({ carpet: e.target.value })} placeholder="Carpet" className="pr-12" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-fg-subtle">sq ft</span></div>
+      <div className="relative"><Input aria-label="Built-up area in sq ft" type="number" min={0} value={z.builtup} onChange={(e) => onChange({ builtup: e.target.value })} placeholder="Built-up" className="pr-12" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-fg-subtle">sq ft</span></div>
     </div>
     {fields.length > 0 && (
       <div className="mt-2">
@@ -263,7 +353,7 @@ export async function saveDetails(projectId: string, v: DetailsDraft, before?: D
   // The cover is the first photo. Tell the server when the owner picked a different one.
   const cover = v.photos[0] && (v.photos[0].stored?.id ?? ids.get(v.photos[0].key));
   if (cover && v.photos.length > 1 && cover !== before?.photos[0]?.stored?.id) await api.post(`/api/v1/projects/${projectId}/cover`, { file_id: cover }).catch(() => undefined);
-  const sizes: ProjectSize[] = v.sizes.filter((z) => z.label.trim()).map((z) => ({ label: z.label.trim(), area_sqft: z.area ? Number(z.area) : null, floor_plan_file_id: z.plan ? (z.plan.stored?.id ?? ids.get(z.plan.key) ?? null) : null,
+  const sizes: ProjectSize[] = v.sizes.filter((z) => z.label.trim()).map((z) => ({ label: z.label.trim(), area_sqft: z.area ? Number(z.area) : null, carpet_sqft: numOrNull(z.carpet), builtup_sqft: numOrNull(z.builtup), floor_plan_file_id: z.plan ? (z.plan.stored?.id ?? ids.get(z.plan.key) ?? null) : null,
     defaults: Object.fromEntries(Object.entries(z.defaults).filter(([, x]) => x !== null && x !== undefined && x !== "" && !(Array.isArray(x) && !x.length))) }));
   let pin = parseLatLng(v.pin);
   if (!pin && /^https?:\/\//i.test(v.pin.trim())) {
@@ -273,7 +363,7 @@ export async function saveDetails(projectId: string, v: DetailsDraft, before?: D
   if (v.pin.trim() && !pin) throw new Error("We couldn't read the map location. Paste a Google Maps link or numbers like 28.3897, 77.0617.");
   // Only a changed map location is sent: an untouched one stays as it was (a pin found from the address keeps updating with it).
   const pinChanged = !before || v.pin.trim() !== before.pin.trim();
-  const saved = await api.patch<Project>(`/api/v1/projects/${projectId}`, { ...extra, rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, amenities: v.amenities, sizes,
+  const saved = await api.patch<Project>(`/api/v1/projects/${projectId}`, { ...extra, rera_id: v.rera.trim() || null, video_url: v.video.trim() || null, amenities: v.amenities, sizes, facts: factsBody(v.facts),
     ...(pinChanged && (pin || before) ? { latitude: pin?.lat ?? null, longitude: pin?.lng ?? null } : {}) });
   // An API that predates size defaults drops them without an error: say so instead of looking saved.
   if (sizes.some((z) => Object.keys(z.defaults ?? {}).length) && !(saved?.sizes ?? []).some((z) => z.defaults && Object.keys(z.defaults).length))

@@ -20,9 +20,43 @@ class ProjectSize(Schema):
     """One flat size on offer, e.g. 3 BHK of 1,800 sq ft, with its floor plan (an uploaded file)."""
 
     label: str = Field(min_length=1, max_length=40)
-    area_sqft: float | None = Field(default=None, ge=0, le=9999999)
+    area_sqft: float | None = Field(default=None, ge=0, le=9999999)  # super area
+    carpet_sqft: float | None = Field(default=None, ge=0, le=9999999)
+    builtup_sqft: float | None = Field(default=None, ge=0, le=9999999)
     floor_plan_file_id: uuid.UUID | None = None
     defaults: dict[str, Any] = Field(default_factory=dict)  # default answers of the owner's flat fields for flats of this size
+
+
+TargetMarket = Literal["affordable", "mid", "premium", "luxury", "ultra_luxury"]
+PlaceKind = Literal["landmark", "healthcare", "business", "education", "lifestyle", "connectivity"]
+
+
+class NearbyPlace(Schema):
+    """A place near the society and how far it is. `landmark` places (airport, big hospital, metro) are lined up by name across
+    societies on the comparison; the others show the nearest one of their kind."""
+
+    kind: PlaceKind = "landmark"
+    name: str = Field(min_length=1, max_length=80)
+    km: float = Field(ge=0, le=500)
+
+
+class ProjectFacts(Schema):
+    target_market: TargetMarket | None = None
+    land_acres: float | None = Field(default=None, gt=0, le=100000)
+    total_units: int | None = Field(default=None, ge=1, le=100000)  # when the CRM doesn't hold every flat of the society
+    flats_per_floor: str | None = Field(default=None, max_length=40)  # "3" or "2–4"
+    ceiling_ft: float | None = Field(default=None, gt=0, le=50)
+    lifts: str | None = Field(default=None, max_length=60)  # "3 per tower + 1 service"
+    club_sqft: int | None = Field(default=None, ge=0, le=10000000)
+    nearby: list[NearbyPlace] = Field(default_factory=list, max_length=30)
+    # The team's own scores, each out of 25 (100 in all)
+    score_builder: int | None = Field(default=None, ge=0, le=25)
+    score_investment: int | None = Field(default=None, ge=0, le=25)
+    score_location: int | None = Field(default=None, ge=0, le=25)
+    score_product: int | None = Field(default=None, ge=0, le=25)
+    best_for: str | None = Field(default=None, max_length=200)
+    strengths: str | None = Field(default=None, max_length=1000)  # one per line
+    watch_outs: str | None = Field(default=None, max_length=1000)
 
 
 class ProjectIn(Schema):
@@ -47,6 +81,7 @@ class ProjectIn(Schema):
     sizes: list[ProjectSize] = Field(default_factory=list, max_length=20)
     video_url: str | None = Field(default=None, max_length=500)
     custom: dict[str, Any] = Field(default_factory=dict)
+    facts: ProjectFacts = Field(default_factory=ProjectFacts)
     # The society's pin on Properties > Map
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)

@@ -102,24 +102,41 @@ def _societies(cl):
     return a, b, media
 
 
-def test_society_preview_lines_up_layouts_and_amenities(client):
+def test_society_preview_lines_up_sections_on_the_chosen_layout(client):
     a, b, _ = _societies(client)
+    client.patch(f"/api/v1/projects/{a}", json={"sizes": [{"label": "3 BHK", "area_sqft": 1800, "carpet_sqft": 1200, "builtup_sqft": 1400}],
+                                                 "facts": {"target_market": "luxury", "land_acres": 4, "ceiling_ft": 10.5, "club_sqft": 30000,
+                                                           "nearby": [{"kind": "landmark", "name": "IGI Airport", "km": 20}, {"kind": "healthcare", "name": "Medanta", "km": 6},
+                                                                      {"kind": "healthcare", "name": "Fortis", "km": 3}],
+                                                           "score_builder": 20, "score_investment": 18, "score_location": 22, "score_product": 15,
+                                                           "best_for": "Families wanting space", "strengths": "Big club\n- Low density", "lifts": ""}})
+    client.patch(f"/api/v1/projects/{b}", json={"sizes": [{"label": "2 BHK", "area_sqft": 1200, "carpet_sqft": 600}],
+                                                 "facts": {"target_market": "premium", "ceiling_ft": 10, "nearby": [{"kind": "landmark", "name": "igi airport", "km": 25}],
+                                                           "score_builder": 10, "score_investment": 10, "score_location": 10, "score_product": 10}})
     r = client.post("/api/v1/comparisons/societies/preview", json={"societies": [{"project_id": a}, {"project_id": b}]})
     assert r.status_code == 200, r.get_json()
     d = r.get_json()["data"]
-    assert [s["id"] for s in d["societies"]] == [a, b] and d["societies"][0]["chosen_sizes"] == ["3 BHK"]
+    soc = d["societies"]
+    assert [s["id"] for s in soc] == [a, b] and soc[0]["size"] == "3 BHK" and soc[0]["size_text"] == "3 BHK (1,800 sq ft)"
+    assert soc[0]["score"]["total"] == 75 and soc[1]["score"]["total"] == 40 and d["best_pick"] == {"index": 0, "score": 75}
+    assert soc[0]["strengths"] == ["Big club", "Low density"] and soc[0]["best_for"] == "Families wanting space"
+    assert d["tier"] == "Luxury & Premium" and [x["key"] for x in d["sections"]] == ["overview", "product", "nearby", "price"]
     rows = {row["key"]: row for row in d["rows"]}
-    assert rows["price"]["values"] == ["₹2 Cr", "₹90 L"] and rows["price"]["best"] == [1]
-    assert rows["size:3bhk"]["values"][0].startswith("1,800 sq ft · from ₹2 Cr · 8 available · with floor plan") and rows["size:3bhk"]["values"][1] == "—"
-    assert rows["size:2bhk"]["values"][0] == "—" and "6 available" in rows["size:2bhk"]["values"][1]
-    assert rows["amenity:clubhouse"]["values"] == ["Yes", "Yes"] and rows["amenity:clubhouse"]["same"]
-    assert rows["amenity:swimming pool"]["values"] == ["Yes", "No"]
-    assert rows["amenity_count"]["best"] == [0]
+    assert "lifts" not in rows  # blank everywhere
+    assert rows["target"]["values"] == ["Luxury", "Premium"]
+    assert rows["price_total"]["values"] == ["₹2 Cr", "₹90 L"] and rows["price_total"]["best"] == [1]
+    assert rows["price_carpet"]["values"][0] == "₹16,667/sq ft"
+    assert rows["carpet_eff"]["values"] == ["67%", "50%"] and rows["carpet_eff"]["notes"] == ["Excellent", "Average"] and rows["carpet_eff"]["best"] == [0]
+    assert rows["ceiling"]["best"] == [0] and rows["club"]["values"] == ["30,000 sq ft", "—"]
+    assert rows["mark:igi airport"]["values"] == ["20 km", "25 km"] and rows["mark:igi airport"]["best"] == [0] and rows["mark:igi airport"]["sub"] == "landmarks"
+    assert rows["near:healthcare"]["values"] == ["Fortis", "—"] and rows["near:healthcare"]["notes"] == ["3 km", None]
+    assert rows["density"]["values"][0].endswith("/ acre")
+    assert rows["amenities"]["values"][0] == "Clubhouse, Swimming pool, Gym"
 
-    # only the layouts the broker kept are compared
-    r = client.post("/api/v1/comparisons/societies/preview", json={"societies": [{"project_id": a, "sizes": []}, {"project_id": b}]})
-    keys = {row["key"] for row in r.get_json()["data"]["rows"]}
-    assert "size:3bhk" not in keys and "size:2bhk" in keys
+    # a different layout for the first society; an empty list (older clients) means none
+    r = client.post("/api/v1/comparisons/societies/preview", json={"societies": [{"project_id": a, "sizes": []}, {"project_id": b, "size": "2 bhk"}]})
+    d = r.get_json()["data"]
+    assert d["societies"][0]["size"] is None and d["societies"][1]["size"] == "2 BHK"
 
 
 def test_society_preview_rejects_unknown_and_too_many(client):
@@ -147,7 +164,7 @@ def test_society_pdf_carries_the_chosen_photos_and_floor_plans(client):
     pages = PdfReader(io.BytesIO(r.data)).pages
     # after the table: one page of photos for society A, then its 3 BHK floor plan (a one-page PDF); never the brochure
     section = pages[-2].extract_text()
-    assert section.startswith("Ireo Victory Valley") and "RERA" in section
+    assert "Ireo Victory Valley\nSector 67" in section and "RERA" in section  # the page footer comes first in the text
     assert "M3M Golf Estate" in pages[-3].extract_text()  # the last page of the table
     assert len(pages) - 2 >= base
     assert not any("brochure" in p.extract_text().lower() for p in pages)
@@ -206,3 +223,16 @@ def test_inr_never_rounds_a_price():
     assert inr(12345678) == "₹1,23,45,678"
     assert inr(1234567.5) == "₹12,34,567.50"
     assert inr(99999999.99) == "₹9,99,99,999.99"
+
+
+def test_project_facts_are_saved_tidy_and_checked(client):
+    a, _ = _project(client)
+    r = client.patch(f"/api/v1/projects/{a}", json={"facts": {"target_market": "premium", "lifts": "", "nearby": [{"kind": "education", "name": "DPS", "km": 1.5}], "best_for": None},
+                                                    "sizes": [{"label": "3 BHK", "area_sqft": 1800, "carpet_sqft": 1250, "builtup_sqft": None}]})
+    assert r.status_code == 200, r.get_json()
+    p = r.get_json()["data"]
+    assert p["facts"] == {"target_market": "premium", "nearby": [{"kind": "education", "name": "DPS", "km": 1.5}]}  # blanks left out
+    assert p["sizes"][0]["carpet_sqft"] == 1250 and "builtup_sqft" not in p["sizes"][0]
+    assert client.patch(f"/api/v1/projects/{a}", json={"facts": {"score_builder": 26}}).status_code == 422
+    assert client.patch(f"/api/v1/projects/{a}", json={"facts": {"target_market": "cheap"}}).status_code == 422
+    assert client.patch(f"/api/v1/projects/{a}", json={"facts": {"nearby": [{"kind": "airport", "name": "IGI", "km": 3}]}}).status_code == 422

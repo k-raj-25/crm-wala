@@ -65,14 +65,23 @@ export type Summary = { counts: CountMap; total: number; available: number; clos
 export type TowerLite = { id: string; name: string; floors: number; has_ground: boolean; status: string; summary: Summary };
 export type Project = {
   id: string; name: string; developer: string | null; kind: string; stage: string; country: string | null; state: string | null; city: string | null; region: string | null;
-  locality: string | null; sector: string | null; address: string | null; custom: Record<string, unknown>;
+  locality: string | null; sector: string | null; address: string | null; custom: Record<string, unknown>; facts?: ProjectFacts;
   rera_id: string | null; amenities: string[]; description: string | null; owner_id: string | null; tags: string[]; possession_date: string | null;
   summary: Summary; towers: TowerLite[]; starting_price: number | null; available_bhks?: string[]; cover_url?: string | null; created_at: string; sizes: ProjectSize[]; video_url: string | null;
   latitude?: number | null; longitude?: number | null;
   /** This person's own pin on the society (Projects › Pin); pinned_until is null for Forever. */
   pinned?: boolean; pinned_until?: string | null;
 };
-export type ProjectSize = { label: string; area_sqft: number | null; floor_plan_file_id: string | null; defaults?: Record<string, unknown> };
+export type ProjectSize = { label: string; area_sqft: number | null; carpet_sqft?: number | null; builtup_sqft?: number | null; floor_plan_file_id: string | null; defaults?: Record<string, unknown> };
+export type NearbyPlace = { kind: "landmark" | "healthcare" | "business" | "education" | "lifestyle" | "connectivity"; name: string; km: number };
+/** What the society comparison lines up beyond the basics; every key is optional. */
+export type ProjectFacts = {
+  target_market?: "affordable" | "mid" | "premium" | "luxury" | "ultra_luxury"; land_acres?: number; total_units?: number; flats_per_floor?: string; ceiling_ft?: number;
+  lifts?: string; club_sqft?: number; nearby?: NearbyPlace[]; score_builder?: number; score_investment?: number; score_location?: number; score_product?: number;
+  best_for?: string; strengths?: string; watch_outs?: string;
+};
+export const TARGET_MARKETS: [string, string][] = [["affordable", "Affordable"], ["mid", "Mid-segment"], ["premium", "Premium"], ["luxury", "Luxury"], ["ultra_luxury", "Ultra luxury"]];
+export const PLACE_KINDS: [NearbyPlace["kind"], string][] = [["landmark", "City landmark"], ["healthcare", "Healthcare"], ["business", "Business district"], ["education", "Education"], ["lifestyle", "Lifestyle & leisure"], ["connectivity", "Connectivity"]];
 export type StoredFile = { id: string; filename: string; mime_type: string; size_bytes: number; doc_kind: string | null; url: string };
 export type ProjectMedia = { brochures: StoredFile[]; photos: StoredFile[]; floor_plans: StoredFile[]; logo?: StoredFile | null; max_photos: number };
 export type UnitMini = { id: string; number: string; floor: number; position: number; status: UnitStatus; kind: string; bhk: string | null; area_sqft: number | null; facing: string | null; sale_price: number | null; monthly_rent: number | null; hold_until: string | null };
