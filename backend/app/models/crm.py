@@ -5,7 +5,7 @@ import decimal
 import uuid
 
 from sqlalchemy import (
-    ARRAY, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text,
+    ARRAY, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, Numeric, String, Text, Time, UniqueConstraint, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship, validates
@@ -882,6 +882,8 @@ class BrokerRequirement(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializab
     commission: Mapped[str | None] = mapped_column(String(120))  # how the brokerage is split, e.g. "50-50"
     status: Mapped[str] = mapped_column(String(10), default="new", server_default="new", index=True)  # new|working|shared|closed|dropped
     follow_up_date: Mapped[dt.date | None] = mapped_column(Date, index=True)
+    follow_up_time: Mapped[dt.time | None] = mapped_column(Time)  # time of the follow-up task; none = 9 AM
+    payment_terms: Mapped[str | None] = mapped_column(String(10))  # cheque | cash
     owner_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)  # who looks after it
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     task_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # its open follow-up task

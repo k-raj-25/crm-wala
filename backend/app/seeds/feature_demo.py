@@ -586,7 +586,9 @@ def seed_brokers(ws: Workspace, owner: User, team: list[User], now: dt.datetime)
         r = BrokerRequirement(workspace_id=ws.id, kind=kind, deal=deal, broker_name=name, broker_phone=f"+91 {phone[:5]} {phone[5:]}", broker_firm=firm, client_name=client,
                               property_type=ptype, bhk=bhk, area_sqft=sqft, location=where, price_min=lo, price_max=hi, details=_marked(details),
                               commission="50-50" if n % 3 == 0 else "1% each side" if n % 3 == 1 else None, status=status,
-                              follow_up_date=today + dt.timedelta(days=due) if due is not None else None, owner_id=who.id, created_by=owner.id,
+                              follow_up_date=today + dt.timedelta(days=due) if due is not None else None,
+                              follow_up_time=dt.time(9 + n % 8, 30 if n % 2 else 0) if due is not None else None,
+                              payment_terms=("cheque", "cash", None)[n % 3], owner_id=who.id, created_by=owner.id,
                               created_at=made, updated_at=made, closed_at=made + dt.timedelta(days=3) if status in ("closed", "dropped") else None)
         log = [{"at": made.isoformat(), "by": str(owner.id), "text": "Added"}]
         for i, text in enumerate(notes):
