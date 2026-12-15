@@ -244,7 +244,7 @@ function SizeRow({ z, onChange, onRemove }: { z: SizeDraft; onChange: (patch: Pa
     onChange({ plan: picked(f) });
     if (input.current) input.current.value = "";
   };
-  const { has } = useAccess();
+  const { has, me } = useAccess();
   const flatDefs = useCustomFields("unit").data ?? [];
   // The owner's flat fields that show for this size: their default answers fill every flat of this size that has no answer yet.
   const fields = has("custom_fields") && z.label.trim() ? flatDefs.filter((d) => !d.applies_sizes?.length || d.applies_sizes.some((s) => s.toLowerCase() === z.label.trim().toLowerCase() || sizeMatches(z.label, s))) : [];
@@ -272,6 +272,11 @@ function SizeRow({ z, onChange, onRemove }: { z: SizeDraft; onChange: (patch: Pa
       <div className="relative"><Input aria-label="Carpet area in sq ft" type="number" min={0} value={z.carpet} onChange={(e) => onChange({ carpet: e.target.value })} placeholder="Carpet" className="pr-12" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-fg-subtle">sq ft</span></div>
       <div className="relative"><Input aria-label="Built-up area in sq ft" type="number" min={0} value={z.builtup} onChange={(e) => onChange({ builtup: e.target.value })} placeholder="Built-up" className="pr-12" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-fg-subtle">sq ft</span></div>
     </div>
+    {!fields.length && z.label.trim() && has("custom_fields") && me?.role?.key === "owner" && (
+      <a href={`/app/settings/custom-fields?type=unit&size=${encodeURIComponent(z.label.trim())}`} target="_blank" rel="noopener" className="mt-2 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-primary hover:bg-surface-hover">
+        <Plus className="size-3.5" />Add extras for {z.label.trim()} flats (Servant room, Terrace…)
+      </a>
+    )}
     {fields.length > 0 && (
       <div className="mt-2">
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-primary hover:bg-surface-hover">
