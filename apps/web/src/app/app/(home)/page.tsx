@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Eye, EyeOff, SlidersHorizontal } from "lucide-react";
 import * as React from "react";
-import { Avatar, AreaTrend, BarsChart, Button, Card, CardBody, CardHeader, FunnelBars, LineTrend, Popover, PopoverContent, PopoverTrigger, Segmented, Select, Switch, cn, formatMoneyCompact, formatNumber, formatPercent } from "@crm/ui";
+import { Avatar, AreaTrend, BarsChart, Button, Card, CardBody, CardHeader, FunnelBars, FunnelDiagram, LineTrend, Popover, PopoverContent, PopoverTrigger, Segmented, Select, Switch, cn, formatMoneyCompact, formatNumber, formatPercent } from "@crm/ui";
 import { ActivityFeed, GettingStarted, Metric, NextBestActions, TodaysFocus, type Focus } from "@/components/dashboard/widgets";
 import { InventorySnapshot } from "@/components/dashboard/inventory";
 import { DoThisNext } from "@/components/leads/next-action";
@@ -22,7 +22,7 @@ type Dash = {
   metrics: Record<"revenue" | "pipeline_value" | "deals_won" | "deals_lost" | "conversion_rate" | "new_leads" | "active_deals" | "tasks_due_today", { value: number; delta?: number | null; weighted?: number }>;
   revenue_series: { period: string; revenue: number; deals: number }[];
   pipeline_by_stage: { stage: string; color: string; deals: number; value: number; weighted: number }[];
-  lead_funnel: { status: string; count: number }[]; sales_funnel: { stage: string; count: number }[];
+  lead_funnel: { key: string; label: string; count: number }[]; sales_funnel: { stage: string; count: number }[];
   deal_velocity: { period: string; avg_days: number; deals: number }[]; forecast: { period: string; best_case: number; weighted: number; commit: number; deals: number }[];
   activity_feed: Activity[]; focus: Focus;
 };
@@ -112,7 +112,7 @@ export default function Home() {
           {show("first_call") && can("leads.read") && <StaggerItem className="xl:col-span-2"><FirstCallReport compact /></StaggerItem>}
           {show("revenue") && <StaggerItem className="xl:col-span-2"><Card className="h-full"><CardHeader title="Sales over time" description="Value of deals closed" /><CardBody>{!d ? wait(260) : <AreaTrend data={d.revenue_series} xKey="period" series={[{ key: "revenue", label: "Revenue" }]} format={(v) => formatMoneyCompact(v, cur)} xFormat={d.range.bucket === "month" ? fmtMonth : fmtDay} height={260} />}</CardBody></Card></StaggerItem>}
           {show("pipeline") && <StaggerItem><Card className="h-full"><CardHeader title="Deals in progress" description="Open deals by stage" /><CardBody>{!d ? wait(260) : d.pipeline_by_stage.every((s) => !s.deals) ? <p className="py-20 text-center text-sm text-fg-muted">No open deals yet</p> : <BarsChart horizontal data={d.pipeline_by_stage} xKey="stage" series={[{ key: "value", label: "Value" }, { key: "weighted", label: "Weighted" }]} format={(v) => formatMoneyCompact(v, cur)} height={260} />}</CardBody></Card></StaggerItem>}
-          {show("lead_funnel") && <StaggerItem><Card className="h-full"><CardHeader title="Lead conversion" description="New leads by status" /><CardBody>{!d ? wait(220) : <FunnelBars steps={d.lead_funnel.filter((s) => s.status !== "lost" && s.status !== "unqualified").map((s) => ({ label: s.status.replace(/^\w/, (c) => c.toUpperCase()), value: s.count }))} />}</CardBody></Card></StaggerItem>}
+          {show("lead_funnel") && <StaggerItem><Card className="h-full"><CardHeader title="Lead conversion" description="New leads and how far they got" /><CardBody>{!d ? wait(220) : !d.lead_funnel[0]?.count ? <p className="py-16 text-center text-sm text-fg-muted">No new leads in these dates</p> : <FunnelDiagram compact steps={d.lead_funnel.map((s) => ({ key: s.key, label: s.label, value: s.count }))} />}</CardBody></Card></StaggerItem>}
           {show("sales_funnel") && <StaggerItem><Card className="h-full"><CardHeader title="Deal funnel" description="Deals reaching each stage" /><CardBody>{!d ? wait(220) : <FunnelBars steps={d.sales_funnel.map((s) => ({ label: s.stage, value: s.count }))} />}</CardBody></Card></StaggerItem>}
           {show("velocity") && <StaggerItem><Card className="h-full"><CardHeader title="Deal velocity" description="Average days to close" /><CardBody>{!d ? wait(220) : d.deal_velocity.length < 2 ? <p className="py-16 text-center text-sm text-fg-muted">Close a few deals to see how fast you sell</p> : <LineTrend data={d.deal_velocity} xKey="period" series={[{ key: "avg_days", label: "Avg days" }]} format={(v) => `${v}d`} xFormat={fmtMonth} height={220} />}</CardBody></Card></StaggerItem>}
           {show("forecast") && <StaggerItem className="xl:col-span-2"><Card className="h-full"><CardHeader title="Sales forecast" description="Next 6 months, from expected close dates" /><CardBody>{!d ? wait(240) : <BarsChart data={d.forecast} xKey="period" series={[{ key: "commit", label: "Commit (≥70%)" }, { key: "weighted", label: "Weighted" }, { key: "best_case", label: "Best case" }]} format={(v) => formatMoneyCompact(v, cur)} xFormat={fmtMonth} height={240} />}</CardBody></Card></StaggerItem>}

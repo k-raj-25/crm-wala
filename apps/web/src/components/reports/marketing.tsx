@@ -8,7 +8,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { BarsChart, Button, Card, CardBody, CardHeader, EmptyState, ErrorState, Input, Segmented, Skeleton, cn, formatMoney, formatMoneyCompact, formatNumber, useToast } from "@crm/ui";
+import { BarsChart, Button, Card, CardBody, CardHeader, EmptyState, ErrorState, FunnelDiagram, type FunnelStep, Input, Segmented, Skeleton, cn, formatMoney, formatMoneyCompact, formatNumber, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { label as sourceLabel } from "@/lib/constants";
 import { useAccess } from "@/lib/queries";
@@ -183,19 +183,17 @@ export function MarketingDashboard() {
                 trend={<Trend cur={t.return_per_rupee} prev={d.previous.return_per_rupee} />} />
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-              <Card>
-                <CardHeader title="From ad to sale" description="Leads from these dates and what they have become so far. Sales can take months, so recent dates keep growing." />
-                <CardBody><Funnel steps={d.funnel} total={t.platforms} /></CardBody>
-              </Card>
-              <Card>
-                <CardHeader title={`Money spent, ${d.bucket === "month" ? "month" : d.bucket === "week" ? "week" : "day"} by ${d.bucket === "month" ? "month" : d.bucket === "week" ? "week" : "day"}`} description={`${dayLabel(d.range.from)} → ${dayLabel(d.range.to)}. A package bought for a month is spread over its days.`} />
-                <CardBody>
-                  {!d.series.length ? <EmptyState compact icon={<CalendarRange />} title="No spend added for these dates" description="Add or import spend to see where your money went over time." action={manage ? <Button size="sm" onClick={() => setDlg("spend")}><Plus /> Add spend</Button> : undefined} />
-                    : <BarsChart data={d.spend_series} xKey="period" stacked height={280} series={d.series.map((s) => ({ ...s, color: platformColor(all, s.key) }))} format={(v) => formatMoneyCompact(v, cur)} xFormat={(v) => periodLabel(v, d.bucket)} />}
-                </CardBody>
-              </Card>
-            </div>
+            <Card>
+              <CardHeader title="From ad to sale" description="How many people got to each step, and how many dropped off along the way. The CRM steps follow leads from these dates, and sales can take months, so recent dates keep growing." />
+              <CardBody><FunnelDiagram steps={funnelSteps(d.funnel, t.platforms)} format={formatNumber} /></CardBody>
+            </Card>
+            <Card>
+              <CardHeader title={`Money spent, ${d.bucket === "month" ? "month" : d.bucket === "week" ? "week" : "day"} by ${d.bucket === "month" ? "month" : d.bucket === "week" ? "week" : "day"}`} description={`${dayLabel(d.range.from)} → ${dayLabel(d.range.to)}. A package bought for a month is spread over its days.`} />
+              <CardBody>
+                {!d.series.length ? <EmptyState compact icon={<CalendarRange />} title="No spend added for these dates" description="Add or import spend to see where your money went over time." action={manage ? <Button size="sm" onClick={() => setDlg("spend")}><Plus /> Add spend</Button> : undefined} />
+                  : <BarsChart data={d.spend_series} xKey="period" stacked height={280} series={d.series.map((s) => ({ ...s, color: platformColor(all, s.key) }))} format={(v) => formatMoneyCompact(v, cur)} xFormat={(v) => periodLabel(v, d.bucket)} />}
+              </CardBody>
+            </Card>
 
             <Card>
               <CardHeader title="Platform by platform" description="Compare what each one cost and what it brought. Blank cells were not added."
@@ -264,35 +262,19 @@ const periodLabel = (v: string, bucket: string) => {
 const STEP_ICON: Record<string, LucideIcon> = { impressions: Eye, clicks: MousePointerClick, messages: MessageCircle, leads: UserPlus, qualified: Target, site_visits: Building2, bookings: Wallet, sales: Handshake };
 const STEP_HINT: Record<string, string> = { impressions: "Import an ad report or connect Meta Ads", clicks: "Import an ad report or connect Meta Ads", messages: "From click-to-WhatsApp ads, when added" };
 
-/** The journey, top to bottom. A step nobody gave figures for says so instead of showing zero. Bars use a log scale so a
- *  handful of sales stays visible next to lakhs of impressions; the number and the step-to-step rate carry the meaning. */
-function Funnel({ steps, total }: { steps: Overview["funnel"]; total: number }) {
-  const known = steps.filter((s) => s.value != null && s.value > 0);
-  const max = Math.max(...known.map((s) => s.value as number), 1);
-  const width = (v: number) => (v <= 0 ? 0 : Math.max(6, (Math.log10(v + 1) / Math.log10(max + 1)) * 100));
-  let prev: number | null = null;
-  return (
-    <ol className="space-y-2.5">
-      {steps.map((s, i) => {
-        const Icon = STEP_ICON[s.key] ?? Target; const v = s.value;
-        const rate = v != null && prev ? Math.round((v / prev) * 1000) / 10 : null;
-        if (v != null && v > 0) prev = v;
-        return (
-          <li key={s.key}>
-            <div className="mb-1 flex items-center justify-between gap-2 text-[0.8125rem]">
-              <span className="flex items-center gap-1.5 font-medium"><Icon className="size-3.5 text-fg-subtle" />{s.label}</span>
-              {v == null ? <span className="text-fg-subtle" title={STEP_HINT[s.key]}>Not added</span>
-                : <span className="tabular"><span className="font-semibold">{formatNumber(v)}</span>{rate != null && <span className="ml-2 text-xs text-fg-subtle">{rate}%</span>}
-                  {s.platforms_with_data != null && s.platforms_with_data < total && <span className="ml-2 text-xs text-fg-subtle" title="Only some platforms gave this figure">{s.platforms_with_data} of {total}<span className="hidden sm:inline"> platforms</span></span>}</span>}
-            </div>
-            <div className={cn("h-2.5 overflow-hidden rounded-full", v == null ? "border border-dashed border-border-strong" : "bg-bg-subtle")}>
-              {v != null && <motion.div className="h-full rounded-full" style={{ background: `var(--seq-${Math.max(1, 5 - Math.floor(i / 2))})` }} initial={{ width: 0 }} animate={{ width: `${width(v)}%` }} transition={{ duration: 0.6, delay: i * 0.05 }} />}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
+const AD_STEPS = new Set(["impressions", "clicks", "messages"]);
+
+/** The journey as funnel steps: the ad platforms' figures first, then what the CRM saw. A step nobody gave figures for says
+ *  "Not added" (with how to add it) instead of showing zero; a figure only some platforms gave says so. */
+function funnelSteps(steps: Overview["funnel"], total: number): FunnelStep[] {
+  return steps.map((s) => {
+    const Icon = STEP_ICON[s.key] ?? Target;
+    return {
+      key: s.key, label: s.label, value: s.value, icon: <Icon className="size-3.5 shrink-0 text-fg-subtle" />, group: AD_STEPS.has(s.key) ? "From your ads" : "In your CRM",
+      empty: <span title={STEP_HINT[s.key]}>Not added</span>,
+      note: s.value != null && s.platforms_with_data != null && s.platforms_with_data < total ? <span title="Only some platforms gave this figure">{s.platforms_with_data} of {total}</span> : undefined,
+    };
+  });
 }
 
 function PlatformTable({ rows, all, cur, highlight }: { rows: Row[]; all: { key: string }[]; cur: string; highlight: string | null }) {

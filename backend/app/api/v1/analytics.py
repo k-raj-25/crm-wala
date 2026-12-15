@@ -50,7 +50,7 @@ def dashboard():
         "metrics": reporting.headline_metrics(ws, start, end, owner),
         "revenue_series": reporting.revenue_series(ws, start, end, bucket, owner),
         "pipeline_by_stage": reporting.pipeline_by_stage(ws, pid, owner),
-        "lead_funnel": reporting.lead_funnel(ws, start, end, owner),
+        "lead_funnel": reporting.lead_journey(ws, start, end, owner),  # how far the period's leads got (Home › Lead conversion)
         "sales_funnel": reporting.sales_funnel(ws, start, end, owner),
         "deal_velocity": reporting.deal_velocity(ws, start, end, bucket, owner),
         "forecast": reporting.forecast(ws, owner=owner),
