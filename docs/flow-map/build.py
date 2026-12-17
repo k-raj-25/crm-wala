@@ -270,7 +270,6 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
-    ("15 Dec 2026", "Easier to find flat extras. Custom fields moved from the Leads group to Workspace in Settings. When the owner edits a flat, the Extras box always shows, with an Add a field (or Add or change fields) link that opens Custom fields in a new tab on the Flats tab with that flat's size picked, and the new field shows when they come back. A size with no extras in a project's Edit details has the same link."),
     ("3 Dec 2026", "Quiet leads: the owner picks a number of days (7 to 30) and a day of the week in Settings, Quiet leads. On that day each sales rep gets a pop-up with their own leads that have had no answered call, no site visit and no note saying the client is interested for that long, and can tick them and mark them as dead leads (Lost) in one go. New enquiries nobody has contacted yet are never listed."),
     ("3 Dec 2026", "Feedback after a site visit. Marking a site visit done now opens a short feedback survey for the sales rep, tied to the client, project, flat and rep, with a Collect feedback task in Today's Plan. "
                    "It asks for a star rating, the property and location, likes and dislikes, buy or rent, concerns, the client's next step and the team's suggested questions, and can take the client's signature or a photo. "
@@ -548,7 +547,7 @@ def page():
                   fig(D.visit_feedback(), "From a finished site visit to a clear next step.")))
     S.append(area("inventory", "Projects, towers and flats",
                   "Each project (society) holds where it is (country, state, city, region, locality, sector), its brochure, photos, RERA number, amenities, sizes, "
-                  "floor plans and any fields the owner added in Settings, Custom fields (under Workspace; the owner can also reach it from a flat's Edit details, with Add a field). Flats are drawn as a building, coloured by status, and the Inventory page "
+                  "floor plans and any fields the owner added in Settings, Custom fields. Flats are drawn as a building, coloured by status, and the Inventory page "
                   "lists every flat from every project. Projects, flats and leads can all be filtered by place or project.",
                   fig(D.inventory(), "Top: how stock is organised. Bottom: the life of one flat. Green arrows are changes the CRM makes on its own.")))
     S.append(area("rentals", "Rent agreements and renewals",
