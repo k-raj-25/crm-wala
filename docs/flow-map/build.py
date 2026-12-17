@@ -270,7 +270,6 @@ PENDING = [("Promise ledger", "Reps record promises made to a buyer (free parkin
            ("NoBroker intake", "NoBroker enquiry emails in the owner's inbox become leads every 15 minutes.", "PR #53")]
 
 CHANGES = [
-    ("15 Dec 2026", "Analytics as a real funnel. Marketing & ROI now opens its charts with From ad to sale drawn full width as a funnel: a band per step, from people who saw the ad, clicked and messaged, to leads who were interested, visited a site, booked and bought, each with how many got there, the share kept and how many dropped off. Home's Lead conversion card uses the same funnel and now counts how far each new lead got, instead of its current status."),
     ("3 Dec 2026", "Quiet leads: the owner picks a number of days (7 to 30) and a day of the week in Settings, Quiet leads. On that day each sales rep gets a pop-up with their own leads that have had no answered call, no site visit and no note saying the client is interested for that long, and can tick them and mark them as dead leads (Lost) in one go. New enquiries nobody has contacted yet are never listed."),
     ("3 Dec 2026", "Feedback after a site visit. Marking a site visit done now opens a short feedback survey for the sales rep, tied to the client, project, flat and rep, with a Collect feedback task in Today's Plan. "
                    "It asks for a star rating, the property and location, likes and dislikes, buy or rent, concerns, the client's next step and the team's suggested questions, and can take the client's signature or a photo. "
