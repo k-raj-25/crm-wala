@@ -32,9 +32,13 @@ export function ContactSales({ onExport }: { onExport: () => void }) {
         <Card className="mt-8 w-full p-5 text-left">
           {r.requested_at && phone === null
             ? <p className="flex items-start gap-2 text-sm"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" /><span>We have your number <b>{r.phone}</b> and will call you soon. <button className="font-medium text-primary underline" onClick={() => setPhone(r.phone ?? "")}>Change number</button></span></p>
-            : <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate(value); }}>
-              <Field label="Your phone number" hint="We'll call you to renew." className="min-w-0 flex-1"><Input type="tel" autoComplete="tel" value={value} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" /></Field>
-              <Button type="submit" disabled={!valid} loading={save.isPending}>Ask us to call</Button>
+            : <form onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate(value); }}>
+              {/* hint sits under the row, so the button lines up with the box */}
+              <div className="flex flex-wrap items-end gap-3">
+                <Field label="Your phone number" className="min-w-0 flex-1"><Input type="tel" autoComplete="tel" value={value} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" /></Field>
+                <Button type="submit" disabled={!valid} loading={save.isPending}>Ask us to call</Button>
+              </div>
+              <p className="mt-1.5 text-xs text-fg-subtle">We'll call you to renew.</p>
             </form>}
         </Card>
       </>}
