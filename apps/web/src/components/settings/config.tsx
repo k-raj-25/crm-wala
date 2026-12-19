@@ -2,6 +2,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { ApiError, Badge, Button, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, EmptyState, Field, Input, NativeSelect, Select, Skeleton, Switch, Tabs, TabsList, TabsTrigger, Textarea, cn, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
@@ -136,12 +137,20 @@ function ChipPicker({ options, value, onChange, label }: { options: readonly (re
 
 export function CustomFieldSettings() {
   const { can, has } = useAccess(); const qc = useQueryClient(); const toast = useToast(); const { data, isLoading } = useCustomFields(); const { data: me } = useMe();
-  const [ent, setEnt] = React.useState<CustomFieldDef["entity_type"]>("lead"); const [open, setOpen] = React.useState(false); const [editing, setEditing] = React.useState<CustomFieldDef | null>(null); const [f, setF] = React.useState(EMPTY_FIELD); const [err, setErr] = React.useState<string | null>(null); const [del, setDel] = React.useState<CustomFieldDef | null>(null);
+  // ?type=unit opens the Flats tab (the Add a field link in a flat's Edit details); &size=4 BHK also opens a new field for that size.
+  const params = useSearchParams(); const askedType = params.get("type"); const askedSize = params.get("size");
+  const [ent, setEnt] = React.useState<CustomFieldDef["entity_type"]>(ENTITY_TABS.some(([e]) => e === askedType) ? askedType as CustomFieldDef["entity_type"] : "lead"); const [open, setOpen] = React.useState(false); const [editing, setEditing] = React.useState<CustomFieldDef | null>(null); const [f, setF] = React.useState(EMPTY_FIELD); const [err, setErr] = React.useState<string | null>(null); const [del, setDel] = React.useState<CustomFieldDef | null>(null);
   const list = (data ?? []).filter((d) => d.entity_type === ent);
   const flat = ent === "unit";
   const manage = can("settings.manage") && has("custom_fields") && (!flat || me?.role?.key === "owner"); // flat fields are the owner's alone
   const opts = () => f.options.split(",").map((s) => s.trim()).filter(Boolean);
   const openNew = () => { setEditing(null); setF(EMPTY_FIELD); setErr(null); setOpen(true); };
+  const askedOnce = React.useRef(false);
+  React.useEffect(() => {
+    if (askedOnce.current || !askedSize || !flat || !manage) return;
+    askedOnce.current = true;
+    setEditing(null); setF({ ...EMPTY_FIELD, sizes: (BHK_OPTIONS as readonly string[]).includes(askedSize) ? [askedSize] : [] }); setErr(null); setOpen(true);
+  }, [askedSize, flat, manage]);
   const openEdit = (d: CustomFieldDef) => { setEditing(d); setF({ label: d.label, field_type: d.field_type, options: d.options.join(", "), required: d.required, sizes: d.applies_sizes ?? [], kinds: d.applies_kinds ?? [] }); setErr(null); setOpen(true); };
   const save = async () => {
     setErr(null);

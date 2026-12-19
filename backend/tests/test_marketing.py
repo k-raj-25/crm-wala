@@ -95,6 +95,10 @@ def test_spend_budget_and_crm_join_into_returns(app):
     assert d["campaigns"][0]["campaign"] == "Diwali launch" and d["campaigns"][0]["spend"] == 1500.0
     assert sum(x.get("99acres", 0) for x in d["spend_series"]) == 30000.0  # the package is spread over its days
 
+    # Home's Lead conversion: every lead from these dates and how far each got (Ravi visited and bought, Sita is interested)
+    home = owner.get("/api/v1/dashboard").get_json()["data"]["lead_funnel"]
+    assert [(s["key"], s["count"]) for s in home] == [("leads", 5), ("qualified", 2), ("site_visits", 1), ("bookings", 1), ("sales", 1)]
+
     # one platform only
     solo = _ov(owner, platform=acres)
     assert solo["totals"]["spend"] == 30000.0 and solo["totals"]["leads"] == 3 and solo["other_sources"] == []
