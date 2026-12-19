@@ -32,6 +32,59 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CCE_PORT_FILE=\"C:\\Users\\Kamal Rajput\\.cce\\projects\\crm-wala-2938ac\\serve.port\" \"C:\\Users\\Kamal Rajput\\.cce\\hooks\\cce_hook.cmd\" SessionStart"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CCE_PORT_FILE=\"C:\\Users\\Kamal Rajput\\.cce\\projects\\crm-wala-2938ac\\serve.port\" \"C:\\Users\\Kamal Rajput\\.cce\\hooks\\cce_hook.cmd\" UserPromptSubmit"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CCE_PORT_FILE=\"C:\\Users\\Kamal Rajput\\.cce\\projects\\crm-wala-2938ac\\serve.port\" \"C:\\Users\\Kamal Rajput\\.cce\\hooks\\cce_hook.cmd\" PostToolUse"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CCE_PORT_FILE=\"C:\\Users\\Kamal Rajput\\.cce\\projects\\crm-wala-2938ac\\serve.port\" \"C:\\Users\\Kamal Rajput\\.cce\\hooks\\cce_hook.cmd\" Stop"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CCE_PORT_FILE=\"C:\\Users\\Kamal Rajput\\.cce\\projects\\crm-wala-2938ac\\serve.port\" \"C:\\Users\\Kamal Rajput\\.cce\\hooks\\cce_hook.cmd\" SessionEnd"
+          }
+        ]
       }
     ]
   }
