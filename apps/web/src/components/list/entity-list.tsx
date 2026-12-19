@@ -71,12 +71,12 @@ function Wrap({ embedded, children }: { embedded: boolean; children: React.React
 /** `actions`: extra buttons for the page header (e.g. "Capture with AI" on leads). */
 export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityConfig; heading?: string; embedded?: Embedded; actions?: React.ReactNode }) {
   const router = useRouter(); const pathname = usePathname(); const sp = useSearchParams(); const qc = useQueryClient(); const toast = useToast(); const ui = useUI();
-  const { can } = useAccess(); const { data: me } = useMe(); const isMobile = useMediaQuery("(max-width: 767px)");
+  const { can, has } = useAccess(); const { data: me } = useMe(); const columns = cfg.columns.filter((c) => !c.feature || has(c.feature)); const isMobile = useMediaQuery("(max-width: 767px)");
   const params = React.useMemo(() => new URLSearchParams(sp.toString()), [sp]);
   const [search, setSearch] = React.useState(params.get("q") ?? "");
   const dsearch = useDebounce(search, 250);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
-  const colPrefs = useColumnPrefs(cfg.key, cfg.columns.map((c, i) => ({ key: c.key, label: c.label, locked: i === 0, off: c.defaultVisible === false })), { legacyKey: `cols-${cfg.key}` });
+  const colPrefs = useColumnPrefs(cfg.key, columns.map((c, i) => ({ key: c.key, label: c.label, locked: i === 0, off: c.defaultVisible === false })), { legacyKey: `cols-${cfg.key}` });
   const [confirmDelete, setConfirmDelete] = React.useState(false);
 
   const push = React.useCallback((next: URLSearchParams) => { router.replace(`${pathname}${next.toString() ? "?" + next.toString() : ""}`, { scroll: false }); setSelected(new Set()); }, [router, pathname]);
@@ -233,11 +233,11 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
               <ul className="divide-y divide-border">{rows.map((r, i) => { const m = cfg.mobile(r); return <li key={r.id} data-tour={i === 0 ? "list-row" : undefined}><Link href={cfg.href(r)} className="flex items-center gap-3 px-4 py-3.5 active:bg-surface-hover"><div className="min-w-0 flex-1"><div className="truncate font-medium">{m.title}</div>{m.subtitle && <div className="truncate text-[0.8125rem] text-fg-muted">{m.subtitle}</div>}</div>{m.meta}<ChevronRight className="size-4 shrink-0 text-fg-subtle" /></Link></li>; })}</ul>
             ) : (
               <div className={cn("overflow-x-auto transition-opacity", list.isFetching && "opacity-60")}>
-                <ColumnsScope prefs={colPrefs}><Table className="min-w-full table-fixed" style={{ width: CHECK_W + cfg.columns.reduce((t, c) => t + (colPrefs.isShown(c.key) ? c.width ?? 150 : 0), 0) }}>
+                <ColumnsScope prefs={colPrefs}><Table className="min-w-full table-fixed" style={{ width: CHECK_W + columns.reduce((t, c) => t + (colPrefs.isShown(c.key) ? c.width ?? 150 : 0), 0) }}>
                   {/* Fixed widths: columns never shift when filters change the rows. The checkbox and the first (name) column stay put while scrolling sideways. */}
-                  <colgroup><Col width={CHECK_W} />{cfg.columns.map((c) => <Col key={c.key} col={c.key} width={c.width ?? 150} />)}</colgroup>
+                  <colgroup><Col width={CHECK_W} />{columns.map((c) => <Col key={c.key} col={c.key} width={c.width ?? 150} />)}</colgroup>
                   <THead><TR className="border-b-0"><TH className="pl-4" sticky={{ left: 0 }}><Checkbox checked={allOn ? true : selected.size ? "indeterminate" : false} onCheckedChange={toggleAll} aria-label="Select all" /></TH>
-                    {cfg.columns.map((c, ci) => {
+                    {columns.map((c, ci) => {
                       // Clicking the header opens that column's filters. Headings never sort; the list keeps its set order.
                       const defs = cfg.filters.filter((f) => c.filter?.includes(f.param)); const keys = defs.flatMap(defKeys);
                       return <TH key={c.key} col={c.key} sticky={ci === 0 ? { left: CHECK_W, edge: true } : undefined} className={c.align === "right" ? "text-right" : undefined}
@@ -247,7 +247,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
                   <tbody>{rows.map((r, i) => (
                     <TR key={r.id} data-tour={i === 0 ? "list-row" : undefined} data-selected={selected.has(r.id) || undefined} className={cn("group cursor-pointer hover:bg-surface-hover", selected.has(r.id) && "bg-primary-soft/40")} onMouseEnter={() => router.prefetch(cfg.href(r))} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a,input,[role=checkbox],[role=combobox],[role=menuitem]")) return; navigate(router, cfg.href(r)); }}>
                       <TD className="pl-4" sticky={{ left: 0 }}><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label="Select row" /></TD>
-                      {cfg.columns.map((c, ci) => <TD key={c.key} col={c.key} sticky={ci === 0 ? { left: CHECK_W, edge: true } : undefined} className={cn("overflow-hidden text-ellipsis whitespace-nowrap", c.align === "right" && "text-right", c.className)}>{c.render(r, ctx)}</TD>)}
+                      {columns.map((c, ci) => <TD key={c.key} col={c.key} sticky={ci === 0 ? { left: CHECK_W, edge: true } : undefined} className={cn("overflow-hidden text-ellipsis whitespace-nowrap", c.align === "right" && "text-right", c.className)}>{c.render(r, ctx)}</TD>)}
                     </TR>))}</tbody>
                 </Table></ColumnsScope>
               </div>
@@ -270,10 +270,10 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
               <span className="px-2 text-sm font-medium">{selected.size} selected</span>
               {cfg.bulk.includes("assign") && can(`${cfg.key}.update`) && (
                 <Popover><PopoverTrigger asChild><Button size="sm" variant="ghost" className="text-bg hover:bg-white/10 hover:text-bg"><UserCog /> Assign</Button></PopoverTrigger><PopoverContent className="w-64"><MemberSelect value={null} noneLabel="Unassign" onChange={(v) => bulk.mutate({ action: "assign", value: v })} /></PopoverContent></Popover>)}
-              {cfg.bulk.includes("tags") && can(`${cfg.key}.update`) && <BulkTags onAdd={(t) => bulk.mutate({ action: "add_tags", value: t })} />}
+              {cfg.bulk.includes("tags") && has("advanced_permissions") && can(`${cfg.key}.update`) && <BulkTags onAdd={(t) => bulk.mutate({ action: "add_tags", value: t })} />}
               {cfg.bulk.includes("status") && can(`${cfg.key}.update`) && (
                 <DropdownMenu><DropdownTrigger asChild><Button size="sm" variant="ghost" className="text-bg hover:bg-white/10 hover:text-bg">Status</Button></DropdownTrigger><DropdownContent align="center" side="top">{(me?.workspace?.lead_statuses ?? []).filter((s) => s.key !== "converted").map((s) => <DropdownItem key={s.key} onSelect={() => bulk.mutate({ action: "set", value: { status: s.key } })}>{s.label}</DropdownItem>)}</DropdownContent></DropdownMenu>)}
-              {cfg.bulk.includes("consent") && can(`${cfg.key}.update`) && (
+              {cfg.bulk.includes("consent") && has("whatsapp_integration") && can(`${cfg.key}.update`) && (
                 <DropdownMenu><DropdownTrigger asChild><Button size="sm" variant="ghost" className="text-bg hover:bg-white/10 hover:text-bg">WhatsApp offers</Button></DropdownTrigger><DropdownContent align="center" side="top">
                   {([["allowed", "Allowed: they said yes"], [null, "Not asked yet"], ["stopped", "Stopped: don't send offers"]] as const).map(([v, l]) => <DropdownItem key={l} onSelect={() => consent.mutate(v)}>{l}</DropdownItem>)}
                 </DropdownContent></DropdownMenu>)}

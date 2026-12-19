@@ -130,8 +130,8 @@ export function RecordPage({ entity }: { entity: Entity }) {
   const custom = rec.custom as Record<string, unknown>;
 
   const wa = (entity === "lead" || entity === "contact") && has("whatsapp_integration");
-  const companyCall = canCall && (entity === "lead" || entity === "contact") && !!(rec.phone as string | null);
-  const tabs: [string, string][] = [["overview", "Activity"], ["notes", "Notes"], ["tasks", "Tasks"], ["emails", "Emails"], ["calls", "Calls"], ["meetings", "Site visits"], ...(wa ? [["whatsapp", "WhatsApp"] as [string, string]] : []), ...(entity === "contact" || entity === "company" ? [["deals", "Deals"] as [string, string]] : []), ...(entity === "company" ? [["contacts", "Contacts"] as [string, string]] : []), ["files", "Files"]];
+  const companyCall = canCall && has("calling") && (entity === "lead" || entity === "contact") && !!(rec.phone as string | null);
+  const tabs: [string, string][] = [["overview", "Activity"], ["notes", "Notes"], ["tasks", "Tasks"], ...(has("email") ? [["emails", "Emails"] as [string, string]] : []), ["calls", "Calls"], ["meetings", "Site visits"], ...(wa ? [["whatsapp", "WhatsApp"] as [string, string]] : []), ...(entity === "contact" || entity === "company" ? [["deals", "Deals"] as [string, string]] : []), ...(entity === "company" ? [["contacts", "Contacts"] as [string, string]] : []), ["files", "Files"]];
 
   const activityTabs = (
           <Tabs value={tab} onValueChange={setTab}>
@@ -203,7 +203,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
           <Avatar name={name} src={(rec as Contact).avatar_url} size={56} square={entity === "company" || entity === "deal"} />
           <div className="min-w-0">
             <h1 className="line-clamp-2 break-words text-2xl font-semibold tracking-tight sm:text-[28px]">{canEdit ? <InlineTitle value={name} onSave={nameSave} /> : name}</h1>
-            {(rec as { ai?: AiMark | null }).ai && <div className="mt-1.5"><AiMarkBadge ai={(rec as { ai?: AiMark | null }).ai} /></div>}
+            {has("ai_assistant") && (rec as { ai?: AiMark | null }).ai && <div className="mt-1.5"><AiMarkBadge ai={(rec as { ai?: AiMark | null }).ai} /></div>}
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-fg-muted">
               {entity === "contact" && <>{contact.job_title}{contact.company && <> · <Link className="hover:text-primary" href={`/app/companies/${contact.company.id}`}>{contact.company.name}</Link></>}</>}
               {entity === "company" && <>{[company.industry, company.location].filter(Boolean).join(" · ")}{company.website && <a href={company.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-primary"><Link2 className="size-3.5" />{company.website.replace(/^https?:\/\//, "")}</a>}</>}

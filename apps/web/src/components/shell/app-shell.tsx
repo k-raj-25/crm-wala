@@ -222,14 +222,12 @@ function Shell({ children }: { children: React.ReactNode }) {
       <CompareTray />
       <LiveCalls />
       <WaCallCard />
-      <ChatAgent />
-      <ReminderPopups />
+      {has("team_chat") && <ChatAgent />}
+      {has("reminders") && <><ReminderPopups /><CallNowPopup /><QuietLeadsPopup /></>}
       <AlertToasts />
       <WaPopup />
-      <Celebrations />
-      <CallNowPopup />
-      <QuietLeadsPopup />
-      {!me.workspace.sandbox_of && <><LocationTracker /><PortalTime /></>}
+      {has("motivation") && <Celebrations />}
+      {!me.workspace.sandbox_of && <><LocationTracker />{has("integrations") && <PortalTime />}</>}
       <PendingNavigation /><CommandPalette /><AiDock /><QuickCreateDrawer /><ShortcutsDialog />
       <ComposeEmail open={!!ui.compose} onOpenChange={(o) => !o && ui.closeCompose()} defaults={ui.compose?.defaults} />
     </div>

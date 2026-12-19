@@ -74,7 +74,7 @@ export function WaPopup() {
   const pop = useWaPopup(); const router = useRouter(); const { has, restricted } = useAccess(); const pathname = usePathname();
   const team = useTeamUnread();
   const state = pop?.state;
-  const waOk = has("whatsapp_integration"); const teamOk = !restricted;
+  const waOk = has("whatsapp_integration"); const teamOk = !restricted && has("team_chat");
   // The Chats page is the team chat itself: the window steps aside there, rather than showing the same chat twice.
   const onChatsPage = pathname.startsWith("/app/chat");
   const mode: PopupMode | null = !state ? null : state.mode === "wa" ? (waOk ? "wa" : teamOk ? "team" : null) : teamOk ? "team" : waOk ? "wa" : null;

@@ -27,6 +27,8 @@ type Dash = {
   activity_feed: Activity[]; focus: Focus;
 };
 const WIDGETS = [["next", "Do this next"], ["first_call", "First-call speed"], ["focus", "Today's Focus"], ["inventory", "Your inventory"], ["metrics", "Key metrics"], ["revenue", "Sales over time"], ["pipeline", "Deals in progress"], ["lead_funnel", "Lead conversion"], ["sales_funnel", "Deal funnel"], ["velocity", "Deal velocity"], ["forecast", "Sales forecast"], ["activity", "Recent activity"], ["nba", "Next best actions"]] as const;
+/** Starter mode: widgets that belong to an add-on pack. */
+const WIDGET_FEATURE: Record<string, string> = { first_call: "reminders", revenue: "advanced_reports", pipeline: "advanced_reports", lead_funnel: "advanced_reports", sales_funnel: "advanced_reports", velocity: "advanced_reports", forecast: "advanced_reports", activity: "advanced_reports", nba: "ai_assistant" };
 const LATE = ["next", "first_call"]; // widgets added after people had saved theirs
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const fmtMonth = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
@@ -58,7 +60,9 @@ export default function Home() {
   const loading = q.isLoading;
   const failed = !d && q.isError; // a failed dashboard request shows a note, never a crashed page
   const wait = (h: number) => failed ? <p className="text-center text-sm text-fg-muted" style={{ paddingBlock: h / 2 - 10 }}>Couldn't load this right now</p> : <div className="skeleton" style={{ height: h }} />;
-  const show = (k: string) => enabled.has(k);
+  const widgetOn = (k: string) => !WIDGET_FEATURE[k] || has(WIDGET_FEATURE[k]);
+  const show = (k: string) => enabled.has(k) && widgetOn(k);
+  const reports = has("advanced_reports"); // Starter mode: 4 plain numbers, the money ones and charts come with Reports
   const nextOn = show("next") && can("leads.read"); const focusOn = show("focus") && !failed;
   const acts = nextOn || focusOn; const stock = show("inventory") && can("projects.read");
   const steps = counts.data ? [
@@ -70,7 +74,7 @@ export default function Home() {
     { done: counts.data.team > 1, title: "Invite your team", description: "Share one live view of inventory.", href: "/app/settings/team", cta: "Invite people" },
   ] : [];
 
-  if (!canReports) return <PageContainer><PageHeader title={`Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${first}`} actions={<MyMonthButton />} /><div className="space-y-5">{can("leads.read") && <DoThisNext />}{dayOn && <div className="max-w-2xl"><MyDayCard /></div>}</div></PageContainer>;
+  if (!canReports) return <PageContainer><PageHeader title={`Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${first}`} actions={has("motivation") ? <MyMonthButton /> : undefined} /><div className="space-y-5">{can("leads.read") && <DoThisNext />}{dayOn && <div className="max-w-2xl"><MyDayCard /></div>}</div></PageContainer>;
   return (
     <PageContainer>
       <PageHeader title={<>Good {hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, {first} 👋</>}
@@ -78,9 +82,9 @@ export default function Home() {
           {isOwner && <div className="w-44" data-tour="home-view"><Select size="sm" ariaLabel="Whose numbers to show" value={person ? person.user_id : pick === "mine" ? "mine" : "team"} onValueChange={setPick}
             options={[{ value: "team", label: "All team" }, { value: "mine", label: "Me" }, ...people.map((m) => ({ value: m.user_id, label: <span className="flex items-center gap-2"><Avatar name={m.name} size={18} />{m.name}</span> }))]} /></div>}
           <Segmented size="sm" value={days} onChange={setDays} options={[{ value: "7", label: "7d" }, { value: "30", label: "30d" }, { value: "90", label: "90d" }]} />
-          <MyMonthButton />
+          {has("motivation") && <MyMonthButton />}
           <Popover><PopoverTrigger asChild><Button variant="secondary" size="sm"><SlidersHorizontal /> Customize</Button></PopoverTrigger>
-            <PopoverContent align="end" className="w-64"><p className="mb-3 text-sm font-semibold">Dashboard widgets</p><ul className="space-y-2.5">{WIDGETS.map(([k, l]) => <li key={k} className="flex items-center justify-between text-sm"><span className="flex items-center gap-2 text-fg-muted">{enabled.has(k) ? <Eye className="size-4" /> : <EyeOff className="size-4" />}{l}</span><Switch checked={enabled.has(k)} onCheckedChange={() => toggle(k)} aria-label={`Show ${l}`} /></li>)}</ul></PopoverContent></Popover>
+            <PopoverContent align="end" className="w-64"><p className="mb-3 text-sm font-semibold">Dashboard widgets</p><ul className="space-y-2.5">{WIDGETS.filter(([k]) => widgetOn(k)).map(([k, l]) => <li key={k} className="flex items-center justify-between text-sm"><span className="flex items-center gap-2 text-fg-muted">{enabled.has(k) ? <Eye className="size-4" /> : <EyeOff className="size-4" />}{l}</span><Switch checked={enabled.has(k)} onCheckedChange={() => toggle(k)} aria-label={`Show ${l}`} /></li>)}</ul></PopoverContent></Popover>
         </>} />
       {/* Layout, top to bottom: the key numbers in one strip (eight across when there is room for them at the chosen text size, else 4 + 4), then what to act on today (Do this next + Today's Focus) beside
           the inventory, then the charts in a three-column grid. Every row is a grid with equal-height cards, so nothing
@@ -89,12 +93,12 @@ export default function Home() {
         {failed && <StaggerItem><Card><CardBody className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm">The dashboard numbers couldn't load. The rest of Home still works.</p><Button variant="secondary" size="sm" onClick={() => q.refetch()} loading={q.isFetching}>Try again</Button></CardBody></Card></StaggerItem>}
         {steps.length > 0 && <StaggerItem><GettingStarted steps={steps} /></StaggerItem>}
         {show("metrics") && (
-          <StaggerItem className="@container"><div className="grid grid-cols-2 gap-3 @xl:grid-cols-4 @[84rem]:grid-cols-8" data-dash="metrics">
-            <Metric icon={Banknote} label="Sales value" loading={loading} value={failed ? "—" : formatMoneyCompact(m?.revenue.value, cur)} delta={m?.revenue.delta} sub={`last ${days} days`} />
-            <Metric icon={TrendingUp} label="Deals in progress" loading={loading} value={failed ? "—" : formatMoneyCompact(m?.pipeline_value.value, cur)} sub={`${formatMoneyCompact(m?.pipeline_value.weighted, cur)} weighted`} href="/app/pipeline" />
+          <StaggerItem className="@container"><div className={cn("grid grid-cols-2 gap-3 @xl:grid-cols-4", reports && "@[84rem]:grid-cols-8")} data-dash="metrics">
+            {reports && <><Metric icon={Banknote} label="Sales value" loading={loading} value={failed ? "—" : formatMoneyCompact(m?.revenue.value, cur)} delta={m?.revenue.delta} sub={`last ${days} days`} />
+            <Metric icon={TrendingUp} label="Deals in progress" loading={loading} value={failed ? "—" : formatMoneyCompact(m?.pipeline_value.value, cur)} sub={`${formatMoneyCompact(m?.pipeline_value.weighted, cur)} weighted`} href="/app/pipeline" /></>}
             <Metric icon={Handshake} label="Deals closed" loading={loading} value={failed ? "—" : formatNumber(m?.deals_won.value)} delta={m?.deals_won.delta} sub={`last ${days} days`} />
-            <Metric icon={XCircle} label="Deals lost" loading={loading} value={failed ? "—" : formatNumber(m?.deals_lost.value)} delta={m?.deals_lost.delta} invert sub={`last ${days} days`} />
-            <Metric icon={Gauge} label="Closing rate" loading={loading} value={failed ? "—" : formatPercent(m?.conversion_rate.value)} delta={m?.conversion_rate.delta} deltaSuffix=" pts" sub="closed ÷ decided" />
+            {reports && <><Metric icon={XCircle} label="Deals lost" loading={loading} value={failed ? "—" : formatNumber(m?.deals_lost.value)} delta={m?.deals_lost.delta} invert sub={`last ${days} days`} />
+            <Metric icon={Gauge} label="Closing rate" loading={loading} value={failed ? "—" : formatPercent(m?.conversion_rate.value)} delta={m?.conversion_rate.delta} deltaSuffix=" pts" sub="closed ÷ decided" /></>}
             <Metric icon={UserPlus} label="New enquiries" loading={loading} value={failed ? "—" : formatNumber(m?.new_leads.value)} delta={m?.new_leads.delta} sub={`last ${days} days`} href="/app/leads" />
             <Metric icon={Target} label="Open deals" loading={loading} value={failed ? "—" : formatNumber(m?.active_deals.value)} href="/app/deals" sub="open right now" />
             <Metric icon={ListChecks} label="To-dos today" loading={loading} value={failed ? "—" : formatNumber(m?.tasks_due_today.value)} href="/app/tasks" sub={scope === "mine" ? "assigned to you" : person ? `assigned to ${person.name.split(" ")[0]}` : "across the team"} />
