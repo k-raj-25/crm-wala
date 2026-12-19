@@ -262,7 +262,7 @@ export function ProjectView() {
                       <button type="button" onClick={() => setBarHidden(true)} aria-label="Hide this bar until you scroll back up" className="grid size-9 shrink-0 place-items-center rounded-full text-fg-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:ring-2 focus-visible:ring-primary"><EyeOff className="size-[18px]" /></button>
                     </div>
                   )}
-                  {view === "building" && <StatusLegend className={cn("mb-0", showBar && "md:pr-8")} />}
+                  {view === "building" && <StatusLegend className={cn("mb-0", showBar && "md:pr-8")} active={spot.statuses} onToggle={toggleStatus} />}
                 </div>
               )}
               {view === "building" && (
