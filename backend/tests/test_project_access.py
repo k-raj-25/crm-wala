@@ -96,3 +96,11 @@ def test_flat_assigned_by_name_stays_editable(app):
     got = rep.get(f"/api/v1/units/{u['id']}").get_json()["data"]
     assert got["read_only"] is False
     assert rep.post(f"/api/v1/units/{u['id']}/remarks", json={"body": "Mine to sell"}).status_code == 201
+
+
+def test_starter_mode_reps_see_every_project(app):
+    # without Advanced team controls nobody can assign projects, so the default-on limit must not hide them all
+    owner, _ = signup(app, starter=True)
+    rep = _member(app, owner, "sales_rep", "aman@acme.io")
+    _project(owner, "Mine Heights")
+    assert _names(rep) == ["Mine Heights"]

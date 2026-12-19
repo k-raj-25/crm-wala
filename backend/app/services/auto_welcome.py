@@ -121,6 +121,10 @@ def queue_import(workspace_id, lead_ids: list) -> int:
 
 
 def _queue(workspace_id, lead_ids: list, channels: list[str], via: str | None) -> int:
+    from app.services.features import ws_has
+
+    # Starter mode: no welcome is queued on a channel whose pack is off (it would all go out, late, once turned on)
+    channels = [c for c in channels if ws_has(workspace_id, "whatsapp_integration" if c == "whatsapp" else "email")]
     if not channels or not lead_ids:
         return 0
     rows = [{"id": uuid.uuid4(), "workspace_id": workspace_id, "lead_id": uuid.UUID(str(lid)), "channel": c, "status": "pending", "via": (via or "")[:20] or None}
@@ -167,7 +171,10 @@ def kick(workspace_id) -> None:
 
 def process_all(limit: int = 500) -> dict:
     """Every-minute job: each workspace with queued welcomes. Runs with RLS bypassed (inside the job wrapper)."""
-    wids = [w for (w,) in db.session.query(WelcomeMessage.workspace_id).filter(WelcomeMessage.status.in_(("pending", "sending"))).distinct().limit(limit)]
+    from app.services.features import only_with
+
+    wids = only_with([w for (w,) in db.session.query(WelcomeMessage.workspace_id).filter(WelcomeMessage.status.in_(("pending", "sending"))).distinct().limit(limit)],
+                     ("email", "whatsapp_integration"))
     out = {"sent": 0, "failed": 0, "skipped": 0}
     for wid in wids:
         for k, v in process(wid).items():

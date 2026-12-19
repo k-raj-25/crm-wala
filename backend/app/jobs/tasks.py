@@ -100,7 +100,10 @@ def send_scheduled_emails():
     from app.models.base import utcnow
     from app.services import activities, mailbox
 
+    from app.services.features import ws_has
+
     due = [(e.id, e.workspace_id) for e in db.session.query(Email).filter(Email.status == "scheduled", Email.scheduled_at <= utcnow(), Email.deleted_at.is_(None)).limit(200)]
+    due = [(eid, wid) for eid, wid in due if ws_has(wid, "email")]  # Starter mode: waits until Email is on
     sent = 0
     for eid, wid in due:
         with tenant_scope(wid):

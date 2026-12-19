@@ -20,6 +20,7 @@ from sqlalchemy import select
 from app.extensions import db
 from app.models import Project, ProjectAssignment, Unit, Workspace, WorkspaceMember
 from app.services import lead_visibility
+from app.services.features import ws_has
 
 SETTING = "project_access"
 NOT_YOURS = "This flat is in a project that isn't assigned to you. You can see its details but can't change anything."
@@ -36,8 +37,9 @@ def save_settings(ws: Workspace, enabled: bool) -> dict:
 
 
 def is_limited(ws: Workspace, member: WorkspaceMember, permissions=()) -> bool:
-    """True for managers and sales reps while the owner has the setting on (never in a rep's own practice workspace)."""
-    return ws.sandbox_of is None and settings_for(ws)["enabled"] and lead_visibility.group_of(member, permissions) is not None
+    """True for managers and sales reps while the owner has the setting on (never in a rep's own practice workspace).
+    Off in Starter mode: without the Advanced team controls pack nobody can assign projects, so everyone sees them all."""
+    return ws.sandbox_of is None and settings_for(ws)["enabled"] and ws_has(ws.id, "advanced_permissions") and lead_visibility.group_of(member, permissions) is not None
 
 
 def limited_user() -> uuid.UUID | None:

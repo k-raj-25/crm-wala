@@ -118,6 +118,10 @@ def _start(session: Session, lead: Lead, trigger: str, cache: dict) -> None:
     cfg = settings_for(ws)
     if not cfg["enabled"] or not lead.phone or lead.status in CLOSED or lead.deleted_at is not None:
         return
+    from app.services.features import ws_has
+
+    if not ws_has(ws.id, "reminders"):  # Starter mode: no first-call clock without Reminders and alerts
+        return
     now = utcnow()
     if lead.last_contacted_at is not None or (lead.created_at and lead.created_at < now - FRESH_FOR):
         return  # not a fresh lead any more
@@ -235,6 +239,10 @@ def check_due(now: dt.datetime | None = None) -> dict:
     todo = [(fc.id, fc.workspace_id) for fc in db.session.query(FirstCall).filter(
         ((FirstCall.status == "pending") & (FirstCall.due_at < now)) | ((FirstCall.status == "missed") & FirstCall.alerted_at.is_(None))
     ).order_by(FirstCall.due_at).limit(500)]
+    from app.services.features import only_with
+
+    on = set(only_with({wid for _, wid in todo}, "reminders"))
+    todo = [(fid, wid) for fid, wid in todo if wid in on]
     out = {"missed": 0, "excused": 0, "closed": 0}
     for fid, wid in todo:
         with tenant_scope(wid):
@@ -328,7 +336,9 @@ def send_summaries(now: dt.datetime | None = None) -> dict:
 
     now = now or utcnow()
     sent = 0
-    for wid in [w for (w,) in db.session.query(FirstCall.workspace_id).filter(FirstCall.started_at >= now - dt.timedelta(days=1)).distinct()]:
+    from app.services.features import only_with
+
+    for wid in only_with([w for (w,) in db.session.query(FirstCall.workspace_id).filter(FirstCall.started_at >= now - dt.timedelta(days=1)).distinct()], "reminders"):
         with tenant_scope(wid):
             ws = db.session.get(Workspace, wid)
             cfg = settings_for(ws)

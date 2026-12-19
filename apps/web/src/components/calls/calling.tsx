@@ -17,7 +17,7 @@ export type CallingSettings = { provider: string; account_label: string; hooks: 
 /** Integrations that are calling providers. One is connected at a time; connecting another switches calling over. */
 export const CALLING_PROVIDERS = ["exotel", "twilio", "edesy"];
 
-export const useCalling = () => useQuery({ queryKey: ["calling-status"], staleTime: 60_000, retry: false, queryFn: () => api.get<Status>("/api/v1/calling/status") });
+export const useCalling = () => useQuery({ queryKey: ["calling-status"], staleTime: 60_000, retry: false, enabled: useAccess().has("calling"), queryFn: () => api.get<Status>("/api/v1/calling/status") });
 
 /** True when this member should call through the company number instead of dialling the client's phone directly. */
 export function useCanCall() {

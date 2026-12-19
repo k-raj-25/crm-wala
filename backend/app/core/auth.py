@@ -21,6 +21,7 @@ from app.core.tenant import set_tenant
 from app.extensions import db
 from app.models import User, UserSession, Workspace, WorkspaceMember
 from app.models.base import utcnow
+from app.core.features import BLUEPRINT_FEATURE
 from app.services import features as feature_service
 from app.services.access import compute_access
 
@@ -184,8 +185,11 @@ def protect(
                 g.features = feature_service.workspace_features(ws)
             if perm and not has_permission(g.permissions, perm):
                 raise forbidden(f"Your role doesn't allow this action ({perm})", "permission_denied")
-            if feature and feature not in g.features:
-                raise ApiError(402, "feature_unavailable", "This feature isn't turned on for your workspace. Ask us to turn it on.", {"feature": feature})
+            pack = BLUEPRINT_FEATURE.get(request.blueprint or "") if ws is not None else None  # Starter mode: the add-on owning this API
+            packs = (pack,) if isinstance(pack, str) else pack or ()
+            missing = feature if feature and feature not in g.features else packs[0] if packs and not g.features.intersection(packs) else None
+            if missing:
+                raise ApiError(402, "feature_unavailable", "This feature isn't turned on for your workspace. Ask us to turn it on.", {"feature": missing})
             return fn(*args, **kwargs)
 
         return wrapper
