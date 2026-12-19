@@ -340,16 +340,19 @@ function HoverCard({ u, hint }: { u: UnitMini; hint: string }) {
   );
 }
 
-/** What each colour means: a swatch with its name, in one line that scrolls sideways on a phone; the status icon shows from sm up. */
-export function StatusLegend({ className }: { className?: string }) {
+/** What each colour means: a swatch with its name, in one line that scrolls sideways on a phone; the status icon shows from sm up. Click a status to show only those flats; click again to clear. */
+export function StatusLegend({ className, active = [], onToggle }: { className?: string; active?: UnitStatus[]; onToggle?: (s: UnitStatus) => void }) {
   return (
-    <ul aria-label="Colour key" className={cn("hide-scrollbar mb-3 flex items-center gap-x-4 overflow-x-auto overscroll-x-contain whitespace-nowrap text-sm text-fg sm:flex-wrap sm:justify-center sm:overflow-visible", className)}>
+    <ul aria-label="Colour key" className={cn("hide-scrollbar mb-3 flex items-center gap-x-1 overflow-x-auto overscroll-x-contain whitespace-nowrap text-sm text-fg sm:flex-wrap sm:justify-center sm:overflow-visible", className)}>
       {STATUS_ORDER.map((k) => {
-        const m = STATUS[k]; const Icon = m.icon;
+        const m = STATUS[k]; const Icon = m.icon; const on = active.includes(k);
         return (
-          <li key={k} title={`${m.label}: ${m.hint}`} className="flex shrink-0 items-center gap-1.5">
-            <span aria-hidden className="grid size-4 shrink-0 place-items-center sm:size-5 rounded-[5px] border border-black/15 dark:border-white/30" style={{ background: m.bg, color: m.ink }}><Icon className="hidden size-3 sm:block" /></span>
-            <span className="min-w-0">{m.label}</span>
+          <li key={k} className="shrink-0">
+            <button type="button" disabled={!onToggle} onClick={() => onToggle?.(k)} aria-pressed={on} title={`${m.label}: ${m.hint}${onToggle ? (on ? " (click to show all flats)" : " (click to show only these flats)") : ""}`}
+              className={cn("flex items-center gap-1.5 rounded-full px-2 py-1 outline-none transition-[opacity,background-color] enabled:cursor-pointer enabled:hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-default", on && "bg-surface-2 font-semibold ring-1 ring-border-strong", active.length > 0 && !on && "opacity-50")}>
+              <span aria-hidden className="grid size-4 shrink-0 place-items-center sm:size-5 rounded-[5px] border border-black/15 dark:border-white/30" style={{ background: m.bg, color: m.ink }}><Icon className="hidden size-3 sm:block" /></span>
+              <span className="min-w-0">{m.label}</span>
+            </button>
           </li>
         );
       })}
