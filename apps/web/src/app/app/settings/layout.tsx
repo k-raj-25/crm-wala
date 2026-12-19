@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@crm/ui";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { useAccess } from "@/lib/queries";
+import { SETTINGS_FEATURE, featureOn } from "@/lib/nav";
 
 /** Menu groups, in display order. Items inside each group are sorted alphabetically by label at render time. */
 const GROUPS = [
@@ -17,8 +18,6 @@ const GROUPS = [
   { title: "Workspace", items: [["workspace", "Workspace & branding", Building2, "settings.manage"], ["ai", "AI assistant", Sparkles, "ai.use"], ["rentals", "Rentals", FileClock, "units.read"], ["flat-statuses", "Flat statuses", ListChecks, "owner"], ["custom-fields", "Custom fields", Wand2, "settings.manage"], ["data", "Import & export", Database, "data.export"], ["audit", "Audit log", ClipboardList, "audit.read"]] },
 ] as const;
 const byLabel = (a: readonly unknown[], b: readonly unknown[]) => String(a[1]).localeCompare(String(b[1]));
-/** Sections that also need a plan feature. */
-const FEATURE: Record<string, string> = { ai: "ai_assistant" };
 /** Sections built around a table use the whole screen width; the rest keep a comfortable reading width. The page itself is always full width so the menu never jumps between sections. */
 const TABLE_SECTIONS = new Set(["team", "roles", "training", "data", "audit"]);
 
@@ -41,7 +40,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-8">
         <nav ref={nav} aria-label="Settings" className="hide-scrollbar -mx-4 flex min-w-0 snap-x gap-1 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,transparent,#000_1rem,#000_calc(100%-1.5rem),transparent)] lg:mx-0 lg:snap-none lg:flex-col lg:px-0 lg:pb-0 lg:[mask-image:none]">
           {GROUPS.map((g) => <div key={g.title} className="flex gap-1 lg:block lg:space-y-0.5"><p className="mb-1 mt-2 hidden px-3 text-xs font-semibold uppercase tracking-wider text-fg-subtle first:mt-0 lg:block">{g.title}</p>
-            {[...g.items].sort(byLabel).filter((i) => allowed(i[3]) && (!FEATURE[i[0]] || has(FEATURE[i[0]]))).map(([k, l, I]) => <Link key={k} href={`/app/settings/${k}`} aria-current={path === `/app/settings/${k}` ? "page" : undefined} className={cn("relative flex shrink-0 snap-center items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 lg:pl-6 text-[0.84375rem] font-medium transition-colors", path === `/app/settings/${k}` ? "text-primary" : "text-fg-muted hover:bg-surface-hover hover:text-fg")}>{path === `/app/settings/${k}` && <motion.span layoutId="settings-active" className="absolute inset-0 rounded-lg bg-primary-soft" transition={glide} />}<I className="relative size-4" /><span className="relative">{l}</span></Link>)}</div>)}
+            {[...g.items].sort(byLabel).filter((i) => allowed(i[3]) && featureOn(SETTINGS_FEATURE[i[0]], has)).map(([k, l, I]) => <Link key={k} href={`/app/settings/${k}`} aria-current={path === `/app/settings/${k}` ? "page" : undefined} className={cn("relative flex shrink-0 snap-center items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 lg:pl-6 text-[0.84375rem] font-medium transition-colors", path === `/app/settings/${k}` ? "text-primary" : "text-fg-muted hover:bg-surface-hover hover:text-fg")}>{path === `/app/settings/${k}` && <motion.span layoutId="settings-active" className="absolute inset-0 rounded-lg bg-primary-soft" transition={glide} />}<I className="relative size-4" /><span className="relative">{l}</span></Link>)}</div>)}
           {can("billing.manage") && <Link href="/app/billing" className="flex shrink-0 snap-center items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-[0.84375rem] font-medium text-fg-muted hover:bg-surface-hover hover:text-fg lg:mt-2"><CreditCard className="size-4" />Billing & plan</Link>}
         </nav>
         <div className={cn("min-w-0", !full && "max-w-[960px]")}>{children}</div>

@@ -50,8 +50,8 @@ export default function IntegrationsPage() {
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   if (q.isError) return <PageContainer><ErrorState kind="unavailable" onRetry={() => q.refetch()} /></PageContainer>;
-  const all = q.data?.integrations ?? []; const cats = ["All", ...(q.data?.categories ?? [])];
-  const shown = all.filter((i) => (cat === "All" || i.category === cat) && (!search || (i.name + i.description).toLowerCase().includes(search.toLowerCase()))).sort((a, b) => RANK[a.status] - RANK[b.status]); // connected first, then needs-attention, then not connected; stable within each group
+  const all = q.data?.integrations ?? []; const cats = ["All", ...(q.data?.categories ?? []).filter((c) => all.some((i) => i.category === c && (!i.feature || has(i.feature))))];
+  const shown = all.filter((i) => (!i.feature || has(i.feature)) && (cat === "All" || i.category === cat) && (!search || (i.name + i.description).toLowerCase().includes(search.toLowerCase()))).sort((a, b) => RANK[a.status] - RANK[b.status]); // connected first, then needs-attention, then not connected; stable within each group
   const manage = can("integrations.manage");
   return (
     <PageContainer>
@@ -62,15 +62,14 @@ export default function IntegrationsPage() {
       </div>
       {q.isLoading ? <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-44" />)}</div> : !shown.length ? <EmptyState icon={<Plug />} title="No integrations match" description="Try a different search or category." /> : (
         <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]">
-          {shown.map((i) => { const [tone, lbl] = STATUS[i.status]; const locked = !!i.feature && !has(i.feature); return (
+          {shown.map((i) => { const [tone, lbl] = STATUS[i.status]; return (
             <Card key={i.provider} hover className="flex flex-col p-5">
               <div className="flex items-start justify-between gap-3">{i.provider === "whatsapp" ? <span className="flex size-11 items-center justify-center"><WhatsAppIcon className="size-11" /></span> : <span className="flex size-11 items-center justify-center rounded-xl text-lg font-bold text-white shadow-sm" style={{ background: COLORS[i.provider] ?? "#64748b" }}>{i.name[0]}</span>}<div className="flex flex-col items-end gap-1"><Badge tone={tone} dot>{lbl}</Badge>{i.mode === "sandbox" && i.status === "connected" && <Badge tone="warning">Sandbox</Badge>}</div></div>
               <h3 className="mt-4 font-semibold">{i.name}</h3><p className="mt-1 flex-1 text-[0.8125rem] text-fg-muted">{i.description}</p>
               {(i.status === "error" || i.status === "reconnect") && <p className="mt-3 flex gap-2 rounded-lg bg-warning-soft p-2.5 text-xs text-warning"><AlertTriangle className="mt-0.5 size-3.5 shrink-0" />{i.last_error}</p>}
               {i.status === "connected" && <p className="mt-3 truncate text-xs text-fg-subtle">{i.account_label}{i.last_synced_at && ` · synced ${timeAgo(i.last_synced_at)}`}</p>}
               <div className="mt-4 flex gap-2">
-                {locked ? <Button variant="secondary" size="sm" className="flex-1" disabled>Upgrade to use</Button>
-                  : i.setup_url ? <Button asChild size="sm" variant={i.status === "connected" ? "secondary" : "primary"} className="flex-1"><Link href={i.setup_url}>{i.status === "connected" ? "Manage in Reports" : i.status === "not_connected" ? "Set up in Reports" : "Fix in Reports"}</Link></Button>
+                {i.setup_url ? <Button asChild size="sm" variant={i.status === "connected" ? "secondary" : "primary"} className="flex-1"><Link href={i.setup_url}>{i.status === "connected" ? "Manage in Reports" : i.status === "not_connected" ? "Set up in Reports" : "Fix in Reports"}</Link></Button>
                   : i.status === "not_connected" ? <Button size="sm" className="flex-1" disabled={!manage} onClick={() => { setDlg(i); setUrl(""); setEps(""); setSecret(null); setHook(null); setTelHooks(null); setTel(emptyCallingCreds(i.provider)); setAcres(emptyAcresCreds()); setErr(null); setReconnecting(false); }}>Connect</Button>
                   : i.status === "connected" ? <>{["google_contacts", "gmail", "google_calendar", "google_sheets", "99acres"].includes(i.provider) && <Button size="sm" variant="secondary" disabled={!manage} loading={sync.isPending && sync.variables === i.provider} onClick={() => sync.mutate(i.provider)}><RefreshCw /> Sync</Button>}<Button size="sm" variant="secondary" className="flex-1" disabled={!manage} onClick={() => { setDlg(i); setSecret(null); setErr(null); }}>Manage</Button></>
                   : <Button size="sm" className="flex-1" disabled={!manage} onClick={() => { if (i.provider === "99acres" && i.status === "error") { setDlg({ ...i, status: "connected" }); setErr(null); } else if (["whatsapp", "99acres", ...CALLING_PROVIDERS].includes(i.provider)) { setDlg({ ...i, status: "not_connected" }); setHook(null); setTelHooks(null); setTel(emptyCallingCreds(i.provider)); setAcres({ username: i.account_label ?? "", password: "" }); setErr(null); setReconnecting(true); } else connect(i); }} loading={busy}>{i.provider === "99acres" && i.status === "error" ? "Manage" : "Reconnect"}</Button>}

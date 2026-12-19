@@ -11,6 +11,7 @@ from sqlalchemy import func, or_
 from app.admin_api.auth import admin_required
 from app.core import crypto
 from app.core.crud import MAX_PER_PAGE
+from app.core.features import ALL_PACKS, PACKS
 from app.core.errors import ApiError, conflict, not_found
 from app.core.responses import ok
 from app.extensions import db
@@ -22,6 +23,7 @@ from app.schemas.common import Schema, parse
 from app.services import accounts as account_service
 from app.services import audit
 from app.services import email as email_service
+from app.services import notifications
 from app.services.access import compute_access
 from app.services.features import plan_limits
 from app.services.usage import LABELS, current_usage
@@ -252,7 +254,7 @@ def workspaces():
 
     last = {wid: d for wid, d in db.session.query(UserActivityDay.workspace_id, func.max(UserActivityDay.day)).filter(UserActivityDay.workspace_id.in_(ids)).group_by(UserActivityDay.workspace_id)} if ids else {}
     return ok([{"id": str(w.id), "name": w.name, "owner": {"id": str(w.owner_id), "name": owners[w.owner_id].name, "email": owners[w.owner_id].email} if w.owner_id in owners else None,
-                "users": counts[w.id]["users"], "plan": w.plan_key, "mrr": mrr.get(w.id, 0) / 100, "created_at": w.created_at.isoformat(), "status": _ws_status(w),
+                "users": counts[w.id]["users"], "plan": w.plan_key, "addons": len(w.addons or []), "mrr": mrr.get(w.id, 0) / 100, "created_at": w.created_at.isoformat(), "status": _ws_status(w),
                 "trial_ends_at": w.trial_ends_at.isoformat() if w.trial_ends_at else None, "last_activity": last[w.id].isoformat() if w.id in last else None,
                 "contacts": counts[w.id]["contacts"], "leads": counts[w.id]["leads"], "deals": counts[w.id]["deals"], "is_demo": w.is_demo} for w in rows], _meta(total, page, per))
 
@@ -275,12 +277,39 @@ def workspace_detail(wid):
     invs = db.session.query(Invoice).filter_by(workspace_id=wid).order_by(Invoice.created_at.desc()).limit(20).all()
     members = db.session.query(WorkspaceMember).filter_by(workspace_id=wid).all()
     return ok({
-        **w.to_dict(exclude=("settings",)), "status_label": _ws_status(w), "access": compute_access(w).to_dict(), "counts": counts,
+        **w.to_dict(exclude=("settings",)), "status_label": _ws_status(w), "packs": [{"key": k, **{f: p.get(f) for f in ("name", "description", "setup")}} for k, p in PACKS.items()], "access": compute_access(w).to_dict(), "counts": counts,
         "usage": [{"key": k, "label": LABELS[k], "used": usage.get(k, 0), "limit": limits.get(k)} for k in LABELS], "limit_overrides": w.limit_overrides,
         "members": [{"user_id": str(m.user_id), "name": m.user.name, "email": m.user.email, "role": m.role.name, "status": m.status} for m in members],
         "subscriptions": [s.to_dict() for s in subs], "payments": [p.to_dict() for p in pays], "invoices": [i.to_dict() for i in invs],
         "integrations": [{"provider": i.provider, "status": i.status, "mode": i.mode} for i in db.session.query(Integration).filter_by(workspace_id=wid)],
     })
+
+
+class Addons(Schema):
+    addons: list[str] = Field(max_length=50)
+
+
+@bp.put("/workspaces/<uuid:wid>/addons")
+@admin_required("superadmin", "support")
+def set_addons(wid):
+    """Starter mode: which add-on packs this workspace sees. Packs that are off are hidden everywhere; their data stays."""
+    d = parse(Addons)
+    bad = [k for k in d.addons if k not in PACKS]
+    if bad:
+        raise ApiError(422, "unknown_addon", f"Unknown add-on: {', '.join(bad)}")
+    w = _ws(wid)
+    before = list(w.addons or [])
+    w.addons = [k for k in ALL_PACKS if k in d.addons]
+    added, removed = [k for k in w.addons if k not in before], [k for k in before if k not in w.addons]
+    if added or removed:
+        names = lambda ks: ", ".join(PACKS[k]["name"] for k in ks if k in PACKS) or "none"
+        audit.record("admin.addons_changed", entity_type="workspace", entity_id=wid, workspace_id=wid,
+                     summary=f"Add-ons turned on: {names(added)}; turned off: {names(removed)}", before={"addons": before}, after={"addons": w.addons})
+    for k in added:
+        notifications.notify(w.id, [w.owner_id], "system", f"{PACKS[k]['name']} is now on for your workspace",
+                             PACKS[k]["description"] + (" Set it up in Settings or Integrations." if PACKS[k].get("setup") else ""), "/app/settings")
+    db.session.commit()
+    return ok({"addons": w.addons})
 
 
 class ExtendTrial(Schema):

@@ -72,11 +72,20 @@ class Client:
 SIGNUP = dict(name="Asha Rao", email="asha@acme.io", password="Sup3rSecret!x", company_name="Acme Studio", company_size="2-10", industry="SaaS", role="Founder")
 
 
-def signup(app, **over):
+def signup(app, starter=False, **over):
     cl = Client(app)
     body = {**SIGNUP, **over}
     r = cl.post("/api/v1/auth/signup", json=body)
     assert r.status_code == 201, r.get_json()
+    if not starter:  # most tests use add-on features, so switch every pack on; Starter mode itself: tests/test_starter_mode.py
+        from app.core.features import ALL_PACKS
+        from app.core.tenant import bypass_scope
+        from app.models import User, Workspace
+
+        with app.app_context(), bypass_scope():
+            uid = db.session.query(User.id).filter_by(email=body["email"]).scalar()
+            db.session.query(Workspace).filter_by(owner_id=uid).update({"addons": ALL_PACKS})
+            db.session.commit()
     return cl, r.get_json()["data"]
 
 

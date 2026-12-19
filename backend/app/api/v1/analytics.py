@@ -76,7 +76,7 @@ def _run(rtype: str) -> dict:
     if rtype not in reporting.REPORT_TYPES:
         raise not_found("Report")
     if rtype in reporting.ADVANCED and "advanced_reports" not in g.features:
-        raise ApiError(402, "feature_unavailable", "Advanced reports are available on Growth and above.", {"feature": "advanced_reports"})
+        raise ApiError(402, "feature_unavailable", "Reports aren't turned on for your workspace. Ask us to turn it on.", {"feature": "advanced_reports"})
     start, end = _range()
     owner, pipeline = request.args.get("owner_id"), request.args.get("pipeline_id")
     out = {**reporting.run_report(rtype, start, end, owner, pipeline), "range": {"from": start.isoformat(), "to": end.isoformat()}, "type": rtype}

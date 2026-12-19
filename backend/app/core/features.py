@@ -1,14 +1,31 @@
-"""Feature keys that can be gated by plan and toggled by Super Admin feature flags."""
-FEATURES: dict[str, str] = {
-    "ai_assistant": "AI Assistant",
-    "ai_insights": "AI Insights",
-    "advanced_reports": "Advanced Reports",
-    "automation_builder": "Automation Builder",
-    "whatsapp_integration": "WhatsApp integration",
-    "email_tracking": "Email tracking",
-    "custom_fields": "Custom fields",
-    "advanced_permissions": "Advanced permissions",
+"""Feature keys. Starter mode: every workspace gets BASIC; each add-on pack is switched on per workspace by a Super Admin
+(Workspace.addons). A global feature flag can still switch a feature off everywhere. Billing plans no longer hide features."""
+
+# Always on: what a broker needs to take a lead from enquiry to closed deal.
+BASIC: set[str] = {"custom_fields"}
+
+# Add-on packs, in the order the admin panel shows them. `also` = older feature keys the pack switches on with it.
+PACKS: dict[str, dict] = {
+    "whatsapp_integration": dict(name="WhatsApp", setup=True, description="WhatsApp tab on leads and clients, the floating WhatsApp window, templates, WhatsApp calls, campaigns and reply-button flows."),
+    "email": dict(name="Email", setup=True, also=["email_tracking"], description="Emails tab, company email, email templates and welcome messages."),
+    "calling": dict(name="Company calling", setup=True, description="Calls tab, calling through the company number and call recordings (Exotel, Twilio, Edesy)."),
+    "reminders": dict(name="Reminders and alerts", description="Reminder pop-ups and bell, alerts on phone and computer, the first-call speed timer and quiet leads."),
+    "ai_assistant": dict(name="AI assistant", setup=True, also=["ai_insights"], description="Mona, the voice assistant, the lead Summary tab, AI search and writing help."),
+    "automation_builder": dict(name="Automations", description="The Automations page and its settings."),
+    "team_chat": dict(name="Team chat and calendar", description="Chats page (team chat, email inbox, colleague calls) and the Calendar page."),
+    "advanced_reports": dict(name="Reports and insights", description="Reports, Activities, Marketing & ROI and the charts on Home."),
+    "learn": dict(name="Learn & Grow", description="Builders, Employee Training, Society Knowledge, Real Estate Learning and guided training."),
+    "rentals": dict(name="Rentals", description="The Rentals page and rent expiry reminders."),
+    "map": dict(name="Map and client mode", description="Properties Map, the site-visit route, client mode with signatures, Visit feedback and client shortlist links."),
+    "broker_requirements": dict(name="Broker requirements", description="The Broker Requirements page."),
+    "integrations": dict(name="Portal leads and other apps", setup=True, description="Integrations page: 99acres, Meta lead ads, website forms, Zapier, webhooks and other apps."),
+    "advanced_permissions": dict(name="Advanced team controls", description="Custom roles, lead assignment rules, lead visibility, project access, tags and the audit log."),
+    "motivation": dict(name="Motivation", description="Targets, the commission card and celebrations (money rain, confetti)."),
 }
+ALL_PACKS = list(PACKS)
+
+FEATURES: dict[str, str] = {"custom_fields": "Custom fields", **{k: v["name"] for k, v in PACKS.items()},
+                            "email_tracking": "Email tracking", "ai_insights": "AI Insights"}
 
 ALL_FEATURES = list(FEATURES)
 

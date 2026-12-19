@@ -9,7 +9,7 @@ import { Avatar, Badge, Button, DropdownContent, DropdownItem, DropdownLabel, Dr
 import { api } from "@/lib/api";
 import { signOut } from "@/lib/session";
 import { usePwa } from "@/lib/pwa";
-import { NAV, NAV_GROUPS, type NavGroup, groupOf, navActive, navKey } from "@/lib/nav";
+import { NAV, NAV_GROUPS, type NavGroup, featureOn, groupOf, navActive, navKey } from "@/lib/nav";
 import { useChatPulse } from "@/lib/team-chat";
 import { useAccess, useMe, useSetTheme } from "@/lib/queries";
 import { NotificationsPopover } from "./notifications";
@@ -20,7 +20,7 @@ import { LanguageSubmenu } from "@/components/i18n/language-picker";
 
 export function useNavItems() {
   const { can, has } = useAccess();
-  return NAV.filter((n) => (!n.perm || can(n.perm)) && (!n.feature || has(n.feature)));
+  return NAV.filter((n) => (!n.perm || can(n.perm)) && featureOn(n.feature, has));
 }
 
 export function WorkspaceSwitcher({ collapsed }: { collapsed?: boolean }) {
