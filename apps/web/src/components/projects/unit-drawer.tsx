@@ -14,7 +14,7 @@ import { isMasked } from "@/components/records/phone-field";
 import { UnitRental } from "@/components/rentals/rentals";
 import { UnitDocuments } from "@/components/whatsapp/whatsapp";
 import { useAiFeature } from "@/lib/ai";
-import { useAccess, useCustomFields } from "@/lib/queries";
+import { keys, useAccess, useCustomFields } from "@/lib/queries";
 import { FlatFieldInput, flatFieldText } from "@/components/forms/record-form";
 import { useOpenWaChat } from "@/lib/wa-chat";
 import { api } from "@/lib/api";
@@ -300,10 +300,20 @@ function CompareButton({ u }: { u: Unit }) {
 
 function EditUnit({ u, onDone, onError }: { u: Unit; onDone: () => void; onError: (e: unknown) => void }) {
   const [f, setF] = React.useState({ number: u.number, kind: u.kind, bhk: u.bhk ?? "", area_sqft: u.area_sqft?.toString() ?? "", facing: u.facing ?? "", sale_price: u.sale_price?.toString() ?? "", monthly_rent: u.monthly_rent?.toString() ?? "", notes: u.notes ?? "", owner_contact_id: u.owner_contact_id });
-  const { has } = useAccess();
+  const { has, me } = useAccess(); const qc = useQueryClient();
   const [custom, setCustom] = React.useState<Record<string, unknown>>(u.custom ?? {});
   const defs = useCustomFields("unit").data ?? [];
   const fields = has("custom_fields") ? unitFieldsFor(defs, f.kind, f.bhk) : [];
+  // Flat fields are the owner's to make (Settings › Custom fields › Flats), so the owner always sees the Extras box with a way there,
+  // even before the first field exists. It opens in a new tab so this form keeps what was typed; coming back reloads the fields.
+  const makesFields = has("custom_fields") && me?.role?.key === "owner";
+  React.useEffect(() => {
+    if (!makesFields) return;
+    const reload = () => qc.invalidateQueries({ queryKey: keys.customFields });
+    window.addEventListener("focus", reload);
+    return () => window.removeEventListener("focus", reload);
+  }, [makesFields, qc]);
+  const fieldsHref = `/app/settings/custom-fields?type=unit${!fields.length && f.bhk ? `&size=${encodeURIComponent(f.bhk)}` : ""}`;
   // The project's size defaults (Project details › Sizes) fill fields this flat hasn't answered, as soon as its size is picked.
   const sizes = useQuery({ queryKey: ["project", u.project_id], queryFn: () => api.get<Project>(`/api/v1/projects/${u.project_id}`), staleTime: 60_000 }).data?.sizes;
   React.useEffect(() => {
@@ -330,9 +340,13 @@ function EditUnit({ u, onDone, onError }: { u: Unit; onDone: () => void; onError
       <Field label="Owner"><AsyncSelect value={f.owner_contact_id} onChange={(id) => setF({ ...f, owner_contact_id: id })} endpoint="/api/v1/contacts" initialLabel={u.owner_contact?.name} placeholder="Search contacts…" /></Field>
       <Field label={`Sale price (${currencySymbol()})`}><PriceInput value={f.sale_price} onValueChange={(x) => setF((p) => ({ ...p, sale_price: x }))} /></Field>
       <Field label={`Monthly rent (${currencySymbol()})`}><PriceInput value={f.monthly_rent} onValueChange={(x) => setF((p) => ({ ...p, monthly_rent: x }))} /></Field>
-      {fields.length > 0 && (
+      {(fields.length > 0 || makesFields) && (
         <div className="col-span-2 grid gap-3 rounded-lg bg-bg-subtle p-3 sm:grid-cols-2" aria-label="Extras for this flat">
-          <p className="col-span-full text-xs font-medium text-fg-muted">Extras{f.bhk ? ` for ${f.bhk}` : ""}</p>
+          <div className="col-span-full flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-fg-muted">Extras{f.bhk ? ` for ${f.bhk}` : ""}</p>
+            {makesFields && <Link href={fieldsHref} target="_blank" rel="noopener" className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-surface-hover"><Wand2 className="size-3.5" />{fields.length ? "Add or change fields" : "Add a field"}</Link>}
+          </div>
+          {!fields.length && <p className="col-span-full text-xs text-fg-muted">No extras for {f.bhk ? `${f.bhk} flats` : "this flat"} yet. Add fields like Servant room, Terrace or Garden area, and they show here for every flat of that size.</p>}
           {fields.map((d) => (
             <Field key={d.id} label={d.label} className={cn(["multi_select", "radio", "checkbox"].includes(d.field_type) && "sm:col-span-2")}>
               <FlatFieldInput def={d} value={custom[d.key]} onChange={(x) => setCustom((c) => ({ ...c, [d.key]: x }))} />
