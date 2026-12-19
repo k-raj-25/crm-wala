@@ -2,6 +2,7 @@
 import { MessagesSquare, Search, Send, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
+import { useAccess } from "@/lib/queries";
 import { Button, Dialog, DialogContent, DialogFooter, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, Input, Textarea, cn, useDebounce, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { chatLink, openRecordRoom, useChatList, useChatPeople, type ChatCard } from "@/lib/team-chat";
@@ -53,10 +54,12 @@ export function ShareToChatDialog({ open, onOpenChange, record, body: initial }:
 /** The Team chat button on a lead, client, deal, project or flat: open its team discussion, or send it to a colleague. */
 export function TeamChatButton({ record, size = "md", iconOnly }: { record: RecordRef; size?: "sm" | "md"; iconOnly?: boolean }) {
   const router = useRouter(); const toast = useToast(); const [share, setShare] = React.useState(false); const [busy, setBusy] = React.useState(false);
+  const { has } = useAccess();
   const discuss = async () => {
     setBusy(true);
     try { router.push(chatLink(await openRecordRoom(record.type, record.id))); } catch (e) { toast.error("Couldn't open the discussion", (e as Error).message); } finally { setBusy(false); }
   };
+  if (!has("team_chat")) return null; // Starter mode: team chat is an add-on
   return (
     <>
       <DropdownMenu>

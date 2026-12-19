@@ -71,7 +71,7 @@ function ProfileRow({ label: l, children, k }: { label: string; children: React.
 
 /** Notes & follow-ups: write (or say) a quick note, the next follow-up, open to-dos and the latest notes. */
 function NotesFollowUps({ id, lead, name, setTab }: { id: string; lead: Rec; name: string; setTab: (t: string) => void }) {
-  const { can } = useAccess(); const ui = useUI(); const toggle = useToggleTask(); const qc = useQueryClient(); const toast = useToast();
+  const { can, has } = useAccess(); const ui = useUI(); const toggle = useToggleTask(); const qc = useQueryClient(); const toast = useToast();
   const tasks = useQuery({ queryKey: ["tasks", "lead", id, { sort: "due_at" }], queryFn: () => api.page<Task>("/api/v1/tasks", { lead_id: id, per_page: 50, sort: "due_at" }) });
   const notes = useQuery({ queryKey: ["notes", "lead", id, { sort: "-created_at" }], enabled: can("notes.read"), queryFn: () => api.page<Note>("/api/v1/notes", { lead_id: id, per_page: 50, sort: "-created_at" }) });
   const open = (tasks.data?.data ?? []).filter((t) => t.status === "todo" || t.status === "in_progress");
@@ -88,9 +88,9 @@ function NotesFollowUps({ id, lead, name, setTab }: { id: string; lead: Rec; nam
   return (
     <Card data-card="follow-ups">
       <CardHeader className="!pt-4" title={<>Notes &amp; Follow-ups <span className="font-normal text-fg-subtle">({open.length + (next ? 1 : 0)})</span></>}
-        description={canNote && dictation.supported ? "Tap Speak to say a note in Hindi or English" : undefined}
+        description={canNote && has("ai_assistant") && dictation.supported ? "Tap Speak to say a note in Hindi or English" : undefined}
         actions={<>
-          {canNote && dictation.supported && <Button size="xs" variant="ghost" aria-pressed={dictation.on} onClick={() => (dictation.on ? dictation.stop() : dictation.start())} data-action="speak">{dictation.on ? <><MicOff /> Stop</> : <><Mic /> Speak</>}</Button>}
+          {canNote && has("ai_assistant") && dictation.supported && <Button size="xs" variant="ghost" aria-pressed={dictation.on} onClick={() => (dictation.on ? dictation.stop() : dictation.start())} data-action="speak">{dictation.on ? <><MicOff /> Stop</> : <><Mic /> Speak</>}</Button>}
           {can("tasks.create") && <Button size="xs" variant="ghost" aria-label="New follow-up" title="New follow-up" onClick={() => ui.openCreate("task", { lead_id: id, kind: "follow_up", title: `Follow up: ${name}` })}><Plus /> Add</Button>}
         </>} />
       <CardBody className="space-y-2 pb-4 pt-3">
@@ -232,7 +232,7 @@ export function LeadView(p: LeadViewProps) {
               </span>
               {tags.slice(0, 3).map((t) => <Badge key={t} tone="outline" className="hidden max-w-[12rem] sm:inline-flex" translate="no"><span className="truncate">{t}</span></Badge>)}
               {tags.length > 3 && <Badge tone="outline" className="hidden sm:inline-flex">{`+${tags.length - 3}`}</Badge>}
-              <AiMarkBadge ai={(lead as { ai?: AiMark }).ai} />
+              {has("ai_assistant") && <AiMarkBadge ai={(lead as { ai?: AiMark }).ai} />}
             </div>
             <div className="mt-2.5 grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm text-fg-muted @2xl:flex @2xl:flex-wrap @2xl:items-center @2xl:gap-x-5 @2xl:gap-y-2 [&_svg]:text-fg-subtle" data-strip="meta">
               {wants && <Meta k="wants" icon={<Home />} cls="col-span-2"><span className="font-medium text-fg">{wants}</span></Meta>}
@@ -256,7 +256,7 @@ export function LeadView(p: LeadViewProps) {
             {p.companyCall && can("meetings.create") && <DropdownItem icon={<Phone />} onSelect={() => ui.openCreate("call", { lead_id: id })}>Log a call</DropdownItem>}
             {can("tasks.create") && <DropdownItem icon={<CheckSquare />} onSelect={followUp}>Follow up</DropdownItem>}
             {can("meetings.create") && <DropdownItem icon={<CalendarPlus />} onSelect={visit}>Create visit</DropdownItem>}
-            {can("units.read") && <DropdownItem icon={<ListChecks />} onSelect={() => setShortlistAsk((n) => n + 1)}>Send shortlist</DropdownItem>}
+            {can("units.read") && has("map") && <DropdownItem icon={<ListChecks />} onSelect={() => setShortlistAsk((n) => n + 1)}>Send shortlist</DropdownItem>}
             {can("notes.create") && <DropdownItem icon={<StickyNote />} onSelect={() => goTab("notes")}>Add note</DropdownItem>}
             {e && can("emails.create") && <DropdownItem icon={<Mail />} onSelect={() => ui.openCompose({ to: e, lead_id: id })}>Email</DropdownItem>}
             {canEdit && <DropdownItem icon={<Pencil />} onSelect={() => p.setEdit(true)}>Edit all fields</DropdownItem>}
@@ -278,13 +278,13 @@ export function LeadView(p: LeadViewProps) {
     { k: "matches", l: <>Matches{matchCount ? <Badge tone="primary">{matchCount} flats</Badge> : null}</>, icon: <Sparkles />, show: !!p.matches },
     { k: "whatsapp", l: <>WhatsApp{waInfo.last && <Badge tone={waInfo.waiting ? "success" : "neutral"}>{timeAgo(waInfo.last.created_at)}</Badge>}</>, icon: <WhatsAppIcon />, show: !!p.panes.whatsapp },
     { k: "ai", l: "Summary", icon: <StickyNote />, show: !!p.ai },
-    { k: "notes", l: "Notes", icon: null, show: true }, { k: "tasks", l: "Tasks", icon: null, show: true }, { k: "emails", l: "Emails", icon: null, show: true },
+    { k: "notes", l: "Notes", icon: null, show: true }, { k: "tasks", l: "Tasks", icon: null, show: true }, { k: "emails", l: "Emails", icon: null, show: has("email") },
     { k: "calls", l: "Calls", icon: null, show: true }, { k: "meetings", l: "Site visits", icon: null, show: true }, { k: "files", l: "Files", icon: null, show: true },
   ];
 
   const activity = (
     <div className="space-y-5">
-      {fc && !fc.called_at && fc.status !== "excused" && fc.status !== "closed" && <FirstCallBanner fc={fc} call={callGo} />}
+      {has("reminders") && fc && !fc.called_at && fc.status !== "excused" && fc.status !== "closed" && <FirstCallBanner fc={fc} call={callGo} />}
       <NextActionCard leadId={id} version={`${lead.updated_at}|${lead.last_activity_at ?? ""}`} h={{
         call: callGo,
         whatsapp: waOn ? () => goTab("whatsapp") : undefined,
@@ -371,7 +371,7 @@ export function LeadView(p: LeadViewProps) {
       {profile}
       <NotesFollowUps id={id} lead={lead} name={name} setTab={goTab} />
       <Visits id={id} name={name} lead={lead} onAll={() => goTab("meetings")} />
-      <ShortlistsCard leadId={id} name={name} email={lead.email} openSignal={shortlistAsk} />
+      {has("map") && <ShortlistsCard leadId={id} name={name} email={lead.email} openSignal={shortlistAsk} />}
       {(customDefs.data?.length ?? 0) > 0 && has("custom_fields") && (
         <FoldCard fold="lead-custom" icon={<ListPlus />} title="Custom fields" count={customDefs.data!.length}><dl className="-my-2 divide-y divide-border/60">{customDefs.data!.map((d) => <CustomRow key={d.id} def={d} value={custom?.[d.key]} canEdit={canEdit} onSave={(v) => save({ custom: { [d.key]: v } })} />)}</dl></FoldCard>
       )}
