@@ -46,6 +46,7 @@ ARTICLES: list[dict] = [
        "The left menu has Home on top, Settings at the bottom, and six sections in between that fold open one at a time.",
        ["Home shows the dashboard, Do this next and how fast first calls are happening.",
         "Work: Today's Plan, Chats (team chat and email, with a switch at the top), Calendar and Attendance. Sales: Leads, Clients, Pipeline, Visit feedback, Broker Requirements and Campaigns (owner only). Properties: Projects, Inventory, Rentals and Map. Insights: Reports and Activities. Learn & Grow: Overview, Builders, Employee Training, Society Knowledge and Real Estate Learning. Tools: AI Assistant, Automations and Integrations.",
+        "New workspaces start simple: only Home, Today's Plan, Attendance, Leads, Clients, Pipeline, Projects, Inventory and Settings show. The other pages (WhatsApp, campaigns, reminders, AI, reports and more) appear once we turn them on for your workspace. Ask us through Help when you want one.",
         "Press a section's name to open it. Only one section is open at a time, so opening another closes the one that was open. Press an open section's name to fold it.",
         "The section holding the page you're on opens by itself, and the menu remembers which section you last had open. If Work is folded, the number of Today's Plan items due shows next to its name.",
         "Everyone sees the same sections. Pages your role can't open aren't shown, and a section with none left is hidden.",
@@ -1295,6 +1296,41 @@ ARTICLES: list[dict] = [
        "/app/help", keywords="support contact help email problem bug issue human"),
 ]
 
+# Starter mode: an article belongs to the add-on pack of what it explains (by id, else area, else page); None = basic, always shown.
+ID_FEATURE = {"site-visit": None, "whatsapp-call": "whatsapp_integration", "whatsapp-offers-consent": "whatsapp_integration", "first-call-speed": "reminders",
+              "send-whatsapp": "whatsapp_integration", "whatsapp-popup": "whatsapp_integration", "whatsapp-photos": "whatsapp_integration",
+              "connect-whatsapp": "whatsapp_integration", "send-email": "email", "connect-email": "email", "welcome-messages": "email",
+              "shortlists": "map", "deal-won-celebration": "motivation", "your-month": "motivation", "meeting-recording": "ai_assistant",
+              "custom-roles": "advanced_permissions"}
+AREA_FEATURE = {"calls": "calling", "chat": "team_chat", "learn": "learn", "ai": "ai_assistant"}
+URL_FEATURE = [("/app/campaigns", "whatsapp_integration"), ("/app/inbox", "email"), ("/app/chat", "team_chat"), ("/app/calendar", "team_chat"),
+               ("/app/visit-feedback", "map"), ("/app/map", "map"), ("/app/broker-requirements", "broker_requirements"), ("/app/rentals", "rentals"),
+               ("/app/settings/rentals", "rentals"), ("/app/reports", "advanced_reports"), ("/app/activities", "advanced_reports"), ("/app/learn", "learn"),
+               ("/app/training", "learn"), ("/app/companies", "learn"), ("/app/settings/training", "learn"), ("/app/ai", "ai_assistant"),
+               ("/app/settings/ai", "ai_assistant"), ("/app/automations", "automation_builder"), ("/app/integrations", "integrations"),
+               ("/app/settings/email", "email"), ("/app/settings/welcome", "email"), ("/app/settings/reminders", "reminders"),
+               ("/app/settings/notifications", "reminders"), ("/app/settings/first-call", "reminders"), ("/app/settings/quiet-leads", "reminders"),
+               ("/app/settings/lead-assignment", "advanced_permissions"), ("/app/settings/lead-visibility", "advanced_permissions"),
+               ("/app/settings/project-access", "advanced_permissions"), ("/app/settings/audit", "advanced_permissions"), ("/app/settings/motivation", "motivation")]
+
+
+def _feature(a: dict) -> str | None:
+    if a["id"] in ID_FEATURE:
+        return ID_FEATURE[a["id"]]
+    if a["area"] in AREA_FEATURE:
+        return AREA_FEATURE[a["area"]]
+    return next((f for prefix, f in URL_FEATURE if a["url"].split("?")[0].startswith(prefix)), None)
+
+
+for _art in ARTICLES:
+    _art["feature"] = _feature(_art)
+
+
+def shown(a: dict, features) -> bool:
+    """Whether a workspace with these features sees the article (features None = everything, e.g. outside a request)."""
+    return features is None or a.get("feature") is None or a["feature"] in features
+
+
 BY_ID = {a["id"]: a for a in ARTICLES}
 
 # ---- Search ------------------------------------------------------------------------------------------------------------------
@@ -1388,11 +1424,11 @@ def score(a: dict, words: list[str], lang: str = "en") -> float:
     return round(total, 3)
 
 
-def search(query: str, limit: int = 5, lang: str = "en") -> list[tuple[float, dict]]:
+def search(query: str, limit: int = 5, lang: str = "en", features=None) -> list[tuple[float, dict]]:
     words = tokens(query)
     if not words:
         return []
-    scored = [(score(a, words, lang), a) for a in articles(lang)]
+    scored = [(score(a, words, lang), a) for a in articles(lang) if shown(a, features)]
     scored = [(s, a) for s, a in scored if s > 0]
     scored.sort(key=lambda t: -t[0])
     return [(s, a) for s, a in scored if s >= scored[0][0] * 0.35][:limit] if scored else []  # drop the long tail of one-word matches
@@ -1406,5 +1442,5 @@ def as_text(a: dict) -> str:
     return "\n".join(lines)
 
 
-def public(lang: str = "en") -> dict:
-    return {"areas": areas(lang), "articles": articles(lang), "language": lang}
+def public(lang: str = "en", features=None) -> dict:
+    return {"areas": areas(lang), "articles": [a for a in articles(lang) if shown(a, features)], "language": lang}

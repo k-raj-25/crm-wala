@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from flask import Blueprint
+from flask import Blueprint, g
 from pydantic import Field
 
 from app.core.auth import protect
@@ -19,7 +19,7 @@ bp = Blueprint("help", __name__, url_prefix="/api/v1/help")
 @bp.get("/guide")
 @protect(allow_restricted=True)
 def guide():
-    return ok({**help_guide.public(language.for_request()), "ai": help_ai.ai_available(), "support": help_ai.SUPPORT})
+    return ok({**help_guide.public(language.for_request(), g.features), "ai": help_ai.ai_available(), "support": help_ai.SUPPORT})
 
 
 class Turn(Schema):

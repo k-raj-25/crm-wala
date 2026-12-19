@@ -88,7 +88,7 @@ export function TeamSettings() {
           <div className="space-y-4"><Field label="Email" error={err ?? undefined}><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus placeholder="teammate@company.com" /></Field><Field label="Role"><NativeSelect value={roleId} onChange={(e) => setRoleId(e.target.value)}>{assignable.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</NativeSelect></Field></div>
           <DialogFooter><Button variant="secondary" onClick={() => setInv(false)}>Cancel</Button><Button onClick={invite} loading={busy} disabled={!email.includes("@")}>Send invitation</Button></DialogFooter></>}</DialogContent></Dialog>
       <ConfirmDialog open={!!rm} onOpenChange={(o) => !o && setRm(null)} title={`Remove ${rm?.name}?`} description="They'll lose access immediately. Their leads, deals and tasks are reassigned to you." confirmLabel="Remove" onConfirm={async () => { await api.delete(`/api/v1/team/members/${rm!.id}`); refresh(); toast.success("Member removed"); }} />
-      {!has("advanced_permissions") && <p className="text-center text-xs text-fg-subtle">Custom roles need the Business plan. <Link href="/app/billing" className="text-primary hover:underline">See plans</Link></p>}
+      {!has("advanced_permissions") && <p className="text-center text-xs text-fg-subtle">Custom roles come with Advanced team controls. <Link href="/app/help" className="text-primary hover:underline">Ask us to turn it on</Link></p>}
     </div>
   );
 }

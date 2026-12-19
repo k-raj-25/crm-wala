@@ -185,7 +185,7 @@ def protect(
             if perm and not has_permission(g.permissions, perm):
                 raise forbidden(f"Your role doesn't allow this action ({perm})", "permission_denied")
             if feature and feature not in g.features:
-                raise ApiError(402, "feature_unavailable", "This feature isn't included in your current plan.", {"feature": feature})
+                raise ApiError(402, "feature_unavailable", "This feature isn't turned on for your workspace. Ask us to turn it on.", {"feature": feature})
             return fn(*args, **kwargs)
 
         return wrapper

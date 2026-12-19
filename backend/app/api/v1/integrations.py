@@ -24,7 +24,7 @@ def _meta(provider: str) -> dict:
         raise not_found("Integration")
     m = svc.CATALOG[provider]
     if m.get("feature") and m["feature"] not in g.features:
-        raise ApiError(402, "feature_unavailable", f"{m['name']} isn't included in your current plan.", {"feature": m["feature"]})
+        raise ApiError(402, "feature_unavailable", f"{m['name']} isn't turned on for your workspace. Ask us to turn it on.", {"feature": m["feature"]})
     return m
 
 

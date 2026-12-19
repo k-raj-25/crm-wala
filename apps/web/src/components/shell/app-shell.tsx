@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { signOut } from "@/lib/session";
 import { usePwa } from "@/lib/pwa";
 import { OfflineBanner } from "@/components/pwa/pwa";
-import { MOBILE_PRIMARY, NAV, NAV_GROUPS, navKey } from "@/lib/nav";
+import { MOBILE_PRIMARY, NAV_GROUPS, featureOn, navKey, pageFeature } from "@/lib/nav";
 import { useAccess, useAppearance, useMe } from "@/lib/queries";
 import { ComposeEmail } from "../forms/compose-email";
 import { AiDock, MiraButton } from "../ai/ai-dock";
@@ -174,14 +174,14 @@ function Shell({ children }: { children: React.ReactNode }) {
   const pendingPath = rawPending && rawPending.startsWith("/app/settings/") && pathname.startsWith("/app/settings/") ? null : rawPending;
   const [collapsed, setCollapsed] = useLocalStorage("sidebar-collapsed", false);
   const { data: me, isLoading, error } = useMe();
-  const { restricted } = useAccess();
+  const { restricted, has } = useAccess();
   const cfg = useQuery({ queryKey: ["auth-config"], queryFn: () => api.get<{ require_email_verification: boolean }>("/api/v1/auth/config"), staleTime: Infinity });
   const items = useNavItems();
   useHotkey("mod+k", (e) => { e.preventDefault(); ui.openCommand(); });
   useHotkey("[", () => setCollapsed((c) => !c));
   useHotkey("?", () => ui.openShortcuts());
   useHotkey("c", (e) => { e.preventDefault(); ui.openCommand("Create "); }, [items.length]);
-  useChord("g", Object.fromEntries(NAV.filter((n) => n.chord).map((n) => [n.chord!, () => { startNavigation(n.href); router.push(n.href); }])));
+  useChord("g", Object.fromEntries(items.filter((n) => n.chord).map((n) => [n.chord!, () => { startNavigation(n.href); router.push(n.href); }])));
 
   React.useEffect(() => {
     if (!me) return;
@@ -211,7 +211,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <main className="min-w-0 flex-1 overflow-x-clip pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0" id="main">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={pathname.split("/").slice(0, 3).join("/")} hidden={!!pendingPath} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18, ease: "easeOut" }}>
-              {restricted && !allowedWhenRestricted ? <RestrictedScreen /> : <TrainingGate>{children}</TrainingGate>}
+              {restricted && !allowedWhenRestricted ? <RestrictedScreen /> : !featureOn(pageFeature(pathname), has) ? <div className="flex min-h-[60dvh] items-center justify-center px-6"><ErrorState kind="permission" title="Not turned on for your workspace" description="This part of the CRM isn't switched on for your workspace yet. Ask us through Help and we'll turn it on for you." /></div> : <TrainingGate>{children}</TrainingGate>}
             </motion.div>
           </AnimatePresence>
           {/* The clicked page's skeleton, shown at once while the route itself is still on its way. */}

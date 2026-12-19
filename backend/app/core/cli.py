@@ -113,6 +113,25 @@ def register_cli(app: Flask) -> None:
             click.echo(f"company {r['workspace_id']}  number …{r['phone_key'][-4:]}  {r['leads']} leads: {', '.join(r['lead_ids'])}")
         click.echo(f"{len(rows)} duplicated number(s), {sum(r['leads'] for r in rows)} leads involved.")
 
+    @app.cli.command("addon-usage")
+    @click.option("--apply", is_flag=True, help="Switch on, for each workspace, the add-on packs it already uses.")
+    def addon_usage_cmd(apply):
+        """Starter mode: list the add-on packs each workspace already uses (data or a connection). Read-only without --apply."""
+        from app.core.features import PACKS
+        from app.core.tenant import bypass_scope
+        from app.services import addon_usage
+
+        with bypass_scope():
+            rows = addon_usage.report()
+            for r in rows:
+                names = ", ".join(PACKS[p]["name"] for p in r["used"]) or "basic only"
+                on = ", ".join(PACKS[p]["name"] for p in r["addons"] if p in PACKS) or "none"
+                click.echo(f"{r['workspace'].name}  ({r['workspace'].id})\n  uses: {names}\n  on now: {on}")
+            if apply:
+                click.echo(f"Switched on used packs for {addon_usage.apply(rows)} workspace(s).")
+            else:
+                click.echo(f"{len(rows)} workspace(s). Run again with --apply to switch on what each one uses.")
+
     @app.cli.command("lead-phone-guard")
     def lead_phone_guard_cmd():
         """Add the database guard (one live lead per number per company). Refuses while duplicates exist."""

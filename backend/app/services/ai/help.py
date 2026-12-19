@@ -37,7 +37,7 @@ HELP_SYSTEM = (
 
 def search(query: str, limit: int = 3) -> list[dict]:
     """For the assistant's help_topics tool."""
-    hits = [a for _, a in guide.search(query, limit)] or [guide.BY_ID["find-your-way"]]
+    hits = [a for _, a in guide.search(query, limit, features=getattr(g, "features", None))] or [guide.BY_ID["find-your-way"]]
     return [{"title": a["title"], "url": a["url"], "body": " ".join([a["summary"], *a["steps"]])} for a in hits]
 
 
@@ -106,7 +106,7 @@ def answer(question: str, history: list[dict] | None = None, lang: str = "en") -
     history = [m for m in (history or []) if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)]
     earlier = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")[:400]
     # a short follow-up like "and on my phone?" leans on the question before it
-    hits = guide.search(f"{earlier} {question}" if earlier and len(guide.tokens(question)) <= 2 else question, 8, lang)
+    hits = guide.search(f"{earlier} {question}" if earlier and len(guide.tokens(question)) <= 2 else question, 8, lang, getattr(g, "features", None))
     note = None
     if ai_available():
         try:

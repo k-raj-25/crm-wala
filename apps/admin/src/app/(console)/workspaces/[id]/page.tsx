@@ -9,6 +9,7 @@ import { PageHeader, Stat, StatusBadge, inr, minor } from "@/components/bits";
 import { useStepUp } from "@/components/step-up";
 import { A, api } from "@/lib/api";
 import { useCan } from "@/lib/hooks";
+import { WorkspaceFeatures, type Pack } from "@/components/workspace-features";
 
 type Detail = {
   id: string; name: string; slug: string; plan_key: string; status: string; status_label: string; subscription_status: string; billing_interval: string | null; trial_ends_at: string | null; current_period_end: string | null;
@@ -21,6 +22,7 @@ type Detail = {
   payments: { id: string; amount: number; refunded_amount: number; status: string; created_at: string; description: string | null; failure_reason: string | null }[];
   invoices: { id: string; number: string; total: number; status: string; created_at: string }[];
   integrations: { provider: string; status: string; mode: string }[];
+  addons: string[]; packs: Pack[];
 };
 type Dlg = "trial" | "plan" | "limits" | "credit" | "extend" | "suspend" | "delete" | "impersonate" | null;
 
@@ -61,7 +63,7 @@ export default function Page() {
         <Stat label="Records" value={(w.counts.contacts + w.counts.leads + w.counts.deals).toLocaleString()} hint={`${w.counts.contacts} contacts · ${w.counts.leads} leads · ${w.counts.deals} deals`} />
       </div>
       <Tabs defaultValue="overview">
-        <TabsList><TabsTrigger value="overview">Usage & limits</TabsTrigger><TabsTrigger value="members" count={w.members.length}>Members</TabsTrigger><TabsTrigger value="billing">Billing</TabsTrigger><TabsTrigger value="integrations" count={w.integrations.length}>Integrations</TabsTrigger><TabsTrigger value="danger">Admin actions</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="overview">Usage & limits</TabsTrigger><TabsTrigger value="features" count={w.is_demo ? w.packs.length : w.addons.length}>Features</TabsTrigger><TabsTrigger value="members" count={w.members.length}>Members</TabsTrigger><TabsTrigger value="billing">Billing</TabsTrigger><TabsTrigger value="integrations" count={w.integrations.length}>Integrations</TabsTrigger><TabsTrigger value="danger">Admin actions</TabsTrigger></TabsList>
         <TabsContent value="overview" className="mt-5">
           <Card><CardHeader title="Usage against limits" description="Overrides replace the plan limit for this workspace only." actions={can("finance") && <Button size="sm" variant="secondary" onClick={() => setDlg("limits")}><Sliders /> Edit limits</Button>} />
             <CardBody><ul className="grid gap-5 sm:grid-cols-2">{w.usage.map((u) => {
@@ -81,6 +83,7 @@ export default function Page() {
           <Card><CardHeader title="Invoices" />
             <div className="overflow-x-auto pt-3">{w.invoices.length ? <ColumnsTable id="admin-workspace-4" columns={[{ key: "number", label: "Number", locked: true }, { key: "date", label: "Date" }, { key: "status", label: "Status" }, { key: "total", label: "Total" }]}><Table><THead><TR><TH col="number">Number</TH><TH col="date">Date</TH><TH col="status">Status</TH><TH col="total" className="text-right">Total</TH></TR></THead><TBody>{w.invoices.map((i) => <TR key={i.id}><TD col="number" className="font-mono text-xs">{i.number}</TD><TD col="date">{formatDate(i.created_at)}</TD><TD col="status"><StatusBadge status={i.status} /></TD><TD col="total" className="tabular text-right">{minor(i.total)}</TD></TR>)}</TBody></Table></ColumnsTable> : <EmptyState compact title="No invoices" />}</div></Card>
         </TabsContent>
+        <TabsContent value="features" className="mt-5"><WorkspaceFeatures id={w.id} addons={w.addons} packs={w.packs} demo={w.is_demo} editable={can("support")} onSaved={refresh} /></TabsContent>
         <TabsContent value="integrations" className="mt-5"><Card>{w.integrations.length ? <ul className="divide-y divide-border">{w.integrations.map((i) => <li key={i.provider} className="flex items-center justify-between px-5 py-3 text-sm"><span className="font-medium capitalize">{i.provider.replace(/_/g, " ")}</span><span className="flex items-center gap-2"><Badge tone="outline">{i.mode}</Badge><StatusBadge status={i.status} /></span></li>)}</ul> : <EmptyState compact title="No integrations connected" />}</Card></TabsContent>
         <TabsContent value="danger" className="mt-5">
           <Card><CardBody className="space-y-4">
