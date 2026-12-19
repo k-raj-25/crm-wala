@@ -379,6 +379,10 @@ def put_setting(key):
         raise ApiError(422, "validation_error", "Enter a whole number of days between 0 and 365", {"value": "Invalid"})
     if key in ("signups_enabled", "maintenance_mode", "allow_sleep") and not isinstance(v.get("value"), bool):
         raise ApiError(422, "validation_error", "Choose on or off", {"value": "Invalid"})
+    if key == "sales_contact":
+        v = {"phone": str(v.get("phone") or "").strip()[:32], "email": str(v.get("email") or "").strip()[:200]}
+        if v["email"] and "@" not in v["email"]:
+            raise ApiError(422, "validation_error", "Enter a valid email", {"email": "Invalid"})
     if key == "tax" and not (0 <= float(v.get("percent", -1)) <= 100):
         raise ApiError(422, "validation_error", "Tax percent must be between 0 and 100", {"percent": "Invalid"})
     row = db.session.get(PlatformSetting, key) or PlatformSetting(key=key, value={}, description=DEFAULT_PLATFORM_SETTINGS[key][1])

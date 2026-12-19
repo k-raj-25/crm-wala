@@ -9,7 +9,7 @@ import { Avatar, Badge, Button, DropdownContent, DropdownItem, DropdownLabel, Dr
 import { api } from "@/lib/api";
 import { signOut } from "@/lib/session";
 import { usePwa } from "@/lib/pwa";
-import { NAV, NAV_GROUPS, type NavGroup, featureOn, groupOf, navActive, navKey } from "@/lib/nav";
+import { BILLING, NAV, NAV_GROUPS, type NavGroup, featureOn, groupOf, navActive, navKey } from "@/lib/nav";
 import { useChatPulse } from "@/lib/team-chat";
 import { useAccess, useMe, useSetTheme } from "@/lib/queries";
 import { NotificationsPopover } from "./notifications";
@@ -176,12 +176,9 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
         })}
       </nav>
       {tail.length > 0 && <div className="border-t border-border px-3 py-2">{tail.map(renderItem)}</div>}
-      {!collapsed && trialLeft != null && (
-        <Link href="/app/billing" className="mx-3 mb-2 block rounded-lg border border-primary/20 bg-primary-soft/60 p-3 transition-colors hover:bg-primary-soft">
-          <p className="text-xs font-semibold text-primary">Free trial</p><p className="mt-0.5 text-[0.8125rem] text-fg">{trialLeft > 0 ? `${humanDuration(trialLeft)} left` : "Ended"}</p>
-          <p className="mt-1 text-xs font-medium text-primary">Choose a plan →</p>
-        </Link>
-      )}
+      {!collapsed && trialLeft != null && React.createElement(BILLING ? Link : "div", { href: BILLING ? "/app/billing" : undefined!, className: "mx-3 mb-2 block rounded-lg border border-primary/20 bg-primary-soft/60 p-3 transition-colors hover:bg-primary-soft" },
+        <p className="text-xs font-semibold text-primary">Free trial</p>, <p className="mt-0.5 text-[0.8125rem] text-fg">{trialLeft > 0 ? `${humanDuration(trialLeft)} left` : "Ended"}</p>,
+        BILLING && <p className="mt-1 text-xs font-medium text-primary">Choose a plan →</p>)}
       <div className={cn("space-y-1 border-t border-border p-3", collapsed && "flex flex-col items-center")}>
         <div className={cn("flex items-center gap-1", collapsed && "flex-col")}>
           <HelpMenu collapsed={collapsed} />

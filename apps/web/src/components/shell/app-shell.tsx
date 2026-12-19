@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { signOut } from "@/lib/session";
 import { usePwa } from "@/lib/pwa";
 import { OfflineBanner } from "@/components/pwa/pwa";
-import { MOBILE_PRIMARY, NAV_GROUPS, featureOn, navKey, pageFeature } from "@/lib/nav";
+import { BILLING, MOBILE_PRIMARY, NAV_GROUPS, featureOn, navKey, pageFeature } from "@/lib/nav";
 import { useAccess, useAppearance, useMe } from "@/lib/queries";
 import { ComposeEmail } from "../forms/compose-email";
 import { AiDock, MiraButton } from "../ai/ai-dock";
@@ -38,6 +38,7 @@ import { PendingNavigation, startNavigation, usePendingPath } from "./pending-na
 import { RouteSkeleton } from "./route-skeleton";
 import { TourProvider } from "@/components/training/tour";
 import { TrainingGate } from "@/components/training/training";
+import { ContactSales } from "@/components/shell/contact-sales";
 import { usePickLanguage } from "@/components/i18n/language-picker";
 import { takeSignedOutPick, useLanguage } from "@/lib/i18n";
 
@@ -50,16 +51,16 @@ function TrialBanner() {
   let msg: React.ReactNode = null, tone = "bg-primary-soft text-primary", key = "", cta = "Choose a plan";
   if (sub.status === "trialing" && a.state === "full" && a.seconds_left != null) {
     const day = new Date().toDateString();
-    if (a.trial_stage === "day1") { key = `t1-${me!.workspace!.id}`; msg = <><strong>Welcome!</strong> Your 3-day trial has started — everything is unlocked.</>; cta = "See plans"; }
+    if (a.trial_stage === "day1") { key = `t1-${me!.workspace!.id}`; msg = <><strong>Welcome!</strong> Your free trial has started.</>; cta = "See plans"; }
     else if (a.trial_stage === "day2") { key = `t2-${day}`; msg = <><strong>Your trial ends tomorrow.</strong> {humanDuration(a.seconds_left)} left.</>; tone = "bg-warning-soft text-warning"; }
-    else if (a.trial_stage === "final") { key = `t3-${day}`; msg = <><strong>Your trial ends {a.seconds_left < 86400 / 2 ? "soon" : "today"}.</strong> {humanDuration(a.seconds_left)} left — upgrade now to keep access to your CRM.</>; tone = "bg-warning-soft text-warning"; }
+    else if (a.trial_stage === "final") { key = `t3-${day}`; msg = <><strong>Your trial ends {a.seconds_left < 86400 / 2 ? "soon" : "today"}.</strong> {humanDuration(a.seconds_left)} left.{BILLING ? " Upgrade now to keep access to your CRM." : ""}</>; tone = "bg-warning-soft text-warning"; }
   } else if (a.state === "grace") { key = `g-${new Date().toDateString()}`; msg = <><strong>Payment failed.</strong> You keep full access for {humanDuration(a.seconds_left ?? 0)} while we retry — please update your payment method.</>; tone = "bg-danger-soft text-danger"; cta = "Update billing"; }
   else if (sub.status === "canceled" && sub.current_period_end) { key = `c-${sub.current_period_end}`; msg = <>Your subscription ends on <strong>{new Date(sub.current_period_end).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</strong>.</>; cta = "Resume"; }
   else if (sub.cancel_at_period_end && sub.current_period_end) { key = `cp-${sub.current_period_end}`; msg = <>Your plan is set to cancel on <strong>{new Date(sub.current_period_end).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</strong>.</>; cta = "Resume"; }
   if (!msg || dismissed[key]) return null;
   return (
     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} className={cn("glass mx-3 mt-3 overflow-hidden rounded-2xl border border-border text-[0.8125rem] sm:mx-8 sm:rounded-full ai:mx-0 ai:mt-0 ai:rounded-none ai:border-x-0 ai:border-t-0 ai:font-mono ai:text-[0.75rem] sm:ai:mx-0 sm:ai:rounded-none", tone)} role="status">
-      <div className="mx-auto flex max-w-[1600px] items-center justify-center gap-3 px-4 py-1.5"><Sparkles className="hidden size-4 shrink-0 sm:block" /><span className="text-center">{msg}</span><Link href="/app/billing" className="shrink-0 rounded-full bg-current/10 px-2.5 py-1 font-semibold hover:bg-current/20"><span className="text-inherit">{cta} →</span></Link><button aria-label="Dismiss" onClick={() => setDismissed({ ...dismissed, [key]: true })} className="shrink-0 rounded-[2px] p-1 opacity-70 hover:opacity-100"><X className="size-3.5" /></button></div>
+      <div className="mx-auto flex max-w-[1600px] items-center justify-center gap-3 px-4 py-1.5"><Sparkles className="hidden size-4 shrink-0 sm:block" /><span className="text-center">{msg}</span>{(BILLING || !key.startsWith("t")) && <Link href="/app/billing" className="shrink-0 rounded-full bg-current/10 px-2.5 py-1 font-semibold hover:bg-current/20"><span className="text-inherit">{cta} →</span></Link>}<button aria-label="Dismiss" onClick={() => setDismissed({ ...dismissed, [key]: true })} className="shrink-0 rounded-[2px] p-1 opacity-70 hover:opacity-100"><X className="size-3.5" /></button></div>
     </motion.div>
   );
 }
@@ -85,6 +86,7 @@ function RestrictedScreen() {
     : reason === "payment_failed" ? { title: "Payment failed", body: "We couldn't collect your latest payment and the grace period has ended. Update your payment method to restore access.", icon: <CreditCard /> }
     : reason === "subscription_ended" ? { title: "Your subscription has ended", body: "Choose a plan to pick up right where you left off.", icon: <Ban /> }
     : { title: "Your trial has ended", body: "Choose a plan to continue.", icon: <Ban /> };
+  if (!BILLING && !suspended && reason === "trial_expired") return <ContactSales onExport={exp} />;
   return (
     <div className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-6 text-center">
       <div className="mb-6 flex size-16 items-center justify-center rounded-2xl bg-primary-soft text-primary [&_svg]:size-7">{copy.icon}</div>

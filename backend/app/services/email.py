@@ -23,17 +23,20 @@ _env = SandboxedEnvironment(autoescape=True)
 Attachment = tuple[str, str, bytes]
 
 
+URGENT = {"X-Priority": "1", "Importance": "high"}  # shows as high priority in Gmail/Outlook
+
+
 class EmailProvider(Protocol):
     name: str
 
-    def send(self, to: str, subject: str, html: str, *, from_addr: str, reply_to: str | None = None, attachments: list[Attachment] | None = None) -> str | None: ...
+    def send(self, to: str, subject: str, html: str, *, from_addr: str, reply_to: str | None = None, attachments: list[Attachment] | None = None, urgent: bool = False) -> str | None: ...
 
 
 class ConsoleProvider:
     """Dev sink: prints the email to the server log. Nothing leaves the machine."""
     name = "console"
 
-    def send(self, to, subject, html, *, from_addr, reply_to=None, attachments=None):
+    def send(self, to, subject, html, *, from_addr, reply_to=None, attachments=None, urgent=False):
         log.info("EMAIL to=%s subject=%s attachments=%s\n%s", to, subject, [a[0] for a in attachments or []], html)
         return None
 
@@ -41,12 +44,14 @@ class ConsoleProvider:
 class SmtpProvider:
     name = "smtp"
 
-    def send(self, to, subject, html, *, from_addr, reply_to=None, attachments=None):
+    def send(self, to, subject, html, *, from_addr, reply_to=None, attachments=None, urgent=False):
         cfg = current_app.config
         msg = EmailMessage()
         msg["From"], msg["To"], msg["Subject"] = from_addr, to, subject
         if reply_to:
             msg["Reply-To"] = reply_to
+        for k, v in (URGENT if urgent else {}).items():
+            msg[k] = v
         msg.set_content("Please view this email in an HTML-capable client.")
         msg.add_alternative(html, subtype="html")
         add_attachments(msg, attachments)
@@ -69,14 +74,14 @@ class SmtpProvider:
 class ResendProvider:
     name = "resend"
 
-    def send(self, to, subject, html, *, from_addr, reply_to=None, attachments=None):
+    def send(self, to, subject, html, *, from_addr, reply_to=None, attachments=None, urgent=False):
         if not current_app.config["RESEND_API_KEY"]:
             raise RuntimeError("RESEND_API_KEY is not set")
         files = [{"filename": n, "content": base64.b64encode(b).decode()} for n, _, b in attachments or []]
         r = httpx.post(
             "https://api.resend.com/emails",
             headers={"Authorization": f"Bearer {current_app.config['RESEND_API_KEY']}"},
-            json={"from": from_addr, "to": [to], "subject": subject, "html": html, **({"reply_to": reply_to} if reply_to else {}), **({"attachments": files} if files else {})},
+            json={"from": from_addr, "to": [to], "subject": subject, "html": html, **({"reply_to": reply_to} if reply_to else {}), **({"attachments": files} if files else {}), **({"headers": URGENT} if urgent else {})},
             timeout=15,
         )
         r.raise_for_status()
@@ -118,7 +123,7 @@ def render_template(key: str, ctx: dict) -> tuple[str, str]:
 
 def send_raw(to: str, subject: str, html: str, *, workspace_id=None, template_key: str | None = None,
              reply_to: str | None = None, from_name: str | None = None, attachments: list[Attachment] | None = None,
-             raise_errors: bool = False) -> bool:
+             raise_errors: bool = False, urgent: bool = False) -> bool:
     """Send one email and log it. Returns False on failure; with raise_errors the failure is re-raised for the caller to report."""
     from app.services import sandbox
 
@@ -133,7 +138,7 @@ def send_raw(to: str, subject: str, html: str, *, workspace_id=None, template_ke
 
         from_addr = formataddr((f"{from_name.replace(chr(34), '').replace(chr(10), ' ')[:60]} via CRM Wala", parseaddr(from_addr)[1]))
     try:
-        provider.send(to, subject, html, from_addr=from_addr, reply_to=reply_to, attachments=attachments)
+        provider.send(to, subject, html, from_addr=from_addr, reply_to=reply_to, attachments=attachments, urgent=urgent)
     except Exception as e:  # delivery failure must never break the caller
         status, error = "failed", str(e)[:400]
         log.exception("email send failed")

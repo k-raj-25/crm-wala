@@ -12,7 +12,7 @@ import { useCan } from "@/lib/hooks";
 import { WorkspaceFeatures, type Pack } from "@/components/workspace-features";
 
 type Detail = {
-  id: string; name: string; slug: string; plan_key: string; status: string; status_label: string; subscription_status: string; billing_interval: string | null; trial_ends_at: string | null; current_period_end: string | null;
+  id: string; name: string; slug: string; plan_key: string; status: string; status_label: string; subscription_status: string; billing_interval: string | null; trial_ends_at: string | null; current_period_end: string | null; renewal_phone: string | null; renewal_requested_at: string | null;
   grace_ends_at: string | null; cancel_at_period_end: boolean; credit_balance: number; limit_overrides: Record<string, number | null>; created_at: string; is_demo: boolean; industry: string | null; company_size: string | null; owner_id: string;
   access: { state: string; allowed: boolean; message?: string };
   counts: { contacts: number; leads: number; deals: number; users: number };
@@ -56,6 +56,7 @@ export default function Page() {
           {can("support") && (suspended ? <Button variant="secondary" size="sm" loading={reactivate.isPending} onClick={() => reactivate.mutate()}><Play /> Reactivate</Button> : <Button variant="danger-soft" size="sm" onClick={() => setDlg("suspend")}><Ban /> Suspend</Button>)}
         </>}
       />
+      {w.renewal_requested_at && <p className="mb-4 rounded-lg bg-warning-soft p-3 text-sm text-warning">Wants to renew since {formatDate(w.renewal_requested_at)}: call <a className="font-medium underline" href={`tel:${w.renewal_phone}`}>{w.renewal_phone}</a>. Extending the trial closes the request.</p>}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Plan" value={<span className="capitalize">{w.plan_key.replace(/_/g, " ")}</span>} hint={w.billing_interval ?? "no billing interval"} />
         <Stat label={w.subscription_status === "trialing" ? "Trial ends" : "Renews"} value={formatDate(w.subscription_status === "trialing" ? w.trial_ends_at : w.current_period_end) || "—"} hint={w.cancel_at_period_end ? "Cancels at period end" : w.grace_ends_at ? `Grace until ${formatDate(w.grace_ends_at)}` : undefined} />

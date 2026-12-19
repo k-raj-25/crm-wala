@@ -53,8 +53,10 @@ export const SETTINGS_FEATURE: Record<string, string | string[]> = {
   email: "email", welcome: ["email", "whatsapp_integration"], rentals: "rentals", motivation: "motivation", training: "learn",
   "lead-assignment": "advanced_permissions", "lead-visibility": "advanced_permissions", "project-access": "advanced_permissions", tags: "advanced_permissions", audit: "advanced_permissions",
 };
+/** shortcut: no billing for now (Kamal 2026-12-17): trials end in "Contact sales to renew". Set true when online payments start. */
+export const BILLING = false;
 /** Pages outside the menu that belong to a pack. */
-const EXTRA_PAGES: [string, string][] = [["/app/inbox", "team_chat"], ["/app/training", "learn"]];
+const EXTRA_PAGES: [string, string][] = [["/app/inbox", "team_chat"], ["/app/training", "learn"], ...(BILLING ? [] : [["/app/billing", "billing"] as [string, string]])];
 /** The feature the page at this address needs, if any (opened from an old link or typed in). */
 export function pageFeature(pathname: string): string | string[] | undefined {
   const item = NAV.filter((n) => n.href !== "/app" && n.feature && (pathname === n.href || pathname.startsWith(n.href + "/"))).sort((a, b) => b.href.length - a.href.length)[0];

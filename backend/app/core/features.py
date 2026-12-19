@@ -81,7 +81,8 @@ DEFAULT_PLANS = [
 DEFAULT_FLAGS = [(k, v, f"Controls access to {v}.") for k, v in FEATURES.items()]
 
 DEFAULT_PLATFORM_SETTINGS = {
-    "trial_days": ({"value": 3}, "Length of the free trial in days"),
+    "trial_days": ({"value": 15}, "Length of the free trial in days"),
+    "sales_contact": ({"phone": "", "email": ""}, "Phone and email shown on \"Contact sales to renew\" when a trial ends"),
     "grace_days": ({"value": 3}, "Days of access after a failed payment before the workspace is restricted"),
     "tax": ({"name": "GST", "percent": 18}, "Tax applied to invoices"),
     "annual_months_charged": ({"value": 10}, "Informational: months charged on annual plans"),
