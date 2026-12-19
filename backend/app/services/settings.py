@@ -17,7 +17,7 @@ def get_setting(key: str, field: str = "value", default: Any = None) -> Any:
 
 
 def trial_days() -> int:
-    return int(get_setting("trial_days", default=3))
+    return int(get_setting("trial_days", default=15))
 
 
 def grace_days() -> int:

@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@crm/ui";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { useAccess } from "@/lib/queries";
-import { SETTINGS_FEATURE, featureOn } from "@/lib/nav";
+import { BILLING, SETTINGS_FEATURE, featureOn } from "@/lib/nav";
 
 /** Menu groups, in display order. Items inside each group are sorted alphabetically by label at render time. */
 const GROUPS = [
@@ -41,7 +41,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
         <nav ref={nav} aria-label="Settings" className="hide-scrollbar -mx-4 flex min-w-0 snap-x gap-1 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,transparent,#000_1rem,#000_calc(100%-1.5rem),transparent)] lg:mx-0 lg:snap-none lg:flex-col lg:px-0 lg:pb-0 lg:[mask-image:none]">
           {GROUPS.map((g) => ({ ...g, items: [...g.items].sort(byLabel).filter((i) => allowed(i[3]) && featureOn(SETTINGS_FEATURE[i[0]], has)) })).filter((g) => g.items.length).map((g) => <div key={g.title} className="flex gap-1 lg:block lg:space-y-0.5"><p className="mb-1 mt-2 hidden px-3 text-xs font-semibold uppercase tracking-wider text-fg-subtle first:mt-0 lg:block">{g.title}</p>
             {g.items.map(([k, l, I]) => <Link key={k} href={`/app/settings/${k}`} aria-current={path === `/app/settings/${k}` ? "page" : undefined} className={cn("relative flex shrink-0 snap-center items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 lg:pl-6 text-[0.84375rem] font-medium transition-colors", path === `/app/settings/${k}` ? "text-primary" : "text-fg-muted hover:bg-surface-hover hover:text-fg")}>{path === `/app/settings/${k}` && <motion.span layoutId="settings-active" className="absolute inset-0 rounded-lg bg-primary-soft" transition={glide} />}<I className="relative size-4" /><span className="relative">{l}</span></Link>)}</div>)}
-          {can("billing.manage") && <Link href="/app/billing" className="flex shrink-0 snap-center items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-[0.84375rem] font-medium text-fg-muted hover:bg-surface-hover hover:text-fg lg:mt-2"><CreditCard className="size-4" />Billing & plan</Link>}
+          {BILLING && can("billing.manage") && <Link href="/app/billing" className="flex shrink-0 snap-center items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-[0.84375rem] font-medium text-fg-muted hover:bg-surface-hover hover:text-fg lg:mt-2"><CreditCard className="size-4" />Billing & plan</Link>}
         </nav>
         <div className={cn("min-w-0", !full && "max-w-[960px]")}>{children}</div>
       </div>

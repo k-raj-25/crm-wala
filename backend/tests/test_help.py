@@ -54,7 +54,7 @@ def test_answers_say_when_your_role_cant(app):
     rep = _member(app, owner, "sales_rep", "ravi@acme.io")
     assert "Your role can't do this" in _ask(rep, "invite a new team member")["answer"]
     assert "Your role can't do this" not in _ask(owner, "invite a new team member")["answer"]
-    assert "Ask the owner." in _ask(rep, "change billing plan")["answer"]
+    assert "Ask the owner." in _ask(rep, "send a WhatsApp campaign")["answer"]
 
 
 def test_ai_answers_from_the_guide_only(client, monkeypatch):

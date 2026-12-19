@@ -235,7 +235,9 @@ def workspaces():
         q = q.filter(Workspace.plan_key == a["plan"])
     if a.get("status"):
         st = a["status"]
-        if st == "suspended":
+        if st == "renewal":
+            q = q.filter(Workspace.renewal_requested_at.isnot(None))
+        elif st == "suspended":
             q = q.filter(Workspace.status == "suspended")
         elif st == "trial":
             q = q.filter(Workspace.subscription_status == "trialing", Workspace.trial_ends_at > utcnow())
@@ -256,7 +258,8 @@ def workspaces():
     return ok([{"id": str(w.id), "name": w.name, "owner": {"id": str(w.owner_id), "name": owners[w.owner_id].name, "email": owners[w.owner_id].email} if w.owner_id in owners else None,
                 "users": counts[w.id]["users"], "plan": w.plan_key, "addons": len(w.addons or []), "mrr": mrr.get(w.id, 0) / 100, "created_at": w.created_at.isoformat(), "status": _ws_status(w),
                 "trial_ends_at": w.trial_ends_at.isoformat() if w.trial_ends_at else None, "last_activity": last[w.id].isoformat() if w.id in last else None,
-                "contacts": counts[w.id]["contacts"], "leads": counts[w.id]["leads"], "deals": counts[w.id]["deals"], "is_demo": w.is_demo} for w in rows], _meta(total, page, per))
+                "contacts": counts[w.id]["contacts"], "leads": counts[w.id]["leads"], "deals": counts[w.id]["deals"], "is_demo": w.is_demo,
+                "renewal_phone": w.renewal_phone, "renewal_requested_at": w.renewal_requested_at.isoformat() if w.renewal_requested_at else None} for w in rows], _meta(total, page, per))
 
 
 def _ws(wid) -> Workspace:
@@ -328,10 +331,22 @@ def extend_trial(wid):
     if w.subscription_status in ("expired", "trialing"):
         w.subscription_status, w.plan_key = "trialing", "trial"
         w.trial_milestones_sent = []
+    w.renewal_requested_at = None  # renewed: the request is done
     audit.record("admin.trial_extended", entity_type="workspace", entity_id=wid, workspace_id=wid, summary=f"Extended trial by {d.days} day(s). {d.reason or ''}".strip(), before=before,
                  after={"trial_ends_at": w.trial_ends_at, "status": w.subscription_status})
     db.session.commit()
     return ok({"trial_ends_at": w.trial_ends_at.isoformat(), "status": _ws_status(w)})
+
+
+@bp.post("/workspaces/<uuid:wid>/renewal-contacted")
+@admin_required("superadmin", "support", "finance")
+def renewal_contacted(wid):
+    """Closes a "Contact sales to renew" request without extending (e.g. they said no)."""
+    w = _ws(wid)
+    w.renewal_requested_at = None
+    audit.record("admin.renewal_contacted", entity_type="workspace", entity_id=wid, workspace_id=wid, summary=f"Marked renewal request contacted ({w.renewal_phone})")
+    db.session.commit()
+    return ok({"renewal_requested_at": None})
 
 
 @bp.post("/workspaces/<uuid:wid>/suspend")
@@ -442,6 +457,7 @@ def extend_subscription(wid):
     if sub is None or not w.current_period_end:
         raise conflict("This workspace has no active subscription to extend", "no_subscription")
     w.current_period_end = sub.current_period_end = w.current_period_end + dt.timedelta(days=d.days)
+    w.renewal_requested_at = None
     if w.subscription_status == "past_due":
         w.grace_ends_at = w.grace_ends_at and w.grace_ends_at + dt.timedelta(days=d.days)
     audit.record("admin.subscription_extended", entity_type="workspace", entity_id=wid, workspace_id=wid, summary=f"Extended subscription by {d.days} day(s). {d.reason or ''}".strip())

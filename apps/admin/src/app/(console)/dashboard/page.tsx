@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AreaTrend, BarsChart, Card, CardBody, CardHeader, DonutChart, ErrorState, LineTrend, Segmented, Skeleton } from "@crm/ui";
 import { PageHeader, Reveal, Stat, inr, shortDay } from "@/components/bits";
 import { A, api } from "@/lib/api";
+import { RenewalRequests } from "@/components/renewal-requests";
 
 type Dash = {
   metrics: Record<string, number>;
@@ -29,6 +30,7 @@ export default function Page() {
       <PageHeader title="Platform overview" description="Growth, revenue and health across every workspace." actions={<Segmented size="sm" value={days} onChange={setDays} options={[...RANGES]} />} />
       {q.isError ? <ErrorState kind="unavailable" onRetry={() => q.refetch()} /> : (
         <div className="space-y-6">
+          <RenewalRequests />
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
             {[
               ["MRR", m && inr(m.mrr), "Monthly recurring revenue"], ["ARR", m && inr(m.arr), "MRR × 12"], ["Total users", m?.total_users.toLocaleString(), m && `${m.new_users} new in range`], ["Workspaces", m?.total_workspaces.toLocaleString(), m && `${m.active_workspaces} active in 30d`],

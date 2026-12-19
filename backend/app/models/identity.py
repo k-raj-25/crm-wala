@@ -95,6 +95,9 @@ class Workspace(Base, UUIDPk, Timestamps, SoftDelete, Serializable):
     trial_milestones_sent: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
     # Starter mode: add-on packs a Super Admin switched on (keys of core/features.PACKS). Empty = basic features only.
     addons: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    # Trial ended: the phone the owner left on "Contact sales to renew", and when. Cleared when an admin marks it contacted or extends.
+    renewal_phone: Mapped[str | None] = mapped_column(String(32))
+    renewal_requested_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     # Set on a training workspace: the real workspace it practises for. Its owner_id is the person training (services/sandbox.py).
     sandbox_of: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
 

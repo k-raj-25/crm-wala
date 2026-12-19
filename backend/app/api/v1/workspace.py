@@ -138,3 +138,55 @@ def delete_workspace():
     audit.record("workspace.deleted", entity_type="workspace", entity_id=g.workspace.id, summary=f"Workspace “{g.workspace.name}” deleted")
     db.session.commit()
     return no_content()
+
+
+# ---- trial ended: "Contact sales to renew" (no billing for now) ---------------------------------------------------------
+
+class RenewalIn(Schema):
+    phone: str = Field(pattern=r"^\+?[0-9][0-9 ()-]{6,30}$")
+
+
+def _renewal_view(ws: Workspace) -> dict:
+    from app.services.settings import get_setting
+
+    return {"sales": {"phone": get_setting("sales_contact", "phone", ""), "email": get_setting("sales_contact", "email", "")},
+            "phone": ws.renewal_phone, "requested_at": ws.renewal_requested_at.isoformat() if ws.renewal_requested_at else None}
+
+
+@bp.get("/workspace/renewal")
+@protect(allow_restricted=True)
+def renewal():
+    return ok(_renewal_view(g.workspace))
+
+
+@bp.post("/workspace/renewal")
+@protect(allow_restricted=True)
+def request_renewal():
+    """Saves the phone and emails every admin, marked urgent. Asking again while the request is open only updates the phone."""
+    d = parse(RenewalIn)
+    ws = g.workspace
+    first = ws.renewal_requested_at is None
+    ws.renewal_phone = d.phone.strip()
+    if first:
+        ws.renewal_requested_at = utcnow()
+        _email_admins(ws, g.user)
+    audit.record("workspace.renewal_requested", entity_type="workspace", entity_id=ws.id, summary=f"Asked to renew, phone {ws.renewal_phone}")
+    db.session.commit()
+    return ok(_renewal_view(ws))
+
+
+def _email_admins(ws: Workspace, user: User) -> None:
+    from flask import current_app
+    from markupsafe import escape
+
+    from app.models import AdminUser
+    from app.services import email as email_service
+
+    to = {a.email for a in db.session.query(AdminUser).filter(AdminUser.status == "active")}
+    to |= {e.strip() for e in current_app.config.get("OPS_ALERT_EMAILS", "").split(",") if "@" in e}
+    link = current_app.config["ADMIN_ORIGIN"].rstrip("/") + f"/workspaces/{ws.id}"
+    html = (f"<div style='font-family:system-ui,sans-serif;font-size:14px;line-height:1.5'><p><b>{escape(ws.name)}</b> wants to renew. Their trial has ended.</p>"
+            f"<p>Call <b>{escape(ws.renewal_phone)}</b> ({escape(user.name)}, {escape(user.email)}).</p>"
+            f"<p><a href='{escape(link)}'>Open the workspace in the Admin panel</a></p></div>")
+    for addr in sorted(to):
+        email_service.send_raw(addr, f"[Urgent] {ws.name} wants to renew: call {ws.renewal_phone}", html, template_key="renewal_request", urgent=True)

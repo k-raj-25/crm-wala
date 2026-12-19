@@ -27,7 +27,7 @@ AREAS: list[dict] = [
     {"key": "learn", "title": "Learn & Grow", "icon": "book", "blurb": "Training videos, society knowledge, builders and real estate learning."},
     {"key": "ai", "title": "AI assistant", "icon": "sparkles", "blurb": "Asking in plain words and approving what it prepares."},
     {"key": "settings", "title": "Settings and team", "icon": "settings", "blurb": "People, roles, appearance, integrations and data."},
-    {"key": "account", "title": "Account and billing", "icon": "card", "blurb": "Your plan, trial, payments and security."},
+    {"key": "account", "title": "Account and trial", "icon": "card", "blurb": "Your free trial, renewal and security."},
 ]
 
 OWNER = ["owner"]
@@ -721,7 +721,7 @@ ARTICLES: list[dict] = [
         "The field shows on New project (step 2), in Edit project details and under More details in the project's Details.",
         "Dropdown, multi-select and yes/no fields become filters on the Projects list. Bulk upload reads a column named like the field."],
        "/app/settings/custom-fields", keywords="custom fields projects own field add extra column land parcel approvals facing park",
-       tips=["Custom fields depend on your plan. If Add field is greyed out, see Plan and billing."], perm="settings.manage"),
+       perm="settings.manage"),
 
     _a("flat-custom-fields", "projects", "Add your own details to flats, different for each size",
        "The owner makes fields like Servant room, Store room, Terrace or Garden area and picks which flat sizes show them.",
@@ -735,7 +735,7 @@ ARTICLES: list[dict] = [
         "If you change a flat's size or type, answers that don't belong to the new size are removed.",
         "Yes/no, dropdown, radio and multi-select fields become filters on Inventory, and every field is a column in the flats export."],
        "/app/settings/custom-fields", keywords="custom fields flats units size bhk default defaults project sizes floor plans servant room store room terrace side terrace garden area extras options yes no radio dropdown 4 bhk penthouse studio edit details add a field add or change fields where custom fields workspace",
-       tips=["Custom fields depend on your plan. If Add field is greyed out, see Plan and billing.", "A flat with no size picked only shows fields that are not limited to a size."], perm="settings.manage"),
+       tips=["A flat with no size picked only shows fields that are not limited to a size."], perm="settings.manage"),
 
     # ---- Sharing with buyers ----------------------------------------------------------------------------------------------
     _a("suggestions", "sharing", "Flats and societies to suggest",
@@ -1275,12 +1275,13 @@ ARTICLES: list[dict] = [
        "/app/settings/data", keywords="export download backup csv data columns all fields zip phone hidden masked", perm="data.export"),
 
     # ---- Account and billing ----------------------------------------------------------------------------------------------
-    _a("billing", "account", "Plan and billing",
-       "Each company starts on a free trial with everything on.",
-       ["Open Billing & plan to see your plan, usage and invoices, and to change plan.",
-        "If a payment fails there is a short grace period, then the account is restricted: you can still log in, pay and export.",
-        "Your data is never deleted for non-payment."],
-       "/app/billing", keywords="billing plan upgrade payment invoice subscription trial price restricted", roles=OWNER, perm="billing.manage"),
+    _a("billing", "account", "Free trial and renewal",
+       "Each new company gets a 15-day free trial.",
+       ["The left menu shows how long your free trial has left.",
+        "When the trial ends, the CRM shows Contact sales to renew, with our phone number and email.",
+        "Type your phone number and click Ask us to call. We get it straight away and call you to renew.",
+        "Until then you can still sign in and export your data. Nothing is deleted."],
+       "/app", keywords="billing plan upgrade payment trial ended expired renew renewal contact sales price restricted call"),
     _a("workspaces", "account", "Switch or create a workspace",
        "One login can belong to several companies.",
        ["Click the company name at the bottom of the left menu.",

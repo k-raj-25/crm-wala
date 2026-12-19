@@ -235,7 +235,7 @@ def logout():
 
 
 @bp.get("/me")
-@protect(workspace=False)
+@protect(workspace=False, allow_restricted=True)  # the app needs it to show the trial-ended screen
 def me():
     return ok(accounts.build_me())
 
