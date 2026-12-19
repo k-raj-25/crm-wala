@@ -186,6 +186,63 @@ export function FunnelBars({ steps, format = (v) => v.toLocaleString() }: { step
   );
 }
 
+export type FunnelStep = { key: string; label: string; value: number | null; icon?: React.ReactNode; group?: string; note?: React.ReactNode; empty?: React.ReactNode };
+
+/** A real funnel: one band per step, each narrowing into the next, so it reads top to bottom as "how many got this far".
+ *  Beside each band: the count, the share kept from the step before and how many dropped off there. A step with no
+ *  figure (value null) is drawn dashed and says so instead of pretending to be zero. When the first and last steps are far
+ *  apart (lakhs of impressions vs a few sales) widths use a log scale so the bottom stays visible; the numbers carry the
+ *  meaning. `group` starts a labelled section (for example the ad steps, then the CRM steps). `compact` keeps the drop-off
+ *  under the count, for narrow cards. */
+export function FunnelDiagram({ steps, format = (v) => v.toLocaleString(), compact, className }: { steps: FunnelStep[]; format?: (v: number) => string; compact?: boolean; className?: string }) {
+  const known = steps.map((s) => s.value).filter((v): v is number => v != null && v > 0);
+  const max = Math.max(...known, 1), min = Math.min(...known, max);
+  const log = max / Math.max(min, 1) > 40;
+  const width = (v: number) => (v <= 0 ? 4 : Math.max(10, log ? (Math.log10(v + 1) / Math.log10(max + 1)) * 100 : (v / max) * 100));
+  const widths = steps.map((s) => (s.value == null ? null : width(s.value)));
+  const ramp = ["var(--seq-2)", "var(--seq-3)", "var(--seq-4)", "var(--seq-5)", "var(--seq-6)"];
+  let prev: number | null = null, lastW = 100;
+  return (
+    <ol className={cn("space-y-1", className)}>
+      {steps.map((s, i) => {
+        const v = s.value, w = widths[i];
+        const next = widths.slice(i + 1).find((x) => x != null) ?? w;
+        const kept = v != null && prev ? Math.round((v / prev) * 1000) / 10 : null;
+        const dropped = v != null && prev != null && prev > v ? prev - v : null;
+        const before = prev;
+        if (v != null && v > 0) prev = v;
+        const shownW = w ?? lastW;
+        if (w != null) lastW = w;
+        const color = ramp[Math.min(Math.floor((i / Math.max(steps.length - 1, 1)) * ramp.length), ramp.length - 1)];
+        const drop = kept != null && kept <= 100 && before != null ? (
+          <span className="tabular text-xs text-fg-subtle">{kept}% kept{dropped ? <>, <span className="text-fg-muted">{format(dropped)} dropped off</span></> : null}</span>
+        ) : null;
+        return (
+          <React.Fragment key={s.key}>
+            {s.group && s.group !== steps[i - 1]?.group && (
+              <li aria-hidden className={cn("flex items-center gap-2 pb-1 text-xs font-medium text-fg-subtle", i > 0 && "pt-3")}><span>{s.group}</span><span className="h-px flex-1 bg-border" /></li>
+            )}
+            <li className={cn("grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] items-center gap-x-3", !compact && "sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,10rem)]")}>
+              <div className="min-w-0 py-1">
+                <p className="flex items-center gap-1.5 truncate text-[0.8125rem] font-medium">{s.icon}<span className="truncate">{s.label}</span></p>
+                <p className="tabular text-base font-semibold leading-tight">{v == null ? <span className="text-sm font-normal text-fg-subtle">{s.empty ?? "Not added"}</span> : format(v)}{s.note && <span className="ml-1.5 text-xs font-normal text-fg-subtle">{s.note}</span>}</p>
+                <div className={cn(!compact && "sm:hidden")}>{drop}</div>
+              </div>
+              <div className="relative h-10" title={v == null ? undefined : `${s.label}: ${format(v)}`}>
+                {w == null
+                  ? <div className="absolute inset-y-1 left-1/2 -translate-x-1/2 rounded-md border border-dashed border-border-strong" style={{ width: `${shownW}%` }} />
+                  : <motion.div className="absolute inset-0" style={{ background: color, clipPath: `polygon(${(100 - w) / 2}% 0, ${(100 + w) / 2}% 0, ${(100 + (next as number)) / 2}% 100%, ${(100 - (next as number)) / 2}% 100%)`, transformOrigin: "50% 50%" }}
+                      initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.6, delay: i * 0.05, ease: "easeOut" }} />}
+              </div>
+              {!compact && <div className="hidden sm:block">{drop}</div>}
+            </li>
+          </React.Fragment>
+        );
+      })}
+    </ol>
+  );
+}
+
 /** Accessible table alternative for any chart. */
 export function ChartTable({ data, columns }: { data: Record<string, unknown>[]; columns: { key: string; label: string; format?: (v: unknown) => string }[] }) {
   return (

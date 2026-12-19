@@ -159,6 +159,34 @@ def lead_funnel(ws, start, end, owner=None) -> list[dict]:
     return [{"status": k, "count": rows.get(k, 0)} for k in order]
 
 
+def lead_journey(ws, start, end, owner=None) -> list[dict]:
+    """Leads that came in between start and end, and how far each has got so far. A lead counts for every step up to the
+    furthest one it reached (a lead that booked counts as visited and interested too), so the steps only ever shrink and
+    the gap between two steps is the leads that stopped there. Same steps as the CRM part of Marketing & ROI."""
+    from app.models import Unit
+    from app.services.marketing import BOOKING_PROBABILITY, QUALIFIED_STATUSES
+
+    L, now = Lead, utcnow()
+    linked = or_(Deal.lead_id == L.id, Deal.id == L.converted_deal_id, and_(L.converted_contact_id.isnot(None), Deal.contact_id == L.converted_contact_id))
+    deal = [Deal.workspace_id == L.workspace_id, Deal.deleted_at.is_(None), linked]
+    sold = db.session.query(Deal.id).filter(*deal, Deal.status == "won").exists()
+    booked = db.session.query(Deal.id).join(PipelineStage, PipelineStage.id == Deal.stage_id).outerjoin(Unit, Unit.id == Deal.unit_id).filter(
+        *deal, Deal.status != "lost", or_(Deal.status == "won", and_(PipelineStage.kind == "open", PipelineStage.probability >= BOOKING_PROBABILITY), Unit.status.in_(("booked", "sold")))).exists()
+    visited = db.session.query(Meeting.id).filter(
+        Meeting.workspace_id == L.workspace_id, Meeting.deleted_at.is_(None), Meeting.kind == "site_visit", Meeting.status != "canceled",
+        or_(Meeting.status == "completed", Meeting.starts_at <= now),
+        or_(Meeting.lead_id == L.id, and_(L.converted_contact_id.isnot(None), Meeting.contact_id == L.converted_contact_id),
+            Meeting.deal_id.in_(db.session.query(Deal.id).filter(Deal.deleted_at.is_(None), linked)))).exists()
+    has_deal = db.session.query(Deal.id).filter(*deal).exists()
+    reach = [booked, or_(booked, visited), or_(booked, visited, has_deal, L.status.in_(QUALIFIED_STATUSES), L.converted_at.isnot(None))]
+    n, interested, site, book, buy = db.session.query(func.count(), func.count().filter(reach[2]), func.count().filter(reach[1]), func.count().filter(reach[0]),
+                                                      func.count().filter(sold)).filter(
+        L.workspace_id == ws, L.deleted_at.is_(None), *_lv(), *([L.owner_id == owner] if owner else []), L.created_at >= start, L.created_at <= end).one()
+    return [{"key": "leads", "label": "New leads", "count": n}, {"key": "qualified", "label": "Interested", "count": interested},
+            {"key": "site_visits", "label": "Visited a site", "count": site}, {"key": "bookings", "label": "Booked (token paid)", "count": book},
+            {"key": "sales", "label": "Bought", "count": buy}]
+
+
 def sales_funnel(ws, start, end, owner=None) -> list[dict]:
     """Deals created in range, by the furthest stage reached (current stage position as proxy)."""
     from app.api.v1.deals import default_pipeline
