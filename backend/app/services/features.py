@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import uuid
 
 from app.core.features import ALL_PACKS, BASIC, PACKS
 from app.extensions import db
@@ -42,9 +43,16 @@ def workspace_features(ws: Workspace) -> set[str]:
     return {f for f in pack_features(ALL_PACKS if src.is_demo else src.addons) if _flag_on(flags.get(f), str(ws.id))}
 
 
-def has(ws: Workspace, feature: str) -> bool:
-    """For background jobs, which run without a signed-in user (g.features)."""
-    return feature in workspace_features(ws)
+def ws_has(workspace_id, feature: str | tuple[str, ...]) -> bool:
+    """For background jobs and hooks, which run without a signed-in user (g.features). A tuple = any of them.
+    shortcut: reads the flags table on each call; fine for tens of workspaces per job run, cache per run if jobs get slow."""
+    ws = db.session.get(Workspace, workspace_id if isinstance(workspace_id, uuid.UUID) else uuid.UUID(str(workspace_id)))
+    return ws is not None and bool(workspace_features(ws).intersection((feature,) if isinstance(feature, str) else feature))
+
+
+def only_with(workspace_ids, feature: str | tuple[str, ...]) -> list:
+    """Starter mode: the workspaces (of these) that have the feature on. Jobs skip the rest and leave their queued work waiting."""
+    return [w for w in workspace_ids if ws_has(w, feature)]
 
 
 def plan_limits(ws: Workspace) -> dict:

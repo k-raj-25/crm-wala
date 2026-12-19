@@ -673,6 +673,9 @@ def process_all() -> dict:
     now = utcnow()
     wids = [w for (w,) in db.session.query(WhatsAppCampaign.workspace_id).filter(
         or_(WhatsAppCampaign.status == "sending", (WhatsAppCampaign.status == "scheduled") & (WhatsAppCampaign.scheduled_at <= now))).distinct().limit(200)]
+    from app.services.features import only_with
+
+    wids = only_with(wids, "whatsapp_integration")  # Starter mode: paused while WhatsApp is off, carries on when it is back
     out: Counter = Counter()
     for wid in wids:
         out.update(process(wid))

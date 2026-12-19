@@ -377,6 +377,9 @@ def process_followups(limit: int = 200) -> dict:
     now = utcnow()
     wids = [w for (w,) in db.session.query(WhatsAppFlowRun.workspace_id).filter(
         WhatsAppFlowRun.status == "waiting", WhatsAppFlowRun.followup_due <= now).distinct().limit(50)]
+    from app.services.features import only_with
+
+    wids = only_with(wids, "whatsapp_integration")
     out: Counter = Counter()
     for wid in wids:
         with tenant_scope(wid):

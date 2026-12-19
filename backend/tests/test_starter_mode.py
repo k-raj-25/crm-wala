@@ -57,3 +57,33 @@ def test_usage_report_finds_used_packs(app):
 
 def test_every_help_article_pack_exists():
     assert {a["feature"] for a in help_guide.ARTICLES} - {None} <= set(ALL_PACKS)
+
+
+def test_pack_off_is_refused_by_its_api_and_skipped_by_its_job(app):
+    """Guards Starter mode on the server: a hidden pack can't be reached by an old link, and its jobs leave queued work waiting."""
+    import datetime as dt
+
+    from app.jobs.tasks import send_scheduled_emails
+    from app.models import Email, User
+
+    cl, _ = signup(app, starter=True)
+    assert cl.get("/api/v1/rentals").status_code == 402  # blueprint-wide: the Rentals pack is off
+    assert cl.get("/api/v1/leads").status_code == 200  # basic
+    wid = _ws(app)
+    with app.app_context(), bypass_scope():
+        uid = db.session.query(User.id).scalar()
+        db.session.add(Email(workspace_id=wid, user_id=uid, status="scheduled", subject="Hi", body="Hello", to_addresses=["a@b.io"],
+                             scheduled_at=dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=5)))
+        db.session.commit()
+        assert send_scheduled_emails() == {"sent": 0}
+        assert db.session.query(Email.status).scalar() == "scheduled"  # paused, not failed
+        db.session.get(Workspace, wid).addons = ["rentals"]
+        db.session.commit()
+    assert cl.get("/api/v1/rentals").status_code == 200
+
+
+def test_gated_blueprints_exist(app):
+    from app.core.features import BLUEPRINT_FEATURE, PACKS
+
+    assert set(BLUEPRINT_FEATURE) <= set(app.blueprints)
+    assert {p for v in BLUEPRINT_FEATURE.values() for p in ((v,) if isinstance(v, str) else v)} <= set(PACKS)

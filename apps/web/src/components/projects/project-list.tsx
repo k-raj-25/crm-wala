@@ -134,7 +134,7 @@ function ProjectRow({ p }: { p: Project }) {
 export function ProjectList() {
   const { can, has } = useAccess();
   // Managers and sales reps see only the projects the owner assigned them (Settings > Project access).
-  const limited = useQuery({ queryKey: ["project-access"], staleTime: 5 * 60_000, queryFn: () => api.get<{ limited: boolean }>("/api/v1/project-access/settings") }).data?.limited;
+  const limited = useQuery({ queryKey: ["project-access"], staleTime: 5 * 60_000, enabled: has("advanced_permissions"), queryFn: () => api.get<{ limited: boolean }>("/api/v1/project-access/settings") }).data?.limited;
   const sp = useSearchParams(); const router = useRouter();
   const [q, setQ] = React.useState(sp.get("q") ?? ""); const dq = useDebounce(q);
   // Every filter lives in the address bar, so opening a project and coming back keeps them. Place filters (country…sector,

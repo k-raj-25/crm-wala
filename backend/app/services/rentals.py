@@ -340,7 +340,9 @@ def process_all(now: dt.datetime | None = None) -> dict:
     out = {"workspaces": 0, "reminded": 0, "escalated": 0}
     wids = [w for (w,) in db.session.query(RentalAgreement.workspace_id).filter(
         RentalAgreement.deleted_at.is_(None), RentalAgreement.renewal_status == "pending").distinct()]
-    for wid in wids:
+    from app.services.features import only_with
+
+    for wid in only_with(wids, "rentals"):
         with tenant_scope(wid):
             ws = db.session.get(Workspace, wid)
             if ws is None:

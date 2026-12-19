@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { api } from "./api";
 import { useBackgroundPoll } from "./sleep-mode";
+import { useAccess } from "./queries";
 
 export type PresenceState = "online" | "busy" | "screen_sharing" | "away" | "offline";
 export type Presence = { state: PresenceState; label: string; last_seen_at: string | null; until?: string | null };
@@ -81,7 +82,8 @@ if (typeof window !== "undefined") {
 }
 const isIdle = () => Date.now() - lastActive > IDLE_MS;
 
-export function useChatPulse(enabled = true) {
+export function useChatPulse(on = true) {
+  const enabled = useAccess().has("team_chat") && on;
   const [hidden, setHidden] = React.useState(false);
   React.useEffect(() => {
     const f = () => setHidden(document.visibilityState === "hidden");

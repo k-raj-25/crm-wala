@@ -125,6 +125,10 @@ def safe_url(url: str) -> bool:
 
 
 def dispatch(workspace_id, trigger: str, payload: dict) -> int:
+    from app.services.features import ws_has
+
+    if not ws_has(workspace_id, "automation_builder"):  # Starter mode: automations wait while the pack is off
+        return 0
     autos = db.session.query(Automation).filter(Automation.workspace_id == workspace_id, Automation.is_active.is_(True), Automation.deleted_at.is_(None),
                                                 Automation.trigger_type == trigger).all()
     n = 0
@@ -200,7 +204,9 @@ def resume_due(limit: int = 200) -> int:
     n = 0
     with bypass_scope():
         due = db.session.query(AutomationRun).filter(AutomationRun.status == "waiting", AutomationRun.resume_at <= utcnow()).order_by(AutomationRun.resume_at).limit(limit).all()
-        refs = [(r.id, r.workspace_id) for r in due]
+        from app.services.features import ws_has
+
+        refs = [(r.id, r.workspace_id) for r in due if ws_has(r.workspace_id, "automation_builder")]
     for rid, wid in refs:
         with tenant_scope(wid):
             run = db.session.get(AutomationRun, rid)

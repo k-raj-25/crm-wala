@@ -195,7 +195,9 @@ def send_reminders(now: dt.datetime | None = None) -> dict:
     from app.core.tenant import tenant_scope
 
     now = now or utcnow()
-    ids = {w for (w,) in db.session.query(VisitFeedback.workspace_id).filter(VisitFeedback.status == "pending").distinct()}
+    from app.services.features import only_with
+
+    ids = only_with({w for (w,) in db.session.query(VisitFeedback.workspace_id).filter(VisitFeedback.status == "pending").distinct()}, "map")
     sent = failed = 0
     for wid in ids:
         try:

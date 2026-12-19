@@ -229,7 +229,9 @@ def sync_due() -> dict:
     rows = [(i.id, i.workspace_id, i.provider) for i in db.session.query(Integration).filter(Integration.provider.in_(tuple(PROVIDERS)), Integration.status.in_(("connected", "error")),
                                                                                          Integration.mode == "live")
             if not i.last_synced_at or now - i.last_synced_at >= dt.timedelta(hours=6)]
-    for iid, wid, prov in rows:
+    from app.services.features import ws_has
+
+    for iid, wid, prov in [r for r in rows if ws_has(r[1], "advanced_reports")]:
         try:
             with tenant_scope(wid):
                 i, ws = db.session.get(Integration, iid), db.session.get(Workspace, wid)

@@ -411,7 +411,9 @@ def sync_due() -> dict:
     now, done = utcnow(), {}
     rows = [(i.id, i.workspace_id) for i in db.session.query(Integration).filter(Integration.provider == PROVIDER, Integration.status.in_(("connected", "error")))
             if not i.last_synced_at or now - i.last_synced_at >= EVERY - dt.timedelta(minutes=1)]
-    for iid, wid in rows:
+    from app.services.features import ws_has
+
+    for iid, wid in [(i, w) for i, w in rows if ws_has(w, "integrations")]:
         try:
             with tenant_scope(wid):
                 i, ws = db.session.get(Integration, iid), db.session.get(Workspace, wid)

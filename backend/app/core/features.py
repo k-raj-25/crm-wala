@@ -24,6 +24,17 @@ PACKS: dict[str, dict] = {
 }
 ALL_PACKS = list(PACKS)
 
+# Starter mode on the server: every endpoint of these blueprints needs the pack (a tuple = any of them).
+# "training" stays open: /training/me backs the new-member tour every workspace has.
+BLUEPRINT_FEATURE: dict[str, str | tuple[str, ...]] = {
+    "automations": "automation_builder", "broker_requirements": "broker_requirements", "calling": "calling", "team_chat": "team_chat",
+    "whatsapp": "whatsapp_integration", "wa_campaigns": "whatsapp_integration", "wa_flows": "whatsapp_integration",
+    "emails": "email", "company_email": "email", "auto_welcome": ("email", "whatsapp_integration"),
+    "first_call": "reminders", "quiet_leads": "reminders", "reminders": "reminders", "rentals": "rentals", "learn": "learn",
+    "marketing": "advanced_reports", "motivation": "motivation", "lead_routing": "advanced_permissions", "lead_visibility": "advanced_permissions",
+    "project_access": "advanced_permissions", "shortlists": "map", "visit_feedback": "map",
+}
+
 FEATURES: dict[str, str] = {"custom_fields": "Custom fields", **{k: v["name"] for k, v in PACKS.items()},
                             "email_tracking": "Email tracking", "ai_insights": "AI Insights"}
 
