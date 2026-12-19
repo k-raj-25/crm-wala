@@ -133,16 +133,17 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   const tail = items.filter((n) => n.href === "/app/settings");
   // Same sections for everyone; a section whose pages this person can't open isn't shown at all.
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: items.filter((n) => n.group === g.key) })).filter((g) => g.items.length);
-  // One section open at a time, remembered per person on this device. Opening a page opens its section.
-  const [open, setOpen] = useLocalStorage<NavGroup | null>(`nav-open-group:${me?.user?.id ?? "anon"}`, "work");
+  // Sections open and fold independently; the open set is remembered per person on this device. Opening a page opens its section.
+  const [open, setOpen] = useLocalStorage<NavGroup[]>(`nav-open-groups:${me?.user?.id ?? "anon"}`, ["work"]);
+  const openGroup = React.useCallback((g: NavGroup) => setOpen((p) => (p.includes(g) ? p : [...p, g])), [setOpen]);
   const here = groupOf(pathname);
-  React.useEffect(() => { if (here) setOpen(here); }, [here, me?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { if (here) openGroup(here); }, [here, me?.user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // The guided tour asks for a menu item that may sit in a closed section: open that section for it.
   React.useEffect(() => {
-    const reveal = (e: Event) => { const g = NAV.find((n) => navKey(n.href) === (e as CustomEvent<string>).detail)?.group; if (g) setOpen(g); };
+    const reveal = (e: Event) => { const g = NAV.find((n) => navKey(n.href) === (e as CustomEvent<string>).detail)?.group; if (g) openGroup(g); };
     window.addEventListener("crm:reveal-nav", reveal);
     return () => window.removeEventListener("crm:reveal-nav", reveal);
-  }, [setOpen]);
+  }, [openGroup]);
   const trialLeft = me?.subscription?.status === "trialing" ? me.subscription.access.seconds_left : null;
   return (
     <aside className={cn("ai:!hidden glass sticky top-3 my-3 ml-3 hidden h-[calc(100dvh-24px)] shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm transition-[width] duration-200 ease-out md:flex", collapsed ? "w-[68px]" : "w-[248px]")} aria-label="Sidebar">
@@ -154,11 +155,11 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
         {home.map(renderItem)}
         {groups.map((g) => {
           if (collapsed) return <div key={g.key} role="group" aria-label={g.label} className="space-y-0.5"><div className="mx-3 my-2 h-px bg-border" />{g.items.map(renderItem)}</div>;
-          const isOpen = open === g.key;
+          const isOpen = open.includes(g.key);
           const due = g.items.reduce((s, n) => s + badge(n.href), 0);
           return (
             <div key={g.key} role="group" aria-label={g.label} className="pt-1.5">
-              <button type="button" data-tour={`nav-group-${g.key}`} onClick={() => setOpen(isOpen ? null : g.key)} aria-expanded={isOpen} aria-controls={`nav-group-${g.key}`}
+              <button type="button" data-tour={`nav-group-${g.key}`} onClick={() => setOpen((p) => (isOpen ? p.filter((k) => k !== g.key) : [...p, g.key]))} aria-expanded={isOpen} aria-controls={`nav-group-${g.key}`}
                 className={cn("flex h-8 w-full items-center gap-2 rounded-lg px-3 text-left text-[0.6875rem] font-semibold uppercase tracking-wider transition-colors hover:bg-surface-hover hover:text-fg", isOpen || g.items.some((n) => active(n.href)) ? "text-fg-muted" : "text-fg-subtle")}>
                 <span className="flex-1 truncate">{g.label}</span>
                 {!isOpen && due > 0 && <Badge tone="primary" className="normal-case tracking-normal">{due}</Badge>}
