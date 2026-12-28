@@ -20,7 +20,7 @@
   --bg: #eef1f8;
   --bg-subtle: rgba(30, 41, 94, 0.05);
   --board-col: rgba(30, 41, 94, 0.1); /* Pipeline/Tasks board columns: darker than bg-subtle so they stand out in light */
-  --lead-card: #fafaf7; /* Pipeline columns and lead cards: off-white in light, the normal dark surface in dark */
+  --lead-card: #fafaf7; /* Pipeline lead cards and empty drop area: off-white in light, the normal dark surface in dark */
   --board-card: rgba(255, 255, 255, 0.82); /* cards on those columns stay bright over the darker column */
   --surface: rgba(255, 255, 255, 0.56);
   --surface-2: rgba(255, 255, 255, 0.38);
