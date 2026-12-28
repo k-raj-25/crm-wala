@@ -49,6 +49,7 @@ def put_company():
     ch = parse(CompanyIn).model_dump(exclude_none=True)
     before = svc.company_for(g.workspace)
     after = svc.save_company(g.workspace, ch)
+    svc.save_personal(g.user, dict.fromkeys(ch))  # an older pick of the owner's own would hide the change on their screen
     audit.record("workspace.appearance_updated", entity_type="workspace", entity_id=g.workspace.id, summary="Appearance updated",
                  before=before, after=after)
     db.session.commit()

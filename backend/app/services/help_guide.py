@@ -1230,7 +1230,7 @@ ARTICLES: list[dict] = [
         "The moving pictures also pause by themselves while you are in another tab or app, so the CRM never slows down a video or anything else you are using. They carry on when you come back.",
         "The owner decides whether employees may change their own view.",
         "Light or dark is always your own choice, even when the owner has switched that off: pick it in Settings, Appearance & language, or press Dark mode or Light mode in the menu under your name. "
-        "The owner's choice is only where everyone starts."],
+        "The owner's choice is only where everyone starts. When the owner changes something for everyone, their own screen follows it too."],
        "/app/settings/appearance", keywords="appearance theme dark light mode night text size bigger font sunlight colour look simple glass ai designed aurora gradient new theme style slow lag video battery"),
     _a("language", "settings", "Change the language",
        "See the CRM in English, Hindi, Hinglish or Punjabi. It is always your own choice.",
