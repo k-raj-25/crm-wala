@@ -195,7 +195,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
       panes={{
         notes: <NotesTab scope={scope} />, tasks: <TasksTab scope={scope} />, emails: <EmailsTab scope={scope} defaults={composeDefaults} />, calls: <CallsTab scope={scope} />,
         meetings: <MeetingsTab scope={scope} />, files: <FilesTab scope={scope} />,
-        whatsapp: wa ? <WhatsAppTab entity="lead" id={id} firstName={rec.first_name as string} name={name} draft={draft} onPopOut={() => setTab("overview")} /> : null,
+        whatsapp: wa ? <WhatsAppTab entity="lead" id={id} firstName={rec.first_name as string} name={name} draft={draft} onPopOut={() => setTab("communication")} /> : null,
       }}
       ai={has("ai_assistant") && can("ai.use") ? <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary-soft/60 to-surface p-4" data-card="summary">
         <div className="flex items-center justify-between gap-2"><p className="flex items-center gap-2 text-sm font-semibold">{ai?.ai ? <Sparkles className="size-4 text-primary" /> : <StickyNote className="size-4 text-primary" />}{aiTitle}</p>{!ai && <Button size="xs" variant="soft" onClick={runAi} loading={aiBusy}>Summarize</Button>}</div>

@@ -11,6 +11,7 @@ import {
 import { AsyncSelect, MemberSelect } from "@/components/forms/fields";
 import { PageContainer, PageHeader } from "@/components/shell/page";
 import { api } from "@/lib/api";
+import { waNumber } from "@/lib/wa-chat";
 import { useAccess } from "@/lib/queries";
 
 /* ---------- types ---------- */
@@ -64,8 +65,6 @@ const timeLabel = (t: string | null) => {
 };
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
-const digits = (p: string | null) => (p ?? "").replace(/\D/g, "");
-const waNumber = (p: string | null) => { const d = digits(p); return d.length === 10 ? `91${d}` : d; };
 
 /** "₹1.8 Cr", "₹45,000/month", "₹1.5 Cr – ₹2 Cr", "up to ₹2 Cr". */
 export function priceLabel(r: Pick<BrokerRequirement, "kind" | "deal" | "price_min" | "price_max">) {

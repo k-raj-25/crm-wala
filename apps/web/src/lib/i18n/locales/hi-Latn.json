@@ -3927,5 +3927,16 @@
 "Project Search": "Project khojein",
 "Advanced Search": "Advanced search",
 "Property shortcuts": "Property shortcuts",
-"Back to {0}": "{0} par wapas"
+"Back to {0}": "{0} par wapas",
+"From the company number": "Company ke number se",
+"Opens your phone app, then log it here": "Aapka phone app khulega, phir call yahan log karein",
+"Note a call you made": "Ki hui call note karein",
+"No phone number yet": "Abhi phone number nahi hai",
+"Opens WhatsApp": "WhatsApp khulega",
+"Last message {0}": "Aakhri message {0}",
+"Chat from here": "Yahin se chat karein",
+"No email address yet": "Abhi email address nahi hai",
+"Opens your email app": "Aapka email app khulega",
+"Write it here": "Yahin likhein",
+"Calls, WhatsApp messages and emails with this lead will show here.": "Is lead ke saath calls, WhatsApp messages aur emails yahan dikhenge."
 }

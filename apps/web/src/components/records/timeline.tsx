@@ -84,11 +84,11 @@ export function ActivityCards({ entity, id, max = 6, onAll }: { entity: string; 
   );
 }
 
-export function Timeline({ entity, id, types, userId, showRelated }: { entity?: string; id?: string; types?: string; userId?: string; showRelated?: boolean }) {
+export function Timeline({ entity, id, types, userId, showRelated, empty }: { entity?: string; id?: string; types?: string; userId?: string; showRelated?: boolean; /** what to say when there is nothing yet */ empty?: { title: string; description: string } }) {
   const q = useTimeline(entity, id, types, userId);
   const items = q.data?.pages.flatMap((p) => p.data) ?? [];
   if (q.isLoading) return <SkeletonRows rows={5} />;
-  if (!items.length) return <EmptyState compact icon={<CalendarClock />} title="No activity yet" description="Emails, WhatsApp messages, calls, notes and stage changes will build a timeline here." />;
+  if (!items.length) return <EmptyState compact icon={<CalendarClock />} title={empty?.title ?? "No activity yet"} description={empty?.description ?? "Emails, WhatsApp messages, calls, notes and stage changes will build a timeline here."} />;
   return (
     <div className="relative">
       <span className="absolute bottom-6 left-[15.5px] top-4 w-px bg-gradient-to-b from-border-strong via-border to-transparent" aria-hidden />

@@ -72,6 +72,9 @@ export function LiveCalls() {
   const incomingId = ph.call?.kind === "in" ? ph.call.id : null;
   React.useEffect(() => { if (incomingId) qc.invalidateQueries({ queryKey: ["live-calls"] }); }, [incomingId, qc]);
   const q = useQuery({ queryKey: ["live-calls"], enabled: ok, refetchInterval: (x) => (x.state.status === "error" ? 30_000 : (x.state.data?.length ? 3_000 : 8_000)), queryFn: () => api.get<LiveCall[]>("/api/v1/calling/active") });
+  // a call that starts or ends is written to the lead's history by the server, so read that again
+  const ids = q.data?.map((c) => c.id).join(); const was = React.useRef(ids);
+  React.useEffect(() => { if (was.current !== undefined && was.current !== ids) for (const k of ["timeline", "calls"]) qc.invalidateQueries({ queryKey: [k] }); was.current = ids; }, [ids, qc]);
   const [hidden, setHidden] = React.useState<string[]>([]);
   const calls = (q.data ?? []).filter((c) => !hidden.includes(c.id));
   useTicker(calls.length > 0);
