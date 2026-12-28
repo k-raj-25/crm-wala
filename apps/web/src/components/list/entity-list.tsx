@@ -12,6 +12,7 @@ import type { SavedView } from "@/lib/types";
 import { AskAiSearch } from "../ai/lead-ask-search";
 import { MemberSelect, TagInput } from "../forms/fields";
 import { PlaceFields } from "../places/place-filters";
+import { funnelDates, funnelLabel } from "@/lib/sales-funnel";
 import { PLACE_PARAMS, placeFrom, usePlaces } from "@/lib/places";
 import { PageContainer, PageHeader } from "../shell/page";
 import { useHoldToReorder } from "./hold-to-reorder";
@@ -94,7 +95,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
 
   const defKeys = (f: FilterDef): string[] => (f.kind === "range" ? [f.param + "_min", f.param + "_max"] : f.kind === "date" ? [f.param + "_from", f.param + "_to"] : f.kind === "place" ? [...PLACE_PARAMS] : [f.param]);
   const filterKeys = new Set(cfg.filters.flatMap(defKeys));
-  const specialKeys = ["follow_up", "stale_days", "closing", "status", "owner_id"];
+  const specialKeys = ["funnel", "follow_up", "stale_days", "closing", "status", "owner_id"];
   const activeFilters = [...params.entries()].filter(([k, v]) => (filterKeys.has(k) || specialKeys.includes(k)) && v);
   const activeViewId = params.get("view");
   // A project filter is an id in the address bar; show its name on the chip.
@@ -221,7 +222,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
         )}
         {activeFilters.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-2 px-3 py-2">
-            {activeFilters.map(([k, v]) => { if (k === "project_id") v = projectName(v); return <span key={k} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-2.5 pr-1 text-xs"><span className="text-fg-subtle">{k === "project_id" ? "project" : k.replace(/_/g, " ")}:</span><span className="font-medium">{v === "me" ? "me" : v.length > 24 ? v.slice(0, 24) + "…" : v}</span><button aria-label={`Remove ${k} filter`} onClick={() => setParam(k, null)} className="rounded-full p-0.5 hover:bg-bg-subtle"><X className="size-3" /></button></span>; })}
+            {activeFilters.map(([k, v]) => { if (k === "project_id") v = projectName(v); if (k === "funnel") v = [funnelLabel(v), funnelDates(params.get("funnel_from"), params.get("funnel_to"))].filter(Boolean).join(", "); return <span key={k} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-2.5 pr-1 text-xs"><span className="text-fg-subtle">{k === "project_id" ? "project" : k.replace(/_/g, " ")}:</span><span className="font-medium">{v === "me" ? "me" : k !== "funnel" && v.length > 24 ? v.slice(0, 24) + "…" : v}</span><button aria-label={`Remove ${k} filter`} onClick={() => (k === "funnel" ? setParams({ funnel: null, funnel_from: null, funnel_to: null }) : setParam(k, null))} className="rounded-full p-0.5 hover:bg-bg-subtle"><X className="size-3" /></button></span>; })}
           </div>
         )}
 

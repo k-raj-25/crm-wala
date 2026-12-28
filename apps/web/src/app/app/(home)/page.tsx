@@ -4,6 +4,7 @@ import { Eye, EyeOff, SlidersHorizontal } from "lucide-react";
 import * as React from "react";
 import { Avatar, AreaTrend, BarsChart, Button, Card, CardBody, CardHeader, FunnelBars, FunnelDiagram, LineTrend, Popover, PopoverContent, PopoverTrigger, Segmented, Select, Switch, cn, formatMoneyCompact, formatNumber, formatPercent } from "@crm/ui";
 import { ActivityFeed, GettingStarted, Metric, NextBestActions, TodaysFocus, type Focus } from "@/components/dashboard/widgets";
+import { SalesFunnelCard } from "@/components/dashboard/sales-funnel";
 import { InventorySnapshot } from "@/components/dashboard/inventory";
 import { DoThisNext } from "@/components/leads/next-action";
 import { FirstCallReport } from "@/components/leads/first-call";
@@ -26,10 +27,10 @@ type Dash = {
   deal_velocity: { period: string; avg_days: number; deals: number }[]; forecast: { period: string; best_case: number; weighted: number; commit: number; deals: number }[];
   activity_feed: Activity[]; focus: Focus;
 };
-const WIDGETS = [["next", "Do this next"], ["first_call", "First-call speed"], ["focus", "Today's Focus"], ["inventory", "Your inventory"], ["metrics", "Key metrics"], ["revenue", "Sales over time"], ["pipeline", "Deals in progress"], ["lead_funnel", "Lead conversion"], ["sales_funnel", "Deal funnel"], ["velocity", "Deal velocity"], ["forecast", "Sales forecast"], ["activity", "Recent activity"], ["nba", "Next best actions"]] as const;
+const WIDGETS = [["next", "Do this next"], ["first_call", "First-call speed"], ["focus", "Today's Focus"], ["inventory", "Your inventory"], ["metrics", "Key metrics"], ["funnel", "Sales funnel"], ["revenue", "Sales over time"], ["pipeline", "Deals in progress"], ["lead_funnel", "Lead conversion"], ["sales_funnel", "Deal funnel"], ["velocity", "Deal velocity"], ["forecast", "Sales forecast"], ["activity", "Recent activity"], ["nba", "Next best actions"]] as const;
 /** Starter mode: widgets that belong to an add-on pack. */
-const WIDGET_FEATURE: Record<string, string> = { first_call: "reminders", revenue: "advanced_reports", pipeline: "advanced_reports", lead_funnel: "advanced_reports", sales_funnel: "advanced_reports", velocity: "advanced_reports", forecast: "advanced_reports", activity: "advanced_reports", nba: "ai_assistant" };
-const LATE = ["next", "first_call"]; // widgets added after people had saved theirs
+const WIDGET_FEATURE: Record<string, string> = { first_call: "reminders", funnel: "advanced_reports", revenue: "advanced_reports", pipeline: "advanced_reports", lead_funnel: "advanced_reports", sales_funnel: "advanced_reports", velocity: "advanced_reports", forecast: "advanced_reports", activity: "advanced_reports", nba: "ai_assistant" };
+const LATE = ["next", "first_call", "funnel"]; // widgets added after people had saved theirs
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const fmtMonth = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
 
@@ -47,7 +48,7 @@ export default function Home() {
   const scope: "team" | "mine" | "member" = !isOwner ? "mine" : person ? "member" : pick === "mine" ? "mine" : "team";
   const memberId = person?.user_id;
   const saved = me?.user.preferences.dashboard_widgets;
-  // "Do this next" and "First-call speed" came after people had saved their widgets, so they are on unless hidden ("hide:next") rather than off unless listed.
+  // "Do this next", "First-call speed" and "Sales funnel" came after people had saved their widgets, so they are on unless hidden ("hide:next") rather than off unless listed.
   const enabled = new Set([...(saved ?? WIDGETS.map(([k]) => k)).filter((k) => !LATE.includes(k) && !k.startsWith("hide:")), ...LATE.filter((k) => !saved?.includes(`hide:${k}`))]);
   const canReports = can("reports.read");
   const q = useQuery({ queryKey: ["dashboard", days, scope, memberId], enabled: canReports && (!isOwner || !!members.data), queryFn: () => api.get<Dash>("/api/v1/dashboard", { days, scope, member_id: memberId }), refetchInterval: 120_000 });
@@ -86,7 +87,7 @@ export default function Home() {
           <Popover><PopoverTrigger asChild><Button variant="secondary" size="sm"><SlidersHorizontal /> Customize</Button></PopoverTrigger>
             <PopoverContent align="end" className="w-64"><p className="mb-3 text-sm font-semibold">Dashboard widgets</p><ul className="space-y-2.5">{WIDGETS.filter(([k]) => widgetOn(k)).map(([k, l]) => <li key={k} className="flex items-center justify-between text-sm"><span className="flex items-center gap-2 text-fg-muted">{enabled.has(k) ? <Eye className="size-4" /> : <EyeOff className="size-4" />}{l}</span><Switch checked={enabled.has(k)} onCheckedChange={() => toggle(k)} aria-label={`Show ${l}`} /></li>)}</ul></PopoverContent></Popover>
         </>} />
-      {/* Layout, top to bottom: the key numbers in one strip (eight across when there is room for them at the chosen text size, else 4 + 4), then what to act on today (Do this next + Today's Focus) beside
+      {/* Layout, top to bottom: the key numbers in one strip (eight across when there is room for them at the chosen text size, else 4 + 4), the sales funnel, then what to act on today (Do this next + Today's Focus) beside
           the inventory, then the charts in a three-column grid. Every row is a grid with equal-height cards, so nothing
           leaves a wide empty band; each widget still follows Customize. */}
       <Stagger className="space-y-4">
@@ -103,6 +104,7 @@ export default function Home() {
             <Metric icon={Target} label="Open deals" loading={loading} value={failed ? "—" : formatNumber(m?.active_deals.value)} href="/app/deals" sub="open right now" />
             <Metric icon={ListChecks} label="To-dos today" loading={loading} value={failed ? "—" : formatNumber(m?.tasks_due_today.value)} href="/app/tasks" sub={scope === "mine" ? "assigned to you" : person ? `assigned to ${person.name.split(" ")[0]}` : "across the team"} />
           </div></StaggerItem>)}
+        {show("funnel") && can("leads.read") && (!isOwner || !!members.data) && <StaggerItem><SalesFunnelCard scope={scope} memberId={memberId} /></StaggerItem>}
         {(acts || stock) && (
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-12" data-dash="today">
             {acts && <div className={cn("flex min-w-0 flex-col gap-4", stock ? "xl:col-span-8" : "xl:col-span-12")}>

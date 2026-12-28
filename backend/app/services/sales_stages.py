@@ -1,0 +1,157 @@
+"""The sales funnel on Home: where every lead stands, worked out from what is already in the CRM (nothing extra to fill in).
+
+    All leads -> Not connected | Connected -> Potential | Hot
+    Potential and Hot each: Follow-up -> Site visit -> Negotiation -> Token paid -> Closed | Lost
+
+- Connected: someone has dealt with the client: the lead is past New enquiry / Awaiting review, or it has an answered call,
+  a completed meeting, a site visit that took place, or a deal. Contacted with only unanswered calls is still Not connected.
+- Hot: lead score of 70 or more (the same line as the "Hot leads" view) or a "hot" tag. Marking a lead lost takes points off
+  its score, so those are added back first: losing a hot lead doesn't turn it into a potential one.
+- Site visit / Negotiation / Token paid: the furthest the lead got, from its site visits and from its deals' stage. Workspaces
+  can rename stages, so a stage is recognised by its chance of closing (30 / 70 / 90 in the default pipeline).
+  A lost deal counts for the stages it had passed before it was lost.
+- Closed: a won deal. Lost: no open or won deal, and the lead is Lost / Not interested or its deal was lost.
+
+The numbers and the lead list behind each number come from the same query (`facts`), so they always agree.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+
+from flask import g
+from sqlalchemy import String, and_, case, cast, func, literal, or_, select, union
+from sqlalchemy.dialects.postgresql import ARRAY
+
+from app.core.errors import bad_request
+from app.extensions import db
+from app.models import Activity, Call, Deal, Lead, Meeting, PipelineStage, Unit
+from app.models.base import utcnow
+from app.services import attendance, lead_visibility
+from app.services.marketing import BOOKING_PROBABILITY
+from app.services.motivation import HOT_SCORE
+from app.services.scoring import STATUS_POINTS
+
+NOT_CONNECTED = ("new", "pending_review")
+LOST = ("lost", "unqualified")
+VISIT_PROBABILITY, NEGOTIATION_PROBABILITY = 30, 70  # "Site Visit" and "Negotiation" in the default pipeline
+STAGES = ("follow_up", "site_visit", "negotiation", "token_paid", "closed")  # in order; a lead's `depth` is 1 to 5
+KINDS = ("potential", "hot")
+RANGES = {"today": 1, "7d": 7, "30d": 30}
+
+
+def facts(ws: uuid.UUID):
+    """One row per lead: connected, hot, depth (1-5), won and lost. Joined as whole sets, so it stays quick on large workspaces."""
+    now = utcnow()
+    # every lead-deal pair: made from the lead, or belonging to the client the lead became
+    pairs = union(
+        select(Deal.lead_id.label("lead_id"), Deal.id.label("deal_id")).where(Deal.workspace_id == ws, Deal.lead_id.isnot(None)),
+        select(Lead.id, Lead.converted_deal_id).where(Lead.workspace_id == ws, Lead.converted_deal_id.isnot(None)),
+        select(Lead.id, Deal.id).join(Deal, Deal.contact_id == Lead.converted_contact_id).where(Lead.workspace_id == ws, Deal.workspace_id == ws),
+    ).subquery()
+
+    # a lost deal sits in the Lost stage; its timeline says which stages it left on the way there
+    passed = (select(Activity.deal_id, func.max(PipelineStage.probability).label("probability"))
+              .join(Deal, Deal.id == Activity.deal_id)
+              .join(PipelineStage, and_(PipelineStage.pipeline_id == Deal.pipeline_id, PipelineStage.name == Activity.data["from"].astext, PipelineStage.kind == "open"))
+              .where(Activity.workspace_id == ws, Activity.type.in_(("stage_changed", "lost")), Deal.status == "lost")
+              .group_by(Activity.deal_id).subquery())
+    probability = case((Deal.status == "lost", func.coalesce(passed.c.probability, 0)), else_=PipelineStage.probability)
+    deals = (select(pairs.c.lead_id, func.bool_or(Deal.status == "won").label("won"), func.bool_or(Deal.status == "open").label("open"),
+                    func.max(case((Deal.status == "won", 5),
+                                  (or_(probability >= BOOKING_PROBABILITY, and_(Deal.status == "open", Unit.status.in_(("booked", "sold")))), 4),
+                                  (probability >= NEGOTIATION_PROBABILITY, 3), (probability >= VISIT_PROBABILITY, 2), else_=1)).label("depth"))
+             .join(Deal, Deal.id == pairs.c.deal_id).join(PipelineStage, PipelineStage.id == Deal.stage_id)
+             .outerjoin(Unit, Unit.id == Deal.unit_id).outerjoin(passed, passed.c.deal_id == Deal.id)
+             .where(Deal.deleted_at.is_(None)).group_by(pairs.c.lead_id).subquery())
+
+    visit = and_(Meeting.kind == "site_visit", or_(Meeting.status == "completed", Meeting.starts_at <= now))
+    held = [Meeting.workspace_id == ws, Meeting.deleted_at.is_(None), Meeting.status != "canceled", or_(visit, Meeting.status == "completed")]
+    met_rows = union(
+        select(Meeting.lead_id.label("lead_id"), visit.label("visit")).where(*held, Meeting.lead_id.isnot(None)),
+        select(Lead.id, visit).join(Meeting, Meeting.contact_id == Lead.converted_contact_id).where(Lead.workspace_id == ws, *held),
+        select(pairs.c.lead_id, visit).join(Meeting, Meeting.deal_id == pairs.c.deal_id).where(*held),
+    ).subquery()
+    met = select(met_rows.c.lead_id, func.bool_or(met_rows.c.visit).label("visited")).group_by(met_rows.c.lead_id).subquery()
+
+    calls = (select(Call.lead_id, func.bool_or(and_(Call.status.in_(("completed", "in_progress")), func.coalesce(Call.outcome, "") != "no_answer")).label("answered"))
+             .where(Call.workspace_id == ws, Call.lead_id.isnot(None), Call.deleted_at.is_(None), Call.status.notin_(("scheduled", "canceled", "ringing")))
+             .group_by(Call.lead_id).subquery())
+    # any call logged on a new lead turns it Contacted, answered or not, so Contacted alone doesn't count when nobody ever picked up
+    talked = and_(Lead.status.notin_(NOT_CONNECTED), or_(Lead.status != "contacted", calls.c.lead_id.is_(None)))
+
+    won = func.coalesce(deals.c.won, False)
+    lost = and_(~won, ~func.coalesce(deals.c.open, False), or_(Lead.status.in_(LOST), deals.c.lead_id.isnot(None)))
+    score = Lead.score - case({s: STATUS_POINTS[s] for s in LOST}, value=Lead.status, else_=0)
+    return (select(Lead.id, won.label("won"), lost.label("lost"),
+                   or_(talked, func.coalesce(calls.c.answered, False), met.c.lead_id.isnot(None), deals.c.lead_id.isnot(None)).label("connected"),
+                   or_(score >= HOT_SCORE, Lead.tags.op("&&")(cast(["hot", "Hot"], ARRAY(String)))).label("hot"),
+                   func.greatest(func.coalesce(deals.c.depth, 1), case((met.c.visited, 2), else_=1)).label("depth"))
+            .outerjoin(deals, deals.c.lead_id == Lead.id).outerjoin(met, met.c.lead_id == Lead.id).outerjoin(calls, calls.c.lead_id == Lead.id)
+            .where(Lead.workspace_id == ws, Lead.deleted_at.is_(None)).subquery())
+
+
+def dates(preset: str | None, start: str | None, end: str | None) -> tuple[dt.date | None, dt.date | None]:
+    """The first and last day asked for, in the workspace's own calendar: today, 7d, 30d, or chosen days."""
+    today = attendance.today(g.workspace)
+    if preset:
+        if preset not in RANGES:
+            raise bad_request("range must be today, 7d or 30d")
+        return today - dt.timedelta(days=RANGES[preset] - 1), today
+    try:
+        a, b = (dt.date.fromisoformat(v) if v else None for v in (start, end))
+    except ValueError:
+        raise bad_request("Dates must look like 2026-12-28", "invalid_date")
+    if a and b and a > b:
+        raise bad_request("Start date must be before end date")
+    return a, b
+
+
+def created_between(start: dt.date | None, end: dt.date | None) -> list:
+    """Leads that came in on those days, midnight to midnight in the workspace's time zone."""
+    midnight = lambda d: dt.datetime.combine(d, dt.time(), attendance.tz(g.workspace))
+    return [*([Lead.created_at >= midnight(start)] if start else []), *([Lead.created_at < midnight(end + dt.timedelta(days=1))] if end else [])]
+
+
+def condition(key: str, start: str | None = None, end: str | None = None):
+    """The leads behind one number, for the Leads list: all, connected, not_connected, potential, hot, or <potential|hot>.<stage>,
+    <potential|hot>.<stage>.now (standing there today) and <potential|hot>.lost."""
+    f = facts(g.workspace.id)
+    c, parts = f.c, key.split(".")
+    if key == "all":
+        where = [literal(True)]
+    elif key in ("connected", "not_connected"):
+        where = [c.connected if key == "connected" else ~c.connected]
+    elif parts[0] in KINDS and len(parts) <= 3:
+        where = [c.connected, c.hot if parts[0] == "hot" else ~c.hot]
+        if parts[1:] == ["lost"]:
+            where.append(c.lost)
+        elif len(parts) > 1 and parts[1] in STAGES and parts[2:] in ([], ["now"]):
+            depth = STAGES.index(parts[1]) + 1
+            where += [c.depth == depth, ~c.lost] if parts[2:] else [c.depth >= depth]
+        elif len(parts) > 1:
+            raise bad_request("Unknown funnel stage")
+    else:
+        raise bad_request("Unknown funnel stage")
+    a, b = dates(None, start, end)
+    return and_(Lead.id.in_(select(c.id).where(*where)), *created_between(a, b))
+
+
+def funnel(start: dt.date | None, end: dt.date | None, owner: uuid.UUID | None = None) -> dict:
+    """The counts for leads that came in between two days. A stage counts everyone who reached it (so each stage is a share of
+    the one before); `now` is how many are standing there today."""
+    f = facts(g.workspace.id)
+    c = f.c
+    rows = (db.session.query(c.connected, c.hot, c.depth, c.lost, func.count()).select_from(Lead).join(f, c.id == Lead.id)
+            .filter(*lead_visibility.filters(), *([Lead.owner_id == owner] if owner else []), *created_between(start, end))
+            .group_by(c.connected, c.hot, c.depth, c.lost).all())
+
+    def pipeline(hot: bool) -> dict:
+        mine = [(depth, lost, n) for conn, h, depth, lost, n in rows if conn and h == hot]
+        return {"key": KINDS[hot], "total": sum(n for *_, n in mine), "lost": sum(n for _, lost, n in mine if lost),
+                "stages": [{"key": k, "count": sum(n for d, _, n in mine if d >= i), "now": sum(n for d, lost, n in mine if d == i and not lost)}
+                           for i, k in enumerate(STAGES, 1)]}
+
+    total, connected = sum(r[-1] for r in rows), sum(r[-1] for r in rows if r[0])
+    return {"from": start.isoformat() if start else None, "to": end.isoformat() if end else None, "total": total, "connected": connected,
+            "not_connected": total - connected, "pipelines": [pipeline(False), pipeline(True)]}

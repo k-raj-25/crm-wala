@@ -17,7 +17,7 @@ from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, Pr
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.schemas.crm import LeadIn, LeadPatch
-from app.services import activities, analytics, audit, events, first_call, inventory, lead_dedupe, lead_visibility, next_action, notifications, places, reminders, reporting, scoring
+from app.services import activities, analytics, audit, events, first_call, inventory, lead_dedupe, lead_visibility, next_action, notifications, places, reminders, reporting, sales_stages, scoring
 from app.services.tags import ensure_tags
 from app.services.usage import check_limit
 
@@ -126,6 +126,8 @@ class LeadResource(CrudResource):
             else:
                 hit = hit & (FirstCall.status == fc)
             q = q.where(exists().where(hit))
+        if funnel := request.args.get("funnel"):  # the leads behind one number of Home's sales funnel
+            q = q.where(sales_stages.condition(funnel, request.args.get("funnel_from"), request.args.get("funnel_to")))
         stale = request.args.get("stale_days")
         if stale and stale.isdigit():
             cutoff = now - dt.timedelta(days=int(stale))
