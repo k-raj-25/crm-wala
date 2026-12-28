@@ -104,7 +104,7 @@ function LeadCard({ lead, inColumn }: { lead: Card; inColumn?: boolean }) {
   const reason = lead.lost_reason || deal?.lost_reason;
   return (
     <article data-lead-card={stage} className={cn("relative flex h-full flex-col rounded-xl border transition-shadow hover:shadow-md", inColumn ? "gap-2 p-3" : "gap-3 p-4")}
-      style={{ background: `color-mix(in srgb, ${c} 14%, var(--surface-solid))`, borderColor: `color-mix(in srgb, ${c} 40%, transparent)` }}>
+      style={{ background: "var(--lead-card)", borderColor: c }}>
       {!(inColumn && stage === "not_connected") && <div className="flex flex-wrap items-center gap-1.5">
         {!inColumn && <ColorChip color={c}>{dead ? "Dead lead" : FUNNEL_LABELS[stage]}</ColorChip>}
         {stage !== "not_connected" && <Badge tone={hot ? "danger" : "neutral"}>{hot && <Flame className="size-3" />}{hot ? "Hot" : "Potential"}</Badge>}
@@ -254,7 +254,7 @@ function Column({ stage, leads, d, going, seeAll }: { stage: string; leads: Card
   const c = STAGE_COLOR[stage], act = stage === "follow_up", i = d.stages.findIndex((s) => s.key === stage), before = d.stages[i - 1];
   const rows = leads.filter((l) => l.id !== going?.lead.id), total = d.stages[i]?.now ?? d.segments[stage];
   return (
-    <section ref={setNodeRef} data-column={stage} aria-label={FUNNEL_LABELS[stage]} className="flex w-[264px] shrink-0 flex-col rounded-2xl border bg-board-col" style={{ borderColor: `color-mix(in srgb, ${c} ${act ? 90 : 35}%, transparent)` }}>
+    <section ref={setNodeRef} data-column={stage} aria-label={FUNNEL_LABELS[stage]} className="flex w-[264px] shrink-0 flex-col rounded-2xl border bg-[var(--lead-card)]" style={{ borderColor: c }}>
       <header className="rounded-t-2xl px-3.5 py-2.5" style={{ background: `color-mix(in srgb, ${c} ${act ? 28 : 14}%, var(--surface-solid))` }}>
         <h2 className="flex items-center gap-2 text-[0.8125rem] font-semibold"><span className="size-2.5 shrink-0 rounded-full" style={{ background: c }} />{FUNNEL_LABELS[stage]}<span className="tabular rounded-full bg-surface px-1.5 text-xs font-medium text-fg-muted">{formatNumber(total)}</span>{act && <BellRing className="ml-auto size-4 shrink-0" aria-hidden />}</h2>
         <p className="mt-0.5 min-h-4 text-xs text-fg-muted">{act && "Act on these first"}{act && before && " · "}{before && share(d.stages[i].reached, before.reached, act ? "connected" : "moved on")}</p>
@@ -262,7 +262,7 @@ function Column({ stage, leads, d, going, seeAll }: { stage: string; leads: Card
       <div className={cn("flex min-h-[160px] flex-1 flex-col gap-2.5 overflow-y-auto rounded-b-2xl p-2.5 transition-colors", isOver && "bg-primary-soft/50")} style={{ maxHeight: "calc(100dvh - 300px)" }}>
         {going?.to === stage && <div inert className="opacity-60"><LeadCard lead={{ ...going.lead, place: { ...going.lead.place, stage } }} inColumn /></div>}
         {rows.map((r) => <Draggable key={r.id} lead={r} />)}
-        {!rows.length && going?.to !== stage && <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-border-strong py-8 text-xs text-fg-subtle">{stage === "not_connected" ? "No leads here" : "Drop leads here"}</div>}
+        {!rows.length && going?.to !== stage && <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed py-8 text-xs text-fg-subtle" style={{ borderColor: c }}>{stage === "not_connected" ? "No leads here" : "Drop leads here"}</div>}
         {total > leads.length && <Button size="sm" variant="ghost" className="shrink-0" onClick={seeAll}>{`See all ${formatNumber(total)}`}</Button>}
       </div>
     </section>

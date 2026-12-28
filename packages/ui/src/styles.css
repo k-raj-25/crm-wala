@@ -20,6 +20,7 @@
   --bg: #eef1f8;
   --bg-subtle: rgba(30, 41, 94, 0.05);
   --board-col: rgba(30, 41, 94, 0.1); /* Pipeline/Tasks board columns: darker than bg-subtle so they stand out in light */
+  --lead-card: #fafaf7; /* Pipeline columns and lead cards: off-white in light, the normal dark surface in dark */
   --board-card: rgba(255, 255, 255, 0.82); /* cards on those columns stay bright over the darker column */
   --surface: rgba(255, 255, 255, 0.56);
   --surface-2: rgba(255, 255, 255, 0.38);
@@ -71,6 +72,7 @@
   --bg: #050914;
   --bg-subtle: rgba(255, 255, 255, 0.045);
   --board-col: color-mix(in oklab, var(--bg-subtle) 70%, transparent);
+  --lead-card: var(--surface-solid);
   --board-card: var(--surface);
   --surface: rgba(32, 42, 68, 0.38);
   --surface-2: rgba(32, 42, 68, 0.26);
