@@ -10,10 +10,10 @@ import { InlineField } from "./inline-field";
 export const isMasked = (v: unknown): boolean => typeof v === "string" && v.includes("•");
 
 /** A phone number in a list or card: a call link when it's real, plain text with a lock when it's hidden. */
-export function PhoneText({ value, className }: { value: string | null | undefined; className?: string }) {
+export function PhoneText({ value, className, onClick }: { value: string | null | undefined; className?: string; onClick?: () => void }) {
   if (!value) return null;
   if (isMasked(value)) return <span className={className} title="Hidden by your workspace owner"><Lock className="mr-1 inline size-3 align-[-1px]" />{value}</span>;
-  return <a href={`tel:${value}`} className={className}><Phone className="mr-1 inline size-3 align-[-1px]" />{value}</a>;
+  return <a href={`tel:${value}`} className={className} onClick={onClick}><Phone className="mr-1 inline size-3 align-[-1px]" />{value}</a>;
 }
 
 /** The Phone row on a record page. Hidden numbers can't be edited; members allowed to reveal get a logged "Show" button. */

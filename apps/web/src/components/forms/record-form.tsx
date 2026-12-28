@@ -192,7 +192,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
       const rec = editing ? await api.patch<Record<string, unknown>>(`${cfg.endpoint}/${initial!.id}`, payload()) : await api.post<Record<string, unknown>>(cfg.endpoint, payload());
       qc.invalidateQueries({ queryKey: [cfg.plural] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["board"] }); qc.invalidateQueries({ queryKey: ["tasks-summary-badge"] });
       qc.invalidateQueries({ queryKey: ["record"] }); qc.invalidateQueries({ queryKey: ["calendar"] });
-      toast.toast({ tone: "success", title: `${pretty(cfg.noun)} ${editing ? "updated" : kind === "note" ? "added" : kind === "call" ? "logged" : "created"}`, action: onView && !editing ? { label: "View", onClick: () => onView(rec) } : undefined });
+      toast.toast({ tone: "success", title: `${pretty(cfg.noun)} ${kind === "call" ? "logged" : editing ? "updated" : kind === "note" ? "added" : "created"}`, action: onView && !editing ? { label: "View", onClick: () => onView(rec) } : undefined });
       onSaved(rec);
     } catch (err) {
       if (err instanceof ApiError) {

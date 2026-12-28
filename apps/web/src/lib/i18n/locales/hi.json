@@ -5036,5 +5036,11 @@
 "Follow-up set": "फ़ॉलो-अप तय हो गया",
 "Follow-up done": "फ़ॉलो-अप पूरा हुआ",
 "The three dots have Create visit, Send shortlist, Convert and more; the blue Stage button moves the buyer along. Call and Reply on WhatsApp are the big buttons in the header. Don't press them now.": "तीन बिंदु वाले बटन में Create visit, Send shortlist, Convert और बाकी काम हैं; नीला Stage बटन ख़रीदार को आगे बढ़ाता है। Call और Reply on WhatsApp ऊपर के बड़े बटन हैं। अभी इन्हें न दबाएँ।",
-"Do this next, in green, tells you what to do with this buyer. Their contact details, requirements and next follow-up are in the cards beside it. Edit details changes them.": "हरे रंग का Do this next बताता है कि इस ख़रीदार के साथ अब क्या करना है। संपर्क, ज़रूरतें और अगला फ़ॉलो-अप पास के कार्ड में हैं। Edit details से इन्हें बदलें।"
+"Do this next, in green, tells you what to do with this buyer. Their contact details, requirements and next follow-up are in the cards beside it. Edit details changes them.": "हरे रंग का Do this next बताता है कि इस ख़रीदार के साथ अब क्या करना है। संपर्क, ज़रूरतें और अगला फ़ॉलो-अप पास के कार्ड में हैं। Edit details से इन्हें बदलें।",
+"Log this call?": "यह कॉल लिखें?",
+"You called {0}. Note how it went, or skip it.": "आपने {0} को कॉल किया। कैसी रही, लिखें या छोड़ दें।",
+"Opens your phone app": "आपका फ़ोन ऐप खुलेगा",
+"Not logged": "लिखी नहीं गई",
+"Log it": "लिखें",
+"First call made from their own phone": "पहली कॉल अपने फ़ोन से की"
 }

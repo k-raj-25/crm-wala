@@ -3964,5 +3964,12 @@
 "Follow-up set": "Follow-up set ho gaya",
 "Follow-up done": "Follow-up ho gaya",
 "The three dots have Create visit, Send shortlist, Convert and more; the blue Stage button moves the buyer along. Call and Reply on WhatsApp are the big buttons in the header. Don't press them now.": "Teen dots mein Create visit, Send shortlist, Convert aur baaki kaam hain; blue Stage button buyer ko aage badhata hai. Call aur Reply on WhatsApp upar ke bade buttons hain. Abhi inhe mat dabaiye.",
-"Do this next, in green, tells you what to do with this buyer. Their contact details, requirements and next follow-up are in the cards beside it. Edit details changes them.": "Green Do this next batata hai ki is buyer ke saath ab kya karna hai. Contact details, requirements aur agla follow-up saath wale cards mein hain. Edit details se inhe badlein."
+"Do this next, in green, tells you what to do with this buyer. Their contact details, requirements and next follow-up are in the cards beside it. Edit details changes them.": "Green Do this next batata hai ki is buyer ke saath ab kya karna hai. Contact details, requirements aur agla follow-up saath wale cards mein hain. Edit details se inhe badlein.",
+"Log this call?": "Yeh call log karein?",
+"You called {0}. Note how it went, or skip it.": "Aapne {0} ko call kiya. Kaisi rahi, note karein ya skip karein.",
+"Skip": "Skip karein",
+"Opens your phone app": "Aapka phone app khulega",
+"Not logged": "Log nahi hui",
+"Log it": "Log karein",
+"First call made from their own phone": "Pehli call apne phone se ki"
 }

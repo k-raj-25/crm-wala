@@ -14,6 +14,7 @@ import { useAccess, useCustomFields, useMe } from "@/lib/queries";
 import type { Lead, Meeting, Task } from "@/lib/types";
 import { MemberSelect, fromLocalInput, toLocalInput } from "../forms/fields";
 import { CallButton } from "../calls/calling";
+import { DialButton, useDial } from "../calls/dial";
 import { WaCallButton } from "../whatsapp/wa-call";
 import { FirstCallBanner, dur, type FirstCall } from "../leads/first-call";
 import { NextActionCard, inDays } from "../leads/next-action";
@@ -136,12 +137,13 @@ function FollowUps({ id, lead, name, canEdit, save, setTab }: { id: string; lead
 
 /** What we know about the lead, to read: Lead Profile (who they are) and Requirements (what they want). Edit details opens the form. */
 function ProfileCard({ id, lead, name, cur, canEdit, onEdit }: { id: string; lead: Rec; name: string; cur: string; canEdit: boolean; onEdit: () => void }) {
+  const dial = useDial();
   const [allAreas, setAllAreas] = React.useState(false);
   React.useEffect(() => setAllAreas(false), [id]);
   const none = <span className="text-fg-subtle">—</span>;
   const phone = (label: string, field: "phone" | "alternate_phone") => isMasked(lead[field])
     ? <div data-row={field === "phone" ? "mobile" : field}><PhoneField plural="leads" id={id} label={label} field={field} value={lead[field]} editable={false} onSave={() => {}} /></div>
-    : <ProfileRow k={field === "phone" ? "mobile" : field} label={label}>{lead[field] ? <PhoneText value={lead[field]} className="tabular text-primary hover:underline [&>svg]:hidden" /> : none}</ProfileRow>;
+    : <ProfileRow k={field === "phone" ? "mobile" : field} label={label}>{lead[field] ? <PhoneText value={lead[field]} className="tabular text-primary hover:underline [&>svg]:hidden" onClick={() => dial({ entity: "lead", id, name })} /> : none}</ProfileRow>;
   const { intent, budget_min: lo, budget_max: hi } = lead; const areas: string[] = lead.locations ?? []; const fc = lead.first_call as FirstCall | null | undefined;
   const budget = lo && hi ? `${formatMoney(lo, cur)} – ${formatMoney(hi, cur)}` : hi ? `Up to ${formatMoney(hi, cur)}` : lo ? `From ${formatMoney(lo, cur)}` : null;
   const heading = "pt-3 text-xs font-semibold text-fg-muted"; const list = "divide-y divide-border/60";
@@ -246,11 +248,11 @@ export function LeadView(p: LeadViewProps) {
   }, []);
   const goTab = (t: string) => { p.setTab(t); requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); };
 
-  // the header's Call, as on the client page: the company number when calling is set up, otherwise log a call made from your own phone
+  // the header's Call, as on the client page: the company number when calling is set up, otherwise your own phone app
   const callBig = p.companyCall ? <CallButton entity="lead" id={id} name={name} className="max-sm:!size-10 max-sm:!px-0" />
-    : can("meetings.create") ? <Button variant="secondary" className="max-sm:!size-10 max-sm:!px-0" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> <span className="hidden sm:inline">Call</span></Button> : null;
+    : can("meetings.create") ? <DialButton entity="lead" id={id} name={name} phone={lead.phone} short className="max-sm:!size-10 max-sm:!px-0" /> : null;
   // the same, green, for Do this next
-  const callGo = p.companyCall ? <CallButton entity="lead" id={id} name={name} variant="go" label="Call now" /> : <Button variant="go" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call</Button>;
+  const callGo = p.companyCall ? <CallButton entity="lead" id={id} name={name} variant="go" label="Call now" /> : <DialButton entity="lead" id={id} name={name} phone={lead.phone} variant="go" label="Call now" />;
   const visit = () => ui.openCreate("meeting", { lead_id: id, kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) });
   const [shortlistAsk, setShortlistAsk] = React.useState(0); // the actions menu opens the Shortlists card's Send dialog
 
@@ -290,7 +292,7 @@ export function LeadView(p: LeadViewProps) {
             <div className="mt-2.5 grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm text-fg-muted @2xl:flex @2xl:flex-wrap @2xl:items-center @2xl:gap-x-5 @2xl:gap-y-2 [&_svg]:text-fg-subtle" data-strip="meta">
               {wants && <Meta k="wants" icon={<Home />} cls="col-span-2"><span className="font-medium text-fg">{wants}</span></Meta>}
               <Meta k="age" icon={<CalendarClock />}><span className="font-medium text-fg" title={`Added on ${formatDate(lead.created_at)}`}>{lead.age_days === 0 ? "Added today" : lead.age_days === 1 ? "1 day old" : `${lead.age_days} days old`}</span></Meta>
-              <Meta k="connected" icon={<PhoneCall />}>{lead.connected_at
+              <Meta k="connected" icon={<PhoneCall />} cls="col-span-2">{lead.connected_at
                 ? <span className="font-medium text-fg" title={`Connected on ${formatDate(lead.connected_at)}. Weekly offs and holidays are not counted.`}>{lead.connected_days === 0 ? "Connected today" : lead.connected_days === 1 ? "Connected: 1 working day" : `Connected: ${lead.connected_days} working days`}</span>
                 : "Not connected yet"}</Meta>
               <span className="col-span-2 inline-flex min-w-0 items-center gap-1.5" data-meta="owner"><User className="size-4 shrink-0" />Owner:{canEdit ? <MemberSelect size="sm" value={lead.owner_id} onChange={(v) => save({ owner_id: v })} /> : <span className="font-medium text-fg">{lead.owner?.name ?? "Unassigned"}</span>}</span>

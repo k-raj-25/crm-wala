@@ -5,7 +5,7 @@ import decimal
 import uuid
 from typing import Any, Literal
 
-from pydantic import Field, field_validator
+from pydantic import AwareDatetime, Field, field_validator
 
 from app.schemas.common import Email, Phone, Schema, patchify
 
@@ -168,6 +168,12 @@ class CallIn(Schema):
 
 
 CallPatch = patchify(CallIn, "CallPatch")
+
+
+class DialledIn(Schema):
+    lead_id: uuid.UUID | None = None
+    contact_id: uuid.UUID | None = None
+    at: AwareDatetime
 
 
 class MeetingIn(Schema):

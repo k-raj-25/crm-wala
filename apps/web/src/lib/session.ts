@@ -11,7 +11,7 @@ import type { Me } from "./types";
 
 /** What this browser remembers about the signed-in person's work (not their look or language). Cleared at sign-out so the
  *  next person on a shared phone starts clean. */
-const WORK_KEYS = ["crm-compare", "crm-compare-societies", "pipeline-id"];
+const WORK_KEYS = ["crm-compare", "crm-compare-societies", "pipeline-id", "crm-dialled"];
 
 export async function clearDeviceData() {
   try { WORK_KEYS.forEach((k) => localStorage.removeItem(k)); sessionStorage.clear(); } catch { /* private mode */ }

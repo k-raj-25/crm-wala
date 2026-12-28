@@ -332,7 +332,7 @@ class Call(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Related, Serializable):
     __tablename__ = "calls"
 
     direction: Mapped[str] = mapped_column(String(10), default="outbound")
-    # scheduled|completed|canceled; calls through the company number also go ringing|in_progress -> completed|missed|failed
+    # scheduled|completed|canceled; dialled = Call was pressed on the rep's own phone and nobody has said yet how it went; calls through the company number also go ringing|in_progress -> completed|missed|failed
     status: Mapped[str] = mapped_column(String(15), default="completed")
     outcome: Mapped[str | None] = mapped_column(String(30))
     # connected|no_answer|follow_up_required|interested|not_interested

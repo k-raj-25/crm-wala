@@ -41,7 +41,7 @@ export function QuickCreateDrawer() {
   return (
     <Drawer open={!!c} onOpenChange={(o) => !o && ui.closeCreate()} title={cfg?.title ?? ""} description={c ? `Quick add — you'll stay right where you are.` : undefined}
       footer={c && <><Button variant="secondary" onClick={ui.closeCreate}>Cancel</Button><Button type="submit" form={`form-${c.kind}`}>{c.kind === "call" ? "Log call" : c.kind === "meeting" ? "Schedule" : c.kind === "note" ? "Add note" : `Create ${cfg!.noun}`}</Button></>}>
-      {c && <RecordForm key={c.kind + JSON.stringify(c.defaults ?? {})} kind={c.kind} defaults={c.defaults} hideActions onView={href[c.kind] ? (rec) => navigate(router, `/app/${href[c.kind]}/${rec.id}`) : undefined} onSaved={() => ui.closeCreate()} />}
+      {c && <RecordForm key={c.kind + JSON.stringify(c.defaults ?? {})} kind={c.kind} defaults={c.defaults} initial={c.defaults?.id ? c.defaults : undefined} hideActions onView={href[c.kind] ? (rec) => navigate(router, `/app/${href[c.kind]}/${rec.id}`) : undefined} onSaved={() => ui.closeCreate()} />}
     </Drawer>
   );
 }

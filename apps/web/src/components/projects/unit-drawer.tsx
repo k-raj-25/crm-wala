@@ -23,6 +23,7 @@ import { celebrate, useMotivationPrefs } from "@/components/motivation/celebrati
 import { BHK_OPTIONS, FACINGS, STATUS, STATUS_ORDER, UNIT_KINDS, holdLeft, money, priceLine, sizeMatches, unitFieldsFor } from "@/lib/realestate";
 import type { MatchLead, Project, Unit, UnitStatus } from "@/lib/realestate";
 import { CallButton, useCanCall } from "@/components/calls/calling";
+import { telHref, useDial } from "@/components/calls/dial";
 
 const HOLDS = [[24, "1 day"], [48, "2 days"], [72, "3 days"], [168, "1 week"]] as const;
 const NEEDS_CLIENT: UnitStatus[] = ["booked", "sold", "rented"];
@@ -39,7 +40,7 @@ export function UnitDrawer({ unitId, onClose, canEdit: mayEdit }: { unitId: stri
   const qc = useQueryClient();
   const toast = useToast(); const cheer = useMotivationPrefs();
   const router = useRouter();
-  const canCall = useCanCall();
+  const canCall = useCanCall(); const dial = useDial();
   const { me, has } = useAccess();
   const flatDefs = useCustomFields("unit").data ?? [];
   const [customKey, setCustomKey] = React.useState<string | null>(null);
@@ -247,7 +248,7 @@ export function UnitDrawer({ unitId, onClose, canEdit: mayEdit }: { unitId: stri
                       <Link href={`/app/leads/${m.id}`} className="block truncate text-sm font-medium hover:text-primary">{m.name}</Link>
                       <p className="truncate text-xs text-fg-muted">{[m.intent ? m.intent.charAt(0).toUpperCase() + m.intent.slice(1) : null, m.bhk, m.budget_max ? `up to ${money(m.budget_max)}` : null].filter(Boolean).join(" · ")}{m.reasons.length ? ` — ${m.reasons.join(", ")}` : ""}</p>
                     </div>
-                    {canCall ? <CallButton entity="lead" id={m.id} name={m.name} size="sm" variant="ghost" iconOnly /> : m.phone && !isMasked(m.phone) && <a href={`tel:${m.phone}`} aria-label={`Call ${m.name}`} className="grid size-8 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"><Phone className="size-4" /></a>}
+                    {canCall ? <CallButton entity="lead" id={m.id} name={m.name} size="sm" variant="ghost" iconOnly /> : m.phone && !isMasked(m.phone) && <a href={telHref(m.phone)} onClick={() => dial({ entity: "lead", id: m.id, name: m.name })} aria-label={`Call ${m.name}`} className="grid size-8 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"><Phone className="size-4" /></a>}
                     {canEdit && u.status !== "on_hold" && <Button variant="secondary" size="sm" onClick={() => holdFor(m)} disabled={busy}>Hold</Button>}
                     {canEdit && <Button variant="ghost" size="sm" onClick={() => setVisit({ lead: m.id, at: toLocalInput(new Date(Date.now() + 864e5).toISOString().replace(/T.*/, "T11:00:00")) })}>Visit</Button>}
                   </li>
