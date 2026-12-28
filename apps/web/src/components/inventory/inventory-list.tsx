@@ -191,6 +191,14 @@ export function InventoryList() {
   };
   const list = useQuery({ queryKey: ["units", "inventory", params, page], placeholderData: keepPreviousData, queryFn: () => api.page<Unit>("/api/v1/units", { ...params, page, per_page: PER_PAGE }) });
   const facets = usePlaces(place, { bhks: true }).data;
+  // ?filters=1 (Advanced Search on a lead) opens the Filters panel. On a phone its button sits off to the right of the pill row, and the
+  // panel hangs off it: bring it in, and again when the flat types arrive and push it along.
+  const [openFilters] = React.useState(sp.get("filters") === "1"); const filtersBtn = React.useRef<HTMLButtonElement>(null); const pills = facets?.bhks?.length;
+  React.useEffect(() => {
+    const b = filtersBtn.current; if (!openFilters || !b) return;
+    const ro = new ResizeObserver(() => b.scrollIntoView({ inline: "center", block: "nearest" })); // runs now, or once the page stops being hidden behind its skeleton
+    ro.observe(b); return () => ro.disconnect();
+  }, [openFilters, pills]);
   const rows = list.data?.data ?? []; const meta = list.data?.meta;
   useFilterToast([...Object.entries(f).filter(([k, v]) => v && k !== "sort").map(([k, v]) => `${k}=${v}`), ...(dq ? ["q"] : [])]);
   const narrowed = Object.entries(f).some(([k, v]) => v && k !== "sort") || !!dq;
@@ -208,9 +216,9 @@ export function InventoryList() {
           <FilterPill label="Status" value={f.status ?? ""} onChange={set("status")} all="Any status" options={STATUSES} />
           {(facets?.bhks?.length ?? 0) > 0 && <FilterPill label="Flat type" value={f.bhk ?? ""} onChange={set("bhk")} all="Any BHK" options={facets!.bhks!.map((b) => ({ value: b, label: b }))} />}
           <FilterPill label="Budget" value={f.sale_price_max ?? ""} onChange={set("sale_price_max")} all="Any budget" options={budgets.map((b) => ({ value: b, label: `Up to ${money(Number(b))}` }))} />
-          <Popover>
+          <Popover defaultOpen={openFilters}>
             <PopoverTrigger asChild>
-              <button type="button" aria-label="More filters"
+              <button ref={filtersBtn} type="button" aria-label="More filters"
                 className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] shadow-xs transition-colors",
                   panelOn.length ? "border-primary/40 bg-primary-soft text-primary" : "border-border bg-surface text-fg hover:border-border-strong")}>
                 <Filter className="size-3.5" />Filters{panelOn.length > 0 && <Badge tone="primary">{panelOn.length}</Badge>}

@@ -23,6 +23,7 @@ import { FORMS, LEAD_EDIT_GROUPS, RecordForm } from "../forms/record-form";
 import { Markdown } from "../markdown";
 import { PageContainer } from "../shell/page";
 import { LeadSkeleton, RecordSkeleton } from "../shell/route-skeleton";
+import { leadReturn } from "@/lib/lead-return";
 import { LeadView } from "./lead-view";
 import { useUI } from "../shell/ui-context";
 import { InlineField } from "./inline-field";
@@ -92,7 +93,9 @@ export function RecordPage({ entity }: { entity: Entity }) {
   const q = useQuery({ queryKey: ["record", entity, id], queryFn: () => api.get<Rec>(`${base}/${id}`), retry: (n, e) => (e as { status?: number }).status !== 404 && n < 1 });
   const sp = useSearchParams();
   // ?tab=whatsapp&text=… (alerts, My day, share buttons) lands on the WhatsApp chat with the message ready in the box
-  const [tab, setTab] = React.useState(() => sp.get("tab") === "whatsapp" ? "whatsapp" : "overview");
+  // Coming back from Projects, Inventory or Compare (the bar at the bottom of a lead) reopens the tab and place you left.
+  const [back] = React.useState(() => { const r = entity === "lead" ? leadReturn.get() : null; return r?.id === id ? r : null; });
+  const [tab, setTab] = React.useState(() => sp.get("tab") === "whatsapp" ? "whatsapp" : back?.tab ?? "overview");
   const [draft, setDraft] = React.useState<{ text: string; n: number } | undefined>(() => sp.get("tab") === "whatsapp" && sp.get("text") ? { text: sp.get("text")!, n: 1 } : undefined);
   React.useEffect(() => {
     const on = (e: Event) => { const t = (e as CustomEvent<{ id: string; text?: string }>).detail; if (t?.id !== id) return; setTab("whatsapp"); if (t.text) setDraft((d) => ({ text: t.text!, n: (d?.n ?? 0) + 1 })); };
@@ -101,6 +104,16 @@ export function RecordPage({ entity }: { entity: Entity }) {
   const [convert, setConvert] = React.useState(false); const [del, setDel] = React.useState(false); const [edit, setEdit] = React.useState(false); const [lostOpen, setLostOpen] = React.useState(false);
   const [ai, setAi] = React.useState<{ summary: string; ai: boolean } | null>(null); const [aiBusy, setAiBusy] = React.useState(false); const [aiSug, setAiSug] = React.useState<{ suggested: number; reasons: string[] } | null>(null);
   const rec = q.data;
+  const loaded = !!rec;
+  React.useEffect(() => {
+    if (!loaded || !back?.y) return;
+    // the page changes height as its cards load, so hold the place for a second, or until the person moves
+    const until = Date.now() + 1000; let raf = 0;
+    const go = () => { if (Math.abs(window.scrollY - back.y) > 1) window.scrollTo({ top: back.y, behavior: "instant" }); if (Date.now() < until) raf = requestAnimationFrame(go); };
+    const stop = () => cancelAnimationFrame(raf); const moves = ["wheel", "touchstart", "pointerdown", "keydown"];
+    raf = requestAnimationFrame(go); moves.forEach((m) => window.addEventListener(m, stop, { passive: true }));
+    return () => { stop(); moves.forEach((m) => window.removeEventListener(m, stop)); };
+  }, [loaded, back]);
   const canEdit = can(`${plural}.update`);
 
   const patch = useMutation({

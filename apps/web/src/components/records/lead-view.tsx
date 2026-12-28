@@ -23,6 +23,7 @@ import { ShortlistsCard } from "../shortlists/lead-shortlists";
 import { useUI } from "../shell/ui-context";
 import type { WaMessage } from "../whatsapp/whatsapp";
 import { InlineField } from "./inline-field";
+import { LeadQuickBar } from "./lead-quick-bar";
 import { PhoneField, PhoneText } from "./phone-field";
 import { CustomRow, FoldCard, InlineTitle, Row, useFold } from "./record-bits";
 import { useToggleTask, TaskRow } from "./related";
@@ -389,6 +390,7 @@ export function LeadView(p: LeadViewProps) {
           {side}
         </div>
       </div>
+      <LeadQuickBar id={id} name={name} tab={p.tab} />
     </div>
   );
 }
