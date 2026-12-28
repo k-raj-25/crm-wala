@@ -4975,5 +4975,21 @@
 "Time on tasks": "ਕੰਮਾਂ 'ਤੇ ਲੱਗਾ ਸਮਾਂ",
 "Past the deadline": "ਸਮਾਂ ਲੰਘ ਗਿਆ",
 "Rest of the day": "ਅੱਜ ਦੇ ਬਾਕੀ ਕੰਮ",
-"No deadlines left today.": "ਅੱਜ ਕੋਈ ਹੋਰ ਡੈੱਡਲਾਈਨ ਨਹੀਂ।"
+"No deadlines left today.": "ਅੱਜ ਕੋਈ ਹੋਰ ਡੈੱਡਲਾਈਨ ਨਹੀਂ।",
+"Sales funnel": "ਸੇਲਜ਼ ਫ਼ਨਲ",
+"Potential leads": "ਸੰਭਾਵੀ ਲੀਡਾਂ",
+"Closed deal": "ਪੂਰੀ ਹੋਈ ਡੀਲ",
+"Lost deal": "ਹੱਥੋਂ ਗਈ ਡੀਲ",
+"moved on": "ਅੱਗੇ ਵਧੇ",
+"{0} here now": "{0} ਹੁਣ ਇੱਥੇ",
+"{0} of connected": "ਕਨੈਕਟਡ ਦਾ {0}",
+"{0} of all leads": "ਸਾਰੀਆਂ ਲੀਡਾਂ ਦਾ {0}",
+"{0} of token paid": "ਟੋਕਨ ਦੇਣ ਵਾਲਿਆਂ ਦਾ {0}",
+"{0} of potential": "ਸੰਭਾਵੀ ਦਾ {0}",
+"{0} of hot": "ਹੌਟ ਦਾ {0}",
+"Connected, lead score under 70": "ਕਨੈਕਟਡ, ਲੀਡ ਸਕੋਰ 70 ਤੋਂ ਘੱਟ",
+"Lead score 70 or more, or tagged hot": "ਲੀਡ ਸਕੋਰ 70 ਜਾਂ ਵੱਧ, ਜਾਂ hot ਟੈਗ",
+"Leads from {0}, and how far they have got. Tap a number to see them.": "{0} ਦੀਆਂ ਲੀਡਾਂ, ਅਤੇ ਉਹ ਕਿੱਥੇ ਤੱਕ ਪਹੁੰਚੀਆਂ। ਦੇਖਣ ਲਈ ਕਿਸੇ ਗਿਣਤੀ 'ਤੇ ਟੈਪ ਕਰੋ।",
+"From first enquiry to closed deal": "ਪਹਿਲੀ ਪੁੱਛਗਿੱਛ ਤੋਂ ਪੂਰੀ ਡੀਲ ਤੱਕ",
+"The sales funnel couldn't load.": "ਸੇਲਜ਼ ਫ਼ਨਲ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕਿਆ।"
 }

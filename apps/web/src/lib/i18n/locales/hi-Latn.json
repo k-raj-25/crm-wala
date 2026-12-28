@@ -3911,5 +3911,17 @@
 "Time on tasks": "Kaamon par laga time",
 "Past the deadline": "Deadline nikal gayi",
 "Rest of the day": "Aaj ke baaki kaam",
-"No deadlines left today.": "Aaj koi aur deadline nahi."
+"No deadlines left today.": "Aaj koi aur deadline nahi.",
+"moved on": "aage badhe",
+"{0} here now": "{0} abhi yahan",
+"{0} of connected": "connected ka {0}",
+"{0} of all leads": "sabhi leads ka {0}",
+"{0} of token paid": "token paid ka {0}",
+"{0} of potential": "potential ka {0}",
+"{0} of hot": "hot ka {0}",
+"Connected, lead score under 70": "Connected, lead score 70 se kam",
+"Lead score 70 or more, or tagged hot": "Lead score 70 ya zyada, ya hot tag",
+"Leads from {0}, and how far they have got. Tap a number to see them.": "{0} ki leads, aur woh kahan tak pahunchi. Dekhne ke liye kisi number par tap karein.",
+"From first enquiry to closed deal": "Pehli enquiry se closed deal tak",
+"The sales funnel couldn't load.": "Sales funnel load nahi ho saka."
 }

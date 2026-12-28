@@ -20,7 +20,7 @@ from app.extensions import db
 from app.models import SavedReport
 from app.models.base import utcnow
 from app.schemas.common import Email, Schema, parse
-from app.services import audit, reporting
+from app.services import audit, reporting, sales_stages
 
 bp = Blueprint("analytics", __name__, url_prefix="/api/v1")
 
@@ -64,6 +64,15 @@ def dashboard():
 def focus():
     owner, _ = reporting.dashboard_view(request.args.get("scope") or "mine", request.args.get("member_id"))
     return ok(reporting.todays_focus(g.workspace.id, owner))
+
+
+@bp.get("/dashboard/sales-funnel")
+@protect("reports.read", feature="advanced_reports")
+def sales_funnel():
+    """Home's sales funnel for leads that came in on the chosen days (?range=today|7d|30d, or ?from=&to=)."""
+    require("leads.read")
+    owner, _ = reporting.dashboard_view(request.args.get("scope"), request.args.get("member_id"))
+    return ok(sales_stages.funnel(*sales_stages.dates(request.args.get("range"), request.args.get("from"), request.args.get("to")), owner))
 
 
 @bp.get("/reports")
