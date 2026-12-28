@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime as dt
 import decimal
+import re
 import uuid
 
 from flask import Blueprint, g, request
@@ -11,17 +12,22 @@ from app.core import search_expr
 from app.core.auth import protect, require
 from app.core.crud import CrudResource, ensure_ref, users_map
 from app.core.errors import ApiError, conflict, bad_request
+from app.core.permissions import has_permission
 from app.core.responses import ok
 from app.extensions import db
 from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, Project, Unit
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.schemas.crm import LeadIn, LeadPatch
-from app.services import activities, analytics, attendance, audit, events, first_call, inventory, lead_dedupe, lead_visibility, next_action, notifications, places, reminders, reporting, sales_stages, scoring
+from app.services import activities, analytics, attendance, audit, events, first_call, inventory, lead_dedupe, lead_visibility, next_action, notifications, places, privacy, reminders, reporting, sales_stages, scoring
 from app.services.tags import ensure_tags
 from app.services.usage import check_limit
 
 bp = Blueprint("leads", __name__, url_prefix="/api/v1/leads")
+
+
+OPEN = ("new", "contacted", "qualified")  # statuses a follow-up can be overdue in
+PER_STAGE = 25  # cards in a column of the Pipeline board
 
 
 def lead_statuses() -> list[str]:
@@ -103,6 +109,46 @@ class LeadResource(CrudResource):
                 d["next_action"] = acts.get(o.id)
         return out
 
+    def apply_search(self, q):
+        term = request.args.get("q", "").strip()
+        digits = re.sub(r"\D", "", term)
+        if len(digits) < 4 or re.search(r"[^\d\s+()-]", term):
+            return super().apply_search(q)
+        # a phone number; someone who can't see numbers must know all of it, so they can't be guessed digit by digit
+        if privacy.can_view():
+            return q.where(or_(Lead.phone_key.contains(digits[-10:]), search_expr.LEADS.ilike(f"%{term}%")))
+        return q.where(or_(Lead.phone_key == digits[-10:], search_expr.LEADS.ilike(f"%{term}%")))
+
+    def apply_filters(self, q):
+        q = super().apply_filters(q)
+        if segment := request.args.get("pipeline"):  # the Pipeline page: one of its filters, and maybe one stage
+            q = q.where(sales_stages.standing(segment, request.args.get("stage")))
+        return q
+
+    def apply_sort(self, q, sort=None):
+        if (sort or request.args.get("sort")) == "overdue":  # the follow-up that has waited longest first, finished leads after the open ones
+            return q.order_by(Lead.status.notin_(OPEN), Lead.next_follow_up_at.asc().nulls_last(), Lead.id)
+        return super().apply_sort(q, sort)
+
+    def list(self):
+        """The leads list. With ?pipeline= the same list also says where each lead stands, with the counts for the top of the page.
+        &board=1 sends the first leads of every stage at once instead of one page."""
+        segment = request.args.get("pipeline")
+        if not segment:
+            return super().list()
+        found = self.apply_search(self.base_query())
+        shown = self.apply_sort(self.apply_filters(found))
+        if request.args.get("board"):
+            ids, total = sales_stages.first_of_each_stage(shown, PER_STAGE)
+            by_id = {o.id: o for o in db.session.scalars(self.base_query().where(Lead.id.in_(ids))).unique()}
+            rows, meta = [by_id[i] for i in ids], {"page": 1, "per_page": max(len(ids), 1), "total": total, "pages": 1}
+        else:
+            rows, meta = self.paginate(shown)
+        out, standing = self.serialize_many(rows), sales_stages.places(rows, has_permission(g.permissions, "deals.read"))
+        for d, o in zip(out, rows):
+            d["place"] = standing[o.id]
+        return ok(out, {**meta, **sales_stages.journey(super().apply_filters(found), segment)})
+
     def extra_filters(self, q):
         now = utcnow()
         in_place = places.lead_condition(places.chosen())
@@ -110,7 +156,7 @@ class LeadResource(CrudResource):
             q = q.where(in_place)
         f = request.args.get("follow_up")
         start, end = now.replace(hour=0, minute=0, second=0, microsecond=0), now.replace(hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=1)
-        open_ = Lead.status.in_(("new", "contacted", "qualified"))
+        open_ = Lead.status.in_(OPEN)
         if f == "overdue":
             q = q.where(Lead.next_follow_up_at < start, open_)
         elif f == "today":
@@ -177,6 +223,8 @@ class LeadResource(CrudResource):
             if lead.status == "converted":
                 raise ApiError(422, "validation_error", "Converted leads can't change status", {"status": "Already converted"})
             self._validate_status(changes["status"])
+            if changes["status"] not in sales_stages.LOST:
+                changes["lost_reason"] = None  # reopened; the timeline keeps the old reason
         return changes
 
     def after_update(self, lead, before, changes):
@@ -184,7 +232,7 @@ class LeadResource(CrudResource):
             ensure_tags(lead.tags)
         if "status" in changes and before["status"] != lead.status:
             activities.log_activity("status_changed", f"Status changed from {before['status']} to {lead.status}", lead_id=lead.id,
-                                    data={"from": before["status"], "to": lead.status})
+                                    data={"from": before["status"], "to": lead.status}, body=lead.lost_reason)
         if "owner_id" in changes and before["owner_id"] != (str(lead.owner_id) if lead.owner_id else None):
             owner = users_map({lead.owner_id}).get(lead.owner_id)
             activities.log_activity("assigned", f"Assigned to {owner['name'] if owner else 'nobody'}", lead_id=lead.id)

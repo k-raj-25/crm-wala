@@ -110,7 +110,8 @@ test.describe("many people at once", () => {
 test.describe("page speed in the browser", () => {
   const PAGES: [string, string, number][] = [
     ["Leads (3,000+ leads)", "/app/leads", 6000],
-    ["Pipeline board (600+ deals)", "/app/pipeline", 7000],
+    ["Pipeline (3,000+ leads)", "/app/pipeline", 7000],
+    ["Deals board (600+ deals)", "/app/pipeline/deals", 7000],
     ["Projects", "/app/projects", 5000],
     ["Inventory", "/app/inventory", 5000],
     ["Calendar", "/app/calendar", 5000],

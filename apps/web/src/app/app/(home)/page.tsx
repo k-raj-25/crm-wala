@@ -70,8 +70,8 @@ export default function Home() {
     { done: counts.data.projects > 0, title: "Add your first project", description: "Draw the building and see every flat.", href: "/app/projects?new=1", cta: "Add a project" },
     { done: counts.data.leads > 0, title: "Add an enquiry", description: "Who is looking, for what, and the budget.", href: "/app/leads", cta: "Add a lead" },
     
-    { done: counts.data.deals > 0, title: "Start a deal", description: "Link a client to the flat they want.", href: "/app/pipeline", cta: "Open pipeline" },
-    { done: counts.data.won > 0, title: "Close a sale", description: "Drag it to Closed — the flat turns sold on the building.", href: "/app/pipeline", cta: "Go to pipeline" },
+    { done: counts.data.deals > 0, title: "Start a deal", description: "Link a client to the flat they want.", href: "/app/pipeline/deals", cta: "Open deals board" },
+    { done: counts.data.won > 0, title: "Close a sale", description: "Drag it to Closed — the flat turns sold on the building.", href: "/app/pipeline/deals", cta: "Go to deals board" },
     { done: counts.data.team > 1, title: "Invite your team", description: "Share one live view of inventory.", href: "/app/settings/team", cta: "Invite people" },
   ] : [];
 
@@ -96,7 +96,7 @@ export default function Home() {
         {show("metrics") && (
           <StaggerItem className="@container"><div className={cn("grid grid-cols-2 gap-3 @xl:grid-cols-4", reports && "@[84rem]:grid-cols-8")} data-dash="metrics">
             {reports && <><Metric icon={Banknote} label="Sales value" loading={loading} value={failed ? "—" : formatMoneyCompact(m?.revenue.value, cur)} delta={m?.revenue.delta} sub={`last ${days} days`} />
-            <Metric icon={TrendingUp} label="Deals in progress" loading={loading} value={failed ? "—" : formatMoneyCompact(m?.pipeline_value.value, cur)} sub={`${formatMoneyCompact(m?.pipeline_value.weighted, cur)} weighted`} href="/app/pipeline" /></>}
+            <Metric icon={TrendingUp} label="Deals in progress" loading={loading} value={failed ? "—" : formatMoneyCompact(m?.pipeline_value.value, cur)} sub={`${formatMoneyCompact(m?.pipeline_value.weighted, cur)} weighted`} href="/app/pipeline/deals" /></>}
             <Metric icon={Handshake} label="Deals closed" loading={loading} value={failed ? "—" : formatNumber(m?.deals_won.value)} delta={m?.deals_won.delta} sub={`last ${days} days`} />
             {reports && <><Metric icon={XCircle} label="Deals lost" loading={loading} value={failed ? "—" : formatNumber(m?.deals_lost.value)} delta={m?.deals_lost.delta} invert sub={`last ${days} days`} />
             <Metric icon={Gauge} label="Closing rate" loading={loading} value={failed ? "—" : formatPercent(m?.conversion_rate.value)} delta={m?.conversion_rate.delta} deltaSuffix=" pts" sub="closed ÷ decided" /></>}

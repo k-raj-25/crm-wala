@@ -127,7 +127,7 @@ test.describe("tables fill the page width", () => {
 });
 
 /** Every other app page, and its loading placeholder, uses the whole width too: none stops at 1280 or 1600px. */
-const OTHER_PAGES = ["/app", "/app/tasks", "/app/calendar", "/app/inbox", "/app/activities", "/app/notifications", "/app/pipeline", "/app/rentals",
+const OTHER_PAGES = ["/app", "/app/tasks", "/app/calendar", "/app/inbox", "/app/activities", "/app/notifications", "/app/pipeline", "/app/pipeline/deals", "/app/rentals",
   "/app/campaigns", "/app/campaigns/templates", "/app/automations", "/app/integrations", "/app/billing", "/app/help", "/app/training", "/app/ai", "/app/compare"];
 
 test.describe("every page fills the width", () => {

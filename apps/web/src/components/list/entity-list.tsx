@@ -69,8 +69,11 @@ function MultiFilter({ def, value, onChange }: { def: Extract<FilterDef, { kind:
 export type Embedded = { q?: string; owner_id?: string | null; priority?: string };
 function Wrap({ embedded, children }: { embedded: boolean; children: React.ReactNode }) { return embedded ? <>{children}</> : <PageContainer>{children}</PageContainer>; }
 
+/** The same list drawn as cards (Pipeline). `params` always go to the server; `top` replaces the view tabs and gets the list's numbers; `board` replaces the cards and pages. */
+export type Cards = { params: Record<string, string>; sorts: { value: string; label: string }[]; top: (o: { meta?: Page<Row>["meta"]; params: URLSearchParams; setParams: (p: Record<string, string | null>) => void }) => React.ReactNode; render: (r: Row) => React.ReactNode; board?: (o: { rows: Row[]; meta?: Page<Row>["meta"]; setParams: (p: Record<string, string | null>) => void }) => React.ReactNode };
+
 /** `actions`: extra buttons for the page header (e.g. "Capture with AI" on leads). */
-export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityConfig; heading?: string; embedded?: Embedded; actions?: React.ReactNode }) {
+export function EntityList({ cfg, heading, embedded, actions, cards }: { cfg: EntityConfig; heading?: string; embedded?: Embedded; actions?: React.ReactNode; cards?: Cards }) {
   const router = useRouter(); const pathname = usePathname(); const sp = useSearchParams(); const qc = useQueryClient(); const toast = useToast(); const ui = useUI();
   const { can, has } = useAccess(); const { data: me } = useMe(); const columns = cfg.columns.filter((c) => !c.feature || has(c.feature)); const isMobile = useMediaQuery("(max-width: 767px)");
   const params = React.useMemo(() => new URLSearchParams(sp.toString()), [sp]);
@@ -87,15 +90,15 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
 
   const page = Number(params.get("page") ?? 1), perPage = Number(params.get("per_page") ?? 25), sort = params.get("sort") ?? cfg.defaultSort;
   const urlParams = Object.fromEntries([...params.entries()].filter(([k]) => !["page", "per_page", "sort", "view", "mode", "ai"].includes(k)));
-  const apiParams = { ...urlParams, ...(embedded?.q ? { q: embedded.q } : {}), ...(embedded?.owner_id ? { owner_id: embedded.owner_id } : {}), ...(embedded?.priority ? { priority: embedded.priority } : {}) };
+  const apiParams = { ...cards?.params, ...urlParams, ...(embedded?.q ? { q: embedded.q } : {}), ...(embedded?.owner_id ? { owner_id: embedded.owner_id } : {}), ...(embedded?.priority ? { priority: embedded.priority } : {}) };
   const key = [cfg.key, { ...apiParams, page, perPage, sort }];
-  const list = useQuery({ queryKey: key, queryFn: () => api.page<Row>(cfg.endpoint, { ...apiParams, page, per_page: perPage, sort }), placeholderData: keepPreviousData });
+  const list = useQuery({ queryKey: key, queryFn: () => api.page<Row>(cfg.endpoint, { ...apiParams, page, per_page: perPage, sort }), placeholderData: keepPreviousData, refetchInterval: cards ? 60_000 : undefined }); // Pipeline follows what teammates change
   const views = useQuery({ queryKey: ["views", cfg.entityType], queryFn: () => api.get<SavedView[]>("/api/v1/views", { entity_type: cfg.entityType }) });
   const rows = list.data?.data ?? []; const meta = list.data?.meta;
 
   const defKeys = (f: FilterDef): string[] => (f.kind === "range" ? [f.param + "_min", f.param + "_max"] : f.kind === "date" ? [f.param + "_from", f.param + "_to"] : f.kind === "place" ? [...PLACE_PARAMS] : [f.param]);
   const filterKeys = new Set(cfg.filters.flatMap(defKeys));
-  const specialKeys = ["funnel", "follow_up", "stale_days", "closing", "status", "owner_id"];
+  const specialKeys = ["funnel", "stage", "follow_up", "stale_days", "closing", "status", "owner_id"];
   const activeFilters = [...params.entries()].filter(([k, v]) => (filterKeys.has(k) || specialKeys.includes(k)) && v);
   const activeViewId = params.get("view");
   // A project filter is an id in the address bar; show its name on the chip.
@@ -129,9 +132,10 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
   const doExport = async () => { const r = await api.raw("GET", `${cfg.endpoint}/export${api.qs({ ...apiParams, sort })}`); if (!r.ok) return toast.error("Export failed"); const u = URL.createObjectURL(await r.blob()); const a = document.createElement("a"); a.href = u; a.download = `${cfg.key}.csv`; a.click(); URL.revokeObjectURL(u); };
   const saveView = async (preset?: string) => { const name = preset ?? window.prompt("Name this view (e.g. “My hot leads”)"); if (!name?.trim()) return; const v = await api.post<SavedView>("/api/v1/views", { entity_type: cfg.entityType, name: name.trim(), filters: { ...apiParams, ...(search ? { q: search } : {}) }, sort }); qc.invalidateQueries({ queryKey: ["views", cfg.entityType] }); toast.success("View saved"); applyView(v.id, v.filters, v.sort); };
   const aiLabel = params.get("ai");
+  const KEEP = ["sort", "per_page", ...Object.keys(cards?.params ?? {})]; // clearing the filters leaves these
+  const clearFilters = () => { const n = new URLSearchParams(); for (const k of KEEP) { const v = params.get(k); if (v) n.set(k, v); } setSearch(""); push(n); };
   /** Ask AI: swap the list's filters for the ones the assistant read from plain words. Sort and rows-per-page stay. */
-  const applyAi = (p: Record<string, string>, label: string) => { const n = new URLSearchParams(); for (const k of ["sort", "per_page"]) { const v = params.get(k); if (v) n.set(k, v); } for (const [k, v] of Object.entries(p)) n.set(k, v); n.set("ai", label); setSearch(p.q ?? ""); push(n); };
-  const clearAi = () => { const n = new URLSearchParams(); for (const k of ["sort", "per_page"]) { const v = params.get(k); if (v) n.set(k, v); } setSearch(""); push(n); };
+  const applyAi = (p: Record<string, string>, label: string) => { const n = new URLSearchParams(); for (const k of KEEP) { const v = params.get(k); if (v) n.set(k, v); } for (const [k, v] of Object.entries(p)) n.set(k, v); n.set("ai", label); setSearch(p.q ?? ""); push(n); };
   const hasFilters = activeFilters.length > 0 || !!params.get("q") || !!aiLabel;
 
   const defaultViews = cfg.defaultViews.map((v) => ({ ...v, params: Object.fromEntries(Object.entries(v.params).map(([k, val]) => [k, val.startsWith("date:") ? new Date(Date.now() - Number(val.slice(5)) * 864e5).toISOString().slice(0, 10) : val])) }));
@@ -189,8 +193,9 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
           {can("data.export") && <Button variant="secondary" onClick={doExport}><Download /> Export</Button>}
         </> : undefined}
         actions={can(`${cfg.key}.create`) ? <Button onClick={() => ui.openCreate(cfg.createKind)}><Plus /> New {cfg.singular}</Button> : undefined}
-        tabs={tabsEl} />
+        tabs={cards ? undefined : tabsEl} />
       )}
+      {cards?.top({ meta, params, setParams })}
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
@@ -204,11 +209,12 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
                   {cfg.filters.map((f) => <FilterField key={f.param} def={f} params={params} set={setParam} setMany={setParams} />)}
                 </div>
               </div>
-              <div className="flex shrink-0 justify-between border-t border-border px-4 py-3"><Button variant="ghost" size="sm" onClick={() => { setSearch(""); push(new URLSearchParams()); }}>Clear all</Button><Button variant="soft" size="sm" onClick={() => saveView()}><Bookmark /> Save as view</Button></div>
+              <div className="flex shrink-0 justify-between border-t border-border px-4 py-3"><Button variant="ghost" size="sm" onClick={clearFilters}>Clear all</Button>{!cards && <Button variant="soft" size="sm" onClick={() => saveView()}><Bookmark /> Save as view</Button>}</div>
             </PopoverContent>
           </Popover>
-          {!isMobile && <ColumnsPicker prefs={colPrefs} />}
-          {hasFilters && !aiLabel && <Button variant="ghost" size="sm" onClick={() => saveView()}><Bookmark /> Save view</Button>}
+          {cards && <NativeSelect className="w-44" value={sort} onChange={(e) => setParam("sort", e.target.value === cfg.defaultSort ? null : e.target.value)} aria-label="Sort by">{cards.sorts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</NativeSelect>}
+          {!isMobile && !cards && <ColumnsPicker prefs={colPrefs} />}
+          {hasFilters && !aiLabel && !cards && <Button variant="ghost" size="sm" onClick={() => saveView()}><Bookmark /> Save view</Button>}
           {embedded && <div className="ml-auto flex items-center gap-2">
             {can("data.import") && <Button variant="ghost" size="sm" asChild><Link href={`/app/settings/data?import=${cfg.importAs}`}><FileUp /> Import</Link></Button>}
             {can("data.export") && <Button variant="ghost" size="sm" onClick={doExport}><Download /> Export</Button>}
@@ -216,20 +222,22 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
         </div>
         {aiLabel && (
           <div className="flex flex-wrap items-center gap-2 border-b border-border bg-primary-soft/40 px-3 py-2">
-            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/30 bg-surface py-0.5 pl-2.5 pr-1 text-xs"><Sparkles className="size-3 shrink-0 text-primary" /><span className="truncate"><span className="text-fg-subtle">AI:</span> <span className="font-medium">{aiLabel}</span></span><button aria-label="Clear AI search" onClick={clearAi} className="rounded-full p-0.5 hover:bg-bg-subtle"><X className="size-3" /></button></span>
-            <Button variant="ghost" size="xs" onClick={() => saveView(aiLabel)}><Bookmark /> Save as view</Button>
+            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/30 bg-surface py-0.5 pl-2.5 pr-1 text-xs"><Sparkles className="size-3 shrink-0 text-primary" /><span className="truncate"><span className="text-fg-subtle">AI:</span> <span className="font-medium">{aiLabel}</span></span><button aria-label="Clear AI search" onClick={clearFilters} className="rounded-full p-0.5 hover:bg-bg-subtle"><X className="size-3" /></button></span>
+            {!cards && <Button variant="ghost" size="xs" onClick={() => saveView(aiLabel)}><Bookmark /> Save as view</Button>}
           </div>
         )}
         {activeFilters.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-2 px-3 py-2">
-            {activeFilters.map(([k, v]) => { if (k === "project_id") v = projectName(v); if (k === "funnel") v = [funnelLabel(v), funnelDates(params.get("funnel_from"), params.get("funnel_to"))].filter(Boolean).join(", "); return <span key={k} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-2.5 pr-1 text-xs"><span className="text-fg-subtle">{k === "project_id" ? "project" : k.replace(/_/g, " ")}:</span><span className="font-medium">{v === "me" ? "me" : k !== "funnel" && v.length > 24 ? v.slice(0, 24) + "…" : v}</span><button aria-label={`Remove ${k} filter`} onClick={() => (k === "funnel" ? setParams({ funnel: null, funnel_from: null, funnel_to: null }) : setParam(k, null))} className="rounded-full p-0.5 hover:bg-bg-subtle"><X className="size-3" /></button></span>; })}
+            {activeFilters.map(([k, v]) => { if (k === "project_id") v = projectName(v); if (k === "stage") v = funnelLabel(v); if (k === "funnel") v = [funnelLabel(v), funnelDates(params.get("funnel_from"), params.get("funnel_to"))].filter(Boolean).join(", "); return <span key={k} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-2.5 pr-1 text-xs"><span className="text-fg-subtle">{k === "project_id" ? "project" : k.replace(/_/g, " ")}:</span><span className="font-medium">{v === "me" ? "me" : k !== "funnel" && v.length > 24 ? v.slice(0, 24) + "…" : v}</span><button aria-label={`Remove ${k} filter`} onClick={() => (k === "funnel" ? setParams({ funnel: null, funnel_from: null, funnel_to: null }) : setParam(k, null))} className="rounded-full p-0.5 hover:bg-bg-subtle"><X className="size-3" /></button></span>; })}
           </div>
         )}
 
         <div className="relative">
           {list.isLoading ? <div className="p-6"><SkeletonRows rows={8} /></div>
             : list.isError ? <ErrorState compact kind={(list.error as { status?: number }).status === 0 ? "network" : (list.error as { status?: number }).status === 403 ? "permission" : "unavailable"} onRetry={() => list.refetch()} />
-            : rows.length === 0 ? (hasFilters ? <EmptyState compact title={`No ${cfg.title.toLowerCase()} match`} description="Try changing or clearing your filters." action={<Button variant="secondary" onClick={() => { setSearch(""); push(new URLSearchParams()); }}>Clear filters</Button>} /> : <EmptyState icon={<Plus />} title={cfg.empty.title} description={cfg.empty.description} action={can(`${cfg.key}.create`) ? <Button onClick={() => ui.openCreate(cfg.createKind)}><Plus /> Create {cfg.singular}</Button> : undefined} secondary={can("data.import") ? <Button variant="secondary" asChild><Link href={`/app/settings/data?import=${cfg.importAs}`}><FileUp /> Import CSV</Link></Button> : undefined} />)
+            : rows.length === 0 ? (hasFilters ? <EmptyState compact title={`No ${cfg.title.toLowerCase()} match`} description="Try changing or clearing your filters." action={<Button variant="secondary" onClick={clearFilters}>Clear filters</Button>} /> : <EmptyState icon={<Plus />} title={cfg.empty.title} description={cfg.empty.description} action={can(`${cfg.key}.create`) ? <Button onClick={() => ui.openCreate(cfg.createKind)}><Plus /> Create {cfg.singular}</Button> : undefined} secondary={can("data.import") ? <Button variant="secondary" asChild><Link href={`/app/settings/data?import=${cfg.importAs}`}><FileUp /> Import CSV</Link></Button> : undefined} />)
+            : cards?.board ? cards.board({ rows, meta, setParams })
+            : cards ? <ul className={cn("grid gap-3 p-3 transition-opacity sm:grid-cols-[repeat(auto-fill,minmax(17.5rem,1fr))]", list.isPlaceholderData && "opacity-60")}>{rows.map((r) => <li key={r.id} className="min-w-0">{cards.render(r)}</li>)}</ul>
             : isMobile ? (
               <ul className="divide-y divide-border">{rows.map((r, i) => { const m = cfg.mobile(r); return <li key={r.id} data-tour={i === 0 ? "list-row" : undefined}><Link href={cfg.href(r)} className="flex items-center gap-3 px-4 py-3.5 active:bg-surface-hover"><div className="min-w-0 flex-1"><div className="truncate font-medium">{m.title}</div>{m.subtitle && <div className="truncate text-[0.8125rem] text-fg-muted">{m.subtitle}</div>}</div>{m.meta}<ChevronRight className="size-4 shrink-0 text-fg-subtle" /></Link></li>; })}</ul>
             ) : (
@@ -255,7 +263,7 @@ export function EntityList({ cfg, heading, embedded, actions }: { cfg: EntityCon
             )}
         </div>
 
-        {meta && meta.total > 0 && (
+        {meta && meta.total > 0 && !cards?.board && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-[0.8125rem] text-fg-muted">
             <div className="flex items-center gap-2">Rows<NativeSelect className="h-8 w-[72px] text-[0.8125rem]" value={perPage} onChange={(e) => setParam("per_page", e.target.value === "25" ? null : e.target.value)} aria-label="Rows per page">{PER_PAGE.map((n) => <option key={n}>{n}</option>)}</NativeSelect></div>
             <span className="tabular">{(page - 1) * perPage + 1}–{Math.min(page * perPage, meta.total)} of {meta.total.toLocaleString("en-IN")}</span>
