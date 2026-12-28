@@ -196,6 +196,53 @@ def condition(key: str, start: str | None = None, end: str | None = None):
     return and_(Lead.id.in_(select(c.id).where(*where)), *created_between(a, b))
 
 
+def standing(segment: str, stage: str | None):
+    """The leads of one Pipeline filter. Dead leads (Lost) only show under `dead`, never among the active ones."""
+    f = facts(g.workspace.id)
+    c = f.c
+    segments = {"all": [~c.lost], "connected": [~c.lost, c.connected], "not_connected": [~c.lost, ~c.connected], "dead": [c.lost],
+                "potential": [~c.lost, c.connected, ~c.hot], "hot": [~c.lost, c.connected, c.hot]}
+    if segment not in segments or (stage and stage not in ("not_connected", *STAGES)):
+        raise bad_request("Unknown pipeline filter")
+    at = [] if not stage else [~c.connected] if stage == "not_connected" else [c.connected, c.depth == STAGES.index(stage) + 1]
+    return Lead.id.in_(select(c.id).where(*segments[segment], *at))
+
+
+def journey(leads, segment: str) -> dict:
+    """The numbers on top of Pipeline for a query of leads (search and filters applied, segment and stage not): how many leads each
+    filter holds, and per stage how many stand there `now` and how many `reached` it, dead ones included, as in the Home funnel."""
+    f = facts(g.workspace.id)
+    # found once, up front: otherwise Postgres may search again for every lead, 10 seconds on 3,000 leads that were just imported
+    chosen = leads.order_by(None).with_only_columns(Lead.id).cte("chosen").prefix_with("MATERIALIZED")
+    c = f.c
+    rows = db.session.execute(select(c.connected, c.hot, c.depth, c.lost, func.count()).join(chosen, chosen.c.id == c.id)
+                              .group_by(c.connected, c.hot, c.depth, c.lost)).all()
+    member = {"all": lambda conn, hot: True, "connected": lambda conn, hot: conn, "not_connected": lambda conn, hot: not conn,
+              "potential": lambda conn, hot: conn and not hot, "hot": lambda conn, hot: conn and hot}
+    counts = {k: sum(n for conn, hot, _, lost, n in rows if not lost and has(conn, hot)) for k, has in member.items()}
+    counts["dead"] = sum(n for *_, lost, n in rows if lost)
+    mine = [r for r in rows if segment in member and member[segment](r[0], r[1])]
+    stages = [{"key": k, "now": sum(n for conn, _, depth, lost, n in mine if conn and depth == i and not lost),
+               "reached": sum(n for conn, _, depth, _, n in mine if conn and depth >= i)} for i, k in enumerate(STAGES, 1)]
+    if segment == "all":
+        stages.insert(0, {"key": "not_connected", "now": counts["not_connected"], "reached": sum(n for *_, n in mine)})
+    return {"segments": counts, "stages": stages if segment in member and segment != "not_connected" else []}
+
+
+def places(leads: list[Lead], with_deals: bool) -> dict[uuid.UUID, dict]:
+    """Where each lead on a page of Pipeline stands, and the deal that moves it: the won one, else the furthest open one, else the last lost one."""
+    ids, pairs = [lead.id for lead in leads], _pairs(g.workspace.id)
+    c = facts(g.workspace.id).c
+    out = {r.id: {"stage": "lost" if r.lost else STAGES[r.depth - 1] if r.connected else "not_connected", "hot": r.hot, "deal": None}
+           for r in db.session.execute(select(c.id, c.connected, c.hot, c.depth, c.lost).where(c.id.in_(ids)))}
+    if with_deals:
+        rows = (db.session.query(pairs.c.lead_id, Deal).join(Deal, Deal.id == pairs.c.deal_id).join(PipelineStage, PipelineStage.id == Deal.stage_id)
+                .filter(pairs.c.lead_id.in_(ids), Deal.deleted_at.is_(None)).order_by(case((Deal.status == "won", 0), (Deal.status == "open", 1), else_=2), PipelineStage.probability.desc(), Deal.closed_at.desc().nulls_last()))
+        for i, d in rows:
+            out[i]["deal"] = out[i]["deal"] or {"id": str(d.id), "pipeline_id": str(d.pipeline_id), "status": d.status, "lost_reason": d.lost_reason}
+    return out
+
+
 def funnel(start: dt.date | None, end: dt.date | None, owner: uuid.UUID | None = None) -> dict:
     """The counts for leads that came in between two days. A stage counts everyone who reached it (so each stage is a share of
     the one before); `now` is how many are standing there today."""

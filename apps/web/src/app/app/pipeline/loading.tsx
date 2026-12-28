@@ -1,3 +1,3 @@
-import { BoardSkeleton } from "@/components/shell/route-skeleton";
+import { ListSkeleton } from "@/components/shell/route-skeleton";
 
-export default function Loading() { return <BoardSkeleton />; }
+export default function Loading() { return <ListSkeleton />; }

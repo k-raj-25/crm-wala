@@ -3,10 +3,10 @@ import { api, authFile, settled, uniq, watchErrors } from "./helpers";
 
 test.use({ storageState: authFile("owner") });
 
-test.describe("pipeline", () => {
+test.describe("deals board", () => {
   test("the board shows every stage as a column and caps big columns", async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto("/app/pipeline");
+    await page.goto("/app/pipeline/deals");
     for (const stage of ["Enquiry", "Site Visit", "Shortlisted", "Negotiation", "Token Paid"]) {
       await expect(page.getByRole("heading", { name: new RegExp(`^${stage}`) })).toBeVisible();
     }
@@ -15,9 +15,9 @@ test.describe("pipeline", () => {
   });
 
   test("switching to List shows deals as rows and back to Board works", async ({ page }) => {
-    await page.goto("/app/pipeline");
+    await page.goto("/app/pipeline/deals");
     await page.getByRole("tab", { name: "List" }).click();
-    await expect(page.getByText(/\d[\d,]* open deals/).first()).toBeVisible();
+    await expect(page.getByText(/1–25 of/)).toBeVisible();
     await expect(page.getByRole("columnheader", { name: /deal/i }).first()).toBeVisible();
     await expect(page.getByText(/Bulk deal \d{4}/).first()).toBeVisible();
     await page.getByRole("tab", { name: "Board" }).click();
@@ -26,7 +26,7 @@ test.describe("pipeline", () => {
 
   test("a new deal can be created and appears on the board", async ({ page }) => {
     const name = uniq("Deal");
-    await page.goto("/app/pipeline");
+    await page.goto("/app/pipeline/deals");
     await page.getByRole("button", { name: "New deal" }).click();
     const dlg = page.getByRole("dialog");
     await dlg.locator("input").first().fill(name);
@@ -49,12 +49,73 @@ test.describe("pipeline", () => {
   });
 });
 
-test.describe("pipeline on a phone", () => {
+test.describe("deals board on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
   test("the board scrolls sideways instead of breaking the page", async ({ page }) => {
-    await page.goto("/app/pipeline");
+    await page.goto("/app/pipeline/deals");
     await settled(page);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+});
+
+test.describe("lead pipeline", () => {
+  const card = (page: any, name: string) => page.locator("[data-lead-card]", { hasText: name });
+  const pill = (page: any, name: string) => page.locator("[data-pipeline-filters]").getByRole("button", { name: new RegExp(`^${name}`) });
+
+  test("a lead moves from first enquiry to a deal, dies with a reason and is reopened", async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto("/app");
+    const name = uniq("Journey"), phone = `9${String(Date.now()).slice(-9)}`;
+    const made = await api(page, "POST", "/api/v1/leads", { first_name: name, phone });
+    expect(made.status).toBe(201);
+    await page.goto("/app/pipeline");
+    await expect(pill(page, "All leads")).toHaveAttribute("aria-pressed", "true");
+    await page.getByLabel("Search Leads").fill(phone); // found by phone number
+    await expect(page.locator("[data-lead-card]")).toHaveCount(1);
+    await expect(card(page, name)).toHaveAttribute("data-lead-card", "not_connected");
+    await expect(pill(page, "Not connected")).toContainText("1");
+
+    const move = async (to: string) => { await page.getByRole("button", { name: `Move lead ${name}` }).click(); await page.getByRole("menuitem", { name: to }).click(); };
+    await move("Follow-up");
+    await expect(card(page, name)).toHaveAttribute("data-lead-card", "follow_up");
+    await expect(pill(page, "Connected")).toContainText("1");
+    await move("Negotiation");
+    await page.getByRole("button", { name: "Start deal" }).click();
+    await expect(card(page, name)).toHaveAttribute("data-lead-card", "negotiation");
+    await move("Token paid"); // moves the deal it now has
+    await expect(card(page, name)).toHaveAttribute("data-lead-card", "token_paid");
+    await move("Dead lead");
+    await page.getByRole("dialog").getByRole("textbox").fill("Bought elsewhere");
+    await page.getByRole("button", { name: "Mark as dead" }).click();
+    await expect(page.locator("[data-lead-card]")).toHaveCount(0);
+    await pill(page, "Dead leads").click();
+    await expect(card(page, name)).toContainText("Bought elsewhere");
+    await card(page, name).getByRole("button", { name: "Reopen" }).click();
+    await expect(page.locator("[data-lead-card]")).toHaveCount(0);
+    await pill(page, "All leads").click();
+    await expect(card(page, name)).toHaveAttribute("data-lead-card", "follow_up");
+    await card(page, name).click({ position: { x: 150, y: 150 } }); // anywhere on the card opens the lead
+    await page.waitForURL(`**/app/leads/${made.data.id}`);
+    expect(errors).toEqual([]);
+  });
+
+  test("filters stay on screen while scrolling, and a stage box shows only its leads", async ({ page }) => {
+    await page.goto("/app/pipeline");
+    await expect(page.locator("[data-lead-card]").first()).toBeVisible();
+    await page.mouse.wheel(0, 1500);
+    await expect(pill(page, "Hot leads")).toBeInViewport();
+    await pill(page, "Connected").click();
+    await page.locator('[data-stage="follow_up"]').click();
+    await expect(page.locator('[data-lead-card]:not([data-lead-card="follow_up"])')).toHaveCount(0);
+    await expect(page.locator('[data-lead-card="follow_up"]').first()).toBeVisible();
+  });
+
+  test("on a phone nothing runs off the side and every filter shows", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/app/pipeline");
+    await settled(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+    for (const f of ["All leads", "Connected", "Not connected", "Potential leads", "Hot leads", "Dead leads"]) await expect(pill(page, f)).toBeInViewport({ ratio: 1 });
   });
 });

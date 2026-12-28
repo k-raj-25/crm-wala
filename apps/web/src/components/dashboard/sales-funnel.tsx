@@ -5,13 +5,11 @@ import Link from "next/link";
 import * as React from "react";
 import { Button, Card, CardBody, Input, Segmented, cn, formatNumber } from "@crm/ui";
 import { api } from "@/lib/api";
-import { FUNNEL_LABELS, funnelDates, funnelLabel, type FunnelPipeline, type SalesFunnel } from "@/lib/sales-funnel";
+import { FUNNEL_LABELS, funnelDates, funnelLabel, share, type FunnelPipeline, type SalesFunnel } from "@/lib/sales-funnel";
 
 const RANGES = [{ value: "today", label: "Today" }, { value: "7d", label: "7 days" }, { value: "30d", label: "30 days" }, { value: "custom", label: "Custom" }];
 const COLOR = { potential: "var(--series-1)", hot: "var(--series-2)" };
 const HINT = { potential: "Connected, lead score under 70", hot: "Lead score 70 or more, or tagged hot" };
-/** "24% of connected", or nothing when there is nobody to take a share of. */
-const share = (n: number, of: number, what: string) => (of ? `${Math.round((n / of) * 100)}% ${what}` : undefined);
 type Href = (key: string) => string;
 
 /** All leads -> Connected / Not connected -> Potential / Hot -> the sales stages. Every number opens exactly the leads it counts. */

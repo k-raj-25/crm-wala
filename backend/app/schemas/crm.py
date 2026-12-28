@@ -55,6 +55,7 @@ class LeadIn(_Tagged):
     budget_max: decimal.Decimal | None = Field(default=None, ge=0)
     project_id: uuid.UUID | None = None
     unit_id: uuid.UUID | None = None
+    lost_reason: str | None = Field(default=None, max_length=200)
 
 
 LeadPatch = patchify(LeadIn, "LeadPatch")

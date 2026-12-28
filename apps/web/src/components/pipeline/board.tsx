@@ -4,7 +4,7 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from "@dnd-kit/utilities";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { CalendarDays, Flame, GripVertical, LayoutGrid, List, Plus, Search, Settings2, Trophy } from "lucide-react";
+import { ArrowLeft, CalendarDays, Flame, GripVertical, LayoutGrid, List, Plus, Search, Settings2, Trophy } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Input, NativeSelect, Segmented, Select, Skeleton, Tooltip, cn, formatMoney, formatMoneyCompact, useDebounce, useLocalStorage, useMediaQuery, useToast } from "@crm/ui";
@@ -105,7 +105,7 @@ export function PipelineBoard() {
     try {
       const r = await api.post<Deal>(`/api/v1/deals/${dealId}/move`, { stage_id: stageId, position, lost_reason: lostReason });
       if (r.status === "won") celebrateDeal(r, cheer, toast); else if (r.status === "lost") toast.toast({ tone: "info", title: "Deal marked as lost", description: r.name });
-      inv(["deals"], ["dashboard"], ["timeline"], ["record"]);
+      inv(["deals"], ["dashboard"], ["timeline"], ["record"], ["leads"]);
     } catch (e) { toast.error("Couldn't move deal", (e as Error).message); }
     qc.invalidateQueries({ queryKey: ["board"] });
   };
@@ -126,7 +126,8 @@ export function PipelineBoard() {
 
   return (
     <PageContainer className="!pb-4">
-      <PageHeader title="Pipeline"
+      <PageHeader title="Deals board"
+        back={can("leads.read") ? <Link href="/app/pipeline" className="mb-2 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> Pipeline</Link> : undefined}
         more={can("pipelines.update") ? <Button variant="secondary" asChild><Link href="/app/settings/pipelines"><Settings2 /> Stages</Link></Button> : undefined}
         actions={<>
           {!phone && <Segmented value={mode} onChange={setMode} options={[{ value: "board", label: "Board", icon: <LayoutGrid /> }, { value: "list", label: "List", icon: <List /> }]} />}

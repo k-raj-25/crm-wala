@@ -90,7 +90,7 @@ function StageStepper({ deal, onMove }: { deal: Deal; onMove: (stageId: string, 
 export function RecordPage({ entity }: { entity: Entity }) {
   const { id } = useParams<{ id: string }>(); const router = useRouter(); const qc = useQueryClient(); const toast = useToast(); const ui = useUI(); const cheer = useMotivationPrefs();
   const { can, has } = useAccess(); const canCall = useCanCall(); const { data: me } = useMe(); const pipelines = usePipelines(); const customDefs = useCustomFields(entity);
-  const plural = PLURAL[entity]; const base = `/api/v1/${plural}`; const listHref = entity === "deal" ? "/app/pipeline" : `/app/${plural}`; // deals live in Pipeline, which remembers board/list itself
+  const plural = PLURAL[entity]; const base = `/api/v1/${plural}`; const listHref = entity === "deal" ? "/app/pipeline/deals" : `/app/${plural}`; // deals live in Pipeline, which remembers board/list itself
   const q = useQuery({ queryKey: ["record", entity, id], queryFn: () => api.get<Rec>(`${base}/${id}`), retry: (n, e) => (e as { status?: number }).status !== 404 && n < 1 });
   const sp = useSearchParams();
   // ?tab=whatsapp&text=… (alerts, My day, share buttons) lands on the WhatsApp chat with the message ready in the box
@@ -125,7 +125,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
   });
   const save = (p: Record<string, unknown>) => patch.mutateAsync(p);
   const move = async (stageId: string, extra?: Record<string, unknown>) => {
-    try { const r = await api.post<Deal>(`/api/v1/deals/${id}/move`, { stage_id: stageId, ...extra }); qc.setQueryData(["record", entity, id], r); qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["deals"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); if (r.status === "won") celebrateDeal(r, cheer, toast); else toast.success(`Moved to ${r.stage.name}`); }
+    try { const r = await api.post<Deal>(`/api/v1/deals/${id}/move`, { stage_id: stageId, ...extra }); qc.setQueryData(["record", entity, id], r); qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["deals"] }); qc.invalidateQueries({ queryKey: ["leads"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); if (r.status === "won") celebrateDeal(r, cheer, toast); else toast.success(`Moved to ${r.stage.name}`); }
     catch (e) { toast.error("Couldn't move deal", (e as Error).message); }
   };
   const runAi = async () => { setAiBusy(true); try { const r = await api.post<{ summary: string; ai: boolean }>("/api/v1/ai/summarize", { entity, id }); setAi(r); qc.invalidateQueries({ queryKey: ["ai-usage"] }); } catch (e) { toast.error("Couldn't summarize", (e as Error).message); } finally { setAiBusy(false); } };

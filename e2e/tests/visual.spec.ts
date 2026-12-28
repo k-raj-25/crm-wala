@@ -10,7 +10,7 @@ import { authFile, settled, type Role } from "./helpers";
  * (Pictures are for people and for Claude to look at. They are not compared pixel by pixel, because demo dates change every day.)
  */
 const PAGES: [string, string][] = [
-  ["home", "/app"], ["leads", "/app/leads"], ["pipeline", "/app/pipeline"], ["projects", "/app/projects"], ["inventory", "/app/inventory"],
+  ["home", "/app"], ["leads", "/app/leads"], ["pipeline", "/app/pipeline"], ["deals-board", "/app/pipeline/deals"], ["projects", "/app/projects"], ["inventory", "/app/inventory"],
   ["attendance", "/app/attendance"], ["calendar", "/app/calendar"], ["help", "/app/help"], ["settings", "/app/settings/profile"],
 ];
 const SCREENS = {
