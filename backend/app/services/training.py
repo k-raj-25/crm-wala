@@ -141,7 +141,7 @@ MISSIONS: list[dict] = [
     {"id": "follow_up", "title": "Set a follow-up date", "points": 20, "icon": "calendar", "perm": "leads.update", "link": "/app/leads",
      "hint": "Open a lead and pick a Follow-up date in its Details, so it shows in Today's Plan."},
     {"id": "whatsapp", "title": "Send a WhatsApp message", "points": 25, "icon": "message", "perm": "emails.create", "feature": "whatsapp_integration", "link": "/app/leads",
-     "hint": "Open a lead, go to its WhatsApp tab, type a message and send it. In practice it stays in the CRM and nobody gets it."},
+     "hint": "Open a lead, press WhatsApp, type a message and send it. In practice it stays in the CRM and nobody gets it."},
     {"id": "hold_flat", "title": "Hold a flat for a buyer", "points": 30, "icon": "building", "perm": "units.update", "link": "/app/projects",
      "hint": "Open Projects, then Practice Heights, click a flat that is for sale and put it on hold."},
     {"id": "task", "title": "Finish a task in Today's Plan", "points": 20, "icon": "check", "perm": "tasks.update", "link": "/app/tasks",

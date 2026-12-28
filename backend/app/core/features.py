@@ -6,9 +6,9 @@ BASIC: set[str] = {"custom_fields"}
 
 # Add-on packs, in the order the admin panel shows them. `also` = older feature keys the pack switches on with it.
 PACKS: dict[str, dict] = {
-    "whatsapp_integration": dict(name="WhatsApp", setup=True, description="WhatsApp tab on leads and clients, the floating WhatsApp window, templates, WhatsApp calls, campaigns and reply-button flows."),
-    "email": dict(name="Email", setup=True, also=["email_tracking"], description="Emails tab, company email, email templates and welcome messages."),
-    "calling": dict(name="Company calling", setup=True, description="Calls tab, calling through the company number and call recordings (Exotel, Twilio, Edesy)."),
+    "whatsapp_integration": dict(name="WhatsApp", setup=True, description="WhatsApp chat on leads and clients, the floating WhatsApp window, templates, WhatsApp calls, campaigns and reply-button flows."),
+    "email": dict(name="Email", setup=True, also=["email_tracking"], description="Emails on leads and clients, company email, email templates and welcome messages."),
+    "calling": dict(name="Company calling", setup=True, description="Calling through the company number and call recordings (Exotel, Twilio, Edesy)."),
     "reminders": dict(name="Reminders and alerts", description="Reminder pop-ups and bell, alerts on phone and computer, the first-call speed timer and quiet leads."),
     "ai_assistant": dict(name="AI assistant", setup=True, also=["ai_insights"], description="Mona, the voice assistant, the lead Summary tab, AI search and writing help."),
     "automation_builder": dict(name="Automations", description="The Automations page and its settings."),

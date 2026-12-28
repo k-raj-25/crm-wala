@@ -3,7 +3,7 @@ import { AiMarkBadge } from "@/components/ai/ai-mark";
 import { FeedbackBadge, useFeedbackOpener } from "../visits/feedback-form";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Calendar, ListChecks, CalendarPlus, CheckSquare, ChevronDown, Copy, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, MoreHorizontal, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX, X } from "lucide-react";
+import { ArrowLeft, Calendar, ListChecks, CalendarPlus, CheckSquare, ChevronDown, Copy, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, MessagesSquare, MoreHorizontal, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, Button, Card, CardBody, CardHeader, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
@@ -23,6 +23,7 @@ import { ShortlistsCard } from "../shortlists/lead-shortlists";
 import { useUI } from "../shell/ui-context";
 import type { WaMessage } from "../whatsapp/whatsapp";
 import { InlineField } from "./inline-field";
+import { LeadCommunication, isCommunication } from "./lead-communication";
 import { LeadQuickBar } from "./lead-quick-bar";
 import { PhoneField, PhoneText } from "./phone-field";
 import { CustomRow, FoldCard, InlineTitle, Row, useFold } from "./record-bits";
@@ -48,11 +49,11 @@ const HEAT = (score: number) => (score >= 70 ? "Hot" : score >= 40 ? "Warm" : "C
 
 /** The lead's WhatsApp chat, read for the header: when the last message came, and how many of theirs are still waiting for a reply. */
 function useWaInfo(id: string, on: boolean) {
-  const q = useQuery({ queryKey: ["wa-conversation", "lead", id], enabled: on, retry: false, refetchInterval: 60_000, queryFn: () => api.get<{ messages: WaMessage[] }>("/api/v1/whatsapp/conversation", { lead_id: id }) });
+  const q = useQuery({ queryKey: ["wa-conversation", "lead", id], enabled: on, retry: false, refetchInterval: 60_000, queryFn: () => api.get<{ messages: WaMessage[]; connected: boolean }>("/api/v1/whatsapp/conversation", { lead_id: id }) });
   const msgs = q.data?.messages ?? [];
   const last = msgs[msgs.length - 1];
   let waiting = 0; for (let i = msgs.length - 1; i >= 0 && msgs[i].direction === "inbound"; i--) waiting++;
-  return { last, waiting };
+  return { last, waiting, connected: q.data?.connected };
 }
 
 /** One fact in the line under the name: an icon, and the value (with what it is, when that isn't obvious). */
@@ -276,11 +277,11 @@ export function LeadView(p: LeadViewProps) {
 
   const tabs: { k: string; l: React.ReactNode; icon: React.ReactNode; show: boolean }[] = [
     { k: "overview", l: "Activities", icon: <LayoutGrid />, show: true },
+    { k: "communication", l: <>Communication{waInfo.last && <Badge tone={waInfo.waiting ? "success" : "neutral"}>{timeAgo(waInfo.last.created_at)}</Badge>}</>, icon: <MessagesSquare />, show: true },
     { k: "matches", l: <>Matches{matchCount ? <Badge tone="primary">{matchCount} flats</Badge> : null}</>, icon: <Sparkles />, show: !!p.matches },
-    { k: "whatsapp", l: <>WhatsApp{waInfo.last && <Badge tone={waInfo.waiting ? "success" : "neutral"}>{timeAgo(waInfo.last.created_at)}</Badge>}</>, icon: <WhatsAppIcon />, show: !!p.panes.whatsapp },
     { k: "ai", l: "Summary", icon: <StickyNote />, show: !!p.ai },
-    { k: "notes", l: "Notes", icon: null, show: true }, { k: "tasks", l: "Tasks", icon: null, show: true }, { k: "emails", l: "Emails", icon: null, show: has("email") },
-    { k: "calls", l: "Calls", icon: null, show: true }, { k: "meetings", l: "Site visits", icon: null, show: true }, { k: "files", l: "Files", icon: null, show: true },
+    { k: "notes", l: "Notes", icon: null, show: true }, { k: "tasks", l: "Tasks", icon: null, show: true },
+    { k: "meetings", l: "Site visits", icon: null, show: true }, { k: "files", l: "Files", icon: null, show: true },
   ];
 
   const activity = (
@@ -303,18 +304,17 @@ export function LeadView(p: LeadViewProps) {
 
   const main = (
     <div ref={tabsRef} data-tour="record-timeline" data-col="activity" className="min-w-0 scroll-mt-16">
-      <Tabs value={p.tab} onValueChange={p.setTab}>
+      <Tabs value={isCommunication(p.tab) ? "communication" : p.tab} onValueChange={p.setTab}>
         <div ref={stickyMarkRef} aria-hidden className="h-px" />
         <TabsList className={cn("sticky top-[76px] z-20 -mt-px bg-transparent transition-[background-color,box-shadow] duration-300 ease-out motion-reduce:transition-none", tabsStuck && "bg-surface-solid shadow-sm")}>{tabs.filter((t) => t.show).map((t) => <TabsTrigger key={t.k} value={t.k} className="gap-1.5 [&>svg]:size-4 [&>svg]:opacity-70">{t.icon}{t.l}</TabsTrigger>)}</TabsList>
         <div className="pt-6">
           <TabsContent value="overview">{activity}</TabsContent>
           {p.matches && <TabsContent value="matches"><div className="space-y-3">{p.matches}</div></TabsContent>}
-          {p.panes.whatsapp && <TabsContent value="whatsapp">{p.panes.whatsapp}</TabsContent>}
+          <TabsContent value="communication"><LeadCommunication id={id} name={name} phone={lead.phone} email={e} tab={p.tab} setTab={p.setTab} companyCall={p.companyCall}
+            wa={p.wa ? { connected: waInfo.connected, lastAt: waInfo.last?.created_at } : null} panes={p.panes} /></TabsContent>
           {p.ai && <TabsContent value="ai">{p.ai}</TabsContent>}
           <TabsContent value="notes">{p.panes.notes}</TabsContent>
           <TabsContent value="tasks">{p.panes.tasks}</TabsContent>
-          <TabsContent value="emails">{p.panes.emails}</TabsContent>
-          <TabsContent value="calls">{p.panes.calls}</TabsContent>
           <TabsContent value="meetings">{p.panes.meetings}</TabsContent>
           <TabsContent value="files">{p.panes.files}</TabsContent>
         </div>

@@ -8,6 +8,9 @@ export type WaChatTarget = { entity: "lead" | "contact"; id: string; text?: stri
 /** Event the record page listens for, so "Send on WhatsApp" next to a lead that is already open just switches tab. */
 export const WA_CHAT_EVENT = "crm:wa-chat";
 
+/** A number the way wa.me links want it: digits only, with India's code when none was typed. */
+export const waNumber = (p: string | null | undefined) => { const d = (p ?? "").replace(/\D/g, ""); return d.length === 10 ? `91${d}` : d; };
+
 /** The lead's (or client's) page opened on its WhatsApp chat, with an optional message ready in the box. No phone number in the link. */
 export const waChatHref = ({ entity, id, text }: WaChatTarget) =>
   `/app/${entity === "contact" ? "contacts" : "leads"}/${id}?tab=whatsapp${text ? `&text=${encodeURIComponent(text)}` : ""}`;
