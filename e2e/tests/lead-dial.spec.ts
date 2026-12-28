@@ -19,7 +19,8 @@ for (const [size, use] of [["desktop", {}], ["phone", { viewport: devices["iPhon
         await expect(call).toHaveAttribute("href", new RegExp(`^tel:\\+?\\d*${phone}$`));
         await call.click();
         await expect.poll(async () => (await calls(page, id)).map((c) => c.status)).toEqual(["dialled"]);
-        expect((await lead()).status).toBe("contacted"); expect((await lead()).last_contacted_at).toBeTruthy(); expect((await lead()).connected_at).toBeNull();
+        expect((await lead()).status).toBe("contacted"); expect((await lead()).last_contacted_at).toBeTruthy(); expect((await lead()).contacted_days).toBe(0);
+        await expect(page.locator('[data-meta="contacted"]')).toContainText("First contacted today");
         // skipping is fine: nothing more is written, and it doesn't ask again
         await back(page); await expect(ask).toBeVisible();
         await ask.getByRole("button", { name: "Skip" }).click(); await expect(ask).toBeHidden();

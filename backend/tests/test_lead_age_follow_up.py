@@ -1,5 +1,6 @@
-"""Feature 103: lead age and working days since Connected, the follow-up's Done button, and the alternate phone number."""
+"""Feature 103: lead age and working days since the first contact, the follow-up's Done button, and the alternate phone number."""
 import datetime as dt
+import uuid
 
 from app.extensions import db
 from app.models import Activity, Lead
@@ -30,30 +31,27 @@ def _backdate(app, lead, at):
             db.session.commit()
 
 
-def test_connected_matches_the_funnel(app):
-    """The counter runs for exactly the leads the sales funnel calls Connected."""
+def test_the_counter_runs_for_every_lead_someone_contacted(app):
+    """Everyone the sales funnel calls Connected, plus those who were rung and didn't pick up."""
     owner, _ = signup(app)
     _build(owner)
     rows = owner.get("/api/v1/leads?per_page=100").get_json()["data"]
-    assert sorted(l["first_name"] for l in rows if l["connected_at"]) == _list(owner, "connected")
-    assert sorted(l["first_name"] for l in rows if l["connected_days"] is None) == _list(owner, "not_connected")
+    assert sorted(l["first_name"] for l in rows if l["contacted_at"]) == sorted([*_list(owner, "connected"), "NoAnswer"])
+    assert sorted(l["first_name"] for l in rows if l["contacted_days"] is None) == ["New"]
     assert all(l["age_days"] == 0 for l in rows)
 
 
-def test_working_days_skip_weekly_offs_and_holidays_and_start_at_the_first_answered_call(app):
+def test_working_days_skip_weekly_offs_and_holidays_and_start_at_the_first_call(app):
     owner, _ = signup(app)
     zone = attendance.ZoneInfo("Asia/Kolkata")
     day = dt.datetime.now(zone).replace(hour=0, minute=1, second=0, microsecond=0)
     lead = _lead(owner, "Asha")
     _backdate(app, lead, day - dt.timedelta(days=20))
-    assert (_get(owner, lead)["age_days"], _get(owner, lead)["connected_days"]) == (20, None)
+    assert (_get(owner, lead)["age_days"], _get(owner, lead)["contacted_days"]) == (20, None)
 
-    _call(owner, lead, "no_answer", day - dt.timedelta(days=18))
-    assert _get(owner, lead)["connected_days"] is None  # nobody picked up yet
-
-    _call(owner, lead, "connected", day - dt.timedelta(days=14))
+    _call(owner, lead, "no_answer", day - dt.timedelta(days=14))  # ringing them is enough
     _call(owner, lead, "connected", day - dt.timedelta(days=2))  # a later call doesn't restart it
-    assert _get(owner, lead)["connected_days"] == 12  # 14 days, less two Sundays
+    assert _get(owner, lead)["contacted_days"] == 12  # 14 days, less two Sundays
 
     holiday = day.date() - dt.timedelta(days=3)
     if holiday.weekday() == 6:
@@ -61,7 +59,7 @@ def test_working_days_skip_weekly_offs_and_holidays_and_start_at_the_first_answe
     r = owner.put("/api/v1/attendance/settings", json={"holidays": [{"date": holiday.isoformat(), "name": "Founder's day"}]})
     assert r.status_code == 200, r.get_json()
     d = _get(owner, lead)
-    assert (d["age_days"], d["connected_days"]) == (20, 11)
+    assert (d["age_days"], d["contacted_days"]) == (20, 11)
 
 
 def test_follow_up_done_clears_the_date_and_keeps_it_on_the_timeline(app):
@@ -94,3 +92,29 @@ def test_alternate_phone_is_as_private_as_the_first_and_survives_conversion(app)
 
     contact = owner.post(f"{url}/convert", json={}).get_json()["data"]["contact_id"]
     assert owner.get(f"/api/v1/contacts/{contact}").get_json()["data"]["other_phones"] == ["+91 98111 22334"]
+
+
+def test_a_message_someone_wrote_starts_the_counter_and_a_reply_or_campaign_does_not(app):
+    owner, _ = signup(app)
+    lead = _lead(owner, "Asha")
+    now = dt.datetime.now(dt.timezone.utc)
+    _backdate(app, lead, now - dt.timedelta(days=9))
+
+    def line(days, by=None, **data):
+        with app.app_context():
+            from app.core.tenant import bypass_scope
+
+            with bypass_scope():
+                row = db.session.get(Lead, uuid.UUID(lead["id"]))
+                db.session.add(Activity(workspace_id=row.workspace_id, type="whatsapp", title="WhatsApp", lead_id=row.id, user_id=by, data=data,
+                                        occurred_at=now - dt.timedelta(days=days)))
+                if by and not data:
+                    row.last_contacted_at = now - dt.timedelta(days=days)
+                db.session.commit()
+
+    me = uuid.UUID(_user_id(owner))
+    line(8)
+    line(7, me, campaign_id="x")
+    assert _get(owner, lead)["contacted_at"] is None
+    line(3, me)
+    assert dt.datetime.fromisoformat(_get(owner, lead)["contacted_at"]) == now - dt.timedelta(days=3)

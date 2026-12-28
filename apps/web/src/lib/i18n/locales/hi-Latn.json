@@ -3953,11 +3953,6 @@
 "Added today": "Aaj add hui",
 "1 day old": "1 din purani",
 "{0} days old": "{0} din purani",
-"Connected on {0}. Weekly offs and holidays are not counted.": "{0} ko connect hue. Weekly off aur holidays nahi gine jaate.",
-"Connected today": "Aaj connect hue",
-"Connected: 1 working day": "Connect hue: 1 working day",
-"Connected: {0} working days": "Connect hue: {0} working days",
-"Not connected yet": "Abhi connect nahi hue",
 "Saved with the lead": "Lead ke saath save hua note",
 "Lead age": "Lead kitni purani",
 "Response": "Pehli call",
@@ -3971,5 +3966,11 @@
 "Opens your phone app": "Aapka phone app khulega",
 "Not logged": "Log nahi hui",
 "Log it": "Log karein",
-"First call made from their own phone": "Pehli call apne phone se ki"
+"First call made from their own phone": "Pehli call apne phone se ki",
+"First contacted on {0}. Weekly offs and holidays are not counted.": "{0} ko pehli baar contact kiya. Weekly off aur holidays nahi gine jaate.",
+"First contacted today": "Pehla contact aaj",
+"First contacted: 1 working day": "Pehla contact: 1 working day",
+"First contacted: {0} working days": "Pehla contact: {0} working days",
+"Not contacted yet": "Abhi contact nahi kiya",
+"Not contacted": "Contact nahi kiya"
 }

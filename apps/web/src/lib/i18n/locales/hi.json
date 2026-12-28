@@ -5023,11 +5023,6 @@
 "Added today": "आज जोड़ी गई",
 "1 day old": "1 दिन पुरानी",
 "{0} days old": "{0} दिन पुरानी",
-"Connected on {0}. Weekly offs and holidays are not counted.": "{0} को संपर्क हुआ। साप्ताहिक छुट्टी और त्योहार की छुट्टी नहीं गिनी जाती।",
-"Connected today": "आज संपर्क हुआ",
-"Connected: 1 working day": "संपर्क हुए: 1 कामकाजी दिन",
-"Connected: {0} working days": "संपर्क हुए: {0} कामकाजी दिन",
-"Not connected yet": "अभी संपर्क नहीं हुआ",
 "Saved with the lead": "लीड के साथ सेव किया गया नोट",
 "Lead age": "लीड कितनी पुरानी",
 "1 working day": "1 कामकाजी दिन",
@@ -5042,5 +5037,11 @@
 "Opens your phone app": "आपका फ़ोन ऐप खुलेगा",
 "Not logged": "लिखी नहीं गई",
 "Log it": "लिखें",
-"First call made from their own phone": "पहली कॉल अपने फ़ोन से की"
+"First call made from their own phone": "पहली कॉल अपने फ़ोन से की",
+"First contacted on {0}. Weekly offs and holidays are not counted.": "{0} को पहली बार संपर्क हुआ। साप्ताहिक छुट्टी और त्योहार की छुट्टी नहीं गिनी जाती।",
+"First contacted today": "पहला संपर्क आज",
+"First contacted: 1 working day": "पहला संपर्क: 1 कामकाजी दिन",
+"First contacted: {0} working days": "पहला संपर्क: {0} कामकाजी दिन",
+"Not contacted yet": "अभी संपर्क नहीं किया",
+"Not contacted": "संपर्क नहीं किया"
 }

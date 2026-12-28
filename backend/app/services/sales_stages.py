@@ -21,7 +21,8 @@ import uuid
 from bisect import bisect_right
 
 from flask import g
-from sqlalchemy import String, and_, case, cast, func, literal, or_, select, union
+from sqlalchemy import String, and_, case, cast, func, literal, not_, or_, select, union
+from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.dialects.postgresql import ARRAY
 
 from app.core.errors import bad_request
@@ -102,27 +103,35 @@ def facts(ws: uuid.UUID):
             .where(Lead.workspace_id == ws, Lead.deleted_at.is_(None)).subquery())
 
 
-def connected_at(leads: list[Lead]) -> dict[uuid.UUID, dt.datetime]:
-    """When each lead became Connected, for the ones that are (the same rule as `facts`): the first answered call, meeting or deal,
-    or when its status moved on. Reads only these leads, so the leads list can ask for a page at a time."""
+def first_contacted_at(leads: list[Lead]) -> dict[uuid.UUID, dt.datetime]:
+    """When someone first got in touch with each lead, for the ones it happened to: the first outgoing call (pressing Call is enough,
+    answered or not) or answered incoming one, the first meeting or deal, or when its status moved on. Every lead `facts` calls
+    connected is in here, and also the ones that were only rung. Reads only these leads, so the leads list can ask for a page at a time."""
     ids = [lead.id for lead in leads]
     if not ids:
         return {}
     s, ws, now, pairs = db.session, g.workspace.id, utcnow(), _pairs(g.workspace.id)
     met = _met(ws, pairs)
     called = func.coalesce(Call.occurred_at, Call.created_at)
-    rang = {i: at for i, at in s.query(Call.lead_id, func.min(called).filter(ANSWERED)).filter(Call.workspace_id == ws, Call.lead_id.in_(ids), *RANG).group_by(Call.lead_id)}
-    found = [(i, at) for i, at in rang.items() if at]
+    rang = dict(s.query(Call.lead_id, func.min(called)).filter(Call.workspace_id == ws, Call.lead_id.in_(ids), *RANG, or_(Call.direction == "outbound", ANSWERED))
+                .group_by(Call.lead_id).all())
+    found = list(rang.items())
     found += s.query(met.c.lead_id, func.min(met.c.at)).filter(met.c.lead_id.in_(ids)).group_by(met.c.lead_id)
     found += (s.query(pairs.c.lead_id, func.min(Deal.created_at)).join(Deal, Deal.id == pairs.c.deal_id)
               .filter(pairs.c.lead_id.in_(ids), Deal.deleted_at.is_(None)).group_by(pairs.c.lead_id))
-    talked = {lead.id: lead for lead in leads if lead.status not in NOT_CONNECTED and (lead.status != "contacted" or lead.id not in rang)}
+    talked = {lead.id: lead for lead in leads if lead.status not in NOT_CONNECTED or lead.last_contacted_at}
     if talked:
         moved = or_(Activity.type == "converted", and_(Activity.type == "status_changed", Activity.data["to"].astext.notin_(NOT_CONNECTED)))
-        # emailing or messaging a new lead marks it Contacted without a line saying so; a lead added as Contacted was so from the start
-        steps = {i: a or b for i, a, b in s.query(Activity.lead_id, func.min(Activity.occurred_at).filter(moved), func.min(Activity.occurred_at).filter(Activity.type.in_(("email", "whatsapp"))))
-                 .filter(Activity.workspace_id == ws, Activity.lead_id.in_(talked)).group_by(Activity.lead_id)}
-        found += [(i, steps.get(i) or lead.created_at) for i, lead in talked.items()]
+        wrote = and_(Activity.type.in_(("email", "whatsapp")), Activity.user_id.isnot(None), not_(Activity.data.has_any(array(["campaign_id", "wa_marketing"]))))  # not a reply, a welcome, a campaign or a consent change
+        steps = dict(s.query(Activity.lead_id, func.min(Activity.occurred_at)).filter(Activity.workspace_id == ws, Activity.lead_id.in_(talked), or_(moved, wrote))
+                     .group_by(Activity.lead_id).all())
+        for i, lead in talked.items():
+            if i in steps:
+                found.append((i, steps[i]))
+            elif lead.status in NOT_CONNECTED:
+                found.append((i, rang.get(i, lead.last_contacted_at)))
+            elif lead.status != "contacted" or i not in rang:  # a call marks a lead Contacted without a line saying so; otherwise it was added like this
+                found.append((i, lead.created_at))
     added, out = {lead.id: lead.created_at for lead in leads}, {}
     for i, at in found:
         out[i] = min(max(at, added[i]), out.get(i, now))  # never before the lead was added, never in the future
@@ -130,15 +139,15 @@ def connected_at(leads: list[Lead]) -> dict[uuid.UUID, dt.datetime]:
 
 
 def ages(leads: list[Lead]) -> dict[uuid.UUID, dict]:
-    """The two counters on every lead: days since it was added, and working days since it became Connected (None until then).
+    """The two counters on every lead: days since it was added, and working days since the first contact (None until then).
     Both count from the next day, in the workspace's time zone; weekly offs and holidays come from Settings, Attendance."""
-    zone, today, since = attendance.tz(g.workspace), attendance.today(g.workspace), connected_at(leads)
+    zone, today, since = attendance.tz(g.workspace), attendance.today(g.workspace), first_contacted_at(leads)
     day = {i: at.astimezone(zone).date() for i, at in since.items()}
     cal, first = attendance.Calendar(attendance.settings_for(g.workspace)), min(day.values(), default=today)
     working = [d for d in (first + dt.timedelta(days=n) for n in range((today - first).days + 1)) if cal.working(d)]
     return {lead.id: {"age_days": (today - lead.created_at.astimezone(zone).date()).days,
-                      "connected_at": since[lead.id].isoformat() if lead.id in since else None,
-                      "connected_days": len(working) - bisect_right(working, day[lead.id]) if lead.id in since else None} for lead in leads}
+                      "contacted_at": since[lead.id].isoformat() if lead.id in since else None,
+                      "contacted_days": len(working) - bisect_right(working, day[lead.id]) if lead.id in since else None} for lead in leads}
 
 
 def dates(preset: str | None, start: str | None, end: str | None) -> tuple[dt.date | None, dt.date | None]:

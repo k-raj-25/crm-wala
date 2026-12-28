@@ -143,15 +143,15 @@ test.describe("lead at a glance (owner)", () => {
     } finally { await remove(page, lead.id); }
   });
 
-  test("lead age: days since added, and working days once connected, on the page and in the list", async ({ page }) => {
+  test("lead age: days since added, and working days once contacted, on the page and in the list", async ({ page }) => {
     const lead = await makeLead(page);
     try {
       await openLead(page, lead.id);
       await expect(page.locator('[data-meta="age"]')).toContainText("Added today");
-      await expect(page.locator('[data-meta="connected"]')).toContainText("Not connected yet");
+      await expect(page.locator('[data-meta="contacted"]')).toContainText("Not contacted yet");
       await page.locator('[data-action="status"]').click();
       await page.getByRole("menuitem", { name: "Interested", exact: true }).first().click();
-      await expect(page.locator('[data-meta="connected"]')).toContainText("Connected today");
+      await expect(page.locator('[data-meta="contacted"]')).toContainText("First contacted today");
       await page.goto("/app/leads");
       await page.getByPlaceholder("Search leads by name, phone or email…").fill(lead.first);
       await expect(page).toHaveURL(/[?&]q=/);

@@ -51,7 +51,7 @@ test.describe("lead page (owner)", () => {
       await expect(panel.getByRole("link", { name: /Leads/ })).toContainText("Leads"); await expect(panel.locator("h1")).toContainText(lead.full);
       await expect(panel.locator('[data-action="lead-actions"]')).toBeVisible();
       await expect(panel.locator('[data-action="status"]')).toContainText(/^Stage: /);
-      for (const k of ["age", "connected", "owner"]) await expect(panel.locator(`[data-meta="${k}"]`)).toBeVisible();
+      for (const k of ["age", "contacted", "owner"]) await expect(panel.locator(`[data-meta="${k}"]`)).toBeVisible();
       await expect(panel.locator('[data-chip="score"]')).toBeVisible();
       await expect(panel.locator('[data-card="lead-profile"]').getByRole("tab")).toHaveText(["Lead Profile", "Requirements"]);
       await expect(panel.locator('[data-row="mobile"]')).toBeVisible();

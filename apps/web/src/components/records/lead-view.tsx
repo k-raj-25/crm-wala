@@ -292,9 +292,9 @@ export function LeadView(p: LeadViewProps) {
             <div className="mt-2.5 grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm text-fg-muted @2xl:flex @2xl:flex-wrap @2xl:items-center @2xl:gap-x-5 @2xl:gap-y-2 [&_svg]:text-fg-subtle" data-strip="meta">
               {wants && <Meta k="wants" icon={<Home />} cls="col-span-2"><span className="font-medium text-fg">{wants}</span></Meta>}
               <Meta k="age" icon={<CalendarClock />}><span className="font-medium text-fg" title={`Added on ${formatDate(lead.created_at)}`}>{lead.age_days === 0 ? "Added today" : lead.age_days === 1 ? "1 day old" : `${lead.age_days} days old`}</span></Meta>
-              <Meta k="connected" icon={<PhoneCall />} cls="col-span-2">{lead.connected_at
-                ? <span className="font-medium text-fg" title={`Connected on ${formatDate(lead.connected_at)}. Weekly offs and holidays are not counted.`}>{lead.connected_days === 0 ? "Connected today" : lead.connected_days === 1 ? "Connected: 1 working day" : `Connected: ${lead.connected_days} working days`}</span>
-                : "Not connected yet"}</Meta>
+              <Meta k="contacted" icon={<PhoneCall />} cls="col-span-2">{lead.contacted_at
+                ? <span className="font-medium text-fg" title={`First contacted on ${formatDate(lead.contacted_at)}. Weekly offs and holidays are not counted.`}>{lead.contacted_days === 0 ? "First contacted today" : lead.contacted_days === 1 ? "First contacted: 1 working day" : `First contacted: ${lead.contacted_days} working days`}</span>
+                : "Not contacted yet"}</Meta>
               <span className="col-span-2 inline-flex min-w-0 items-center gap-1.5" data-meta="owner"><User className="size-4 shrink-0" />Owner:{canEdit ? <MemberSelect size="sm" value={lead.owner_id} onChange={(v) => save({ owner_id: v })} /> : <span className="font-medium text-fg">{lead.owner?.name ?? "Unassigned"}</span>}</span>
             </div>
           </div>
