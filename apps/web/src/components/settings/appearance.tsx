@@ -28,7 +28,8 @@ const NAMES: Record<Key, string> = { look: "Style", mode: "Light or dark", accen
 function predict(v: AppearanceView, ch: Change, target: "company" | "mine"): AppearanceView {
   const strip = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, x]) => x !== null && x !== undefined));
   const company = target === "company" ? { ...v.company, ...strip(ch) } : v.company;
-  const mine = target === "mine" ? strip({ ...v.mine, ...ch }) as Partial<Appearance> : v.mine;
+  // what the owner sets for everyone also replaces their own earlier pick, so they see it change
+  const mine = strip({ ...v.mine, ...(target === "mine" ? ch : Object.fromEntries(Object.keys(ch).map((k) => [k, null]))) }) as Partial<Appearance>;
   const own = v.can_edit || company.allow_personal ? mine : (mine.mode ? { mode: mine.mode } : {});
   const base = Object.fromEntries((Object.keys(APPEARANCE_DEFAULTS) as Key[]).map((k) => [k, company[k]])) as Appearance;
   return { ...v, company, mine, effective: { ...base, ...own } };

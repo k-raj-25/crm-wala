@@ -56,6 +56,17 @@ def test_employee_changes_count_only_while_allowed(app):
     assert rep.delete("/api/v1/appearance/me").get_json()["data"]["mine"] == {}
 
 
+def test_company_change_replaces_the_owners_own_pick(app):
+    owner, _ = signup(app)
+    rep = _member(app, owner, "sales_rep", "ravi@acme.io")
+    for cl in (owner, rep):
+        cl.put("/api/v1/appearance/me", json={"mode": "dark", "text": "xl"})
+    d = owner.put("/api/v1/appearance", json={"mode": "light"}).get_json()["data"]
+    assert d["effective"]["mode"] == "light" and d["mine"] == {"text": "xl"}
+    assert _me(owner)["effective"]["mode"] == "light"
+    assert _me(rep)["effective"]["mode"] == "dark"  # other people keep theirs
+
+
 def test_company_colour_starts_from_the_owners_old_pick(app):
     owner, _ = signup(app)
     owner.patch("/api/v1/me/preferences", json={"accent": "teal"})
