@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from bisect import bisect_right
 
 from flask import g
 from sqlalchemy import String, and_, case, cast, func, literal, or_, select, union
@@ -38,17 +39,33 @@ VISIT_PROBABILITY, NEGOTIATION_PROBABILITY = 30, 70  # "Site Visit" and "Negotia
 STAGES = ("follow_up", "site_visit", "negotiation", "token_paid", "closed")  # in order; a lead's `depth` is 1 to 5
 KINDS = ("potential", "hot")
 RANGES = {"today": 1, "7d": 7, "30d": 30}
+RANG = (Call.deleted_at.is_(None), Call.status.notin_(("scheduled", "canceled", "ringing")))  # calls that were really tried
+ANSWERED = and_(Call.status.in_(("completed", "in_progress")), func.coalesce(Call.outcome, "") != "no_answer")
 
 
-def facts(ws: uuid.UUID):
-    """One row per lead: connected, hot, depth (1-5), won and lost. Joined as whole sets, so it stays quick on large workspaces."""
-    now = utcnow()
-    # every lead-deal pair: made from the lead, or belonging to the client the lead became
-    pairs = union(
+def _pairs(ws: uuid.UUID):
+    """Every lead-deal pair: made from the lead, or belonging to the client the lead became."""
+    return union(
         select(Deal.lead_id.label("lead_id"), Deal.id.label("deal_id")).where(Deal.workspace_id == ws, Deal.lead_id.isnot(None)),
         select(Lead.id, Lead.converted_deal_id).where(Lead.workspace_id == ws, Lead.converted_deal_id.isnot(None)),
         select(Lead.id, Deal.id).join(Deal, Deal.contact_id == Lead.converted_contact_id).where(Lead.workspace_id == ws, Deal.workspace_id == ws),
     ).subquery()
+
+
+def _met(ws: uuid.UUID, pairs):
+    """Every meeting that took place with a lead, with when, and whether it was a site visit."""
+    visit = and_(Meeting.kind == "site_visit", or_(Meeting.status == "completed", Meeting.starts_at <= utcnow()))
+    held = [Meeting.workspace_id == ws, Meeting.deleted_at.is_(None), Meeting.status != "canceled", or_(visit, Meeting.status == "completed")]
+    return union(
+        select(Meeting.lead_id.label("lead_id"), visit.label("visit"), Meeting.starts_at.label("at")).where(*held, Meeting.lead_id.isnot(None)),
+        select(Lead.id, visit, Meeting.starts_at).join(Meeting, Meeting.contact_id == Lead.converted_contact_id).where(Lead.workspace_id == ws, *held),
+        select(pairs.c.lead_id, visit, Meeting.starts_at).join(Meeting, Meeting.deal_id == pairs.c.deal_id).where(*held),
+    ).subquery()
+
+
+def facts(ws: uuid.UUID):
+    """One row per lead: connected, hot, depth (1-5), won and lost. Joined as whole sets, so it stays quick on large workspaces."""
+    pairs = _pairs(ws)
 
     # a lost deal sits in the Lost stage; its timeline says which stages it left on the way there
     passed = (select(Activity.deal_id, func.max(PipelineStage.probability).label("probability"))
@@ -65,17 +82,11 @@ def facts(ws: uuid.UUID):
              .outerjoin(Unit, Unit.id == Deal.unit_id).outerjoin(passed, passed.c.deal_id == Deal.id)
              .where(Deal.deleted_at.is_(None)).group_by(pairs.c.lead_id).subquery())
 
-    visit = and_(Meeting.kind == "site_visit", or_(Meeting.status == "completed", Meeting.starts_at <= now))
-    held = [Meeting.workspace_id == ws, Meeting.deleted_at.is_(None), Meeting.status != "canceled", or_(visit, Meeting.status == "completed")]
-    met_rows = union(
-        select(Meeting.lead_id.label("lead_id"), visit.label("visit")).where(*held, Meeting.lead_id.isnot(None)),
-        select(Lead.id, visit).join(Meeting, Meeting.contact_id == Lead.converted_contact_id).where(Lead.workspace_id == ws, *held),
-        select(pairs.c.lead_id, visit).join(Meeting, Meeting.deal_id == pairs.c.deal_id).where(*held),
-    ).subquery()
+    met_rows = _met(ws, pairs)
     met = select(met_rows.c.lead_id, func.bool_or(met_rows.c.visit).label("visited")).group_by(met_rows.c.lead_id).subquery()
 
-    calls = (select(Call.lead_id, func.bool_or(and_(Call.status.in_(("completed", "in_progress")), func.coalesce(Call.outcome, "") != "no_answer")).label("answered"))
-             .where(Call.workspace_id == ws, Call.lead_id.isnot(None), Call.deleted_at.is_(None), Call.status.notin_(("scheduled", "canceled", "ringing")))
+    calls = (select(Call.lead_id, func.bool_or(ANSWERED).label("answered"))
+             .where(Call.workspace_id == ws, Call.lead_id.isnot(None), *RANG)
              .group_by(Call.lead_id).subquery())
     # any call logged on a new lead turns it Contacted, answered or not, so Contacted alone doesn't count when nobody ever picked up
     talked = and_(Lead.status.notin_(NOT_CONNECTED), or_(Lead.status != "contacted", calls.c.lead_id.is_(None)))
@@ -89,6 +100,45 @@ def facts(ws: uuid.UUID):
                    func.greatest(func.coalesce(deals.c.depth, 1), case((met.c.visited, 2), else_=1)).label("depth"))
             .outerjoin(deals, deals.c.lead_id == Lead.id).outerjoin(met, met.c.lead_id == Lead.id).outerjoin(calls, calls.c.lead_id == Lead.id)
             .where(Lead.workspace_id == ws, Lead.deleted_at.is_(None)).subquery())
+
+
+def connected_at(leads: list[Lead]) -> dict[uuid.UUID, dt.datetime]:
+    """When each lead became Connected, for the ones that are (the same rule as `facts`): the first answered call, meeting or deal,
+    or when its status moved on. Reads only these leads, so the leads list can ask for a page at a time."""
+    ids = [lead.id for lead in leads]
+    if not ids:
+        return {}
+    s, ws, now, pairs = db.session, g.workspace.id, utcnow(), _pairs(g.workspace.id)
+    met = _met(ws, pairs)
+    called = func.coalesce(Call.occurred_at, Call.created_at)
+    rang = {i: at for i, at in s.query(Call.lead_id, func.min(called).filter(ANSWERED)).filter(Call.workspace_id == ws, Call.lead_id.in_(ids), *RANG).group_by(Call.lead_id)}
+    found = [(i, at) for i, at in rang.items() if at]
+    found += s.query(met.c.lead_id, func.min(met.c.at)).filter(met.c.lead_id.in_(ids)).group_by(met.c.lead_id)
+    found += (s.query(pairs.c.lead_id, func.min(Deal.created_at)).join(Deal, Deal.id == pairs.c.deal_id)
+              .filter(pairs.c.lead_id.in_(ids), Deal.deleted_at.is_(None)).group_by(pairs.c.lead_id))
+    talked = {lead.id: lead for lead in leads if lead.status not in NOT_CONNECTED and (lead.status != "contacted" or lead.id not in rang)}
+    if talked:
+        moved = or_(Activity.type == "converted", and_(Activity.type == "status_changed", Activity.data["to"].astext.notin_(NOT_CONNECTED)))
+        # emailing or messaging a new lead marks it Contacted without a line saying so; a lead added as Contacted was so from the start
+        steps = {i: a or b for i, a, b in s.query(Activity.lead_id, func.min(Activity.occurred_at).filter(moved), func.min(Activity.occurred_at).filter(Activity.type.in_(("email", "whatsapp"))))
+                 .filter(Activity.workspace_id == ws, Activity.lead_id.in_(talked)).group_by(Activity.lead_id)}
+        found += [(i, steps.get(i) or lead.created_at) for i, lead in talked.items()]
+    added, out = {lead.id: lead.created_at for lead in leads}, {}
+    for i, at in found:
+        out[i] = min(max(at, added[i]), out.get(i, now))  # never before the lead was added, never in the future
+    return out
+
+
+def ages(leads: list[Lead]) -> dict[uuid.UUID, dict]:
+    """The two counters on every lead: days since it was added, and working days since it became Connected (None until then).
+    Both count from the next day, in the workspace's time zone; weekly offs and holidays come from Settings, Attendance."""
+    zone, today, since = attendance.tz(g.workspace), attendance.today(g.workspace), connected_at(leads)
+    day = {i: at.astimezone(zone).date() for i, at in since.items()}
+    cal, first = attendance.Calendar(attendance.settings_for(g.workspace)), min(day.values(), default=today)
+    working = [d for d in (first + dt.timedelta(days=n) for n in range((today - first).days + 1)) if cal.working(d)]
+    return {lead.id: {"age_days": (today - lead.created_at.astimezone(zone).date()).days,
+                      "connected_at": since[lead.id].isoformat() if lead.id in since else None,
+                      "connected_days": len(working) - bisect_right(working, day[lead.id]) if lead.id in since else None} for lead in leads}
 
 
 def dates(preset: str | None, start: str | None, end: str | None) -> tuple[dt.date | None, dt.date | None]:

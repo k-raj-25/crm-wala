@@ -60,7 +60,8 @@ export function NextActionChip({ a }: { a?: NextAction | null }) {
   );
 }
 
-const inDays = (d: number, hour = 11) => { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(hour, 0, 0, 0); return x.toISOString(); };
+/** That many days from now, at 11 in the morning. */
+export const inDays = (d: number, hour = 11) => { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(hour, 0, 0, 0); return x.toISOString(); };
 
 export type NextActionHandlers = {
   call: React.ReactNode; // the page's own call button (company number or log a call)
@@ -74,7 +75,6 @@ export function NextActionCard({ leadId, version, h }: { leadId: string; version
   const a = q.data;
   if (!a) return null;
   const t = TONE[a.urgency]; const { key: iconKey, Icon } = actionIcon(a);
-  const plan = a.cta === "follow_up" || a.kind === "follow_up" || a.kind === "re_engage" || a.kind === "retry";
   // the main button is green ("go"), the rest are outlined, as on the reference lead page
   const main = a.cta === "call" ? h.call
     : a.cta === "whatsapp" && h.whatsapp ? <Button variant="go" onClick={h.whatsapp}><WhatsAppIcon mono /> Open WhatsApp</Button>
@@ -99,8 +99,8 @@ export function NextActionCard({ leadId, version, h }: { leadId: string; version
         <div className="flex flex-col gap-2 @xl/next:shrink-0 @xl/next:items-end [&_button]:w-full @xl/next:[&_button]:w-auto" data-next-actions>
           {main}
           {a.unit_id && a.project_id && <Button variant="secondary" asChild><Link href={`/app/projects/${a.project_id}?unit=${a.unit_id}`}><Building2 /> See the flat</Link></Button>}
-          {(plan || a.cta === "follow_up") && <div className="flex flex-wrap items-center gap-1.5 [&_button]:!w-auto">
-            <span className="text-xs text-fg-subtle">{a.cta === "follow_up" ? "Follow up" : "Or plan it"}:</span>
+          {a.cta === "follow_up" && <div className="flex flex-wrap items-center gap-1.5 [&_button]:!w-auto">
+            <span className="text-xs text-fg-subtle">Follow up:</span>
             <Button size="xs" variant="secondary" onClick={() => h.followUp(inDays(1))}>Tomorrow</Button>
             <Button size="xs" variant="secondary" onClick={() => h.followUp(inDays(3))}>In 3 days</Button>
           </div>}

@@ -22,6 +22,7 @@ from app.services import custom_fields as cf_service
 DOT = "•"
 PHONE_ENTITIES = ("lead", "contact", "company", "call")
 CUSTOM_ENTITIES = ("lead", "contact", "company")
+PHONE_FIELDS = ("phone", "alternate_phone")
 
 
 def hidden_for_workspace(ws) -> bool:
@@ -68,14 +69,15 @@ def _phone_custom_keys(entity_type: str) -> list[str]:
 
 
 def mask_records(entity_type: str, dicts: list[dict]) -> list[dict]:
-    """Mask `phone` and phone-type custom fields in serialized records for members who can't see numbers."""
+    """Mask the PHONE_FIELDS and phone-type custom fields in serialized records for members who can't see numbers."""
     if entity_type not in PHONE_ENTITIES or can_view():
         return dicts
     keys = _phone_custom_keys(entity_type)
     for d in dicts:
-        if d.get("phone"):
-            d["phone"] = mask(d["phone"])
-            d["phone_masked"] = True
+        for f in PHONE_FIELDS:
+            if d.get(f):
+                d[f] = mask(d[f])
+                d["phone_masked"] = True
         if d.get("other_phones"):
             d["other_phones"] = [mask(x) for x in d["other_phones"]]
         custom = d.get("custom")
@@ -85,7 +87,7 @@ def mask_records(entity_type: str, dicts: list[dict]) -> list[dict]:
 
 
 _PHONE_TEXT = re.compile(r"(?<![\w])(\+?\d[\d\s-]{8,}\d)(?![\w])")
-_PHONE_KEYS = {"phone", "mobile"}
+_PHONE_KEYS = {"phone", "alternate_phone", "mobile"}
 _WA_KEYS = {"whatsapp", "whatsapp_url"}
 
 
@@ -132,11 +134,13 @@ def guard_changes(entity_type: str, obj, changes: dict) -> dict:
     """
     if entity_type not in PHONE_ENTITIES or can_view():
         return changes
-    if "phone" in changes:
-        v = changes["phone"]
-        if v in (None, "") or is_masked(v) or (v == obj.phone):
-            changes.pop("phone")
-        elif obj.phone:
+    for f in PHONE_FIELDS:
+        if f not in changes:
+            continue
+        v, saved_phone = changes[f], getattr(obj, f)
+        if v in (None, "") or is_masked(v) or v == saved_phone:
+            changes.pop(f)
+        elif saved_phone:
             raise forbidden("Only someone who can see phone numbers can change a saved number.", "phone_hidden")
     keys = _phone_custom_keys(entity_type)
     if keys and isinstance(changes.get("custom"), dict):
@@ -167,4 +171,4 @@ def reveal(entity_type: str, obj) -> dict:
     name = getattr(obj, "name", None) or entity_type
     if not can_view():
         audit.record("phone.revealed", entity_type=entity_type, entity_id=obj.id, summary=f"Viewed the phone number of {name}")
-    return {"phone": obj.phone, "custom": custom}
+    return {"phone": obj.phone, "alternate_phone": getattr(obj, "alternate_phone", None), "custom": custom}

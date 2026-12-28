@@ -19,9 +19,9 @@ export type Me = {
 export type PersonRef = { id: Id; name: string; avatar_url?: string | null; email?: string };
 export type Related = { type: "lead" | "contact" | "company" | "deal"; id: Id; label: string };
 export type Lead = {
-  id: Id; first_name: string; last_name: string | null; name?: string; email: string | null; phone: string | null; company_name: string | null; job_title: string | null; source: string | null; status: string;
+  id: Id; first_name: string; last_name: string | null; name?: string; email: string | null; phone: string | null; alternate_phone: string | null; company_name: string | null; job_title: string | null; source: string | null; status: string;
   owner_id: Id | null; owner: PersonRef | null; score: number; score_reasons: { label: string; points: number }[]; tags: string[]; locations: string[]; location: string | null; description: string | null; custom: Record<string, unknown>;
-  last_contacted_at: string | null; next_follow_up_at: string | null; created_at: string; converted_at: string | null; converted_contact_id: Id | null; converted_deal_id: Id | null;
+  last_contacted_at: string | null; next_follow_up_at: string | null; created_at: string; /** days since it was added; working days since it became Connected (null until then) */ age_days: number; connected_at: string | null; connected_days: number | null; converted_at: string | null; converted_contact_id: Id | null; converted_deal_id: Id | null;
   intent: string | null; property_type: string | null; bhk: string | null; budget_min: number | null; budget_max: number | null; project_id: Id | null; unit_id: Id | null; project_name?: string | null; unit_label?: string | null;
 };
 export type Contact = {

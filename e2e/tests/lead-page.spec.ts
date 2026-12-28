@@ -51,14 +51,14 @@ test.describe("lead page (owner)", () => {
       await expect(panel.getByRole("link", { name: /Leads/ })).toContainText("Leads"); await expect(panel.locator("h1")).toContainText(lead.full);
       await expect(panel.locator('[data-action="lead-actions"]')).toBeVisible();
       await expect(panel.locator('[data-action="status"]')).toContainText(/^Stage: /);
-      for (const k of ["wants", "source", "follow-up", "owner"]) await expect(panel.locator(`[data-meta="${k}"]`)).toBeVisible();
+      for (const k of ["age", "connected", "owner"]) await expect(panel.locator(`[data-meta="${k}"]`)).toBeVisible();
       await expect(panel.locator('[data-chip="score"]')).toBeVisible();
-      await expect(panel.getByText("Lead Profile & Requirements")).toBeVisible();
+      await expect(panel.locator('[data-card="lead-profile"]').getByRole("tab")).toHaveText(["Lead Profile", "Requirements"]);
       await expect(panel.locator('[data-row="mobile"]')).toBeVisible();
       await expect(panel.getByRole("tab", { name: /activities/i })).toHaveAttribute("aria-selected", "true");
       await expect(panel.locator('[data-card="follow-ups"]')).toBeVisible();
       await expect(panel.locator('[data-card="visits"]')).toBeVisible();
-      await expect(panel.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit all" })).toBeVisible();
+      await expect(panel.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit details" })).toBeVisible();
       expect(errors).toEqual([]);
     } finally { await remove(page, lead.id); }
   });
@@ -72,7 +72,7 @@ test.describe("lead page (owner)", () => {
       await page.getByRole("menuitem", { name: /contacted/i }).first().click();
       await expect.poll(async () => (await api(page, "GET", `/api/v1/leads/${lead.id}`)).data.status).toBe("contacted");
       await expect(panel.locator('[data-action="status"]')).toContainText(/contacted/i);
-      // a follow-up created here appears in the Notes & Follow-ups card straight away
+      // a follow-up created here appears in the Follow-up card straight away
       await panel.locator('[data-card="follow-ups"]').getByRole("button", { name: "New follow-up" }).click();
       const dlg = page.getByRole("dialog").filter({ hasText: /new task|follow/i }).last();
       await expect(dlg).toBeVisible();
@@ -83,20 +83,19 @@ test.describe("lead page (owner)", () => {
     } finally { await remove(page, lead.id); }
   });
 
-  test("Edit opens a side drawer with Basic details, Contact info and Requirements tabs, and saves", async ({ page }) => {
+  test("Edit opens a side drawer with Contact details, Requirements and More tabs, and saves", async ({ page }) => {
     const lead = await makeLead(page);
     try {
       await openFromList(page, lead.first);
-      await page.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit all" }).click();
+      await page.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit details" }).click();
       const drawer = page.getByRole("dialog").filter({ hasText: /Edit lead/ });
       await expect(drawer).toBeVisible();
-      await expect(drawer.getByRole("tab", { name: "Basic details" })).toHaveAttribute("aria-selected", "true");
-      await drawer.getByRole("tab", { name: "Contact info" }).click();
+      await expect(drawer.getByRole("tab", { name: "Contact details" })).toHaveAttribute("aria-selected", "true");
       await expect(drawer.getByLabel("Email")).toBeVisible();
       await drawer.getByRole("tab", { name: "Requirements" }).click();
       await expect(drawer.getByLabel("Budget up to (₹)")).toBeVisible();
       await drawer.getByLabel("Budget up to (₹)").fill("7500000");
-      await drawer.getByRole("tab", { name: "Basic details" }).click();
+      await drawer.getByRole("tab", { name: "Contact details" }).click();
       await drawer.getByLabel("Last name").fill("Renamed");
       await drawer.getByRole("button", { name: "Save changes" }).click();
       await expect(drawer).toBeHidden();
@@ -111,12 +110,12 @@ test.describe("lead page (owner)", () => {
     const lead = await makeLead(page);
     try {
       await openFromList(page, lead.first);
-      await page.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit all" }).click();
+      await page.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit details" }).click();
       const drawer = page.getByRole("dialog").filter({ hasText: /Edit lead/ });
       await drawer.getByLabel("First name").fill("");
       await drawer.getByRole("tab", { name: "Requirements" }).click();
       await drawer.getByRole("button", { name: "Save changes" }).click();
-      await expect(drawer.getByRole("tab", { name: /Basic details/ })).toHaveAttribute("aria-selected", "true");   // jumped to the field that needs fixing
+      await expect(drawer.getByRole("tab", { name: /Contact details/ })).toHaveAttribute("aria-selected", "true");   // jumped to the field that needs fixing
       await expect(drawer.getByText("First name is required")).toBeVisible();
       await drawer.getByRole("button", { name: "Cancel" }).click();
       await expect(drawer).toBeHidden();
@@ -174,7 +173,7 @@ for (const look of ["glass", "simple"] as const) {
           await page.screenshot({ path: file });
           await testInfo.attach(`${look}-${theme}-${screen}`, { path: file, contentType: "image/png" });
           // the key actions are reachable on every screen, in the header
-          await expect(panel.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit all" })).toBeVisible();
+          await expect(panel.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit details" })).toBeVisible();
           expect(errors).toEqual([]);
         });
       });

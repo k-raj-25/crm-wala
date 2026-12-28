@@ -3,30 +3,28 @@ import { AiMarkBadge } from "@/components/ai/ai-mark";
 import { FeedbackBadge, useFeedbackOpener } from "../visits/feedback-form";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Calendar, ListChecks, CalendarPlus, CheckSquare, ChevronDown, Copy, Flame, Home, LayoutGrid, Link2, ListPlus, Mail, MapPin, MessagesSquare, MoreHorizontal, Mic, MicOff, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX, X } from "lucide-react";
+import { ArrowLeft, Calendar, CalendarClock, CalendarPlus, CheckCircle2, ListChecks, ChevronDown, Copy, Flame, Home, LayoutGrid, ListPlus, MessagesSquare, MoreHorizontal, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Badge, Button, Card, CardBody, CardHeader, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
+import { Avatar, Badge, Button, Card, CardBody, CardHeader, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Input, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
 import { TeamChatButton } from "@/components/chat/share";
-import { useDictation } from "@/lib/ai";
-import { INTENTS, SOURCES, label } from "@/lib/constants";
-import { BHK_OPTIONS } from "@/lib/realestate";
+import { INTENTS, PROPERTY_TYPES, label } from "@/lib/constants";
 import { useAccess, useCustomFields, useMe } from "@/lib/queries";
-import type { Lead, Meeting, Note, Task } from "@/lib/types";
-import { AreaInput, AsyncSelect, MemberSelect, TagInput, fromLocalInput, toLocalInput } from "../forms/fields";
+import type { Lead, Meeting, Task } from "@/lib/types";
+import { MemberSelect, fromLocalInput, toLocalInput } from "../forms/fields";
 import { CallButton } from "../calls/calling";
 import { WaCallButton } from "../whatsapp/wa-call";
 import { FirstCallBanner, dur, type FirstCall } from "../leads/first-call";
-import { NextActionCard } from "../leads/next-action";
+import { NextActionCard, inDays } from "../leads/next-action";
 import { ShortlistsCard } from "../shortlists/lead-shortlists";
+import { isoDay, useTaskRights } from "../tasks/plan-kit";
 import { useUI } from "../shell/ui-context";
 import type { WaMessage } from "../whatsapp/whatsapp";
-import { InlineField } from "./inline-field";
 import { LeadCommunication, isCommunication } from "./lead-communication";
 import { LeadQuickBar } from "./lead-quick-bar";
 import { PhoneField, PhoneText } from "./phone-field";
-import { CustomRow, FoldCard, InlineTitle, Row, useFold } from "./record-bits";
+import { CustomRow, FoldCard, useFold } from "./record-bits";
 import { useToggleTask, TaskRow } from "./related";
 import { ActivityCards, Timeline, useTimeline } from "./timeline";
 import { isMasked } from "./phone-field";
@@ -45,6 +43,7 @@ export type LeadViewProps = {
   ai: React.ReactNode | null; matches: React.ReactNode | null;
 };
 
+const INTENT = (k?: string | null) => (k ? (INTENTS.find((i) => i[0] === k)?.[1] ?? label(k)).replace("Wants to ", "").replace(/^\w/, (c) => c.toUpperCase()) : null);
 const HEAT = (score: number) => (score >= 70 ? "Hot" : score >= 40 ? "Warm" : "Cold");
 
 /** The lead's WhatsApp chat, read for the header: when the last message came, and how many of theirs are still waiting for a reply. */
@@ -71,52 +70,116 @@ function ProfileRow({ label: l, children, k }: { label: string; children: React.
   );
 }
 
-/** Notes & follow-ups: write (or say) a quick note, the next follow-up, open to-dos and the latest notes. */
-function NotesFollowUps({ id, lead, name, setTab }: { id: string; lead: Rec; name: string; setTab: (t: string) => void }) {
-  const { can, has } = useAccess(); const ui = useUI(); const toggle = useToggleTask(); const qc = useQueryClient(); const toast = useToast();
+/** The next follow-up, big and clear, with Mark done and Reschedule; under it, the lead's other to-dos.
+ *  A follow-up is either the lead's own date or a follow-up to-do, whichever comes first. */
+function FollowUps({ id, lead, name, canEdit, save, setTab }: { id: string; lead: Rec; name: string; canEdit: boolean; save: LeadViewProps["save"]; setTab: (t: string) => void }) {
+  const { can } = useAccess(); const ui = useUI(); const toggle = useToggleTask(); const rights = useTaskRights(); const qc = useQueryClient(); const toast = useToast();
   const tasks = useQuery({ queryKey: ["tasks", "lead", id, { sort: "due_at" }], queryFn: () => api.page<Task>("/api/v1/tasks", { lead_id: id, per_page: 50, sort: "due_at" }) });
-  const notes = useQuery({ queryKey: ["notes", "lead", id, { sort: "-created_at" }], enabled: can("notes.read"), queryFn: () => api.page<Note>("/api/v1/notes", { lead_id: id, per_page: 50, sort: "-created_at" }) });
   const open = (tasks.data?.data ?? []).filter((t) => t.status === "todo" || t.status === "in_progress");
-  const recent = [...(notes.data?.data ?? [])].sort((a, b) => Number(b.pinned) - Number(a.pinned)).slice(0, 2);
-  const next = lead.next_follow_up_at; const late = next && new Date(next) < new Date();
-  const [text, setText] = React.useState("");
-  const dictation = useDictation((t) => setText((x) => (x ? `${x} ${t}` : t)));
-  const add = useMutation({
-    mutationFn: () => api.post("/api/v1/notes", { body: text.trim(), lead_id: id }),
-    onSuccess: () => { setText(""); qc.invalidateQueries({ queryKey: ["notes"] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Note added"); },
-    onError: (e) => toast.error("Couldn't add note", (e as Error).message),
+  const own = lead.next_follow_up_at; const first = open.find((t) => t.kind === "follow_up" && t.due_at);
+  const task = first && (!own || new Date(first.due_at!) < new Date(own)) ? first : undefined;
+  const at = task?.due_at ?? own; const rest = open.filter((t) => t !== task);
+  const [pick, setPick] = React.useState<string | null>(null); // the date box, once "Pick a date and time" is chosen
+  React.useEffect(() => setPick(null), [id, task?.id]); // never save the picked time onto another follow-up
+  const refresh = () => { for (const k of ["tasks", "timeline", "calendar", "dashboard", "leads", "next-action"]) qc.invalidateQueries({ queryKey: [k] }); };
+  const move = useMutation({
+    mutationFn: async (iso: string) => { if (task) await api.patch(`/api/v1/tasks/${task.id}`, { due_at: iso }); else await save({ next_follow_up_at: iso }); },
+    onSuccess: (_r, iso) => { setPick(null); refresh(); toast.success("Follow-up set", formatDate(iso, "datetime")); },
+    onError: (e) => { if (task) toast.error("Couldn't save", (e as Error).message); }, // `save` says so itself
   });
-  const canNote = can("notes.create");
+  const done = useMutation({
+    mutationFn: () => api.post<Rec>(`/api/v1/leads/${id}/follow-up/done`, {}),
+    onSuccess: (r) => { qc.setQueryData(["record", "lead", id], r); refresh(); toast.success("Follow-up done"); },
+    onError: (e) => toast.error("Couldn't save", (e as Error).message),
+  });
+  const late = !!at && new Date(at) < new Date(); const today = !!at && new Date(at).toDateString() === new Date().toDateString();
+  const allowed = task ? rights.act(task, isoDay(new Date())) : canEdit;
+  const plan = allowed && (
+    <DropdownMenu><DropdownTrigger asChild><Button size="sm" variant="secondary" loading={move.isPending} data-action="reschedule"><CalendarPlus /> {at ? "Reschedule" : "Schedule"}</Button></DropdownTrigger>
+      <DropdownContent align="start">
+        {([["Tomorrow", 1], ["In 3 days", 3], ["In a week", 7]] as const).map(([l, n]) => <DropdownItem key={n} shortcut={formatDate(inDays(n), "datetime")} onSelect={() => move.mutate(inDays(n))}>{l}</DropdownItem>)}
+        <DropdownSeparator />
+        <DropdownItem icon={<Calendar />} onSelect={() => setPick(toLocalInput(late || !at ? inDays(1) : at))}>Pick a date and time</DropdownItem>
+      </DropdownContent></DropdownMenu>
+  );
   return (
     <Card data-card="follow-ups">
-      <CardHeader className="!pt-4" title={<>Notes &amp; Follow-ups <span className="font-normal text-fg-subtle">({open.length + (next ? 1 : 0)})</span></>}
-        description={canNote && has("ai_assistant") && dictation.supported ? "Tap Speak to say a note in Hindi or English" : undefined}
-        actions={<>
-          {canNote && has("ai_assistant") && dictation.supported && <Button size="xs" variant="ghost" aria-pressed={dictation.on} onClick={() => (dictation.on ? dictation.stop() : dictation.start())} data-action="speak">{dictation.on ? <><MicOff /> Stop</> : <><Mic /> Speak</>}</Button>}
-          {can("tasks.create") && <Button size="xs" variant="ghost" aria-label="New follow-up" title="New follow-up" onClick={() => ui.openCreate("task", { lead_id: id, kind: "follow_up", title: `Follow up: ${name}` })}><Plus /> Add</Button>}
-        </>} />
-      <CardBody className="space-y-2 pb-4 pt-3">
-        {canNote && (dictation.on || text) && <div className="rounded-lg border border-border bg-bg-subtle/60 p-2">
-          <Textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} aria-label="Quick note" placeholder={dictation.on ? "Listening… speak now" : "Write a note… (visible to your team)"} className="border-0 bg-transparent shadow-none focus:ring-0" />
-          <div className="flex justify-end gap-2 pt-1"><Button size="xs" variant="ghost" onClick={() => { dictation.stop(); setText(""); }}>Clear</Button><Button size="xs" onClick={() => { dictation.stop(); add.mutate(); }} disabled={!text.trim()} loading={add.isPending}>Save note</Button></div>
-        </div>}
-        {dictation.error && <p role="alert" className="text-xs text-danger">{dictation.error}</p>}
-        {next && <div className={cn("rounded-lg border px-3 py-2.5", late ? "border-danger/30 bg-danger-soft/50" : "border-warning/30 bg-warning-soft/50")} data-next-follow-up>
-          <div className="flex items-start justify-between gap-2">
-            <p className="min-w-0 break-words text-sm font-semibold">Next follow-up with {name}</p>
-            <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-semibold tabular", late ? "bg-danger-soft text-danger" : "bg-warning-soft text-warning")}>{late ? "Overdue" : formatDate(next, "datetime")}</span>
-          </div>
-          <p className={cn("mt-0.5 flex items-center gap-1.5 text-xs", late ? "font-medium text-danger" : "text-fg-muted")}><Calendar className="size-3.5" />{formatDate(next, "datetime")} · {timeAgo(next)}</p>
-        </div>}
-        {tasks.isLoading ? <SkeletonRows rows={2} /> : open.length > 0 && <ul className="-mx-2" data-tasks>{open.slice(0, 3).map((t) => <TaskRow key={t.id} t={t} onToggle={(x) => toggle.mutate(x)} />)}</ul>}
-        {open.length > 3 && <button type="button" onClick={() => setTab("tasks")} data-more className="text-xs font-medium text-primary hover:underline">{`+${open.length - 3} more in the Tasks tab`}</button>}
-        {!tasks.isLoading && !next && !open.length && <p className="text-[0.8125rem] text-fg-muted">No follow-ups yet. Schedule the next step so this lead never goes cold.</p>}
-        {recent.length > 0 && <div className="border-t border-border/60 pt-2" data-notes>
-          <ul className="space-y-2">{recent.map((n) => (
-            <li key={n.id} className="text-[0.8125rem]"><p translate="no" className="line-clamp-2 whitespace-pre-line">{n.body}</p><p className="mt-0.5 text-xs text-fg-subtle">{n.author?.name ?? "Unknown"} · {timeAgo(n.created_at)}</p></li>))}</ul>
-          <button type="button" onClick={() => setTab("notes")} className="mt-2 text-xs font-medium text-primary hover:underline">All notes</button>
-        </div>}
+      <CardHeader className="!pt-4" title="Follow-up"
+        actions={can("tasks.create") && <Button size="xs" variant="ghost" aria-label="New follow-up" title="New follow-up" onClick={() => ui.openCreate("task", { lead_id: id, kind: "follow_up", title: `Follow up: ${name}` })}><Plus /> Add</Button>} />
+      <CardBody className="space-y-3 pb-4 pt-3">
+        {tasks.isLoading && !own ? <SkeletonRows rows={2} /> : (
+          <div className={cn("rounded-lg border px-3.5 py-3", !at ? "border-border" : late ? "border-danger/30 bg-danger-soft/50" : today ? "border-warning/30 bg-warning-soft/50" : "border-primary/25 bg-primary-soft/50")} data-next-follow-up={!at ? "none" : late ? "overdue" : today ? "today" : "upcoming"}>
+            {at ? <>
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-base font-semibold tabular">{formatDate(at, "datetime")}</p>
+                <Badge dot tone={late ? "danger" : today ? "warning" : "primary"}>{late ? "Overdue" : today ? "Today" : "Upcoming"}</Badge>
+              </div>
+              <p className={cn("mt-0.5 text-xs", late ? "font-medium text-danger" : "text-fg-muted")}>{timeAgo(at)}</p>
+              {task && <p className="mt-1 break-words text-[0.8125rem]" translate="no">{task.title}</p>}
+            </> : <p className="text-[0.8125rem] text-fg-muted">No follow-up planned. Schedule the next step so this lead never goes cold.</p>}
+            {pick === null ? allowed && <div className="mt-3 flex flex-wrap gap-2">
+              {at && <Button size="sm" loading={done.isPending || toggle.isPending} onClick={() => (task ? toggle.mutate(task, { onSuccess: refresh }) : done.mutate())} data-action="follow-up-done"><CheckCircle2 /> Mark done</Button>}
+              {plan}
+            </div> : (
+              <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); const iso = fromLocalInput(pick); if (iso) move.mutate(iso); }}>
+                <Input type="datetime-local" autoFocus required value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Follow-up date and time" />
+                <div className="flex justify-end gap-2"><Button type="button" size="sm" variant="ghost" onClick={() => setPick(null)}>Cancel</Button><Button type="submit" size="sm" loading={move.isPending}>Save</Button></div>
+              </form>)}
+          </div>)}
+        {task && own && <p className="text-xs text-fg-muted">{`Then: ${formatDate(own, "datetime")}`}</p>}
+        {rest.length > 0 && <ul className="-mx-2" data-tasks>{rest.slice(0, 3).map((t) => <TaskRow key={t.id} t={t} onToggle={(x) => toggle.mutate(x)} />)}</ul>}
+        {rest.length > 3 && <button type="button" onClick={() => setTab("tasks")} data-more className="text-xs font-medium text-primary hover:underline">{`+${rest.length - 3} more in the Tasks tab`}</button>}
       </CardBody>
+    </Card>
+  );
+}
+
+/** What we know about the lead, to read: Lead Profile (who they are) and Requirements (what they want). Edit details opens the form. */
+function ProfileCard({ id, lead, name, cur, canEdit, onEdit }: { id: string; lead: Rec; name: string; cur: string; canEdit: boolean; onEdit: () => void }) {
+  const [allAreas, setAllAreas] = React.useState(false);
+  React.useEffect(() => setAllAreas(false), [id]);
+  const none = <span className="text-fg-subtle">—</span>;
+  const phone = (label: string, field: "phone" | "alternate_phone") => isMasked(lead[field])
+    ? <div data-row={field === "phone" ? "mobile" : field}><PhoneField plural="leads" id={id} label={label} field={field} value={lead[field]} editable={false} onSave={() => {}} /></div>
+    : <ProfileRow k={field === "phone" ? "mobile" : field} label={label}>{lead[field] ? <PhoneText value={lead[field]} className="tabular text-primary hover:underline [&>svg]:hidden" /> : none}</ProfileRow>;
+  const { intent, budget_min: lo, budget_max: hi } = lead; const areas: string[] = lead.locations ?? []; const fc = lead.first_call as FirstCall | null | undefined;
+  const budget = lo && hi ? `${formatMoney(lo, cur)} – ${formatMoney(hi, cur)}` : hi ? `Up to ${formatMoney(hi, cur)}` : lo ? `From ${formatMoney(lo, cur)}` : null;
+  const heading = "pt-3 text-xs font-semibold text-fg-muted"; const list = "divide-y divide-border/60";
+  return (
+    <Card data-card="lead-profile">
+      <Tabs defaultValue="profile" key={id}>
+        <TabsList className="px-3 pt-1.5"><TabsTrigger value="profile">Lead Profile</TabsTrigger><TabsTrigger value="requirements">Requirements</TabsTrigger></TabsList>
+        <TabsContent value="profile" className="px-5">
+          <h3 className={heading}>Contact details</h3>
+          <dl className={list}>
+            <ProfileRow k="name" label="Name"><span translate="no">{name}</span></ProfileRow>
+            {phone("Primary phone", "phone")}
+            {phone("Alternate phone", "alternate_phone")}
+            <ProfileRow k="email" label="Email">{lead.email ? <span className="block truncate" title={lead.email} translate="no">{lead.email}</span> : none}</ProfileRow>
+          </dl>
+          <h3 className={heading}>About this lead</h3>
+          <dl className={list}>
+            <ProfileRow k="source" label="Source">{lead.source ? label(lead.source) : none}</ProfileRow>
+            <ProfileRow k="added" label="Added on">{formatDate(lead.created_at)}</ProfileRow>
+            <ProfileRow k="contacted" label="Last contacted">{lead.last_contacted_at ? timeAgo(lead.last_contacted_at) : "Never"}</ProfileRow>
+            {fc && fc.status !== "closed" && (fc.called_at || fc.status === "excused") && <ProfileRow k="first-call" label="Response"><FirstCallDone fc={fc} /></ProfileRow>}
+          </dl>
+        </TabsContent>
+        <TabsContent value="requirements" className="px-5">
+          <dl className={list}>
+            <ProfileRow k="looking" label="Looking for">{INTENT(intent) ?? none}</ProfileRow>
+            <ProfileRow k="interested" label="Interested in">{[lead.project_name, lead.unit_label].filter(Boolean).join(" · ") || none}</ProfileRow>
+            <ProfileRow k="budget" label="Budget"><span className="tabular">{budget ?? none}</span></ProfileRow>
+            <ProfileRow k="areas" label={areas.length > 1 ? "Preferred areas" : "Preferred area"}>{areas.length ? <span className="flex flex-wrap gap-1.5" data-areas>
+              {(allAreas ? areas : areas.slice(0, 3)).map((a) => <span key={a} className="max-w-full truncate rounded-full border border-border px-2 py-0.5 text-xs font-medium leading-5 text-fg-muted" title={a}>{a}</span>)}
+              {!allAreas && areas.length > 3 && <button type="button" onClick={() => setAllAreas(true)} className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-primary hover:bg-surface-hover">{`+${areas.length - 3} more`}</button>}
+            </span> : none}</ProfileRow>
+            <ProfileRow k="type" label="Property type">{PROPERTY_TYPES.find(([k]) => k === lead.property_type)?.[1] ?? none}</ProfileRow>
+            <ProfileRow k="size" label="Size">{lead.bhk ?? none}</ProfileRow>
+          </dl>
+        </TabsContent>
+      </Tabs>
+      {canEdit && <div className="px-5 pb-4 pt-2"><Button variant="secondary" className="w-full" onClick={onEdit} data-action="edit-details"><Pencil /> Edit details</Button></div>}
     </Card>
   );
 }
@@ -156,8 +219,8 @@ function FirstCallDone({ fc }: { fc?: FirstCall | null }) {
 /**
  * How a lead is laid out, as a full page:
  *  - a bar with where you are, Lead actions and the Stage picker
- *  - a tinted header: who they are, how warm, what they want, and the big Call / Reply on WhatsApp buttons
- *  - below, the tabs (Activity first, with Do this next and the latest activity as cards) beside the profile and notes & follow-ups.
+ *  - a header: who they are, how warm, what they want, how old the lead is, and the Call / WhatsApp buttons
+ *  - below, the tabs (Activity first, with Do this next and the latest activity as cards) beside the profile and the follow-up.
  */
 export function LeadView(p: LeadViewProps) {
   const { id, lead, save, canEdit } = p;
@@ -165,9 +228,8 @@ export function LeadView(p: LeadViewProps) {
   const statuses = me?.workspace?.lead_statuses ?? []; const st = statuses.find((s) => s.key === lead.status);
   const cur = me?.workspace?.currency ?? "INR";
   const name = lead.name ?? `${lead.first_name} ${lead.last_name ?? ""}`.trim();
-  const nameSave = (v: string | null) => save({ first_name: (v ?? "").split(" ")[0], last_name: (v ?? "").split(" ").slice(1).join(" ") || null });
   const custom = lead.custom as Record<string, unknown>;
-  const e = lead.email; const late = !!lead.next_follow_up_at && new Date(lead.next_follow_up_at) < new Date();
+  const e = lead.email;
   const waOn = p.wa && !!lead.phone && can("emails.create");
   const waInfo = useWaInfo(id, p.wa && !!lead.phone);
   const fc = lead.first_call as FirstCall | null | undefined;
@@ -190,23 +252,14 @@ export function LeadView(p: LeadViewProps) {
   // the same, green, for Do this next
   const callGo = p.companyCall ? <CallButton entity="lead" id={id} name={name} variant="go" label="Call now" /> : <Button variant="go" onClick={() => ui.openCreate("call", { lead_id: id })}><Phone /> Log a call</Button>;
   const visit = () => ui.openCreate("meeting", { lead_id: id, kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) });
-  const followUp = () => ui.openCreate("task", { lead_id: id, kind: "follow_up", title: `Follow up: ${name}` });
   const [shortlistAsk, setShortlistAsk] = React.useState(0); // the actions menu opens the Shortlists card's Send dialog
 
-  const intent = lead.intent ? (INTENTS.find((i) => i[0] === lead.intent)?.[1] ?? label(lead.intent)).replace("Wants to ", "").replace(/^\w/, (c) => c.toUpperCase()) : null;
   const money = (v: number | string) => formatMoneyCompact(v, cur);
   const budget = lead.budget_min && lead.budget_max ? `${money(lead.budget_min)} – ${money(lead.budget_max)}` : lead.budget_max ? `Up to ${money(lead.budget_max)}` : lead.budget_min ? `From ${money(lead.budget_min)}` : null;
-  const budgetFull = lead.budget_min && lead.budget_max ? `${formatMoney(lead.budget_min, cur)} – ${formatMoney(lead.budget_max, cur)}` : lead.budget_max ? `Up to ${formatMoney(lead.budget_max, cur)}` : lead.budget_min ? `From ${formatMoney(lead.budget_min, cur)}` : undefined;
-  const areas: string[] = lead.locations ?? []; const tags: string[] = lead.tags ?? [];
-  const wants = [lead.bhk, intent, budget].filter(Boolean).join(" · ");
-  const noReq = !intent && !lead.bhk && !budget && !lead.project_name && !lead.unit_label && !areas.length;
-  // Not remembered: the profile card always starts collapsed on a lead, and goes back to collapsed when the lead changes or closes.
-  const [more, setMore] = React.useState(false);
-  React.useEffect(() => { setMore(false); }, [id]);
+  const wants = [lead.bhk, INTENT(lead.intent), budget].filter(Boolean).join(" · ");
   const [view, setView] = useFold("lead-activity-log"); // false = cards (the default), true = the full log
   const tl = useTimeline("lead", id); const loaded = tl.data?.pages.flatMap((x) => x.data).length ?? 0;
   const matchCount = useQuery({ queryKey: ["lead-matches", id, !!(lead.bhk || lead.budget_max || lead.intent)], enabled: !!p.matches && can("units.read"), queryFn: () => api.get<unknown[]>(`/api/v1/leads/${id}/matches`) }).data?.length;
-  const pill = "max-w-full truncate rounded-full border border-border px-2 py-0.5 text-xs font-medium leading-5 text-fg-muted"; // the client page's outline tag
 
   const stageBtn = st ? `Stage: ${st.label}` : `Stage: ${label(lead.status)}`;
   const bar = (
@@ -221,7 +274,7 @@ export function LeadView(p: LeadViewProps) {
         <div className="flex min-w-0 flex-1 items-start gap-4">
           <span className="hidden shrink-0 @[20rem]:block"><Avatar name={name} src={lead.avatar_url} size={56} /></span>
           <div className="min-w-0 flex-1">
-            <h1 className="break-words text-xl font-semibold tracking-tight @[22rem]:text-2xl @2xl:text-[28px]">{canEdit ? <InlineTitle value={name} onSave={nameSave} /> : name}</h1>
+            <h1 className="break-words text-xl font-semibold tracking-tight @[22rem]:text-2xl @2xl:text-[28px]">{name}</h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
               <Badge tone={lead.score >= 70 ? "danger" : lead.score >= 40 ? "warning" : "neutral"} className="tabular" data-chip="score" title="Lead score: how likely they are to buy, from what we know">
                 <Flame className="size-3.5" /> <span>{HEAT(lead.score)}</span><span translate="no">{`(${lead.score}/100)`}</span>
@@ -232,15 +285,14 @@ export function LeadView(p: LeadViewProps) {
             <DropdownContent align="start">{statuses.filter((s) => s.key !== "converted").map((s) => <DropdownItem key={s.key} onSelect={() => lead.status !== s.key && save({ status: s.key })}><span className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: s.color ?? "var(--fg-subtle)" }} />{s.label}{s.key === lead.status && <span className="text-xs text-fg-subtle">· current</span>}</span></DropdownItem>)}</DropdownContent></DropdownMenu>
         ) : <Badge tone="primary" data-action="status">{stageBtn}</Badge>}
               </span>
-              {tags.slice(0, 3).map((t) => <Badge key={t} tone="outline" className="hidden max-w-[12rem] sm:inline-flex" translate="no"><span className="truncate">{t}</span></Badge>)}
-              {tags.length > 3 && <Badge tone="outline" className="hidden sm:inline-flex">{`+${tags.length - 3}`}</Badge>}
               {has("ai_assistant") && <AiMarkBadge ai={(lead as { ai?: AiMark }).ai} />}
             </div>
             <div className="mt-2.5 grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm text-fg-muted @2xl:flex @2xl:flex-wrap @2xl:items-center @2xl:gap-x-5 @2xl:gap-y-2 [&_svg]:text-fg-subtle" data-strip="meta">
               {wants && <Meta k="wants" icon={<Home />} cls="col-span-2"><span className="font-medium text-fg">{wants}</span></Meta>}
-              {areas.length > 0 && <Meta k="areas" icon={<MapPin />}><span className="font-medium text-fg" title={areas.join(", ")}>{areas[0]}{areas.length > 1 ? ` +${areas.length - 1}` : ""}</span></Meta>}
-              {lead.source && <Meta k="source" icon={<Link2 />}>Source: <span className="font-medium text-fg">{label(lead.source)}</span></Meta>}
-              {lead.next_follow_up_at && <Meta k="follow-up" icon={<Calendar />} tone={late ? "text-danger" : undefined} cls="col-span-2">Follow-up: <span className={cn("font-medium", late ? "text-danger" : "text-fg")}><>{formatDate(lead.next_follow_up_at, "datetime")}{late && <span> (overdue)</span>}</></span></Meta>}
+              <Meta k="age" icon={<CalendarClock />}><span className="font-medium text-fg" title={`Added on ${formatDate(lead.created_at)}`}>{lead.age_days === 0 ? "Added today" : lead.age_days === 1 ? "1 day old" : `${lead.age_days} days old`}</span></Meta>
+              <Meta k="connected" icon={<PhoneCall />}>{lead.connected_at
+                ? <span className="font-medium text-fg" title={`Connected on ${formatDate(lead.connected_at)}. Weekly offs and holidays are not counted.`}>{lead.connected_days === 0 ? "Connected today" : lead.connected_days === 1 ? "Connected: 1 working day" : `Connected: ${lead.connected_days} working days`}</span>
+                : "Not connected yet"}</Meta>
               <span className="col-span-2 inline-flex min-w-0 items-center gap-1.5" data-meta="owner"><User className="size-4 shrink-0" />Owner:{canEdit ? <MemberSelect size="sm" value={lead.owner_id} onChange={(v) => save({ owner_id: v })} /> : <span className="font-medium text-fg">{lead.owner?.name ?? "Unassigned"}</span>}</span>
             </div>
           </div>
@@ -255,13 +307,8 @@ export function LeadView(p: LeadViewProps) {
             {p.waHelper}
             <DropdownMenu><DropdownTrigger asChild><Button variant="secondary" size="icon" className="max-sm:!size-10" data-action="lead-actions" aria-label="Lead actions" title="Lead actions"><MoreHorizontal /></Button></DropdownTrigger>
           <DropdownContent align="end">
-            {p.companyCall && can("meetings.create") && <DropdownItem icon={<Phone />} onSelect={() => ui.openCreate("call", { lead_id: id })}>Log a call</DropdownItem>}
-            {can("tasks.create") && <DropdownItem icon={<CheckSquare />} onSelect={followUp}>Follow up</DropdownItem>}
             {can("meetings.create") && <DropdownItem icon={<CalendarPlus />} onSelect={visit}>Create visit</DropdownItem>}
             {can("units.read") && has("map") && <DropdownItem icon={<ListChecks />} onSelect={() => setShortlistAsk((n) => n + 1)}>Send shortlist</DropdownItem>}
-            {can("notes.create") && <DropdownItem icon={<StickyNote />} onSelect={() => goTab("notes")}>Add note</DropdownItem>}
-            {e && can("emails.create") && <DropdownItem icon={<Mail />} onSelect={() => ui.openCompose({ to: e, lead_id: id })}>Email</DropdownItem>}
-            {canEdit && <DropdownItem icon={<Pencil />} onSelect={() => p.setEdit(true)}>Edit all fields</DropdownItem>}
             {lead.status !== "converted" && can("leads.convert") && <DropdownItem icon={<UserCheck />} onSelect={() => p.setConvert(true)}>Convert to client</DropdownItem>}
             {lead.converted_contact_id && <DropdownItem icon={<User />} onSelect={() => { window.location.href = `/app/contacts/${lead.converted_contact_id}`; }}>View client</DropdownItem>}
             <DropdownSeparator />
@@ -303,7 +350,7 @@ export function LeadView(p: LeadViewProps) {
   );
 
   const main = (
-    <div ref={tabsRef} data-tour="record-timeline" data-col="activity" className="min-w-0 scroll-mt-16">
+    <div ref={tabsRef} data-tour="record-timeline" data-col="activity" className="min-w-0 scroll-mt-16 @4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1">
       <Tabs value={isCommunication(p.tab) ? "communication" : p.tab} onValueChange={p.setTab}>
         <div ref={stickyMarkRef} aria-hidden className="h-px" />
         <TabsList className={cn("sticky top-[76px] z-20 -mt-px bg-transparent transition-[background-color,box-shadow] duration-300 ease-out motion-reduce:transition-none", tabsStuck && "bg-surface-solid shadow-sm")}>{tabs.filter((t) => t.show).map((t) => <TabsTrigger key={t.k} value={t.k} className="gap-1.5 [&>svg]:size-4 [&>svg]:opacity-70">{t.icon}{t.l}</TabsTrigger>)}</TabsList>
@@ -313,7 +360,9 @@ export function LeadView(p: LeadViewProps) {
           <TabsContent value="communication"><LeadCommunication id={id} name={name} phone={lead.phone} email={e} tab={p.tab} setTab={p.setTab} companyCall={p.companyCall}
             wa={p.wa ? { connected: waInfo.connected, lastAt: waInfo.last?.created_at } : null} panes={p.panes} /></TabsContent>
           {p.ai && <TabsContent value="ai">{p.ai}</TabsContent>}
-          <TabsContent value="notes">{p.panes.notes}</TabsContent>
+          <TabsContent value="notes"><div className="space-y-4">
+            {lead.description && <Card className="p-4" data-lead-note><p className="text-xs font-semibold text-fg-muted">Saved with the lead</p><p translate="no" className="mt-1 whitespace-pre-line break-words text-sm">{lead.description}</p></Card>}
+            {p.panes.notes}</div></TabsContent>
           <TabsContent value="tasks">{p.panes.tasks}</TabsContent>
           <TabsContent value="meetings">{p.panes.meetings}</TabsContent>
           <TabsContent value="files">{p.panes.files}</TabsContent>
@@ -322,61 +371,20 @@ export function LeadView(p: LeadViewProps) {
     </div>
   );
 
-  const profile = (
-    <Card data-card="lead-profile" data-open={more ? "" : undefined}>
-      <CardHeader className="!pt-4" title="Lead Profile &amp; Requirements" actions={canEdit && <Button variant="ghost" size="xs" onClick={() => p.setEdit(true)}><Pencil /> Edit all</Button>} />
-      {!more ? (
-        <dl className="divide-y divide-border/60 px-5 pt-2">
-          {noReq && <p className="py-2.5 text-[0.8125rem] text-fg-muted" data-row="empty">Nothing noted yet. Add the size, budget and areas to see flats that fit.</p>}
-          {fc && fc.status !== "closed" && (fc.called_at || fc.status === "excused") && <ProfileRow k="first-call" label="Response"><FirstCallDone fc={fc} /></ProfileRow>}
-          <ProfileRow k="looking" label="Looking to">{[intent, lead.bhk].filter(Boolean).join(" · ") || <span className="font-normal text-fg-subtle">—</span>}</ProfileRow>
-          <ProfileRow k="budget" label="Budget"><span className="tabular" title={budget ?? undefined}>{budgetFull ?? <span className="font-normal text-fg-subtle">—</span>}</span></ProfileRow>
-          <ProfileRow k="areas" label={areas.length > 1 ? "Preferred areas" : "Preferred area"}>{areas.length ? <span className="flex flex-wrap gap-1.5" data-areas>{areas.slice(0, 3).map((a) => <span key={a} className={pill} title={a}>{a}</span>)}{areas.length > 3 && <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-fg-muted" title={areas.slice(3).join(", ")}>{`+${areas.length - 3} more`}</span>}</span> : <span className="font-normal text-fg-subtle">—</span>}</ProfileRow>
-          <ProfileRow k="mobile" label="Mobile">{lead.phone ? <PhoneText value={lead.phone} className="tabular text-primary hover:underline [&>svg]:hidden" /> : <span className="font-normal text-fg-subtle">—</span>}</ProfileRow>
-          {(lead.project_name || lead.unit_label) && <ProfileRow k="interested" label="Interested in"><span className="line-clamp-2 break-words">{[lead.project_name, lead.unit_label].filter(Boolean).join(" · ")}</span></ProfileRow>}
-          {lead.email && <ProfileRow k="email" label="Email"><span className="block truncate" title={lead.email} translate="no">{lead.email}</span></ProfileRow>}
-          {tags.length > 0 && <ProfileRow k="tags" label="Tags"><span className="flex flex-wrap gap-1.5" translate="no">{tags.slice(0, 3).map((t) => <span key={t} className={pill} title={t}>{t}</span>)}{tags.length > 3 && <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-fg-muted">{`+${tags.length - 3} more`}</span>}</span></ProfileRow>}
-          {lead.description && <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2.5 text-sm" data-row="notes"><dt className="pt-px text-[0.8125rem] text-fg-muted">Notes</dt><dd className="line-clamp-2 min-w-0 whitespace-pre-line break-words" translate="no">{lead.description}</dd></div>}
-        </dl>
-      ) : (
-        <dl className="divide-y divide-border/60 px-5 pb-1 pt-2">
-          <InlineField label="Looking to" value={lead.intent} display={lead.intent && INTENTS.find((i) => i[0] === lead.intent)?.[1].replace("Wants to ", "")} options={INTENTS.map(([k, l]) => [k, l.replace("Wants to ", "").replace(/^\w/, (c) => c.toUpperCase())])} onSave={(v) => save({ intent: v })} editable={canEdit} placeholder="Buy, rent, invest…" />
-          <InlineField label="Size" value={lead.bhk} options={BHK_OPTIONS.map((b) => [b, b])} onSave={(v) => save({ bhk: v })} editable={canEdit} placeholder="3 BHK…" />
-          <InlineField label="Budget from" type="money" value={lead.budget_min} display={lead.budget_min ? formatMoney(lead.budget_min, cur) : undefined} onSave={(v) => save({ budget_min: v === null ? null : Number(v) })} editable={canEdit} mono placeholder="Add minimum" />
-          <InlineField label="Budget up to" type="money" value={lead.budget_max} display={lead.budget_max ? formatMoney(lead.budget_max, cur) : undefined} onSave={(v) => save({ budget_max: v === null ? null : Number(v) })} editable={canEdit} mono placeholder="Add maximum" />
-          <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2 text-sm"><dt className="pt-1.5 text-[0.8125rem] text-fg-muted">Preferred areas</dt><dd className="min-w-0">{canEdit
-            ? <AreaInput value={lead.locations ?? []} onChange={(a) => save({ locations: a })} placeholder="Add areas…" />
-            : areas.length ? <div className="flex flex-wrap gap-1.5 pt-1">{areas.map((a) => <span key={a} className={pill}>{a}</span>)}</div> : <span className="text-fg-subtle">—</span>}</dd></div>
-          <PhoneField plural="leads" id={id} value={lead.phone} onSave={(v) => save({ phone: v })} editable={canEdit} />
-          <InlineField label="Email" type="email" value={lead.email} onSave={(v) => save({ email: v })} editable={canEdit} />
-          <Row label="Project"><AsyncSelect endpoint="/api/v1/projects" value={lead.project_id} initialLabel={lead.project_name} onChange={(c) => save(c ? { project_id: c } : { project_id: null, unit_id: null })} placeholder="Interested in…" /></Row>
-          <Row label="Flat"><AsyncSelect endpoint="/api/v1/units" labelKey="label" params={lead.project_id ? { project_id: lead.project_id } : undefined} value={lead.unit_id} initialLabel={lead.unit_label} onChange={(c) => save({ unit_id: c })} placeholder="A specific flat…" /></Row>
-          <InlineField label="Source" value={lead.source} display={lead.source && label(lead.source)} options={SOURCES.map((s) => [s, label(s)])} onSave={(v) => save({ source: v })} editable={canEdit} />
-          <InlineField label="Follow-up" type="datetime-local" value={toLocalInput(lead.next_follow_up_at)} display={lead.next_follow_up_at && formatDate(lead.next_follow_up_at, "datetime")} onSave={(v) => save({ next_follow_up_at: fromLocalInput(v ?? "") })} editable={canEdit} placeholder="Schedule…" />
-          <Row label="Last contacted">{lead.last_contacted_at ? timeAgo(lead.last_contacted_at) : "Never"}</Row>
-          <Row label="Created">{formatDate(lead.created_at)}</Row>
-          <div className="grid grid-cols-[110px_1fr] items-start gap-3 py-2 text-sm"><dt className="pt-1.5 text-[0.8125rem] text-fg-muted">Tags</dt><dd className="min-w-0"><TagInput value={lead.tags ?? []} onChange={(t) => save({ tags: t })} /></dd></div>
-          <InlineField label="Notes" multiline value={lead.description} onSave={(v) => save({ description: v })} editable={canEdit} placeholder="Add a description…" />
-        </dl>
-      )}
-      <div className="px-5 pb-4 pt-1">
-        <button type="button" aria-expanded={more} onClick={() => setMore(!more)} data-more className="flex w-full items-center justify-center gap-1 rounded-lg px-4 py-2 text-[0.8125rem] font-medium text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg">
-          {more ? "Show less" : noReq && canEdit ? "Add details" : "Show more"}<ChevronDown className={cn("size-3.5 transition-transform", more && "rotate-180")} />
-        </button>
-      </div>
-    </Card>
+  // On a phone: who they are and the follow-up, then the tabs, then the rest. On a wide screen both sides sit in the right column.
+  const top = (
+    <div data-tour="record-side" data-col="side" className="min-w-0 space-y-4 @4xl:col-start-2 @4xl:row-start-1">
+      <ProfileCard id={id} lead={lead} name={name} cur={cur} canEdit={canEdit} onEdit={() => p.setEdit(true)} />
+      <FollowUps id={id} lead={lead} name={name} canEdit={canEdit} save={save} setTab={goTab} />
+    </div>
   );
-
-  const side = (
-    <div data-tour="record-side" data-col="side" className="min-w-0 space-y-4">
-      {profile}
-      <NotesFollowUps id={id} lead={lead} name={name} setTab={goTab} />
+  const rest = (
+    <div className="min-w-0 space-y-4 @4xl:col-start-2 @4xl:row-start-2">
       <Visits id={id} name={name} lead={lead} onAll={() => goTab("meetings")} />
       {has("map") && <ShortlistsCard leadId={id} name={name} email={lead.email} openSignal={shortlistAsk} />}
       {(customDefs.data?.length ?? 0) > 0 && has("custom_fields") && (
         <FoldCard fold="lead-custom" icon={<ListPlus />} title="Custom fields" count={customDefs.data!.length}><dl className="-my-2 divide-y divide-border/60">{customDefs.data!.map((d) => <CustomRow key={d.id} def={d} value={custom?.[d.key]} canEdit={canEdit} onSave={(v) => save({ custom: { [d.key]: v } })} />)}</dl></FoldCard>
       )}
-      <Card className="flex flex-wrap gap-x-1.5 px-5 py-3 text-xs text-fg-subtle"><span>{`Created ${formatDate(lead.created_at)}`}</span>{lead.last_contacted_at && <><span aria-hidden>·</span><span>{`Last contacted ${timeAgo(lead.last_contacted_at)}`}</span></>}{lead.last_activity_at && <><span aria-hidden>·</span><span>{`Last activity ${timeAgo(lead.last_activity_at)}`}</span></>}</Card>
     </div>
   );
 
@@ -385,9 +393,10 @@ export function LeadView(p: LeadViewProps) {
       {bar}
       <div className="space-y-6">
         {band}
-        <div className="grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
+        <div className="grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] @4xl:grid-rows-[auto_1fr] @4xl:gap-y-4">
+          {top}
           {main}
-          {side}
+          {rest}
         </div>
       </div>
       <LeadQuickBar id={id} name={name} tab={p.tab} />

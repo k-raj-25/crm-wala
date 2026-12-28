@@ -160,6 +160,7 @@ class Lead(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     last_name: Mapped[str | None] = mapped_column(String(100))
     email: Mapped[str | None] = mapped_column(String(254), index=True)
     phone: Mapped[str | None] = mapped_column(String(40))
+    alternate_phone: Mapped[str | None] = mapped_column(String(40))
     phone_key: Mapped[str | None] = mapped_column(String(10))  # last 10 digits of `phone`; one live lead per number (services/lead_dedupe.py)
     company_name: Mapped[str | None] = mapped_column(String(200))
     job_title: Mapped[str | None] = mapped_column(String(120))

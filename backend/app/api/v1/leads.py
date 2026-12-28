@@ -17,7 +17,7 @@ from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, Pr
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.schemas.crm import LeadIn, LeadPatch
-from app.services import activities, analytics, audit, events, first_call, inventory, lead_dedupe, lead_visibility, next_action, notifications, places, reminders, reporting, sales_stages, scoring
+from app.services import activities, analytics, attendance, audit, events, first_call, inventory, lead_dedupe, lead_visibility, next_action, notifications, places, reminders, reporting, sales_stages, scoring
 from app.services.tags import ensure_tags
 from app.services.usage import check_limit
 
@@ -66,7 +66,7 @@ class LeadResource(CrudResource):
     bulk_fields = {"status", "source"}
     export_columns = [
         ("First name", lambda o: o.first_name), ("Last name", lambda o: o.last_name), ("Email", lambda o: o.email),
-        ("Phone", lambda o: o.phone), ("Company", lambda o: o.company_name), ("Job title", lambda o: o.job_title),
+        ("Phone", lambda o: o.phone), ("Alternate phone", lambda o: o.alternate_phone), ("Company", lambda o: o.company_name), ("Job title", lambda o: o.job_title),
         ("Source", lambda o: o.source), ("Status", lambda o: o.status), ("Owner", lambda o: o._owner_name), ("Owner email", lambda o: o._owner_email),
         ("Preferred areas", lambda o: o.location), ("Tags", lambda o: o.tags), ("Notes", lambda o: o.description),
         ("Looking to", lambda o: o.intent), ("Property type", lambda o: o.property_type), ("Size (BHK)", lambda o: o.bhk),
@@ -75,6 +75,8 @@ class LeadResource(CrudResource):
         ("Score", lambda o: o.score), ("Last activity", (lambda o: o.last_activity_at.isoformat() if o.last_activity_at else "")), ("Converted on", (lambda o: o.converted_at.isoformat() if o.converted_at else "")),
         ("WhatsApp marketing", lambda o: o.wa_marketing), ("Created", lambda o: o.created_at.isoformat()),
     ]
+
+    phone_columns = ("Alternate phone",)
 
     def export_prepare(self, rows):
         _, projects = inventory.labels_for(set(), {o.project_id for o in rows})
@@ -91,9 +93,10 @@ class LeadResource(CrudResource):
             d["name"] = o.name
             d["project_name"] = projects.get(o.project_id)
             d["unit_label"] = units.get(o.unit_id)
-        clocks = first_call.for_leads([o.id for o in objs])
+        clocks, ages = first_call.for_leads([o.id for o in objs]), sales_stages.ages(objs)
         for d, o in zip(out, objs):
             d["first_call"] = clocks.get(o.id)
+            d.update(ages[o.id])
         if request.args.get("with") == "next_action" or request.endpoint == "leads.leads_list":
             acts = next_action.for_leads(objs)
             for d, o in zip(out, objs):
@@ -239,6 +242,24 @@ def next_actions():
     return ok({"items": rows, "can_team": view["is_owner"]})
 
 
+@bp.post("/<uuid:ident>/follow-up/done")
+@protect("leads.update")
+def follow_up_done(ident):
+    """Marks the lead's next follow-up as done: the date is cleared and the timeline keeps when it was due."""
+    lead = res.get_or_404(ident)
+    due = lead.next_follow_up_at
+    if due is None:
+        raise conflict("This follow-up is already done", "no_follow_up")
+    lead.next_follow_up_at = None
+    activities.log_activity("task_completed", "Follow-up done", lead_id=lead.id, data={"due_at": due.isoformat()},
+                            body=f"Was due {due.astimezone(attendance.tz(g.workspace)):%d %b %Y, %I:%M %p}")
+    audit.record("lead.updated", entity_type="lead", entity_id=lead.id, summary=f"Marked the follow-up with “{lead.name}” as done",
+                 before={"next_follow_up_at": due}, after={"next_follow_up_at": None})
+    rescore(lead)
+    db.session.commit()
+    return ok(res.serialize(lead))
+
+
 class ConvertIn(Schema):
     create_company: bool = True
     create_deal: bool = False
@@ -271,7 +292,7 @@ def convert(ident):
     contact = Contact(workspace_id=g.workspace.id, first_name=lead.first_name, last_name=lead.last_name, email=lead.email, phone=lead.phone,
                       job_title=lead.job_title, company_id=company.id if company else None, owner_id=lead.owner_id, location=(lead.location or "")[:160] or None,
                       tags=list(lead.tags or []), description=lead.description, custom=dict(lead.custom or {}), source_lead_id=lead.id,
-                      last_contacted_at=lead.last_contacted_at)
+                      last_contacted_at=lead.last_contacted_at, other_phones=[lead.alternate_phone] if lead.alternate_phone else [])
     db.session.add(contact)
     db.session.flush()
     deal = None
