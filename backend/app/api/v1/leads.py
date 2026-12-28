@@ -27,6 +27,7 @@ bp = Blueprint("leads", __name__, url_prefix="/api/v1/leads")
 
 
 OPEN = ("new", "contacted", "qualified")  # statuses a follow-up can be overdue in
+PER_STAGE = 25  # cards in a column of the Pipeline board
 
 
 def lead_statuses() -> list[str]:
@@ -130,12 +131,19 @@ class LeadResource(CrudResource):
         return super().apply_sort(q, sort)
 
     def list(self):
-        """The leads list. With ?pipeline= the same list also says where each lead stands, with the counts for the top of the page."""
+        """The leads list. With ?pipeline= the same list also says where each lead stands, with the counts for the top of the page.
+        &board=1 sends the first leads of every stage at once instead of one page."""
         segment = request.args.get("pipeline")
         if not segment:
             return super().list()
         found = self.apply_search(self.base_query())
-        rows, meta = self.paginate(self.apply_sort(self.apply_filters(found)))
+        shown = self.apply_sort(self.apply_filters(found))
+        if request.args.get("board"):
+            ids, total = sales_stages.first_of_each_stage(shown, PER_STAGE)
+            by_id = {o.id: o for o in db.session.scalars(self.base_query().where(Lead.id.in_(ids))).unique()}
+            rows, meta = [by_id[i] for i in ids], {"page": 1, "per_page": max(len(ids), 1), "total": total, "pages": 1}
+        else:
+            rows, meta = self.paginate(shown)
         out, standing = self.serialize_many(rows), sales_stages.places(rows, has_permission(g.permissions, "deals.read"))
         for d, o in zip(out, rows):
             d["place"] = standing[o.id]

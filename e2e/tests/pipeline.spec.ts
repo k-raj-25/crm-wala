@@ -95,13 +95,55 @@ test.describe("lead pipeline", () => {
     await expect(page.locator("[data-lead-card]")).toHaveCount(0);
     await pill(page, "All leads").click();
     await expect(card(page, name)).toHaveAttribute("data-lead-card", "follow_up");
-    await card(page, name).click({ position: { x: 150, y: 150 } }); // anywhere on the card opens the lead
+    await card(page, name).click({ position: { x: 120, y: 100 } }); // anywhere on the card opens the lead
     await page.waitForURL(`**/app/leads/${made.data.id}`);
+    expect(errors).toEqual([]);
+  });
+
+  test("on the board a lead is dragged from column to column, and only where it can go", async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto("/app");
+    const name = uniq("Drag");
+    const made = await api(page, "POST", "/api/v1/leads", { first_name: name, phone: `9${String(Date.now()).slice(-9)}` });
+    await page.goto(`/app/pipeline?q=${name}`);
+    const column = (k: string) => page.locator(`[data-column="${k}"]`);
+    const drag = async (to: string) => {
+      await expect(page.locator("[data-column] [inert]")).toHaveCount(0); // the last move is saved
+      await (to === "lost" ? card(page, name) : column(to)).scrollIntoViewIfNeeded();
+      const a = (await card(page, name).boundingBox())!;
+      await page.mouse.move(a.x + 60, a.y + 60); await page.mouse.down();
+      await page.mouse.move(a.x + 90, a.y + 70, { steps: 4 });
+      const b = (await column(to).boundingBox())!; // the dead lead box only shows while dragging
+      await page.mouse.move(b.x + b.width / 2, b.y + 120, { steps: 12 });
+      const held = (await page.locator("[data-dragged]").boundingBox())!; // the card stays under the pointer
+      expect(Math.abs(held.x + 60 - (b.x + b.width / 2))).toBeLessThan(30);
+      await page.mouse.up();
+    };
+    await expect(column("not_connected").locator("[data-lead-card]")).toHaveCount(1);
+    await drag("follow_up");
+    await expect(column("follow_up")).toContainText(name);
+    await expect(column("not_connected")).not.toContainText(name);
+    expect((await api(page, "GET", `/api/v1/leads/${made.data.id}`)).data.status).toBe("qualified");
+    await drag("not_connected");
+    await expect(page.getByText("Can't move to Not connected").first()).toBeVisible();
+    await expect(column("follow_up")).toContainText(name);
+    await drag("negotiation");
+    await page.getByRole("button", { name: "Start deal" }).click();
+    await expect(column("negotiation")).toContainText(name);
+    await drag("follow_up"); // a mistake can be dragged back
+    await expect(column("follow_up")).toContainText(name);
+    await drag("lost");
+    await page.getByRole("dialog").getByRole("textbox").fill("Bought elsewhere");
+    await page.getByRole("button", { name: "Mark as dead" }).click();
+    await expect(card(page, name)).toHaveCount(0);
+    expect(page.url()).toContain("/app/pipeline"); // dropping a card never opens it
     expect(errors).toEqual([]);
   });
 
   test("filters stay on screen while scrolling, and a stage box shows only its leads", async ({ page }) => {
     await page.goto("/app/pipeline");
+    await expect(page.locator("[data-column]")).toHaveCount(6);
+    await page.getByRole("tab", { name: "Cards" }).click();
     await expect(page.locator("[data-lead-card]").first()).toBeVisible();
     await page.mouse.wheel(0, 1500);
     await expect(pill(page, "Hot leads")).toBeInViewport();

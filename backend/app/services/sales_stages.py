@@ -98,7 +98,8 @@ def facts(ws: uuid.UUID):
     return (select(Lead.id, won.label("won"), lost.label("lost"),
                    or_(talked, func.coalesce(calls.c.answered, False), met.c.lead_id.isnot(None), deals.c.lead_id.isnot(None)).label("connected"),
                    or_(score >= HOT_SCORE, Lead.tags.op("&&")(cast(["hot", "Hot"], ARRAY(String)))).label("hot"),
-                   func.greatest(func.coalesce(deals.c.depth, 1), case((met.c.visited, 2), else_=1)).label("depth"))
+                   func.greatest(func.coalesce(deals.c.depth, 1), case((met.c.visited, 2), else_=1)).label("depth"),
+                   func.coalesce(met.c.visited, False).label("visited"))
             .outerjoin(deals, deals.c.lead_id == Lead.id).outerjoin(met, met.c.lead_id == Lead.id).outerjoin(calls, calls.c.lead_id == Lead.id)
             .where(Lead.workspace_id == ws, Lead.deleted_at.is_(None)).subquery())
 
@@ -229,12 +230,25 @@ def journey(leads, segment: str) -> dict:
     return {"segments": counts, "stages": stages if segment in member and segment != "not_connected" else []}
 
 
+def first_of_each_stage(leads, n: int) -> tuple[list[uuid.UUID], int]:
+    """For the board: the first `n` leads of every stage, in the order of the query, and how many leads there are in all."""
+    f = facts(g.workspace.id)
+    c = f.c
+    stage, seen, ids = case((c.connected, c.depth), else_=0), {}, []
+    rows = db.session.execute(leads.join(f, c.id == Lead.id).with_only_columns(Lead.id, stage)).all()
+    for i, at in rows:
+        seen[at] = seen.get(at, 0) + 1
+        if seen[at] <= n:
+            ids.append(i)
+    return ids, len(rows)
+
+
 def places(leads: list[Lead], with_deals: bool) -> dict[uuid.UUID, dict]:
     """Where each lead on a page of Pipeline stands, and the deal that moves it: the won one, else the furthest open one, else the last lost one."""
     ids, pairs = [lead.id for lead in leads], _pairs(g.workspace.id)
     c = facts(g.workspace.id).c
-    out = {r.id: {"stage": "lost" if r.lost else STAGES[r.depth - 1] if r.connected else "not_connected", "hot": r.hot, "deal": None}
-           for r in db.session.execute(select(c.id, c.connected, c.hot, c.depth, c.lost).where(c.id.in_(ids)))}
+    out = {r.id: {"stage": "lost" if r.lost else STAGES[r.depth - 1] if r.connected else "not_connected", "hot": r.hot, "visited": r.visited, "deal": None}
+           for r in db.session.execute(select(c.id, c.connected, c.hot, c.depth, c.lost, c.visited).where(c.id.in_(ids)))}
     if with_deals:
         rows = (db.session.query(pairs.c.lead_id, Deal).join(Deal, Deal.id == pairs.c.deal_id).join(PipelineStage, PipelineStage.id == Deal.stage_id)
                 .filter(pairs.c.lead_id.in_(ids), Deal.deleted_at.is_(None)).order_by(case((Deal.status == "won", 0), (Deal.status == "open", 1), else_=2), PipelineStage.probability.desc(), Deal.closed_at.desc().nulls_last()))

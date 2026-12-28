@@ -5079,5 +5079,16 @@
 "Go to deals board": "ਡੀਲ ਬੋਰਡ 'ਤੇ ਜਾਓ",
 "Pipeline filters": "ਪਾਈਪਲਾਈਨ ਫਿਲਟਰ",
 "{0} needs a deal. We'll create one. The lead and its history stay as they are.": "{0} ਲਈ ਡੀਲ ਚਾਹੀਦੀ ਹੈ। ਅਸੀਂ ਇੱਕ ਡੀਲ ਬਣਾ ਦੇਵਾਂਗੇ। ਲੀਡ ਅਤੇ ਉਸਦਾ ਇਤਿਹਾਸ ਉਵੇਂ ਹੀ ਰਹਿਣਗੇ।",
-"{0} needs a deal. We'll create one and make {1} a client. The lead and its history stay as they are.": "{0} ਲਈ ਡੀਲ ਚਾਹੀਦੀ ਹੈ। ਅਸੀਂ ਇੱਕ ਡੀਲ ਬਣਾ ਕੇ {1} ਨੂੰ ਕਲਾਇੰਟ ਬਣਾ ਦੇਵਾਂਗੇ। ਲੀਡ ਅਤੇ ਉਸਦਾ ਇਤਿਹਾਸ ਉਵੇਂ ਹੀ ਰਹਿਣਗੇ।"
+"{0} needs a deal. We'll create one and make {1} a client. The lead and its history stay as they are.": "{0} ਲਈ ਡੀਲ ਚਾਹੀਦੀ ਹੈ। ਅਸੀਂ ਇੱਕ ਡੀਲ ਬਣਾ ਕੇ {1} ਨੂੰ ਕਲਾਇੰਟ ਬਣਾ ਦੇਵਾਂਗੇ। ਲੀਡ ਅਤੇ ਉਸਦਾ ਇਤਿਹਾਸ ਉਵੇਂ ਹੀ ਰਹਿਣਗੇ।",
+"Drop leads here": "ਲੀਡਾਂ ਇੱਥੇ ਛੱਡੋ",
+"No leads here": "ਇੱਥੇ ਕੋਈ ਲੀਡ ਨਹੀਂ",
+"Drop here if the lead won't buy": "ਲੀਡ ਨਹੀਂ ਖਰੀਦੇਗੀ ਤਾਂ ਇੱਥੇ ਛੱਡੋ",
+"Can't move to {0}": "{0} ਵਿੱਚ ਨਹੀਂ ਲਿਜਾ ਸਕਦੇ",
+"Book the visit first": "ਪਹਿਲਾਂ ਵਿਜ਼ਿਟ ਤੈਅ ਕਰੋ",
+"The lead moves to Site visit once the visit has taken place.": "ਵਿਜ਼ਿਟ ਹੋਣ ਤੋਂ ਬਾਅਦ ਲੀਡ ਸਾਈਟ ਵਿਜ਼ਿਟ ਵਿੱਚ ਚਲੀ ਜਾਂਦੀ ਹੈ।",
+"This deal is already closed.": "ਇਹ ਡੀਲ ਪਹਿਲਾਂ ਹੀ ਬੰਦ ਹੋ ਚੁੱਕੀ ਹੈ।",
+"Someone has already been in touch with this lead.": "ਇਸ ਲੀਡ ਨਾਲ ਪਹਿਲਾਂ ਹੀ ਗੱਲ ਹੋ ਚੁੱਕੀ ਹੈ।",
+"A site visit has already taken place.": "ਸਾਈਟ ਵਿਜ਼ਿਟ ਪਹਿਲਾਂ ਹੀ ਹੋ ਚੁੱਕੀ ਹੈ।",
+"Closing needs a deal. Move the lead to Negotiation or Token paid first.": "ਬੰਦ ਕਰਨ ਲਈ ਡੀਲ ਚਾਹੀਦੀ ਹੈ। ਪਹਿਲਾਂ ਲੀਡ ਨੂੰ ਮੋਲਭਾਅ ਜਾਂ ਟੋਕਨ ਦਿੱਤਾ ਵਿੱਚ ਲੈ ਜਾਓ।",
+"You may not have access to this move.": "ਸ਼ਾਇਦ ਤੁਹਾਨੂੰ ਇਸਦੀ ਇਜਾਜ਼ਤ ਨਹੀਂ ਹੈ।"
 }

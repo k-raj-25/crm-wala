@@ -5079,5 +5079,16 @@
 "Go to deals board": "डील बोर्ड पर जाएँ",
 "Pipeline filters": "पाइपलाइन फ़िल्टर",
 "{0} needs a deal. We'll create one. The lead and its history stay as they are.": "{0} के लिए डील चाहिए। हम एक डील बना देंगे। लीड और उसका इतिहास वैसे ही रहेंगे।",
-"{0} needs a deal. We'll create one and make {1} a client. The lead and its history stay as they are.": "{0} के लिए डील चाहिए। हम एक डील बनाकर {1} को क्लाइंट बना देंगे। लीड और उसका इतिहास वैसे ही रहेंगे।"
+"{0} needs a deal. We'll create one and make {1} a client. The lead and its history stay as they are.": "{0} के लिए डील चाहिए। हम एक डील बनाकर {1} को क्लाइंट बना देंगे। लीड और उसका इतिहास वैसे ही रहेंगे।",
+"Drop leads here": "लीड यहाँ छोड़ें",
+"No leads here": "यहाँ कोई लीड नहीं",
+"Drop here if the lead won't buy": "लीड नहीं ख़रीदेगी तो यहाँ छोड़ें",
+"Can't move to {0}": "{0} में नहीं ले जा सकते",
+"Book the visit first": "पहले विज़िट तय करें",
+"The lead moves to Site visit once the visit has taken place.": "विज़िट हो जाने पर लीड साइट विज़िट में चली जाती है।",
+"This deal is already closed.": "यह डील पहले ही बंद हो चुकी है।",
+"Someone has already been in touch with this lead.": "इस लीड से पहले ही बात हो चुकी है।",
+"A site visit has already taken place.": "साइट विज़िट पहले ही हो चुकी है।",
+"Closing needs a deal. Move the lead to Negotiation or Token paid first.": "बंद करने के लिए डील चाहिए। पहले लीड को मोलभाव या टोकन दिया में ले जाएँ।",
+"You may not have access to this move.": "शायद आपको इसकी अनुमति नहीं है।"
 }

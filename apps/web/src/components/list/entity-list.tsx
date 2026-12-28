@@ -69,8 +69,8 @@ function MultiFilter({ def, value, onChange }: { def: Extract<FilterDef, { kind:
 export type Embedded = { q?: string; owner_id?: string | null; priority?: string };
 function Wrap({ embedded, children }: { embedded: boolean; children: React.ReactNode }) { return embedded ? <>{children}</> : <PageContainer>{children}</PageContainer>; }
 
-/** The same list drawn as cards (Pipeline). `params` always go to the server; `top` replaces the view tabs and gets the list's numbers. */
-export type Cards = { params: Record<string, string>; sorts: { value: string; label: string }[]; top: (o: { meta?: Page<Row>["meta"]; params: URLSearchParams; setParams: (p: Record<string, string | null>) => void }) => React.ReactNode; render: (r: Row) => React.ReactNode };
+/** The same list drawn as cards (Pipeline). `params` always go to the server; `top` replaces the view tabs and gets the list's numbers; `board` replaces the cards and pages. */
+export type Cards = { params: Record<string, string>; sorts: { value: string; label: string }[]; top: (o: { meta?: Page<Row>["meta"]; params: URLSearchParams; setParams: (p: Record<string, string | null>) => void }) => React.ReactNode; render: (r: Row) => React.ReactNode; board?: (o: { rows: Row[]; meta?: Page<Row>["meta"]; setParams: (p: Record<string, string | null>) => void }) => React.ReactNode };
 
 /** `actions`: extra buttons for the page header (e.g. "Capture with AI" on leads). */
 export function EntityList({ cfg, heading, embedded, actions, cards }: { cfg: EntityConfig; heading?: string; embedded?: Embedded; actions?: React.ReactNode; cards?: Cards }) {
@@ -236,6 +236,7 @@ export function EntityList({ cfg, heading, embedded, actions, cards }: { cfg: En
           {list.isLoading ? <div className="p-6"><SkeletonRows rows={8} /></div>
             : list.isError ? <ErrorState compact kind={(list.error as { status?: number }).status === 0 ? "network" : (list.error as { status?: number }).status === 403 ? "permission" : "unavailable"} onRetry={() => list.refetch()} />
             : rows.length === 0 ? (hasFilters ? <EmptyState compact title={`No ${cfg.title.toLowerCase()} match`} description="Try changing or clearing your filters." action={<Button variant="secondary" onClick={clearFilters}>Clear filters</Button>} /> : <EmptyState icon={<Plus />} title={cfg.empty.title} description={cfg.empty.description} action={can(`${cfg.key}.create`) ? <Button onClick={() => ui.openCreate(cfg.createKind)}><Plus /> Create {cfg.singular}</Button> : undefined} secondary={can("data.import") ? <Button variant="secondary" asChild><Link href={`/app/settings/data?import=${cfg.importAs}`}><FileUp /> Import CSV</Link></Button> : undefined} />)
+            : cards?.board ? cards.board({ rows, meta, setParams })
             : cards ? <ul className={cn("grid gap-3 p-3 transition-opacity sm:grid-cols-[repeat(auto-fill,minmax(17.5rem,1fr))]", list.isPlaceholderData && "opacity-60")}>{rows.map((r) => <li key={r.id} className="min-w-0">{cards.render(r)}</li>)}</ul>
             : isMobile ? (
               <ul className="divide-y divide-border">{rows.map((r, i) => { const m = cfg.mobile(r); return <li key={r.id} data-tour={i === 0 ? "list-row" : undefined}><Link href={cfg.href(r)} className="flex items-center gap-3 px-4 py-3.5 active:bg-surface-hover"><div className="min-w-0 flex-1"><div className="truncate font-medium">{m.title}</div>{m.subtitle && <div className="truncate text-[0.8125rem] text-fg-muted">{m.subtitle}</div>}</div>{m.meta}<ChevronRight className="size-4 shrink-0 text-fg-subtle" /></Link></li>; })}</ul>
@@ -262,7 +263,7 @@ export function EntityList({ cfg, heading, embedded, actions, cards }: { cfg: En
             )}
         </div>
 
-        {meta && meta.total > 0 && (
+        {meta && meta.total > 0 && !cards?.board && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-[0.8125rem] text-fg-muted">
             <div className="flex items-center gap-2">Rows<NativeSelect className="h-8 w-[72px] text-[0.8125rem]" value={perPage} onChange={(e) => setParam("per_page", e.target.value === "25" ? null : e.target.value)} aria-label="Rows per page">{PER_PAGE.map((n) => <option key={n}>{n}</option>)}</NativeSelect></div>
             <span className="tabular">{(page - 1) * perPage + 1}–{Math.min(page * perPage, meta.total)} of {meta.total.toLocaleString("en-IN")}</span>

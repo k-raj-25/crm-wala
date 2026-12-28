@@ -19,6 +19,7 @@ def test_filters_stages_and_counts_match_the_cards(app):
     assert {n: l["place"]["stage"] for n, l in cards.items()} == {
         "New": "not_connected", "NoAnswer": "not_connected", "Spoke": "follow_up", "HotTag": "follow_up", "Visited": "site_visit",
         "Nego": "negotiation", "Token": "token_paid", "Won": "closed"}
+    assert cards["Visited"]["place"]["visited"] and not cards["Spoke"]["place"]["visited"]
     assert cards["Nego"]["place"]["deal"]["status"] == "open" and cards["New"]["place"]["deal"] is None
     assert meta["segments"] == {"all": 8, "connected": 6, "not_connected": 2, "potential": 4, "hot": 2, "dead": 2}
     for segment, n in meta["segments"].items():
@@ -28,6 +29,8 @@ def test_filters_stages_and_counts_match_the_cards(app):
             assert len(_page(owner, f"pipeline={segment}&stage={s['key']}")[0]) == s["now"], (segment, s)
         if m["stages"]:
             assert sum(s["now"] for s in m["stages"]) == n
+        if segment != "dead":  # the board sends the same leads, all stages at once
+            assert _page(owner, f"pipeline={segment}&board=1")[0] == shown
     # the same "reached" numbers as Home
     home = {p["key"]: p for p in _funnel(owner)["pipelines"]}
     for k in ("potential", "hot"):
@@ -76,3 +79,15 @@ def test_overdue_first_and_search_by_phone(app):
     # a rep who can't see numbers finds a lead by its whole number, not by part of it
     mine = _lead(owner, "Mine", _user_id(a))["phone"][-10:]
     assert list(_page(a, f"pipeline=all&q={mine}")[0]) == ["Mine"] and _page(a, f"pipeline=all&q={mine[:7]}")[0] == {}
+
+
+def test_the_board_caps_each_column_and_keeps_the_order(app, monkeypatch):
+    owner, _ = signup(app)
+    monkeypatch.setattr("app.api.v1.leads.PER_STAGE", 2)
+    for i in range(3):
+        _lead(owner, f"New{i}")
+    _lead(owner, "Spoke", status="qualified")
+    cards, meta = _page(owner, "pipeline=all&board=1&sort=-created_at")
+    assert list(cards) == ["Spoke", "New2", "New1"] and meta["total"] == 4
+    assert next(s["now"] for s in meta["stages"] if s["key"] == "not_connected") == 3
+    assert list(_page(owner, "pipeline=all&board=1&stage=follow_up")[0]) == ["Spoke"]
