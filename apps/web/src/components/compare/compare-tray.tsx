@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Button, Tooltip } from "@crm/ui";
 import { navigate } from "@/components/shell/pending-nav";
 import { MAX_COMPARE, compare, societyCompare, useCompare, useSocietyCompare } from "@/lib/compare";
+import { isLeadPage } from "@/lib/lead-return";
 
 /** Floats at the bottom of every page while flats or societies are picked, so the comparison is always one tap away. */
 export function CompareTray() {
@@ -12,7 +13,7 @@ export function CompareTray() {
   const socs = useSocietyCompare();
   const path = usePathname();
   const router = useRouter();
-  const show = (list.length > 0 || socs.length > 0) && !path.startsWith("/app/compare") && !path.startsWith("/app/map"); // the Map has its own route panel for the same list
+  const show = (list.length > 0 || socs.length > 0) && !path.startsWith("/app/compare") && !path.startsWith("/app/map") && !isLeadPage(path); // the Map has its own route panel for the same list, a lead its own Compare button
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const what = [list.length ? plural(list.length, "flat", "flats") : null, socs.length ? plural(socs.length, "society", "societies") : null].filter(Boolean).join(" · ");
   return (

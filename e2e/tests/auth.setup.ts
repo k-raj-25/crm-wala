@@ -1,5 +1,5 @@
 import { test as setup, expect } from "@playwright/test";
-import { authFile, PASSWORD, ROLES, type Role } from "./helpers";
+import { api, authFile, PASSWORD, ROLES, type Role } from "./helpers";
 
 // Logs in once per role through the real login form and remembers the session, so the other tests start already signed in.
 for (const role of Object.keys(ROLES) as Role[]) {
@@ -10,6 +10,7 @@ for (const role of Object.keys(ROLES) as Role[]) {
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL(/\/app/, { timeout: 30_000 });
     await expect(page.locator("body")).toContainText(ROLES[role].name.split(" ")[0], { timeout: 20_000 });
+    await api(page, "POST", "/api/v1/quiet-leads/seen", {}); // the once-a-day "Leads that have gone quiet" pop-up would cover every page
     await page.context().storageState({ path: authFile(role) });
   });
 }

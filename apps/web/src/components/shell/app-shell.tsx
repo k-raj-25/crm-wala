@@ -17,6 +17,7 @@ import { AiDock, MiraButton } from "../ai/ai-dock";
 import { CommandPalette } from "./command-palette";
 import { QuickCreateDrawer, QuickCreateMenu } from "./quick-create";
 import { CompareTray } from "@/components/compare/compare-tray";
+import { LeadReturnLink } from "@/components/records/lead-quick-bar";
 import { LiveCalls } from "@/components/calls/calling";
 import { WaCallCard } from "@/components/whatsapp/wa-call";
 import { ChatAgent } from "@/components/chat/chat-agent";
@@ -211,6 +212,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <Topbar />
         <AiTopbar />
         <main className="min-w-0 flex-1 overflow-x-clip pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0" id="main">
+          <LeadReturnLink />
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={pathname.split("/").slice(0, 3).join("/")} hidden={!!pendingPath} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18, ease: "easeOut" }}>
               {restricted && !allowedWhenRestricted ? <RestrictedScreen /> : !featureOn(pageFeature(pathname), has) ? <div className="flex min-h-[60dvh] items-center justify-center px-6"><ErrorState kind="permission" title="Not turned on for your workspace" description="This part of the CRM isn't switched on for your workspace yet. Ask us through Help and we'll turn it on for you." /></div> : <TrainingGate>{children}</TrainingGate>}
