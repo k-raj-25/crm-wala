@@ -200,3 +200,28 @@ def test_a_late_clock_stops_nagging_after_half_a_day_even_if_the_job_never_ran(a
         db.session.commit()
         assert fc.status == "pending"  # the minute job didn't run (no worker)
     assert rep.get("/api/v1/first-call/waiting").get_json()["data"]["items"] == []
+
+
+def test_pressing_call_on_ones_own_phone_is_the_first_contact_and_can_be_logged_later(app):
+    owner, _, rep = _setup(app)
+    lead = _lead(owner, owner_id=_user_id(rep))
+    url = f"/api/v1/leads/{lead['id']}"
+    press = {"lead_id": lead["id"], "at": dt.datetime.now(dt.timezone.utc).isoformat()}
+    call = rep.post("/api/v1/calls/dialled", json=press).get_json()["data"]
+    d = owner.get(url).get_json()["data"]
+    assert call["status"] == "dialled" and d["first_call"]["status"] == "met" and d["status"] == "contacted"
+    assert dt.datetime.fromisoformat(d["last_contacted_at"]) == dt.datetime.fromisoformat(press["at"])
+    assert d["contacted_at"] == d["last_contacted_at"] and d["contacted_days"] == 0  # the counter starts at the press
+
+    assert rep.post("/api/v1/calls/dialled", json=press).get_json()["data"]["id"] == call["id"]  # the phone sent it twice
+    again = {**press, "at": dt.datetime.now(dt.timezone.utc).isoformat()}
+    assert rep.post("/api/v1/calls/dialled", json=again).get_json()["data"] is None  # only the first press is kept
+    assert len(owner.get(f"/api/v1/calls?lead_id={lead['id']}").get_json()["data"]) == 1
+
+    r = rep.patch(f"/api/v1/calls/{call['id']}", json={"status": "completed", "outcome": "no_answer", "notes": "Wants 3 BHK", "occurred_at": press["at"]})
+    assert r.status_code == 200, r.get_json()
+    d = owner.get(url).get_json()["data"]
+    assert dt.datetime.fromisoformat(d["contacted_at"]) == dt.datetime.fromisoformat(press["at"])  # and stays there, even when nobody picked up
+    titles = [a["title"] for a in owner.get(f"/api/v1/timeline?entity=lead&id={lead['id']}").get_json()["data"]]
+    assert "First call made from their own phone" in titles and "Call logged — no answer" in titles
+    assert rep.post("/api/v1/calls/dialled", json={"at": press["at"]}).status_code == 422

@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 import { waNumber } from "@/lib/wa-chat";
 import { CallButton } from "../calls/calling";
+import { DialButton } from "../calls/dial";
 import { useUI } from "../shell/ui-context";
 import { isMasked } from "./phone-field";
 import { Timeline } from "./timeline";
@@ -47,9 +48,8 @@ export function LeadCommunication({ id, name, phone, email, tab, setTab, company
     <div className="space-y-5" data-communication>
       <div className="flex gap-2 sm:gap-3" data-comm-actions>
         {companyCall ? <Action hint="From the company number"><CallButton entity="lead" id={id} name={name} label="Call" /></Action>
-          : canLog && <Action hint={dial ? "Opens your phone app, then log it here" : phone ? "Note a call you made" : "No phone number yet"}>
-            {dial ? <Button variant="secondary" asChild><a href={`tel:${dial}`} onClick={log}><Phone /> Call</a></Button>
-              : <Button variant="secondary" disabled={!phone} onClick={log}><Phone /> Log a call</Button>}
+          : canLog && <Action hint={dial ? "Opens your phone app" : phone ? "Note a call you made" : "No phone number yet"}>
+            <DialButton entity="lead" id={id} name={name} phone={phone} disabled={!phone} />
           </Action>}
         {wa && canSend && <Action hint={!phone ? "No phone number yet" : waOut ? "Opens WhatsApp" : wa.lastAt ? `Last message ${timeAgo(wa.lastAt)}` : "Chat from here"}>
           {waOut ? <Button variant="secondary" asChild><a href={`https://wa.me/${waNumber(waOut)}`} target="_blank" rel="noreferrer"><WhatsAppIcon /> WhatsApp</a></Button>
@@ -62,7 +62,7 @@ export function LeadCommunication({ id, name, phone, email, tab, setTab, company
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Segmented size="sm" value={view} onChange={setTab} options={views} />
-        {view === "communication" && companyCall && canLog && <Button size="xs" variant="ghost" onClick={log}><Phone /> Log a call</Button>}
+        {view === "communication" && (companyCall || dial) && canLog && <Button size="xs" variant="ghost" onClick={log}><Phone /> Log a call</Button>}
       </div>
       {view === "calls" ? panes.calls : view === "whatsapp" ? panes.whatsapp : view === "emails" ? panes.emails
         : <Timeline entity="lead" id={id} types="call,whatsapp,email" empty={{ title: "No conversations yet", description: "Calls, WhatsApp messages and emails with this lead will show here." }} />}

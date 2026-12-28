@@ -29,6 +29,7 @@ export const LEADS: EntityConfig = {
     owner,
     { key: "tags", width: 180, label: "Tags", feature: "advanced_permissions", filter: ["tags"], render: (r) => <TagList tags={r.tags} />, defaultVisible: false },
     { key: "next_follow_up_at", width: 150, label: "Next follow-up", filter: ["follow_up"], sort: "next_follow_up_at", render: (r) => <DueCell iso={r.next_follow_up_at} done={["converted", "lost", "unqualified"].includes(r.status)} /> },
+    { key: "age", width: 150, label: "Lead age", render: (r) => <span className="block leading-tight tabular"><span className="block">{r.age_days === 1 ? "1 day" : `${r.age_days} days`}</span><span className="block text-xs text-fg-muted">{!r.contacted_at ? "Not contacted" : r.contacted_days === 1 ? "1 working day" : `${r.contacted_days} working days`}</span></span> },
     { key: "last_contacted_at", width: 140, label: "Last contacted", filter: ["last_contacted_at"], sort: "last_contacted_at", render: (r) => <Ago iso={r.last_contacted_at} />, defaultVisible: false },
     { key: "phone", width: 150, label: "Phone", render: (r) => <Muted>{r.phone}</Muted>, defaultVisible: false },
     { key: "location", width: 170, label: "Location", filter: ["place"], render: (r) => <Muted>{r.location}</Muted>, defaultVisible: false },

@@ -16,7 +16,7 @@ from app.models import Call, Company, Contact, Deal, Email, EmailTemplate, FileA
 from app.models.base import utcnow
 from app.schemas.common import parse
 from app.schemas.crm import (
-    CallIn, CallPatch, EmailLogIn, EmailSendIn, EmailTemplateIn, MeetingIn, MeetingPatch, NoteIn, NotePatch,
+    CallIn, CallPatch, DialledIn, EmailLogIn, EmailSendIn, EmailTemplateIn, MeetingIn, MeetingPatch, NoteIn, NotePatch,
 )
 from app.services import activities, audit, events, inventory, mailbox, notifications, visit_feedback
 from app.services.related import attach_related
@@ -147,7 +147,7 @@ class CallResource(_Related):
         return changes
 
     def after_update(self, c, before, changes):
-        if before["status"] == "scheduled" and c.status == "completed":
+        if before["status"] in ("scheduled", "dialled") and c.status == "completed":
             self._log(c)
 
 
@@ -235,6 +235,38 @@ class EmailResource(_Related):
 
 for resource, bp_ in ((NoteResource(), notes_bp), (CallResource(), calls_bp), (MeetingResource(), meetings_bp)):
     resource.register(bp_)
+@calls_bp.post("/dialled")
+@protect("meetings.create")
+def call_dialled():
+    """Call was pressed and the person's own phone app opened. The first press on a lead or client is kept as the first contact:
+    it stops the first-call clock and moves a new lead to Contacted. How it went is asked afterwards and is optional.
+    Gives back the call this press made (also when the phone sends it twice), or nothing for a later press."""
+    d = parse(DialledIn)
+    if (d.lead_id is None) == (d.contact_id is None):
+        raise ApiError(422, "validation_error", "Choose a lead or a client", {"lead_id": "Required"})
+    res = CallResource()
+    data = {"lead_id": d.lead_id} if d.lead_id else {"contact_id": d.contact_id}
+    res.validate_refs(data)
+    model, col, ident = (Lead, Call.lead_id, d.lead_id) if d.lead_id else (Contact, Call.contact_id, d.contact_id)
+    db.session.query(model.id).filter(model.id == ident).with_for_update().one()  # a double tap waits here
+    now = utcnow()
+    at = min(d.at, now)
+    tried = db.session.query(Call).filter(col == ident, Call.direction == "outbound", Call.deleted_at.is_(None), Call.status.notin_(("scheduled", "canceled")))
+    first = tried.order_by(Call.created_at).first()
+    if first is not None:
+        same = first.status == "dialled" and first.user_id == g.user.id and first.occurred_at == at
+        return ok(res.serialize(first) if same else None)
+    c = Call(workspace_id=g.workspace.id, direction="outbound", status="dialled", occurred_at=at, user_id=g.user.id, **_fill_company(data))
+    db.session.add(c)
+    db.session.flush()
+    activities.log_activity("call", "First call made from their own phone", occurred_at=at, lead_id=c.lead_id, contact_id=c.contact_id, company_id=c.company_id,
+                            data={"call_id": str(c.id)})
+    mailbox.touch_contacted(c, at)
+    audit.record("call.created", entity_type="call", entity_id=c.id, summary="Pressed Call and rang from their own phone", after=c.to_dict())
+    db.session.commit()
+    return ok(res.serialize(c))
+
+
 @calls_bp.get("/<uuid:cid>/recording")
 @protect("meetings.read")
 @limiter.limit("120 per hour")

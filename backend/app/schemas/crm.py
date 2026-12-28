@@ -5,7 +5,7 @@ import decimal
 import uuid
 from typing import Any, Literal
 
-from pydantic import Field, field_validator
+from pydantic import AwareDatetime, Field, field_validator
 
 from app.schemas.common import Email, Phone, Schema, patchify
 
@@ -36,6 +36,7 @@ class LeadIn(_Tagged):
     last_name: str | None = Field(default=None, max_length=100)
     email: Email | None = None
     phone: Phone | None = Field(default=None, max_length=40)
+    alternate_phone: Phone | None = Field(default=None, max_length=40)
     company_name: str | None = Field(default=None, max_length=200)
     job_title: str | None = Field(default=None, max_length=120)
     source: str | None = Field(default=None, max_length=60)
@@ -167,6 +168,12 @@ class CallIn(Schema):
 
 
 CallPatch = patchify(CallIn, "CallPatch")
+
+
+class DialledIn(Schema):
+    lead_id: uuid.UUID | None = None
+    contact_id: uuid.UUID | None = None
+    at: AwareDatetime
 
 
 class MeetingIn(Schema):

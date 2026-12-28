@@ -30,6 +30,7 @@ import { InlineField } from "./inline-field";
 import { CustomRow, InlineTitle, Row } from "./record-bits";
 import { PhoneField, isMasked } from "./phone-field";
 import { CallButton, useCanCall } from "../calls/calling";
+import { DialButton } from "../calls/dial";
 import { CallsTab, ContactsTab, DealsTab, EmailsTab, FilesTab, MeetingsTab, NotesTab, TasksTab, type Scope } from "./related";
 import { Timeline } from "./timeline";
 import { WA_GREEN, WhatsAppTab } from "../whatsapp/whatsapp";
@@ -230,12 +231,13 @@ export function RecordPage({ entity }: { entity: Entity }) {
           {entity === "deal" && deal.status !== "open" && canEdit && <Button variant="secondary" onClick={() => { const s = pipelines.data?.find((p) => p.id === deal.pipeline_id)?.stages.find((x) => x.kind === "open"); s && move(s.id); }}>Reopen</Button>}
           {e && can("emails.create") && <Button variant="secondary" onClick={() => ui.openCompose(composeDefaults)}><Mail /> Email</Button>}
           {wa && (rec.phone as string | null) && can("emails.create") && <Button variant="secondary" onClick={() => setTab("whatsapp")}><WhatsAppIcon /> <span className="hidden sm:inline">WhatsApp</span></Button>}
-          {companyCall ? <CallButton entity={entity as "lead" | "contact"} id={id} name={name} /> : can("meetings.create") && <Button variant="secondary" onClick={() => ui.openCreate("call", { [`${entity}_id`]: id })}><Phone /> <span className="hidden sm:inline">Call</span></Button>}
+          {companyCall ? <CallButton entity={entity as "lead" | "contact"} id={id} name={name} /> : can("meetings.create") && (entity === "contact" ? <DialButton entity="contact" id={id} name={name} phone={rec.phone as string | null} short />
+            : <Button variant="secondary" onClick={() => ui.openCreate("call", { [`${entity}_id`]: id })}><Phone /> <span className="hidden sm:inline">Call</span></Button>)}
           {wa && entity === "contact" && (rec.phone as string | null) && can("emails.create") && <WaCallButton entity="contact" id={id} name={name} />}
           {(entity === "contact" || entity === "deal") && <TeamChatButton record={{ type: entity, id, name }} iconOnly />}
           <DropdownMenu><DropdownTrigger asChild><Button variant="secondary" size="icon" aria-label="More actions"><MoreHorizontal /></Button></DropdownTrigger>
             <DropdownContent>
-              {companyCall && can("meetings.create") && <DropdownItem icon={<Phone />} onSelect={() => ui.openCreate("call", { [`${entity}_id`]: id })}>Log a call</DropdownItem>}
+              {(companyCall || entity === "contact") && can("meetings.create") && <DropdownItem icon={<Phone />} onSelect={() => ui.openCreate("call", { [`${entity}_id`]: id })}>Log a call</DropdownItem>}
               {can("meetings.create") && <DropdownItem icon={<Calendar />} onSelect={() => ui.openCreate("meeting", { [`${entity}_id`]: id })}>Schedule meeting</DropdownItem>}
               {can("tasks.create") && <DropdownItem icon={<CheckSquare />} onSelect={() => ui.openCreate("task", { [`${entity}_id`]: id })}>Create task</DropdownItem>}
               {can("notes.create") && <DropdownItem icon={<StickyNote />} onSelect={() => setTab("notes")}>Add note</DropdownItem>}

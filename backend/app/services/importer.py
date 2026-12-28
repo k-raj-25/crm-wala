@@ -33,6 +33,7 @@ FIELDS: dict[str, list[dict]] = {
     "leads": [
         {"key": "full_name", "label": "Full name", "hint": "Split into first/last"}, {"key": "first_name", "label": "First name", "required": True},
         {"key": "last_name", "label": "Last name"}, {"key": "email", "label": "Email"}, {"key": "phone", "label": "Phone"},
+        {"key": "alternate_phone", "label": "Alternate phone"},
         {"key": "company_name", "label": "Company"}, {"key": "job_title", "label": "Job title"}, {"key": "source", "label": "Source"},
         {"key": "status", "label": "Status", "hint": "As in your lead statuses, e.g. new, contacted"}, OWNER,
         {"key": "location", "label": "Preferred areas", "hint": "Several? Separate with ;"}, {"key": "tags", "label": "Tags", "hint": "Comma separated"},
@@ -78,6 +79,7 @@ ALIASES = {
     "full_name": ["name", "full name", "fullname", "contact name", "contact", "naam", "client name", "customer name", "buyer name"], "first_name": ["first name", "firstname", "given name", "first"],
     "last_name": ["last name", "lastname", "surname", "family name", "last"], "email": ["email address", "e-mail", "mail", "email id"],
     "phone": ["phone number", "mobile", "telephone", "tel", "cell", "contact number", "mobile no", "mobile number", "mob", "mob no", "phone no", "contact no", "whatsapp", "whatsapp number"], "company_name": ["company", "organization", "organisation", "account", "employer"],
+    "alternate_phone": ["alternate number", "alternate mobile", "alt phone", "alt number", "alt mobile", "secondary phone", "phone 2", "mobile 2", "other number"],
     "company": ["company name", "organization", "organisation", "account"], "job_title": ["title", "job", "position", "designation", "role"],
     "source": ["lead source", "origin", "channel"], "status": ["lead status", "stage"], "location": ["city", "address", "country", "region", "area", "locality", "preferred location", "sector", "preferred area", "preferred areas", "areas", "locations", "preferred locations"],
     "tags": ["labels", "tag"], "description": ["notes", "note", "comments", "description", "remarks"], "name": ["deal name", "deal", "title", "company name", "account name"],
@@ -245,8 +247,9 @@ def _real_estate(out: dict[str, Any]) -> None:
     """Clean what brokers' sheets actually contain: '85 lakh', '2bhk', 'Rent', '98765-43210'."""
     from app.services.ai import extract
 
-    if out.get("phone"):
-        out["phone"] = extract.normalize_phone(str(out["phone"]))
+    for k in ("phone", "alternate_phone"):
+        if out.get(k):
+            out[k] = extract.normalize_phone(str(out[k]))
     if "budget" in out:
         lo, hi = extract.parse_budget(str(out.pop("budget")))
         out.setdefault("budget_min", lo)

@@ -279,7 +279,7 @@ def duplicate_merge():
     if primary is None or len(others) != len(set(d.merge_ids)) or primary.id in d.merge_ids:
         raise not_found("Records to merge")
     fk = f"{d.entity_type}_id"
-    scalar_fields = ["email", "phone", "job_title", "location", "description"] + (["company_id", "avatar_url"] if d.entity_type == "contact" else ["company_name", "source"])
+    scalar_fields = ["email", "phone", "job_title", "location", "description"] + (["company_id", "avatar_url"] if d.entity_type == "contact" else ["company_name", "source", "alternate_phone"])
     before = primary.to_dict()
     for o in others:
         for f in scalar_fields:

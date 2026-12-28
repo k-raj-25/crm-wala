@@ -19,6 +19,7 @@ import { QuickCreateDrawer, QuickCreateMenu } from "./quick-create";
 import { CompareTray } from "@/components/compare/compare-tray";
 import { LeadReturnLink } from "@/components/records/lead-quick-bar";
 import { LiveCalls } from "@/components/calls/calling";
+import { DialPrompt } from "@/components/calls/dial";
 import { WaCallCard } from "@/components/whatsapp/wa-call";
 import { ChatAgent } from "@/components/chat/chat-agent";
 import { WaPopup } from "@/components/whatsapp/popup";
@@ -224,7 +225,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       </div>
       <MobileNav />
       <CompareTray />
-      <LiveCalls />
+      <LiveCalls /><DialPrompt />
       <WaCallCard />
       {has("team_chat") && <ChatAgent />}
       {has("reminders") && <><ReminderPopups /><CallNowPopup /><QuietLeadsPopup /></>}

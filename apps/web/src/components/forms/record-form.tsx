@@ -19,7 +19,7 @@ const F = (key: string, label: string, type: FType, extra: Partial<FieldDef> = {
 
 export const FORMS: Record<Kind, { title: string; noun: string; endpoint: string; plural: string; fields: FieldDef[]; custom?: boolean }> = {
   lead: { title: "New lead", noun: "lead", plural: "leads", endpoint: "/api/v1/leads", custom: true, fields: [
-    F("first_name", "First name", "text", { required: true }), F("last_name", "Last name", "text"), F("phone", "Phone", "tel"), F("email", "Email", "email"),
+    F("first_name", "First name", "text", { required: true }), F("last_name", "Last name", "text"), F("phone", "Phone", "tel"), F("email", "Email", "email"), F("alternate_phone", "Alternate phone", "tel", { advanced: true }),
     F("intent", "Looking to", "select", { options: INTENTS.map(([a, b]) => [a, b.replace("Wants to ", "").replace(/^\w/, (c) => c.toUpperCase())] as [string, string]) }), F("bhk", "Size", "select", { options: BHK_OPTIONS.map((b) => [b, b] as [string, string]) }),
     F("budget_min", "Budget from (₹)", "money"), F("budget_max", "Budget up to (₹)", "money"), F("project_id", "Interested in project", "project"), F("source", "Source", "source"),
     F("status", "Status", "status"), F("owner_id", "Owner", "member"), F("next_follow_up_at", "Next follow-up", "datetime"), F("property_type", "Property type", "select", { advanced: true, options: PROPERTY_TYPES.map(([a, b]) => [a, b] as [string, string]) }),
@@ -71,9 +71,9 @@ function RelatedPicker({ value, onChange }: { value: { type: string; id: string 
 /** Splits a form into tabs (used by the lead edit drawer). `keys` are field keys; custom fields go on the last tab. */
 export type FormGroup = { id: string; label: string; keys: string[] };
 export const LEAD_EDIT_GROUPS: FormGroup[] = [
-  { id: "basic", label: "Basic details", keys: ["first_name", "last_name", "source", "status", "owner_id", "next_follow_up_at", "tags", "description"] },
-  { id: "contact", label: "Contact info", keys: ["phone", "email", "locations"] },
-  { id: "requirements", label: "Requirements", keys: ["intent", "bhk", "property_type", "budget_min", "budget_max", "project_id", "unit_id"] },
+  { id: "contact", label: "Contact details", keys: ["first_name", "last_name", "phone", "alternate_phone", "email"] },
+  { id: "requirements", label: "Requirements", keys: ["intent", "bhk", "project_id", "unit_id", "budget_min", "budget_max", "locations", "property_type"] },
+  { id: "more", label: "More", keys: ["source", "status", "owner_id", "next_follow_up_at", "tags", "description"] },
 ];
 
 export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, submitLabel, hideActions, onView, groups }: {
@@ -93,7 +93,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
     return v;
   });
   // A hidden (masked) saved number can't be changed by someone who can't see it: grey the box out and never send it.
-  const phoneLocked = editing && isMasked(initial?.phone);
+  const phoneLocked = (k: string) => (k === "phone" || k === "alternate_phone") && editing && isMasked(initial?.[k]);
   const lockedCustom = (k: string) => editing && isMasked((initial?.custom as Record<string, unknown> | undefined)?.[k]);
   const [custom, setCustom] = React.useState<Record<string, unknown>>(() => ({ ...((initial?.custom as Record<string, unknown>) ?? {}) }));
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -141,7 +141,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
       case "related": return <RelatedPicker value={v as { type: string; id: string } | null} onChange={(x) => set(f.key, x)} />;
       case "checkbox": return <Checkbox checked={!!v} onCheckedChange={(c) => set(f.key, c)} />;
       default:
-        if (f.key === "phone" && phoneLocked) return <><Input {...common} type="tel" value={(v as string) ?? ""} disabled readOnly /><p className="mt-1 text-xs text-fg-subtle">Hidden by your workspace owner. Only someone who can see phone numbers can change it.</p></>;
+        if (phoneLocked(f.key)) return <><Input {...common} type="tel" value={(v as string) ?? ""} disabled readOnly /><p className="mt-1 text-xs text-fg-subtle">Hidden by your workspace owner. Only someone who can see phone numbers can change it.</p></>;
         return <Input {...common} type={f.type === "tel" ? "tel" : f.type} value={(v as string) ?? ""} onChange={(e) => set(f.key, e.target.value)} onBlur={f.key === "email" || f.key === "phone" ? checkDup : undefined} placeholder={f.placeholder} />;
     }
   };
@@ -161,7 +161,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
       if (f.key === "attendees") v = typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean).map((email) => ({ name: email.split("@")[0], email })) : [];
       if (["value", "annual_revenue", "probability", "budget_min", "budget_max"].includes(f.key) && v !== null) v = Number(v);
       if (f.key === "tags" || f.type === "areas") v = v ?? [];
-      if (f.key === "phone" && phoneLocked) continue;
+      if (phoneLocked(f.key)) continue;
       p[f.key] = v;
     }
     if (kind === "deal") { p.currency = values.currency ?? defaultCurrency; if (!p.value) p.value = 0; }
@@ -192,7 +192,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
       const rec = editing ? await api.patch<Record<string, unknown>>(`${cfg.endpoint}/${initial!.id}`, payload()) : await api.post<Record<string, unknown>>(cfg.endpoint, payload());
       qc.invalidateQueries({ queryKey: [cfg.plural] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["board"] }); qc.invalidateQueries({ queryKey: ["tasks-summary-badge"] });
       qc.invalidateQueries({ queryKey: ["record"] }); qc.invalidateQueries({ queryKey: ["calendar"] });
-      toast.toast({ tone: "success", title: `${pretty(cfg.noun)} ${editing ? "updated" : kind === "note" ? "added" : kind === "call" ? "logged" : "created"}`, action: onView && !editing ? { label: "View", onClick: () => onView(rec) } : undefined });
+      toast.toast({ tone: "success", title: `${pretty(cfg.noun)} ${kind === "call" ? "logged" : editing ? "updated" : kind === "note" ? "added" : "created"}`, action: onView && !editing ? { label: "View", onClick: () => onView(rec) } : undefined });
       onSaved(rec);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -229,7 +229,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
             <div key={g.id} role="tabpanel" aria-labelledby={`${id ?? kind}-tab-${g.id}`} hidden={group !== i} className="space-y-4 rounded-xl border border-border bg-surface p-4">
               <h3 className="text-sm font-semibold">{g.label}</h3>
               <div className="grid gap-4 sm:grid-cols-2">
-                {grid(cfg.fields.filter((f) => g.keys.includes(f.key)))}
+                {grid(g.keys.map((k) => cfg.fields.find((f) => f.key === k)!))}
                 {i === groups.length - 1 && (customDefs.data ?? []).map((d) => <Field key={d.id} label={d.label} required={d.required} error={errors[`custom.${d.key}`]} className={cn(d.field_type === "multi_select" && "sm:col-span-2")}><CustomInput def={d} disabled={lockedCustom(d.key)} value={custom[d.key]} onChange={(v) => setCustom((c) => ({ ...c, [d.key]: v }))} /></Field>)}
               </div>
             </div>

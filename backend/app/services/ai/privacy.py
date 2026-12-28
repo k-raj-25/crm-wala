@@ -7,7 +7,7 @@ from flask import g, has_request_context
 
 _EMAIL = re.compile(r"([\w.+-])[\w.+-]*@([\w-]+\.[\w.-]+)")
 _PHONE = re.compile(r"(?<!\d)(\+?\d[\d\s-]{6,}\d)(?!\d)")
-_KEYS = {"email", "phone", "mobile", "to_addresses", "from_address"}
+_KEYS = {"email", "phone", "alternate_phone", "mobile", "to_addresses", "from_address"}
 
 
 def enabled() -> bool:

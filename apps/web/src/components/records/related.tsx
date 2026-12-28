@@ -1,8 +1,8 @@
 "use client";
 import { AiMarkBadge } from "@/components/ai/ai-mark";
-import type { AiMark } from "@/lib/ai";
+import { useDictation, type AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, CheckCircle2, Mic, Download, FileText, Lock, Mail, Paperclip, Phone, Pin, Play, Plus, Trash2, UploadCloud, X } from "lucide-react";
+import { Calendar, CheckCircle2, Mic, MicOff, Download, FileText, Lock, Mail, Paperclip, Phone, Pin, Play, Plus, Trash2, UploadCloud, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, Button, Card, ColorChip, ConfirmDialog, EmptyState, Input, SkeletonRows, Textarea, cn, formatDate, formatMoney, timeAgo, useModKey, useToast } from "@crm/ui";
@@ -25,14 +25,18 @@ function useList<T>(key: string, path: string, s: Scope, extra: Record<string, u
 const Loading = () => <SkeletonRows rows={4} />;
 
 export function NotesTab({ scope }: { scope: Scope }) {
-  const q = useList<Note>("notes", "/api/v1/notes", scope, { sort: "-created_at" }); const { can } = useAccess(); const qc = useQueryClient(); const toast = useToast();
+  const q = useList<Note>("notes", "/api/v1/notes", scope, { sort: "-created_at" }); const { can, has } = useAccess(); const qc = useQueryClient(); const toast = useToast();
   const [body, setBody] = React.useState(""); const [del, setDel] = React.useState<string | null>(null); const mod = useModKey();
+  const dictation = useDictation((t) => setBody((x) => (x ? `${x} ${t}` : t)));
   const add = useMutation({ mutationFn: () => api.post("/api/v1/notes", { body, ...fk(scope) }), onSuccess: () => { setBody(""); qc.invalidateQueries({ queryKey: ["notes"] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Note added"); }, onError: (e) => toast.error("Couldn't add note", (e as Error).message) });
   const pin = useMutation({ mutationFn: (n: Note) => api.patch(`/api/v1/notes/${n.id}`, { pinned: !n.pinned }), onSuccess: () => qc.invalidateQueries({ queryKey: ["notes"] }) });
   const notes = [...(q.data?.data ?? [])].sort((a, b) => Number(b.pinned) - Number(a.pinned));
   return (
     <div className="space-y-4">
-      {can("notes.create") && <Card className="p-3"><Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} placeholder="Write a note… (visible to your team)" className="border-0 shadow-none focus:ring-0" onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && body.trim()) add.mutate(); }} /><div className="flex items-center justify-between px-1 pt-1"><span className="text-xs text-fg-subtle">{mod === "⌘" ? "⌘↵" : "Ctrl+Enter"} to save</span><Button size="sm" onClick={() => add.mutate()} disabled={!body.trim()} loading={add.isPending}>Add note</Button></div></Card>}
+      {can("notes.create") && <Card className="p-3"><Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} placeholder="Write a note… (visible to your team)" className="border-0 shadow-none focus:ring-0" onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && body.trim()) add.mutate(); }} /><div className="flex items-center justify-between px-1 pt-1"><span className="text-xs text-fg-subtle">{mod === "⌘" ? "⌘↵" : "Ctrl+Enter"} to save</span><span className="flex gap-2">
+        {has("ai_assistant") && dictation.supported && <Button size="sm" variant="ghost" aria-pressed={dictation.on} onClick={() => (dictation.on ? dictation.stop() : dictation.start())} data-action="speak">{dictation.on ? <><MicOff /> Stop</> : <><Mic /> Speak</>}</Button>}
+        <Button size="sm" onClick={() => { dictation.stop(); add.mutate(); }} disabled={!body.trim()} loading={add.isPending}>Add note</Button></span></div>
+        {dictation.error && <p role="alert" className="px-1 pt-1 text-xs text-danger">{dictation.error}</p>}</Card>}
       {q.isLoading ? <Loading /> : !notes.length ? <EmptyState compact icon={<FileText />} title="No notes yet" description="Capture context, decisions and next steps." /> : (
         <ul className="space-y-3">{notes.map((n) => (
           <li key={n.id} className={cn("group rounded-xl border bg-surface p-4", n.pinned ? "border-warning/40 bg-warning-soft/30" : "border-border")}>
@@ -141,7 +145,7 @@ export function CallsTab({ scope }: { scope: Scope }) {
       {q.isLoading ? <Loading /> : !q.data?.data.length ? <EmptyState compact icon={<Phone />} title="No calls logged" description="Log calls with an outcome so follow-ups are never missed." /> : (
         <ul className="divide-y divide-border rounded-xl border border-border bg-surface">{q.data.data.map((c) => (
           <li key={c.id} className="flex gap-3 px-4 py-3.5"><span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-success-soft text-success"><Phone className="size-4" /></span>
-            <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-2 text-sm font-medium">{label(c.direction)} call{c.status === "scheduled" ? <Badge tone="warning">Scheduled {formatDate(c.scheduled_at, "datetime")}</Badge> : c.outcome && <ColorChip color={c.outcome === "not_interested" ? "#ef4444" : c.outcome === "no_answer" ? "#94a3b8" : "#10b981"}>{out(c.outcome)}</ColorChip>}</p>
+            <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-2 text-sm font-medium">{label(c.direction)} call{c.status === "scheduled" ? <Badge tone="warning">Scheduled {formatDate(c.scheduled_at, "datetime")}</Badge> : c.status === "dialled" ? <><Badge>Not logged</Badge>{can("meetings.update") && <Button size="xs" variant="ghost" onClick={() => ui.openCreate("call", { ...fk(scope), id: c.id, when: c.occurred_at, status: "completed", direction: "outbound" })}>Log it</Button>}</> : c.outcome && <ColorChip color={c.outcome === "not_interested" ? "#ef4444" : c.outcome === "no_answer" ? "#94a3b8" : "#10b981"}>{out(c.outcome)}</ColorChip>}</p>
               {c.notes && <p className="mt-1 text-[0.8125rem] text-fg-muted">{c.notes}</p>}<p className="mt-1 text-xs text-fg-subtle">{c.owner?.name} · {formatDate(c.occurred_at ?? c.scheduled_at, "datetime")}{c.duration_seconds ? ` · ${Math.round(c.duration_seconds / 60)} min` : ""}</p>{c.has_recording && <RecordingPlayer callId={c.id} />}{c.has_recording && <CallAiNotes callId={c.id} initial={c.data?.ai} taskDefaults={fk(scope)} />}</div></li>))}</ul>)}
     </div>
   );
