@@ -9,7 +9,7 @@ import { Avatar, Badge, Button, DropdownContent, DropdownItem, DropdownLabel, Dr
 import { api } from "@/lib/api";
 import { signOut } from "@/lib/session";
 import { usePwa } from "@/lib/pwa";
-import { BILLING, NAV, NAV_GROUPS, type NavGroup, featureOn, groupOf, navActive, navKey } from "@/lib/nav";
+import { BILLING, NAV, NAV_GROUPS, type NavGroup, featureOn, groupOf, isMainNav, navActive, navKey } from "@/lib/nav";
 import { useChatPulse } from "@/lib/team-chat";
 import { useAccess, useMe, useSetTheme } from "@/lib/queries";
 import { NotificationsPopover } from "./notifications";
@@ -129,7 +129,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
     );
     return collapsed ? <Tooltip key={n.href} content={n.label} side="right">{link}</Tooltip> : link;
   };
-  const home = items.filter((n) => !n.group && n.href !== "/app/settings");
+  const home = items.filter((n) => n.href === "/app"); const main = items.filter(isMainNav);
   const tail = items.filter((n) => n.href === "/app/settings");
   // Same sections for everyone; a section whose pages this person can't open isn't shown at all.
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: items.filter((n) => n.group === g.key) })).filter((g) => g.items.length);
@@ -153,6 +153,16 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       </div>
       <nav className="hide-scrollbar flex-1 space-y-0.5 overflow-y-auto px-3 py-2" aria-label="Main">
         {home.map(renderItem)}
+        {collapsed ? main.map(renderItem) : main.length > 0 && (
+          <div className="flex gap-2 py-2">
+            {main.map((n) => (
+              <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined} data-tour={navKey(n.href)}
+                className={cn("flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border px-1 text-[0.8125rem] font-semibold transition-colors", active(n.href) ? "border-primary bg-primary text-primary-fg shadow-sm" : "border-primary/25 bg-primary-soft text-primary hover:border-primary")}>
+                <n.icon className="size-[18px] shrink-0" /><span className="max-w-full truncate">{n.label}</span>
+              </Link>
+            ))}
+          </div>
+        )}
         {groups.map((g) => {
           if (collapsed) return <div key={g.key} role="group" aria-label={g.label} className="space-y-0.5"><div className="mx-3 my-2 h-px bg-border" />{g.items.map(renderItem)}</div>;
           const isOpen = open.includes(g.key);

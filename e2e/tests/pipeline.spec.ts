@@ -96,7 +96,7 @@ test.describe("lead pipeline", () => {
     await pill(page, "All leads").click();
     await expect(card(page, name)).toHaveAttribute("data-lead-card", "follow_up");
     await card(page, name).click({ position: { x: 120, y: 100 } }); // anywhere on the card opens the lead
-    await page.waitForURL(`**/app/leads/${made.data.id}`);
+    await page.waitForURL(new RegExp(`/app/pipeline\\?.*lead=${made.data.id}`));
     expect(errors).toEqual([]);
   });
 

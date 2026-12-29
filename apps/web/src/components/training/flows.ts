@@ -43,7 +43,7 @@ function tour(w: Who): Step[] {
   return [
     welcome,
     { target: "do-this-next", optional: true, perm: "leads.read", title: "What needs doing", body: "The leads that need someone now, with the next step for each. Switch between the team and just you." },
-    { target: "nav-leads", perm: "leads.read", title: "Leads", body: "Every enquiry from 99acres, your website, WhatsApp and your team, with who handles it." },
+    { target: "nav-leads", perm: "leads.read", title: "All Leads", body: "Every enquiry from 99acres, your website, WhatsApp and your team, with who handles it." },
     { target: "nav-projects", perm: "projects.read", title: "Projects", body: "Your societies, towers and flats, with what's free, held and sold." },
     { target: "create", title: "Add anything", body: "Press + (or C on a computer) to add a lead, a project, a to-do or a visit." },
     { target: "nav-settings, nav-more", title: "Settings", body: w.role === "owner"
@@ -58,12 +58,12 @@ const FLOWS: Record<string, (w: Who) => Omit<Flow, "key">> = {
   leads: () => ({
     title: "Find a lead and add one", blurb: "Open a lead, see its buttons, then practise adding one. Nothing is saved.", minutes: 2, practice: true, perm: "leads.read",
     steps: [
-      { target: "nav-leads", click: true, title: "Open Leads", body: "Press Leads in the menu." },
+      { target: "nav-leads", click: true, title: "Open All Leads", body: "Press All Leads in the menu." },
       { target: "list-search", title: "Search", body: "Type part of a name or phone number here to find a buyer fast." },
       { target: "list-row", click: true, optional: true, title: "Open a lead", body: "Press the first lead to open it." },
       { target: "record-actions", optional: true, title: "Everything for this buyer", body: "The three dots have Create visit, Send shortlist, Convert and more; the blue Stage button moves the buyer along. Call and Reply on WhatsApp are the big buttons in the header. Don't press them now." },
       { target: "lead-next, record-side", optional: true, title: "The next step", body: "Do this next, in green, tells you what to do with this buyer. Their contact details, requirements and next follow-up are in the cards beside it. Edit details changes them." },
-      { target: "lead-close", click: true, optional: true, title: "Close the lead", body: "Press ← Leads at the top left to go back to the list." },
+      { target: "lead-close", click: true, optional: true, title: "Close the lead", body: "Press ✕ at the top right to go back to the list." },
       { target: "create", click: true, perm: "leads.create", title: "Now add a lead", body: "Press + to open the create menu." },
       { target: "create-lead", click: true, perm: "leads.create", title: "Choose Lead", body: "Press Lead." },
       { target: "dialog", practice: true, perm: "leads.create", title: "Practise", body: "Fill it in as if a buyer just called, then press Create lead. This is practice: nothing will be saved." },

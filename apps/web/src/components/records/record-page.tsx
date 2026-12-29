@@ -23,7 +23,7 @@ import { FORMS, LEAD_EDIT_GROUPS, RecordForm } from "../forms/record-form";
 import { Markdown } from "../markdown";
 import { PageContainer } from "../shell/page";
 import { LeadSkeleton, RecordSkeleton } from "../shell/route-skeleton";
-import { leadReturn } from "@/lib/lead-return";
+import { leadReturn, leadScroller } from "@/lib/lead-return";
 import { MarkClientDialog } from "../leads/mark-client";
 import { LeadView } from "./lead-view";
 import { useUI } from "../shell/ui-context";
@@ -62,8 +62,9 @@ function StageStepper({ deal, onMove }: { deal: Deal; onMove: (stageId: string, 
   );
 }
 
-export function RecordPage({ entity }: { entity: Entity }) {
-  const { id } = useParams<{ id: string }>(); const router = useRouter(); const qc = useQueryClient(); const toast = useToast(); const ui = useUI(); const cheer = useMotivationPrefs();
+/** `id` and `onClose`: a lead shown in a window over another page (LeadWindow) instead of at its own address. */
+export function RecordPage({ entity, id: given, onClose }: { entity: Entity; id?: string; onClose?: () => void }) {
+  const params = useParams<{ id: string }>(); const id = given ?? params.id; const router = useRouter(); const qc = useQueryClient(); const toast = useToast(); const ui = useUI(); const cheer = useMotivationPrefs();
   const { can, has } = useAccess(); const canCall = useCanCall(); const { data: me } = useMe(); const pipelines = usePipelines(); const customDefs = useCustomFields(entity);
   const plural = PLURAL[entity]; const base = `/api/v1/${plural}`; const listHref = entity === "deal" ? "/app/pipeline/deals" : `/app/${plural}`; // deals live in Pipeline, which remembers board/list itself
   const q = useQuery({ queryKey: ["record", entity, id], queryFn: () => api.get<Rec>(`${base}/${id}`), retry: (n, e) => (e as { status?: number }).status !== 404 && n < 1 });
@@ -85,7 +86,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
     if (!loaded || !back?.y) return;
     // the page changes height as its cards load, so hold the place for a second, or until the person moves
     const until = Date.now() + 1000; let raf = 0;
-    const go = () => { if (Math.abs(window.scrollY - back.y) > 1) window.scrollTo({ top: back.y, behavior: "instant" }); if (Date.now() < until) raf = requestAnimationFrame(go); };
+    const go = () => { const box = leadScroller(); if (Math.abs(box.scrollTop - back.y) > 1) box.scrollTo({ top: back.y, behavior: "instant" }); if (Date.now() < until) raf = requestAnimationFrame(go); };
     const stop = () => cancelAnimationFrame(raf); const moves = ["wheel", "touchstart", "pointerdown", "keydown"];
     raf = requestAnimationFrame(go); moves.forEach((m) => window.addEventListener(m, stop, { passive: true }));
     return () => { stop(); moves.forEach((m) => window.removeEventListener(m, stop)); };
@@ -158,7 +159,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
   const dialogs = (
     <>
       {convert && <MarkClientDialog lead={{ ...lead, name }} onClose={() => setConvert(false)} />}
-      <ConfirmDialog open={del} onOpenChange={setDel} title={`Delete ${name}?`} description={<>This {entity} and its place in reports will be removed. It's recorded in the audit log.</>} confirmLabel={`Delete ${entity}`} onConfirm={async () => { await api.delete(`${base}/${id}`); qc.invalidateQueries({ queryKey: [plural] }); toast.success(`${label(entity)} deleted`); router.replace(listHref); }} />
+      <ConfirmDialog open={del} onOpenChange={setDel} title={`Delete ${name}?`} description={<>This {entity} and its place in reports will be removed. It's recorded in the audit log.</>} confirmLabel={`Delete ${entity}`} onConfirm={async () => { await api.delete(`${base}/${id}`); qc.invalidateQueries({ queryKey: [plural] }); toast.success(`${label(entity)} deleted`); if (onClose) onClose(); else router.replace(listHref); }} />
       <ConfirmDialog open={lostOpen} onOpenChange={setLostOpen} title="Mark deal as lost?" description="Tell your team why — it makes win/loss reports far more useful." confirmLabel="Mark as lost" requireReason onConfirm={async ({ reason }) => { const l = pipelines.data?.find((p) => p.id === deal.pipeline_id)?.stages.find((s) => s.kind === "lost"); if (l) await move(l.id, { lost_reason: reason }); }} />
       <Drawer open={edit} onOpenChange={setEdit} title={entity === "lead" ? `Edit lead: ${name}` : `Edit ${entity}`} description={entity === "lead" ? "Update the details of this lead" : undefined} width={entity === "lead" ? 720 : 480} footer={<><Button variant="secondary" onClick={() => setEdit(false)}>Cancel</Button><Button type="submit" form={`form-${entity}`}>Save changes</Button></>}>
         <RecordForm kind={entity} initial={rec} groups={entity === "lead" ? LEAD_EDIT_GROUPS : undefined} hideActions onSaved={(r) => { qc.setQueryData(["record", entity, id], r); setEdit(false); }} />
@@ -168,12 +169,13 @@ export function RecordPage({ entity }: { entity: Entity }) {
   if (entity === "lead") {
     const live = lead.status !== "converted" && lead.status !== "lost";
     const view = <LeadView id={id} lead={lead as Lead & Record<string, any>} save={save} canEdit={canEdit} // eslint-disable-line @typescript-eslint/no-explicit-any
-      tab={tab} setTab={setTab} setEdit={setEdit} setConvert={setConvert} setDel={setDel} wa={wa} companyCall={companyCall}
+      inWindow={!!onClose} tab={tab} setTab={setTab} setEdit={setEdit} setConvert={setConvert} setDel={setDel} wa={wa} companyCall={companyCall}
       refresh={() => { qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["tasks"] }); qc.invalidateQueries({ queryKey: ["meetings"] }); qc.invalidateQueries({ queryKey: ["notes"] }); qc.invalidateQueries({ queryKey: ["next-action"] }); q.refetch(); }} refreshing={q.isFetching}
       voice={<LeadVoiceLog leadId={id} phone={lead.phone} iconOnly />} waHelper={<LeadWhatsApp leadId={id} phone={lead.phone} iconOnly />}
       panes={{
-        notes: <NotesTab scope={scope} />, tasks: <TasksTab scope={scope} />, emails: <EmailsTab scope={scope} defaults={composeDefaults} />, calls: <CallsTab scope={scope} />,
-        meetings: <MeetingsTab scope={scope} />, files: <FilesTab scope={scope} />, deals: can("deals.read") ? <DealsTab scope={scope} /> : null,
+        notes: <NotesTab scope={scope} title="Notes" saved={lead.description} />, tasks: <TasksTab scope={scope} title="Tasks" />, emails: <EmailsTab scope={scope} defaults={composeDefaults} />, calls: <CallsTab scope={scope} />,
+        meetings: <MeetingsTab scope={scope} title="Site visits" visit={{ kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) }} />,
+        files: <FilesTab scope={scope} title="Files" />, deals: can("deals.read") ? <DealsTab scope={scope} title="Deals" /> : null,
         whatsapp: wa ? <WhatsAppTab entity="lead" id={id} firstName={rec.first_name as string} name={name} draft={draft} onPopOut={() => setTab("communication")} /> : null,
       }}
       ai={has("ai_assistant") && can("ai.use") ? <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary-soft/60 to-surface p-4" data-card="summary">

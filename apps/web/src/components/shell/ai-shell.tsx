@@ -9,7 +9,7 @@ import { usePathname } from "next/navigation";
 import * as React from "react";
 import { Kbd, LogoMark, Tooltip, cn, useModKey } from "@crm/ui";
 import { api } from "@/lib/api";
-import { NAV, NAV_GROUPS, type NavGroup, groupOf, navActive, navKey } from "@/lib/nav";
+import { NAV, NAV_GROUPS, type NavGroup, groupOf, isMainNav, navActive, navKey } from "@/lib/nav";
 import { useChatPulse } from "@/lib/team-chat";
 import { useAccess, useMe } from "@/lib/queries";
 import { AttendanceChip } from "@/components/attendance/attendance";
@@ -70,6 +70,7 @@ export function AiRail() {
         <Link href="/app" aria-label="Home" className="mb-4 grid size-10 place-items-center"><LogoMark /></Link>
         <div className="flex w-full flex-1 flex-col gap-1 overflow-y-auto hide-scrollbar">
           {home && <RailButton label="Home" short="Home" icon={home.icon} href="/app" active={pathname === "/app"} onHover={() => peek(null)} />}
+          {items.filter(isMainNav).map((n) => <RailButton key={n.href} label={n.label} short={n.href === "/app/leads" ? "Leads" : n.label} icon={n.icon} href={n.href} active={navActive(n.href, pathname)} onHover={() => peek(null)} />)}
           <div className="mx-auto my-1.5 h-px w-8 bg-border" />
           {groups.map((g) => <RailButton key={g.key} label={g.label} short={SHORT[g.key]} icon={GROUP_ICON[g.key]} active={here === g.key} open={open === g.key}
             badge={g.items.reduce((s, n) => s + badge(n.href), 0)} onClick={() => setOpen(open === g.key ? null : g.key)} onHover={() => peek(g.key)} />)}
@@ -109,7 +110,7 @@ export function AiRail() {
   );
 }
 
-/** "~/sales/leads" for the page you're on, from the menu's own names. */
+/** "~/properties/projects" for the page you're on, from the menu's own names. */
 export function usePagePath() {
   const pathname = usePathname();
   const item = [...NAV].sort((a, b) => b.href.length - a.href.length).find((n) => navActive(n.href, pathname) || pathname.startsWith(n.href + "/"));

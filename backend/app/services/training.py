@@ -42,8 +42,8 @@ TUTORIALS: list[dict] = [
      "blurb": "The menu, search and the + button: all you need to get anywhere.",
      "articles": ["find-your-way", "roles-overview"],
      "quiz": [
-         _q("On a phone, where are Home, Projects, Leads and Today's Plan?", ["In the bar at the bottom", "Only in Settings", "In the bell"], 0,
-            "The bar at the bottom of a phone has Home, Projects, Leads and Today's Plan; More has the rest."),
+         _q("On a phone, where are Home, All Leads, Pipeline and Today's Plan?", ["In the bar at the bottom", "Only in Settings", "In the bell"], 0,
+            "The bar at the bottom of a phone has Home, All Leads, Pipeline and Today's Plan; More has the rest."),
          _q("What is the quickest way to find a lead or a page?", ["Scroll the leads list", "The search box at the top (Ctrl K)", "Ask the owner"], 1,
             "The search box at the top finds any lead, client, project or page."),
      ]},

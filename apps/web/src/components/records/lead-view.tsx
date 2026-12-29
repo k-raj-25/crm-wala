@@ -1,17 +1,17 @@
 "use client";
 import { AiMarkBadge } from "@/components/ai/ai-mark";
-import { FeedbackBadge, useFeedbackOpener } from "../visits/feedback-form";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Calendar, CalendarClock, CalendarPlus, CheckCircle2, ListChecks, ChevronDown, Copy, Flame, Home, LayoutGrid, ListPlus, MessagesSquare, MoreHorizontal, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, StickyNote, Trash2, User, UserCheck, UserX } from "lucide-react";
+import { ArrowLeft, Calendar, CalendarClock, CalendarPlus, CheckCircle2, ListChecks, ChevronDown, Copy, Flame, History, Home, LayoutGrid, ListPlus, MessagesSquare, MoreHorizontal, Pencil, Phone, PhoneCall, Plus, RefreshCw, Rows3, Sparkles, Trash2, User, UserCheck, UserX } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Badge, Button, Card, CardBody, CardHeader, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, EmptyState, Input, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
+import { Avatar, Badge, Button, Card, CardBody, CardHeader, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, Input, Segmented, SkeletonRows, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney, formatMoneyCompact, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
 import { TeamChatButton } from "@/components/chat/share";
 import { INTENTS, PROPERTY_TYPES, label } from "@/lib/constants";
+import { leadScroller } from "@/lib/lead-return";
 import { useAccess, useCustomFields, useMe } from "@/lib/queries";
-import type { Lead, Meeting, Task } from "@/lib/types";
+import type { Lead, Task } from "@/lib/types";
 import { MemberSelect, fromLocalInput, toLocalInput } from "../forms/fields";
 import { CallButton } from "../calls/calling";
 import { DialButton, useDial } from "../calls/dial";
@@ -27,7 +27,7 @@ import { LeadCommunication, isCommunication } from "./lead-communication";
 import { LeadQuickBar } from "./lead-quick-bar";
 import { PhoneField, PhoneText } from "./phone-field";
 import { CustomRow, FoldCard, useFold } from "./record-bits";
-import { useToggleTask, TaskRow } from "./related";
+import { useSectionCounts, useToggleTask, TaskRow } from "./related";
 import { ActivityCards, Timeline, useTimeline } from "./timeline";
 import { isMasked } from "./phone-field";
 
@@ -35,8 +35,8 @@ type Rec = Lead & Record<string, any>; // eslint-disable-line @typescript-eslint
 
 export type LeadViewProps = {
   id: string; lead: Rec; save: (p: Record<string, unknown>) => Promise<unknown>; canEdit: boolean;
+  /** In a window over a list (LeadWindow), or on its own page. */ inWindow: boolean;
   tab: string; setTab: (t: string) => void; setEdit: (o: boolean) => void; setConvert: (o: boolean) => void; setDel: (o: boolean) => void;
-  /** Slid in over the list (true) or shown as a full page after a direct link (false). */
   refresh: () => void; refreshing: boolean;
   wa: boolean; companyCall: boolean;
   /** Pieces RecordPage builds: the voice log and WhatsApp helper buttons, each tab's content, the summary and the matches. */
@@ -130,7 +130,7 @@ function FollowUps({ id, lead, name, canEdit, save, setTab }: { id: string; lead
           </div>)}
         {task && own && <p className="text-xs text-fg-muted">{`Then: ${formatDate(own, "datetime")}`}</p>}
         {rest.length > 0 && <ul className="-mx-2" data-tasks>{rest.slice(0, 3).map((t) => <TaskRow key={t.id} t={t} onToggle={(x) => toggle.mutate(x)} />)}</ul>}
-        {rest.length > 3 && <button type="button" onClick={() => setTab("tasks")} data-more className="text-xs font-medium text-primary hover:underline">{`+${rest.length - 3} more in the Tasks tab`}</button>}
+        {rest.length > 3 && <button type="button" onClick={() => setTab("tasks")} data-more className="text-xs font-medium text-primary hover:underline">{`+${rest.length - 3} more tasks`}</button>}
       </CardBody>
     </Card>
   );
@@ -187,29 +187,6 @@ function ProfileCard({ id, lead, name, cur, canEdit, onEdit }: { id: string; lea
   );
 }
 
-function Visits({ id, name, lead, onAll }: { id: string; name: string; lead: Rec; onAll: () => void }) {
-  const { can } = useAccess(); const ui = useUI(); const fbOpen = useFeedbackOpener();
-  const q = useQuery({ queryKey: ["meetings", "lead", id, { sort: "-starts_at" }], queryFn: () => api.page<Meeting>("/api/v1/meetings", { lead_id: id, per_page: 50, sort: "-starts_at" }) });
-  const all = q.data?.data ?? []; const shown = all.slice(0, 4);
-  // closed, the card still says the one thing that matters: the visit coming up, or else the last one
-  const now = Date.now(); const live = (m: Meeting) => m.status !== "completed" && m.status !== "canceled" && new Date(m.starts_at).getTime() >= now;
-  const coming = all.filter(live).sort((x, y) => +new Date(x.starts_at) - +new Date(y.starts_at))[0]; const last = all.find((m) => !live(m));
-  const peek = q.isLoading ? "Loading…" : coming ? <span className="font-medium text-primary">{`Next: ${formatDate(coming.starts_at, "datetime")}`}</span> : last ? `Last: ${formatDate(last.starts_at, "datetime")} · ${label(last.status)}` : "No visits scheduled";
-  return (
-    <FoldCard fold="lead-visits" card="visits" icon={<Home />} title="Visits" count={all.length} peek={peek}
-      actions={can("meetings.create") && <Button size="xs" variant="secondary" onClick={() => ui.openCreate("meeting", { lead_id: id, kind: "site_visit", title: `Site visit with ${name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) })}><Plus /> New visit</Button>}>
-      {q.isLoading ? <SkeletonRows rows={2} /> : !shown.length ? <EmptyState compact icon={<Home />} title="No visits scheduled" /> : (
-        <ul className="space-y-2">{shown.map((m) => (
-          <li key={m.id} className="flex items-start gap-3"><Calendar className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
-            <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium" title={m.title}>{m.title}</p><p className="text-xs text-fg-muted">{formatDate(m.starts_at, "datetime")}</p></div>
-            <div className="flex shrink-0 flex-col items-end gap-1"><Badge dot tone={m.status === "completed" ? "success" : m.status === "canceled" ? "neutral" : "primary"}>{label(m.status)}</Badge>
-              {m.feedback && <button type="button" onClick={() => void fbOpen.open(m.feedback!.id)} title="Open the visit feedback"><FeedbackBadge stage={m.feedback.stage} label={m.feedback.label} /></button>}</div></li>))}</ul>)}
-      {fbOpen.form}
-      {all.length > shown.length && <button type="button" onClick={onAll} data-more className="mt-2 text-xs font-medium text-primary hover:underline">{`See all ${all.length}`}</button>}
-    </FoldCard>
-  );
-}
-
 /** The first-call chip in the header, once the first call is made (or excused). While the clock still ticks the banner in the Activity tab shows it. */
 function FirstCallDone({ fc }: { fc?: FirstCall | null }) {
   if (!fc || fc.status === "closed") return null;
@@ -220,13 +197,12 @@ function FirstCallDone({ fc }: { fc?: FirstCall | null }) {
 }
 
 /**
- * How a lead is laid out, as a full page:
- *  - a bar with where you are, Lead actions and the Stage picker
+ * How a lead is laid out, on its own page or in a window over a list:
  *  - a header: who they are, how warm, what they want, how old the lead is, and the Call / WhatsApp buttons
- *  - below, the tabs (Activity first, with Do this next and the latest activity as cards) beside the profile and the follow-up.
+ *  - below, the tabs (Overview first: Do this next, then every section under one another) beside the profile and the follow-up.
  */
 export function LeadView(p: LeadViewProps) {
-  const { id, lead, save, canEdit } = p;
+  const { id, lead, save, canEdit, inWindow } = p;
   const { can, has } = useAccess(); const ui = useUI(); const toast = useToast(); const { data: me } = useMe(); const customDefs = useCustomFields("lead");
   const statuses = me?.workspace?.lead_statuses ?? []; const st = statuses.find((s) => s.key === lead.status);
   const cur = me?.workspace?.currency ?? "INR";
@@ -241,13 +217,19 @@ export function LeadView(p: LeadViewProps) {
   const [tabsStuck, setTabsStuck] = React.useState(false);
   React.useEffect(() => {
     let raf = 0;
-    const check = () => { raf = 0; const el = stickyMarkRef.current; if (el) setTabsStuck(el.getBoundingClientRect().bottom <= 76); };
+    const check = () => { raf = 0; const el = stickyMarkRef.current; if (el) setTabsStuck(el.getBoundingClientRect().bottom <= (inWindow ? leadScroller().getBoundingClientRect().top : 76)); };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(check); };
     check();
     window.addEventListener("scroll", onScroll, { capture: true, passive: true });
     return () => { window.removeEventListener("scroll", onScroll, true); if (raf) cancelAnimationFrame(raf); };
-  }, []);
-  const goTab = (t: string) => { p.setTab(t); requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); };
+  }, [inWindow]);
+  const counts = useSectionCounts({ entity: "lead", id });
+  const sections = ([["ai", "Summary", p.ai], ["notes", "Notes", p.panes.notes], ["meetings", "Site visits", p.panes.meetings], ["tasks", "Tasks", p.panes.tasks], ["files", "Files", p.panes.files], ["deals", "Deals", p.panes.deals]] as const).filter(([, , pane]) => pane);
+  // a tab, or a section of Overview
+  const goTab = (t: string) => {
+    const section = sections.some(([k]) => k === t); p.setTab(section ? "overview" : t);
+    requestAnimationFrame(() => ((section && document.getElementById(`lead-${t}`)) || tabsRef.current)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
 
   // the header's Call, as on the client page: the company number when calling is set up, otherwise your own phone app
   const callBig = p.companyCall ? <CallButton entity="lead" id={id} name={name} className="max-sm:!size-10 max-sm:!px-0" />
@@ -265,9 +247,9 @@ export function LeadView(p: LeadViewProps) {
   const matchCount = useQuery({ queryKey: ["lead-matches", id, !!(lead.bhk || lead.budget_max || lead.intent)], enabled: !!p.matches && can("units.read"), queryFn: () => api.get<unknown[]>(`/api/v1/leads/${id}/matches`) }).data?.length;
 
   const stageBtn = st ? `Stage: ${st.label}` : `Stage: ${label(lead.status)}`;
-  const bar = (
+  const bar = !inWindow && (
     <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-2 pb-3" data-lead-bar>
-      <Link href="/app/leads" data-tour="lead-close" className="inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> Leads</Link>
+      <Link href="/app/leads" data-tour="lead-close" className="inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> All Leads</Link>
     </div>
   );
 
@@ -325,50 +307,48 @@ export function LeadView(p: LeadViewProps) {
   );
 
   const tabs: { k: string; l: React.ReactNode; icon: React.ReactNode; show: boolean }[] = [
-    { k: "overview", l: "Activities", icon: <LayoutGrid />, show: true },
+    { k: "overview", l: "Overview", icon: <LayoutGrid />, show: true },
+    { k: "activity", l: "Activities", icon: <History />, show: true },
     { k: "communication", l: <>Communication{waInfo.last && <Badge tone={waInfo.waiting ? "success" : "neutral"}>{timeAgo(waInfo.last.created_at)}</Badge>}</>, icon: <MessagesSquare />, show: true },
     { k: "matches", l: <>Matches{matchCount ? <Badge tone="primary">{matchCount} flats</Badge> : null}</>, icon: <Sparkles />, show: !!p.matches },
-    { k: "ai", l: "Summary", icon: <StickyNote />, show: !!p.ai },
-    { k: "notes", l: "Notes", icon: null, show: true }, { k: "tasks", l: "Tasks", icon: null, show: true },
-    { k: "meetings", l: "Site visits", icon: null, show: true }, { k: "deals", l: "Deals", icon: null, show: !!p.panes.deals }, { k: "files", l: "Files", icon: null, show: true },
   ];
 
-  const activity = (
-    <div className="space-y-5">
+  const overview = (
+    <div className="space-y-4">
       {has("reminders") && fc && !fc.called_at && fc.status !== "excused" && fc.status !== "closed" && <FirstCallBanner fc={fc} call={callGo} />}
       <NextActionCard leadId={id} version={`${lead.updated_at}|${lead.last_activity_at ?? ""}`} h={{
         call: callGo,
         whatsapp: waOn ? () => goTab("whatsapp") : undefined,
         visit, tab: goTab, edit: () => p.setEdit(true), followUp: (iso) => save({ next_follow_up_at: iso }),
       }} />
-      <div className="@container/acts">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-[0.9375rem] font-semibold">Latest activities</h3>
-          <Segmented size="sm" value={view ? "log" : "cards"} onChange={(v) => setView(v === "log")} options={[{ value: "cards", label: "Cards", icon: <LayoutGrid /> }, { value: "log", label: loaded ? `Full log (${loaded}${tl.hasNextPage ? "+" : ""})` : "Full log", icon: <Rows3 /> }]} />
-        </div>
-        {view ? <Timeline entity="lead" id={id} /> : <ActivityCards entity="lead" id={id} onAll={() => setView(true)} />}
+      <nav aria-label="Overview sections" className="flex flex-wrap gap-1.5">
+        {sections.map(([k, l]) => <button key={k} type="button" onClick={() => goTab(k)} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-[0.8125rem] font-medium text-fg-muted transition-colors hover:border-border-strong hover:text-fg">{l}{!!counts[k] && <span className="tabular text-fg-subtle">{counts[k]}</span>}</button>)}
+      </nav>
+      {sections.map(([k, l, pane]) => <section key={k} id={`lead-${k}`} aria-label={l} className={inWindow ? "scroll-mt-14" : "scroll-mt-32"}>{pane}</section>)}
+    </div>
+  );
+
+  const activity = (
+    <div className="@container/acts">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-[0.9375rem] font-semibold">Latest activities</h3>
+        <Segmented size="sm" value={view ? "log" : "cards"} onChange={(v) => setView(v === "log")} options={[{ value: "cards", label: "Cards", icon: <LayoutGrid /> }, { value: "log", label: loaded ? `Full log (${loaded}${tl.hasNextPage ? "+" : ""})` : "Full log", icon: <Rows3 /> }]} />
       </div>
+      {view ? <Timeline entity="lead" id={id} /> : <ActivityCards entity="lead" id={id} onAll={() => setView(true)} />}
     </div>
   );
 
   const main = (
-    <div ref={tabsRef} data-tour="record-timeline" data-col="activity" className="min-w-0 scroll-mt-16 @4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1">
+    <div ref={tabsRef} data-tour="record-timeline" data-col="activity" className={cn("min-w-0 @4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1", !inWindow && "scroll-mt-16")}>
       <Tabs value={isCommunication(p.tab) ? "communication" : p.tab} onValueChange={p.setTab}>
         <div ref={stickyMarkRef} aria-hidden className="h-px" />
-        <TabsList className={cn("sticky top-[76px] z-20 -mt-px bg-transparent transition-[background-color,box-shadow] duration-300 ease-out motion-reduce:transition-none", tabsStuck && "bg-surface-solid shadow-sm")}>{tabs.filter((t) => t.show).map((t) => <TabsTrigger key={t.k} value={t.k} className="gap-1.5 [&>svg]:size-4 [&>svg]:opacity-70">{t.icon}{t.l}</TabsTrigger>)}</TabsList>
+        <TabsList className={cn("sticky z-20 -mt-px bg-transparent transition-[background-color,box-shadow] duration-300 ease-out motion-reduce:transition-none", inWindow ? "top-0" : "top-[76px]", tabsStuck && "bg-surface-solid shadow-sm")}>{tabs.filter((t) => t.show).map((t) => <TabsTrigger key={t.k} value={t.k} className="gap-1.5 [&>svg]:size-4 [&>svg]:opacity-70">{t.icon}{t.l}</TabsTrigger>)}</TabsList>
         <div className="pt-6">
-          <TabsContent value="overview">{activity}</TabsContent>
+          <TabsContent value="overview">{overview}</TabsContent>
+          <TabsContent value="activity">{activity}</TabsContent>
           {p.matches && <TabsContent value="matches"><div className="space-y-3">{p.matches}</div></TabsContent>}
           <TabsContent value="communication"><LeadCommunication id={id} name={name} phone={lead.phone} email={e} tab={p.tab} setTab={p.setTab} companyCall={p.companyCall}
             wa={p.wa ? { connected: waInfo.connected, lastAt: waInfo.last?.created_at } : null} panes={p.panes} /></TabsContent>
-          {p.ai && <TabsContent value="ai">{p.ai}</TabsContent>}
-          <TabsContent value="notes"><div className="space-y-4">
-            {lead.description && <Card className="p-4" data-lead-note><p className="text-xs font-semibold text-fg-muted">Saved with the lead</p><p translate="no" className="mt-1 whitespace-pre-line break-words text-sm">{lead.description}</p></Card>}
-            {p.panes.notes}</div></TabsContent>
-          <TabsContent value="tasks">{p.panes.tasks}</TabsContent>
-          <TabsContent value="meetings">{p.panes.meetings}</TabsContent>
-          {p.panes.deals && <TabsContent value="deals">{p.panes.deals}</TabsContent>}
-          <TabsContent value="files">{p.panes.files}</TabsContent>
         </div>
       </Tabs>
     </div>
@@ -383,7 +363,6 @@ export function LeadView(p: LeadViewProps) {
   );
   const rest = (
     <div className="min-w-0 space-y-4 @4xl:col-start-2 @4xl:row-start-2">
-      <Visits id={id} name={name} lead={lead} onAll={() => goTab("meetings")} />
       {has("map") && <ShortlistsCard leadId={id} name={name} email={lead.email} openSignal={shortlistAsk} />}
       {(customDefs.data?.length ?? 0) > 0 && has("custom_fields") && (
         <FoldCard fold="lead-custom" icon={<ListPlus />} title="Custom fields" count={customDefs.data!.length}><dl className="-my-2 divide-y divide-border/60">{customDefs.data!.map((d) => <CustomRow key={d.id} def={d} value={custom?.[d.key]} canEdit={canEdit} onSave={(v) => save({ custom: { [d.key]: v } })} />)}</dl></FoldCard>
@@ -392,7 +371,7 @@ export function LeadView(p: LeadViewProps) {
   );
 
   return (
-    <div className="@container min-w-0" data-lead-view="page">
+    <div className="@container min-w-0" data-lead-view={inWindow ? "window" : "page"}>
       {bar}
       <div className="space-y-6">
         {band}
@@ -402,7 +381,7 @@ export function LeadView(p: LeadViewProps) {
           {rest}
         </div>
       </div>
-      <LeadQuickBar id={id} name={name} tab={p.tab} />
+      <LeadQuickBar id={id} name={name} tab={p.tab} inWindow={inWindow} />
     </div>
   );
 }
