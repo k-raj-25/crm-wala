@@ -1,7 +1,7 @@
 """The Database page: real projects every workspace can look up and copy into its own Projects.
 
-The data is valuable, so nobody may take it out in bulk. There is no export; the list shows only the basics, a short way down;
-and opening a project's details is counted per person and per company (`open_project`). The data comes only from a Super
+The data is valuable, so nobody may take it out in bulk. There is no export; the list shows only the basics, a short way down,
+and only so many different projects a day (`search`); opening a project's details is counted per person and per company (`open_project`). The data comes only from a Super
 Admin's Excel upload (`load`) and must never be committed to the repository.
 """
 from __future__ import annotations
@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import io
 import re
+from string import capwords
 
 from flask import current_app, g
 from limits import parse as rate
@@ -16,6 +17,7 @@ from markupsafe import escape
 from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
+from app.core import cache
 from app.core.errors import ApiError, bad_request, not_found
 from app.extensions import db, limiter
 from app.models import AuditLog, DatabaseOpen, DatabaseProject, Workspace
@@ -25,7 +27,9 @@ from app.services import email as email_service
 from app.services.settings import get_setting
 
 PER_PAGE, MAX_PAGES = 20, 5  # the list stops at 100 results: past that, search or filter
+SUGGESTIONS = 6  # under the name box of New project
 SEARCHES = (rate("40 per minute"), rate("300 per day"))
+LISTED = 300  # different projects the lists may show one person in a day: 15 full pages, a third of Gurgaon
 BHKS = ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "5 BHK"]
 STAGE = {"Ready to Move In": "ready", "New Launch": "upcoming"}  # anything else is still being built
 LIST_FIELDS = ("name", "developer", "sector", "market", "property_type", "status", "possession", "bhks", "price_min", "price_max")
@@ -33,7 +37,7 @@ LIST_FIELDS = ("name", "developer", "sector", "market", "property_type", "status
 
 # ---- reading --------------------------------------------------------------------------------------------------------
 
-def search(q: str = "", market: str = "", status: str = "", bhk: str = "", budget: float | None = None, sort: str = "name", page: int = 1) -> tuple[list[dict], dict]:
+def search(q: str = "", market: str = "", status: str = "", bhk: str = "", budget: float | None = None, sort: str = "name", page: int = 1, per_page: int = PER_PAGE) -> tuple[list[dict], dict]:
     # `enabled` is off in tests and wherever rate limits are switched off
     if limiter.enabled and not all(limiter.limiter.hit(r, "database-search", str(g.user.id)) for r in SEARCHES):
         _stop("You've searched the Database many times in a short while. Please try again later.", f"{g.user.name} searched the Database too many times")
@@ -52,13 +56,31 @@ def search(q: str = "", market: str = "", status: str = "", bhk: str = "", budge
         rows = rows.where(P.price_min <= budget)
     total = db.session.scalar(select(func.count()).select_from(rows.subquery()))
     order = {"price": P.price_min.asc().nulls_last(), "-price": P.price_max.desc().nulls_last()}.get(sort)
-    pages = min(max(-(-total // PER_PAGE), 1), MAX_PAGES)
+    pages = min(max(-(-total // per_page), 1), MAX_PAGES)
     page = min(max(page, 1), pages)
-    found = db.session.scalars(rows.order_by(*([order] if order is not None else []), func.lower(P.name), P.id).limit(PER_PAGE).offset((page - 1) * PER_PAGE)).all()
+    if per_page == SUGGESTIONS:  # typing a name: projects called that come before ones that only have it as builder or sector
+        order = P.name.icontains(q.strip(), autoescape=True).desc()
+    found = db.session.scalars(rows.order_by(*([order] if order is not None else []), func.lower(P.name), P.id).limit(per_page).offset((page - 1) * per_page)).all()
+    if limiter.enabled and found and _listed([str(p.id) for p in found]) > LISTED:
+        _stop(f"You've looked through {LISTED} different projects today, which is the limit for one person. You can look at more tomorrow.",
+              f"{g.user.name} looked through {LISTED} different projects in the Database in one day")
     return [{"id": str(p.id), **{k: getattr(p, k) for k in LIST_FIELDS}} for p in found], {
-        "page": page, "per_page": PER_PAGE, "pages": pages, "total": total,
+        "page": page, "per_page": per_page, "pages": pages, "total": total,
         "markets": db.session.scalars(select(P.market).where(P.market.isnot(None)).distinct().order_by(P.market)).all(),
     }
+
+
+def _listed(ids: list[str]) -> int:
+    """How many different projects the lists have shown this person today. 0 while Redis is down; the other limits still hold."""
+    c, key = cache.client(), f"database-listed:{g.user.id}:{utcnow():%Y%m%d}"
+    try:
+        if c is None:
+            return 0
+        c.sadd(key, *ids)
+        c.expire(key, 86400)
+        return c.scard(key)
+    except Exception:
+        return 0
 
 
 def open_project(pid) -> dict:
@@ -109,9 +131,10 @@ def prefill(p: DatabaseProject) -> dict:
     sector = bool(re.match(r"sector\b", p.sector or "", re.I))
     ceiling = re.match(r"[\d.]+", p.ceiling_height or "")
     lifts = re.fullmatch(r"1:(.+)", p.lift_ratio or "")
-    facts = {"land_acres": p.acres, "total_units": p.units or p.plots, "ceiling_ft": float(ceiling[0]) if ceiling else None,
+    use = p.property_type or ""
+    kind = "mixed" if use.startswith("Mixed") else "plotted" if use.startswith("Plots") else "villa" if use.startswith("Villa") else "residential"
+    facts = {"land_acres": p.acres, "total_units": p.units or (p.plots if kind == "plotted" else None), "ceiling_ft": float(ceiling[0]) if ceiling else None,
              "lifts": f"1 lift for every {lifts[1]} homes" if lifts else None, "club_sqft": p.club_sqft, "nearby": p.nearby}
-    kind = "mixed" if (p.property_type or "").startswith("Mixed") else "plotted" if p.plots and not p.units else "villa" if (p.property_type or "").startswith("Villa") else "residential"
     return {
         "name": p.name, "developer": p.developer, "kind": kind, "stage": STAGE.get(p.status or "", "under_construction"),
         "country": "India", "state": "Haryana" if p.city == "Gurgaon" else None, "city": p.city, "region": p.market,
@@ -185,7 +208,7 @@ def _property_type(overview, name: str) -> str | None:
 
 def load(data: bytes) -> dict:
     """Add or update every project in the workbook, matched by city and the file's ID. Projects missing from the file are kept.
-    The source's own scores, descriptions, photos and links are left out on purpose: they aren't ours to show."""
+    Scores, descriptions, photos and links in the file are left out on purpose."""
     from openpyxl import load_workbook
 
     try:
@@ -212,6 +235,8 @@ def load(data: bytes) -> dict:
     amenities: dict[int, list] = {}
     for r in sheet("Amenities"):
         a = _text(r.get("Amenity"), 60)
+        if a and a.isupper() and len(a) > 5:
+            a = capwords(a)
         if a and a not in amenities.setdefault(_int(r.get("ID")), []):
             amenities[_int(r.get("ID"))].append(a)
     nearby: dict[int, list] = {}

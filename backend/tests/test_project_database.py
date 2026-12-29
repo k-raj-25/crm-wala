@@ -29,7 +29,7 @@ def _file(projects=(HEIGHTS, GREENS)) -> bytes:
         "Project details": [["ID", "Project", "Overview and prices"], [1, "Test Heights", "1 / 10  •  Verified  •  UNDER CONSTRUCTION  •  RESIDENTIAL  •  APARTMENTS, PENTHOUSE  •  HIGH RISE  •  Test Heights  •  Testco"],
                             [2, "Test Greens", "RESIDENTIAL  •  PLOTS  •  DDJAY  •  Test Greens"]],
         "Unit sizes": [["ID", "Project", "Layout", "Area (sq ft)", "Units shown"], [1, "", "2BHK", 1250, 200], [1, "", "3 BHK+ SERVANT", 1800.5, None], [1, "", "TOTAL SALEABLE AREA", 1250, None]],
-        "Amenities": [["ID", "Project", "Amenity", "Category"], [1, "", "Sky Deck", "Standard"], [1, "", "Sky Deck", "Premium"], [1, "", "Gym", "Standard"]],
+        "Amenities": [["ID", "Project", "Amenity", "Category"], [1, "", "Sky Deck", "Standard"], [1, "", "SKY DECK", "Premium"], [1, "", "Gym", "Standard"]],
         "Landmarks": [["ID", "Project", "Category", "Landmark", "Distance (km)"], [1, "", "Healthcare", "Test Hospital", 2.5]],
     }.items():
         ws = wb[sheet] if sheet in wb.sheetnames else wb.create_sheet(sheet)
@@ -70,6 +70,7 @@ def test_a_new_starter_workspace_looks_up_a_project_and_creates_it(loaded):
     assert (r["data"][0]["price_min"], r["data"][0]["price_max"], r["data"][0]["bhks"]) == (9_500_000, 12_000_000, ["2 BHK", "3 BHK"])
     assert not {"sizes", "prices", "amenities", "nearby"} & set(r["data"][0])  # the list never gives the details away
     assert cl.get("/api/v1/database/projects?q=%25").get_json()["meta"]["total"] == 2  # a wildcard isn't a pattern
+    assert [p["name"] for p in cl.get("/api/v1/database/projects?q=t h&suggest=1").get_json()["data"]] == ["Test Heights", "Test Greens"]  # called that first, then found by its area
 
     d = cl.get(f"/api/v1/database/projects/{r['data'][0]['id']}").get_json()["data"]
     assert d["prices"] == {"resale": [9_500_000, 13_000_000], "builder": [9_500_000, 12_000_000], "launch": [9_000_000, 11_000_000], "rate": [26_000, 26_500]}
@@ -83,6 +84,15 @@ def test_a_new_starter_workspace_looks_up_a_project_and_creates_it(loaded):
     g = cl.get(f"/api/v1/database/projects/{_ids(cl)['Test Greens']}").get_json()["data"]
     assert (g["price_min"], g["carpet_pct"], g["plot_size"], g["property_type"]) == (None, None, "120-179 sq yd", "Plots, DDJAY")
     assert (g["prefill"]["kind"], g["prefill"]["locality"], g["prefill"]["sector"], g["prefill"]["possession_date"]) == ("plotted", "DLF Phase 9", None, None)
+
+
+def test_reading_the_file_as_it_really_is(app):
+    assert svc._property_type("9 / 10  •  READY TO MOVE IN  •  RESIDENTIAL  •  APARTMENTS  •  HIGH RISE  •  Testco The Grand  •  Testco", "The Grand") == "Apartments"
+    assert svc._property_type("RESIDENTIAL  •  BUILDER FLOOR  •  DDJAY  •  LOW RISE  •  Test Floors", "Test Floors") == "Builder floor, DDJAY"
+    assert svc._property_type(None, "Test") is None
+    floors = svc.prefill(DatabaseProject(name="Test Floors", city="Gurgaon", property_type="Builder floor", plots=90, sizes=[], amenities=[], nearby=[]))
+    assert floors["kind"] == "residential" and floors["facts"] == {}  # floors on 90 plots: neither a plotted project nor 90 homes
+    assert svc._price("₹15,500 – ₹17,000/sqft") is None and svc._range("₹15,500 – ₹17,000/sqft") == [15_500, 17_000]
 
 
 def test_nobody_gets_in_without_signing_in(loaded):
@@ -137,6 +147,22 @@ def test_searching_is_limited_too(loaded, monkeypatch):
     cl, _ = signup(loaded)
     codes = [cl.get("/api/v1/database/projects").status_code for _ in range(41)]
     assert codes == [200] * 40 + [429]
+
+
+def test_nobody_pages_through_the_whole_list_in_a_day(loaded, monkeypatch):
+    class Redis(set):
+        sadd = lambda self, _key, *ids: self.update(ids)  # noqa: E731
+        expire = lambda self, *_: None  # noqa: E731
+        scard = lambda self, _key: len(self)  # noqa: E731
+
+    fake = Redis()
+    monkeypatch.setattr(limiter, "enabled", True)
+    monkeypatch.setattr(svc, "SEARCHES", ())
+    monkeypatch.setattr(svc, "LISTED", 1)
+    monkeypatch.setattr(svc.cache, "client", lambda: fake)
+    cl, _ = signup(loaded)
+    look = lambda q: cl.get(f"/api/v1/database/projects?q={q}").status_code  # noqa: E731
+    assert [look("heights"), look("heights"), look("nothing"), look("greens")] == [200, 200, 200, 429]
 
 
 def test_upload_updates_what_is_there(loaded):

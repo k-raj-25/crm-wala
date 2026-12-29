@@ -20,7 +20,8 @@ def search():
         page, budget = int(a.get("page", 1)), float(a["budget"]) if a.get("budget") else None
     except ValueError:
         raise bad_request("page and budget must be numbers")
-    rows, meta = svc.search(q=a.get("q", ""), market=a.get("market", ""), status=a.get("status", ""), bhk=a.get("bhk", ""), budget=budget, sort=a.get("sort", "name"), page=page)
+    rows, meta = svc.search(q=a.get("q", ""), market=a.get("market", ""), status=a.get("status", ""), bhk=a.get("bhk", ""), budget=budget, sort=a.get("sort", "name"), page=page,
+                            per_page=svc.SUGGESTIONS if a.get("suggest") else svc.PER_PAGE)
     return ok(rows, meta)
 
 

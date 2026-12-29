@@ -1,6 +1,6 @@
 "use client";
 import {
-  Activity, BarChart3, Building2, CreditCard, DatabaseBackup, FileText, Flag, Gauge, HeartPulse, LogOut, Mail, Menu, Rocket, ScrollText, Server, Settings, ShieldCheck, Tag, Timer, UserCog, Users, X,
+  Activity, BarChart3, Building2, CreditCard, Database, DatabaseBackup, FileText, Flag, Gauge, HeartPulse, LogOut, Mail, Menu, Rocket, ScrollText, Server, Settings, ShieldCheck, Tag, Timer, UserCog, Users, X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -15,6 +15,7 @@ const NAV: { group: string; items: Item[] }[] = [
   { group: "Accounts", items: [{ href: "/users", label: "Users", icon: <Users /> }, { href: "/workspaces", label: "Workspaces", icon: <Building2 /> }] },
   { group: "Revenue", items: [{ href: "/billing", label: "Billing & payments", icon: <CreditCard /> }, { href: "/plans", label: "Plans & limits", icon: <Tag /> }, { href: "/coupons", label: "Coupons", icon: <Tag /> }] },
   { group: "Platform", items: [
+    { href: "/database", label: "Project database", icon: <Database /> },
     { href: "/flags", label: "Feature flags", icon: <Flag /> }, { href: "/audit", label: "Audit logs", icon: <FileText /> }, { href: "/system", label: "System health", icon: <HeartPulse /> },
     { href: "/emails", label: "Email templates", icon: <Mail /> }, { href: "/settings", label: "Settings", icon: <Settings /> }, { href: "/admins", label: "Admin team", icon: <UserCog />, roles: ["superadmin"] },
   ] },
