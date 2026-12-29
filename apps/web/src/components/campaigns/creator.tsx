@@ -141,7 +141,7 @@ export function CampaignCreator({ c }: { c: Campaign }) {
                 <label className="flex items-center gap-2 text-xs text-fg-muted"><Switch checked={aud.use_filters} onCheckedChange={(x) => setA({ use_filters: x })} aria-label="Use filters" />{aud.use_filters ? "On" : "Off"}</label>
               </div>
               {!aud.use_filters ? <p className="rounded-lg bg-bg-subtle px-3 py-2 text-xs text-fg-muted">Filters are off: only the people you pick or upload below get it.</p> : <>
-              <Segmented value={aud.entity} onChange={(v) => setA({ entity: v })} options={[{ value: "leads", label: "Leads" }, { value: "contacts", label: "Clients" }, { value: "both", label: "Both" }]} />
+              <Segmented value={aud.entity} onChange={(v) => setA({ entity: v })} options={[{ value: "leads", label: "Leads" }, { value: "contacts", label: "Flat owners" }, { value: "both", label: "Both" }]} />
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {aud.entity !== "contacts" && <>
                   <MultiPick label="Status" value={aud.statuses} onChange={(v) => setA({ statuses: v })} options={op.statuses.map((x) => ({ value: x.key, label: x.label }))} />
@@ -266,7 +266,7 @@ export function CampaignCreator({ c }: { c: Campaign }) {
             <p className="mt-1 text-3xl font-semibold tabular">{p ? nf(p.count) : <Skeleton className="h-9 w-20" />}</p>
             {p && <p className="text-xs text-fg-muted">about {rupees(p.cost)} incl. {gstPct}% GST · {rupees(p.price_each)} each, charged only when delivered</p>}
             {p && gstPct > 0 && <p className="text-xs text-fg-subtle" data-testid="cost-before-gst">{rupees(p.cost / (1 + gstPct / 100))} before GST + {rupees(p.cost - p.cost / (1 + gstPct / 100))} GST</p>}
-            {p && p.count_new > 0 && <p className="mt-2 text-xs text-fg-muted" data-testid="new-clients-note">{nf(p.count_new)} uploaded {p.count_new === 1 ? "number isn't" : "numbers aren't"} in the CRM yet. At launch {p.count_new === 1 ? "it's" : "they're"} saved as clients tagged “campaign upload”, so replies show in WhatsApp chats.</p>}
+            {p && p.count_new > 0 && <p className="mt-2 text-xs text-fg-muted" data-testid="new-clients-note">{nf(p.count_new)} uploaded {p.count_new === 1 ? "number isn't" : "numbers aren't"} in the CRM yet. At launch {p.count_new === 1 ? "it's" : "they're"} saved as leads tagged “campaign upload”, so replies show in WhatsApp chats.</p>}
             {p && Object.keys(p.excluded).length > 0 && <ul className="mt-3 space-y-1 border-t border-border pt-3 text-xs">
               <li className="text-fg-muted">Left out</li>
               {Object.entries(p.excluded).sort((a, b) => b[1] - a[1]).map(([k, n]) => <li key={k} className="flex justify-between gap-3"><span className="text-fg-muted">{EXCLUDED[k] ?? k}</span><span className="tabular">{nf(n)}</span></li>)}

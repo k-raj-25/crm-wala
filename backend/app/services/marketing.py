@@ -227,14 +227,12 @@ def _budgets(ws_id, start: dt.date, end: dt.date, pids: list) -> dict[Any, float
 def _crm(ws_id, a: dt.datetime, b: dt.datetime, factor: float) -> dict[str, dict]:
     """Leads that came in between a and b, by their source, and what they have become so far."""
     L, now = Lead, utcnow()
-    lead_deals = select(Deal.id).where(Deal.deleted_at.is_(None), or_(Deal.lead_id == L.id, Deal.id == L.converted_deal_id,
-                                                                        and_(L.converted_contact_id.isnot(None), Deal.contact_id == L.converted_contact_id)))
+    lead_deals = select(Deal.id).where(Deal.deleted_at.is_(None), Deal.lead_id == L.id)
     visited = exists().where(
         Meeting.workspace_id == L.workspace_id, Meeting.deleted_at.is_(None), Meeting.kind == "site_visit", Meeting.status != "canceled",
         or_(Meeting.status == "completed", Meeting.starts_at <= now),
-        or_(Meeting.lead_id == L.id, and_(L.converted_contact_id.isnot(None), Meeting.contact_id == L.converted_contact_id), Meeting.deal_id.in_(lead_deals)))
-    has_deal = exists().where(Deal.workspace_id == L.workspace_id, Deal.deleted_at.is_(None),
-                              or_(Deal.lead_id == L.id, Deal.id == L.converted_deal_id, and_(L.converted_contact_id.isnot(None), Deal.contact_id == L.converted_contact_id)))
+        or_(Meeting.lead_id == L.id, Meeting.deal_id.in_(lead_deals)))
+    has_deal = exists().where(Deal.workspace_id == L.workspace_id, Deal.deleted_at.is_(None), Deal.lead_id == L.id)
     out: dict[str, dict] = defaultdict(lambda: {"leads": 0, "qualified": 0, "site_visits": 0, "bookings": 0, "sales": 0, "revenue": 0.0})
     rows = db.session.query(L.source, func.count(), func.count().filter(or_(L.status.in_(QUALIFIED_STATUSES), L.converted_at.isnot(None), has_deal, visited)),
                             func.count().filter(visited)).filter(L.workspace_id == ws_id, L.deleted_at.is_(None), L.created_at >= a, L.created_at < b).group_by(L.source).all()
@@ -245,11 +243,9 @@ def _crm(ws_id, a: dt.datetime, b: dt.datetime, factor: float) -> dict[str, dict
         o["site_visits"] += v
 
     # Deals follow the lead they came from (its source and the day it came in); a deal made without a lead uses its own.
-    # (made when the lead was converted, or later for the client it became)
-    link = or_(Deal.lead_id == L.id, and_(Deal.lead_id.is_(None), or_(L.converted_deal_id == Deal.id, and_(Deal.contact_id.isnot(None), L.converted_contact_id == Deal.contact_id))))
     born = func.coalesce(L.created_at, Deal.created_at)
     deals = db.session.query(Deal.id, func.coalesce(L.source, Deal.source), Deal.status, Deal.value, PipelineStage.kind, PipelineStage.probability, Unit.status) \
-        .outerjoin(L, and_(link, L.deleted_at.is_(None), L.workspace_id == Deal.workspace_id)) \
+        .outerjoin(L, and_(Deal.lead_id == L.id, L.deleted_at.is_(None), L.workspace_id == Deal.workspace_id)) \
         .join(PipelineStage, PipelineStage.id == Deal.stage_id) \
         .outerjoin(Unit, Unit.id == Deal.unit_id) \
         .filter(Deal.workspace_id == ws_id, Deal.deleted_at.is_(None), Deal.status != "lost", born >= a, born < b).all()

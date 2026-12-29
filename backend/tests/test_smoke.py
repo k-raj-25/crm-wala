@@ -12,9 +12,9 @@ def test_signup_me_and_crud(app):
     assert lead["score"] > 30
     r = cl.get("/api/v1/leads?q=john")
     assert r.get_json()["meta"]["total"] == 1
-    r = cl.post(f"/api/v1/leads/{lead['id']}/convert", json={"create_deal": True, "deal_name": "Acme deal", "deal_value": 50000})
-    assert r.status_code == 200, r.get_json()
-    ids = r.get_json()["data"]
+    r = cl.post("/api/v1/deals", json={"name": "Acme deal", "value": 50000, "lead_id": lead["id"]})
+    assert r.status_code == 201, r.get_json()
+    ids = {"deal_id": r.get_json()["data"]["id"]}
     r = cl.get("/api/v1/pipelines")
     p = r.get_json()["data"][0]
     r = cl.get(f"/api/v1/pipelines/{p['id']}/board")
@@ -26,7 +26,7 @@ def test_signup_me_and_crud(app):
     r = cl.get(f"/api/v1/timeline?entity=deal&id={ids['deal_id']}")
     assert len(r.get_json()["data"]) >= 2
     r = cl.get("/api/v1/search?q=john")
-    assert "contacts" in r.get_json()["data"]
+    assert r.get_json()["data"]["leads"][0]["id"] == lead["id"]
 
 
 def test_dashboard_and_reports(app):
@@ -75,7 +75,7 @@ def test_accent_colour_preference(app):
 def test_dashboard_tiles_follow_me_scope(app):
     cl, me = signup(app)
     lead = cl.post("/api/v1/leads", json={"first_name": "Jo", "last_name": "Lee", "email": "jo@example.com"}).get_json()["data"]
-    cl.post(f"/api/v1/leads/{lead['id']}/convert", json={"create_deal": True, "deal_name": "Mine deal", "deal_value": 1000})
+    cl.post("/api/v1/deals", json={"name": "Mine deal", "value": 1000, "lead_id": lead["id"]})
     team = cl.get("/api/v1/dashboard?days=30").get_json()["data"]["metrics"]
     mine = cl.get("/api/v1/dashboard?days=30&scope=mine").get_json()["data"]["metrics"]
     assert team["active_deals"]["value"] == 1 and set(mine) == set(team)

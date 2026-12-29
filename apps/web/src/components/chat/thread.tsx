@@ -330,7 +330,7 @@ export function ChatThread({ id, onBack, onInfo, focusMessage, popup }: { id: st
   const toNote = async (m: ChatMessage) => {
     try {
       const r = await api.post<{ url: string | null; record_type: string }>(`/api/v1/chat/messages/${m.id}/to-note`, {});
-      toast.toast({ tone: "success", title: "Saved as a note", description: `Added to the ${r.record_type === "contact" ? "client" : r.record_type}'s notes.`, action: r.url ? { label: "Open", onClick: () => { window.location.href = r.url!; } } : undefined });
+      toast.toast({ tone: "success", title: "Saved as a note", description: `Added to the ${r.record_type === "contact" ? "flat owner" : r.record_type}'s notes.`, action: r.url ? { label: "Open", onClick: () => { window.location.href = r.url!; } } : undefined });
     } catch (e) { toast.error("Couldn't save the note", (e as Error).message); }
   };
   const makeTask = (m: ChatMessage) => {
@@ -429,7 +429,7 @@ export function ChatThread({ id, onBack, onInfo, focusMessage, popup }: { id: st
         </button>
       )}
       {d?.kind === "record" && d.record_url && (
-        <Link href={d.record_url} className="flex items-center gap-2 border-b border-border px-4 py-1.5 text-xs font-medium text-primary hover:bg-surface-hover"><Building2 className="size-3.5" /> Open the {d.record_type === "contact" ? "client" : d.record_type === "unit" ? "flat" : d.record_type} this chat is about →</Link>
+        <Link href={d.record_url} className="flex items-center gap-2 border-b border-border px-4 py-1.5 text-xs font-medium text-primary hover:bg-surface-hover"><Building2 className="size-3.5" /> Open the {d.record_type === "contact" ? "flat owner" : d.record_type === "unit" ? "flat" : d.record_type} this chat is about →</Link>
       )}
 
       <div className="relative min-h-0 flex-1">
@@ -486,7 +486,7 @@ export function ChatThread({ id, onBack, onInfo, focusMessage, popup }: { id: st
                 <DropdownTrigger asChild><Button variant="ghost" size="icon" aria-label="Attach" className="shrink-0"><Paperclip /></Button></DropdownTrigger>
                 <DropdownContent align="start" side="top" className="w-60">
                   <DropdownItem icon={<Paperclip />} onSelect={() => fileInput.current?.click()}>Photo, video or document</DropdownItem>
-                  <DropdownItem icon={<Building2 />} onSelect={() => setTimeout(() => setPicker(true), 0)}>Lead, client, deal, project or flat</DropdownItem>
+                  <DropdownItem icon={<Building2 />} onSelect={() => setTimeout(() => setPicker(true), 0)}>Lead, deal, project or flat</DropdownItem>
                   {can("tasks.create") && <DropdownItem icon={<CheckSquare />} onSelect={() => ui.openCreate("task", d?.kind === "record" && ["lead", "contact", "deal"].includes(d.record_type ?? "") ? { [`${d.record_type}_id`]: d.record_id } : {})}>New to-do</DropdownItem>}
                 </DropdownContent>
               </DropdownMenu>

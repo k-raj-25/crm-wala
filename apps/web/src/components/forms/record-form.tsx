@@ -12,7 +12,7 @@ import type { CustomFieldDef } from "@/lib/types";
 import { AreaInput, AsyncSelect, MemberSelect, TagInput, fromLocalInput, toLocalInput } from "./fields";
 
 export type Kind = "lead" | "contact" | "company" | "deal" | "task" | "meeting" | "note" | "call";
-type FType = "text" | "email" | "tel" | "url" | "textarea" | "number" | "date" | "datetime" | "member" | "company" | "contact" | "tags" | "status" | "priority" | "source" | "stage" | "money" | "related" | "select" | "duration" | "checkbox" | "project" | "unit" | "areas";
+type FType = "text" | "email" | "tel" | "url" | "textarea" | "number" | "date" | "datetime" | "member" | "company" | "lead" | "tags" | "status" | "priority" | "source" | "stage" | "money" | "related" | "select" | "duration" | "checkbox" | "project" | "unit" | "areas";
 export type FieldDef = { key: string; label: string; type: FType; required?: boolean; span?: 1 | 2; placeholder?: string; hint?: string; options?: [string, string][]; advanced?: boolean };
 
 const F = (key: string, label: string, type: FType, extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type, ...extra });
@@ -25,7 +25,7 @@ export const FORMS: Record<Kind, { title: string; noun: string; endpoint: string
     F("status", "Status", "status"), F("owner_id", "Owner", "member"), F("next_follow_up_at", "Next follow-up", "datetime"), F("property_type", "Property type", "select", { advanced: true, options: PROPERTY_TYPES.map(([a, b]) => [a, b] as [string, string]) }),
     F("unit_id", "Interested in flat", "unit", { advanced: true }), F("locations", "Preferred areas", "areas", { span: 2, advanced: true }), F("tags", "Tags", "tags", { span: 2, advanced: true }), F("description", "Notes", "textarea", { span: 2, advanced: true }),
   ] },
-  contact: { title: "New client", noun: "client", plural: "contacts", endpoint: "/api/v1/contacts", custom: true, fields: [
+  contact: { title: "New flat owner", noun: "flat owner", plural: "contacts", endpoint: "/api/v1/contacts", custom: true, fields: [
     F("first_name", "First name", "text", { required: true }), F("last_name", "Last name", "text"), F("email", "Email", "email"), F("phone", "Phone", "tel"),
     F("owner_id", "Owner", "member"), F("location", "Location", "text", { advanced: true }), F("company_id", "Company", "company", { advanced: true }), F("job_title", "Job title", "text", { advanced: true }),
     F("tags", "Tags", "tags", { span: 2, advanced: true }), F("description", "Notes", "textarea", { span: 2, advanced: true }),
@@ -35,7 +35,7 @@ export const FORMS: Record<Kind, { title: string; noun: string; endpoint: string
     F("owner_id", "Owner", "member"), F("location", "Location", "text", { advanced: true }), F("annual_revenue", "Annual revenue", "number", { advanced: true }), F("phone", "Phone", "tel", { advanced: true }), F("tags", "Tags", "tags", { span: 2, advanced: true }), F("description", "Notes", "textarea", { span: 2, advanced: true }),
   ] },
   deal: { title: "New deal", noun: "deal", plural: "deals", endpoint: "/api/v1/deals", custom: true, fields: [
-    F("name", "Deal name", "text", { required: true, span: 2, placeholder: "Client name — Unit 801" }), F("contact_id", "Client", "contact"), F("unit_id", "Flat", "unit"), F("value", "Deal value", "money"), F("stage_id", "Pipeline & stage", "stage"),
+    F("name", "Deal name", "text", { required: true, span: 2, placeholder: "Lead's name — Unit 801" }), F("lead_id", "Lead", "lead"), F("unit_id", "Flat", "unit"), F("value", "Deal value", "money"), F("stage_id", "Pipeline & stage", "stage"),
     F("expected_close_date", "Expected close", "date"), F("owner_id", "Owner", "member"), F("priority", "Priority", "priority"), F("source", "Source", "source", { advanced: true }), F("company_id", "Builder / company", "company", { advanced: true }), F("probability", "Probability %", "number", { advanced: true, hint: "Defaults to the stage's probability" }),
     F("tags", "Tags", "tags", { span: 2, advanced: true }), F("description", "Notes", "textarea", { span: 2, advanced: true }),
   ] },
@@ -55,15 +55,15 @@ export const FORMS: Record<Kind, { title: string; noun: string; endpoint: string
   ] },
 };
 
-const REL_TYPES = [["contact", "Contact", "/api/v1/contacts"], ["deal", "Deal", "/api/v1/deals"], ["lead", "Lead", "/api/v1/leads"], ["company", "Company", "/api/v1/companies"]] as const;
+const REL_TYPES = [["lead", "Lead", "/api/v1/leads"], ["deal", "Deal", "/api/v1/deals"], ["contact", "Flat owner", "/api/v1/contacts"], ["company", "Company", "/api/v1/companies"]] as const;
 
 function RelatedPicker({ value, onChange }: { value: { type: string; id: string } | null; onChange: (v: { type: string; id: string } | null) => void }) {
-  const type = value?.type ?? "contact";
-  const ep = REL_TYPES.find((r) => r[0] === type)![2];
+  const type = value?.type ?? "lead";
+  const [, word, ep] = REL_TYPES.find((r) => r[0] === type)!;
   return (
     <div className="grid grid-cols-[130px_1fr] gap-2">
       <NativeSelect value={type} onChange={(e) => onChange(value ? { type: e.target.value, id: "" } : { type: e.target.value, id: "" })} aria-label="Related type">{REL_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</NativeSelect>
-      <AsyncSelect endpoint={ep} value={value?.id} onChange={(id) => onChange(id ? { type, id } : null)} placeholder={`Link a ${type}…`} />
+      <AsyncSelect endpoint={ep} value={value?.id} onChange={(id) => onChange(id ? { type, id } : null)} placeholder={`Link a ${word.toLowerCase()}…`} />
     </div>
   );
 }
@@ -121,7 +121,7 @@ export function RecordForm({ kind, initial, defaults, onSaved, onCancel, id, sub
       case "textarea": return <Textarea {...common} rows={f.key === "body" ? 5 : 3} value={(v as string) ?? ""} onChange={(e) => set(f.key, e.target.value)} placeholder={f.placeholder} />;
       case "member": return <MemberSelect {...common} value={v as string | null} onChange={(x) => set(f.key, x)} />;
       case "company": return <AsyncSelect {...common} endpoint="/api/v1/companies" value={v as string} initialLabel={(initial?.company as { name: string } | null)?.name ?? (defaults?._company_label as string)} onChange={(x) => set(f.key, x)} placeholder="Search companies…" onCreate={async (name) => { const c = await api.post<{ id: string; name: string }>("/api/v1/companies", { name }); qc.invalidateQueries({ queryKey: ["async-select"] }); return { id: c.id, label: c.name }; }} />;
-      case "contact": return <AsyncSelect {...common} endpoint="/api/v1/contacts" value={v as string} initialLabel={(initial?.contact as { name: string } | null)?.name ?? (defaults?._contact_label as string)} onChange={(x, item) => { set(f.key, x); if (item?.company_id && !values.company_id && kind === "deal") { set("company_id", item.company_id); } }} placeholder="Search contacts…" />;
+      case "lead": return <AsyncSelect {...common} endpoint="/api/v1/leads" value={v as string} initialLabel={(initial?.lead as { name: string } | null)?.name ?? (defaults?._lead_label as string)} onChange={(x) => set(f.key, x)} placeholder="Search your leads…" />;
       case "project": return <AsyncSelect {...common} endpoint="/api/v1/projects" value={v as string} initialLabel={(initial?.project_name as string) ?? (defaults?._project_label as string)} onChange={(x) => { set(f.key, x); if (!x) set("unit_id", null); }} placeholder="Search projects…" />;
       case "unit": return <AsyncSelect {...common} endpoint="/api/v1/units" labelKey="label" params={values.project_id ? { project_id: values.project_id } : undefined} value={v as string} initialLabel={((initial?.unit_label ?? (initial?.unit as { label?: string } | null)?.label) as string) ?? (defaults?._unit_label as string)} onChange={(x, item) => { set(f.key, x); if (item?.project_id && !values.project_id) set("project_id", item.project_id); }} placeholder="Search by flat number…" />;
       case "tags": return <TagInput {...common} value={(v as string[]) ?? []} onChange={(x) => set(f.key, x)} />;

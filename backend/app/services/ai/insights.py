@@ -68,10 +68,10 @@ def data_cleanup() -> list[dict]:
     c = lambda q: q.scalar() or 0  # noqa: E731
     dup_c, dup_l = len(find_duplicate_groups("contact")), len(find_duplicate_groups("lead"))
     if dup_c or dup_l:
-        out.append({"kind": "duplicates", "count": dup_c + dup_l, "title": "Possible duplicates", "detail": f"{dup_c} contact group(s) and {dup_l} lead group(s) look like duplicates.", "url": "/app/settings/data"})
+        out.append({"kind": "duplicates", "count": dup_c + dup_l, "title": "Possible duplicates", "detail": f"{dup_c} flat owner group(s) and {dup_l} lead group(s) look like duplicates.", "url": "/app/settings/data"})
     n = c(s.query(func.count(Contact.id)).filter(Contact.workspace_id == ws, Contact.deleted_at.is_(None), Contact.email.is_(None), Contact.phone.is_(None)))
     if n:
-        out.append({"kind": "missing_contact_info", "count": n, "title": "Contacts with no email or phone", "detail": "They can't be reached — add details or remove them.", "url": "/app/contacts?q="})
+        out.append({"kind": "missing_contact_info", "count": n, "title": "Flat owners with no email or phone", "detail": "They can't be reached — add details or remove them.", "url": "/app/contacts?q="})
     n = c(s.query(func.count(Lead.id)).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *lead_visibility.filters(), Lead.owner_id.is_(None)))
     if n:
         out.append({"kind": "unassigned_leads", "count": n, "title": "Leads without an owner", "detail": "Assign them so nobody falls through the cracks.", "url": "/app/leads"})

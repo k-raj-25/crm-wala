@@ -15,7 +15,7 @@ export type PickerOptions = { statuses: { key: string; label: string }[]; source
 
 const CONSENT_BADGE = { allowed: { label: "Allowed offers", tone: "success" }, stopped: { label: "Stopped offers", tone: "danger" } } as const;
 
-/** Tick leads and clients by hand: search, a few filters, tick on this page or every match at once. */
+/** Tick leads and flat owners by hand: search, a few filters, tick on this page or every match at once. */
 export function PeoplePicker({ open, onOpenChange, aud, onDone, options }: {
   open: boolean; onOpenChange: (o: boolean) => void; aud: Audience; options: PickerOptions | undefined;
   onDone: (leadIds: string[], contactIds: string[]) => void;
@@ -43,7 +43,7 @@ export function PeoplePicker({ open, onOpenChange, aud, onDone, options }: {
     try {
       const r = await api.get<{ ids: string[]; capped: boolean }>("/api/v1/wa-campaigns/people", { ...params, ids_only: 1 });
       setSel((s) => new Set([...s, ...r.ids].slice(0, 5000)));
-      if (r.capped) toast.toast({ tone: "info", title: "First 5,000 picked", description: "You can pick up to 5,000 leads and 5,000 clients by hand. Use the filters for more." });
+      if (r.capped) toast.toast({ tone: "info", title: "First 5,000 picked", description: "You can pick up to 5,000 leads and 5,000 flat owners by hand. Use the filters for more." });
     } catch (e) { toast.error("Couldn't pick them all", (e as Error).message); } finally { setAll(false); }
   };
   const total = list.data?.meta.total ?? 0;
@@ -53,7 +53,7 @@ export function PeoplePicker({ open, onOpenChange, aud, onDone, options }: {
       <DialogContent size="xl" title="Pick people from the CRM" description="Tick anyone you want to add. They still need to have allowed WhatsApp offers (or match your consent choice) to get it.">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Segmented value={kind} onChange={setKind} options={[{ value: "leads", label: `Leads${leads.size ? ` · ${nf(leads.size)}` : ""}` }, { value: "contacts", label: `Clients${contacts.size ? ` · ${nf(contacts.size)}` : ""}` }]} />
+            <Segmented value={kind} onChange={setKind} options={[{ value: "leads", label: `Leads${leads.size ? ` · ${nf(leads.size)}` : ""}` }, { value: "contacts", label: `Flat owners${contacts.size ? ` · ${nf(contacts.size)}` : ""}` }]} />
             <Input className="min-w-0 flex-1 sm:max-w-xs" icon={<Search />} placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search people" />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -65,10 +65,10 @@ export function PeoplePicker({ open, onOpenChange, aud, onDone, options }: {
             </NativeSelect>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-fg-muted">
-            <span>{list.data ? `${nf(total)} ${kind === "leads" ? (total === 1 ? "lead" : "leads") : total === 1 ? "client" : "clients"} match` : "…"}</span>
+            <span>{list.data ? `${nf(total)} ${kind === "leads" ? (total === 1 ? "lead" : "leads") : total === 1 ? "flat owner" : "flat owners"} match` : "…"}</span>
             <span className="flex gap-1">
               {total > rows.length && <Button size="xs" variant="ghost" loading={all} onClick={selectAll}>Pick all {nf(Math.min(total, 5000))} that match</Button>}
-              {sel.size > 0 && <Button size="xs" variant="ghost" onClick={() => setSel(new Set())}>Clear {kind === "leads" ? "leads" : "clients"}</Button>}
+              {sel.size > 0 && <Button size="xs" variant="ghost" onClick={() => setSel(new Set())}>Clear {kind === "leads" ? "leads" : "flat owners"}</Button>}
             </span>
           </div>
           <div className="overflow-x-auto rounded-xl border border-border">
@@ -94,7 +94,7 @@ export function PeoplePicker({ open, onOpenChange, aud, onDone, options }: {
           </div>}
         </div>
         <DialogFooter className="items-center">
-          <p className="mr-auto text-sm text-fg-muted" data-testid="picked-count">{nf(leads.size)} {leads.size === 1 ? "lead" : "leads"} and {nf(contacts.size)} {contacts.size === 1 ? "client" : "clients"} picked</p>
+          <p className="mr-auto text-sm text-fg-muted" data-testid="picked-count">{nf(leads.size)} {leads.size === 1 ? "lead" : "leads"} and {nf(contacts.size)} {contacts.size === 1 ? "flat owner" : "flat owners"} picked</p>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={() => { onDone([...leads], [...contacts]); onOpenChange(false); }}>Use these people</Button>
         </DialogFooter>
@@ -204,7 +204,7 @@ export function AddedSummary({ aud, setA, state }: { aud: Audience; setA: (ch: P
   return (
     <ul className="space-y-1.5 text-sm" data-testid="added-summary">
       {picked > 0 && <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-bg-subtle px-3 py-2">
-        <span><UserPlus className="mr-1.5 inline size-4 text-fg-muted" /><b className="tabular">{nf(aud.picked_lead_ids.length)}</b> leads and <b className="tabular">{nf(aud.picked_contact_ids.length)}</b> clients picked by hand</span>
+        <span><UserPlus className="mr-1.5 inline size-4 text-fg-muted" /><b className="tabular">{nf(aud.picked_lead_ids.length)}</b> leads and <b className="tabular">{nf(aud.picked_contact_ids.length)}</b> flat owners picked by hand</span>
         <Button size="xs" variant="ghost" onClick={() => setA({ picked_lead_ids: [], picked_contact_ids: [] })}><Trash2 /> Remove</Button>
         {notes.length > 0 && <ul className="basis-full space-y-0.5 text-xs text-fg-muted" data-testid="picked-why">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
       </li>}

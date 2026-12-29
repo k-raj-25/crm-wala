@@ -90,9 +90,6 @@ def test_alternate_phone_is_as_private_as_the_first_and_survives_conversion(app)
     assert owner.put("/api/v1/lead-visibility/settings", json={"manager": "all"}).status_code == 200
     assert mgr.post(f"{url}/reveal-phone", json={}).get_json()["data"]["alternate_phone"] == "+91 98111 22334"
 
-    contact = owner.post(f"{url}/convert", json={}).get_json()["data"]["contact_id"]
-    assert owner.get(f"/api/v1/contacts/{contact}").get_json()["data"]["other_phones"] == ["+91 98111 22334"]
-
 
 def test_a_message_someone_wrote_starts_the_counter_and_a_reply_or_campaign_does_not(app):
     owner, _ = signup(app)

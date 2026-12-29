@@ -12,7 +12,7 @@ from app.extensions import db
 from app.models import Project, RentalAgreement, Tower, Unit, User
 from app.services.ai.actions import (ActionError, _add, _can, _jsonable, _member_options, _need, _num, _uuid, change, find_lead, find_member, find_project,
                                      find_unit, money, proposal, unit_label)
-from app.services.ai.more_actions import _contact, _day, _day_label
+from app.services.ai.more_actions import _day, _day_label
 
 STAGES = [["upcoming", "Upcoming"], ["under_construction", "Under construction"], ["ready", "Ready to move"]]
 KINDS = [["residential", "Residential"], ["commercial", "Commercial"], ["villa", "Villas"], ["plotted", "Plots"], ["mixed", "Mixed"]]
@@ -77,15 +77,12 @@ def propose_add_rental(tenant: str, end_date: str, unit: str | None = None, proj
     elif property_label:
         body["property_label"] = "{{property_label}}"
         rows.append(change("property_label", "Property", None, str(property_label).strip()[:200]))
-    # link the tenant to their lead or client record when one has exactly that name
-    for finder, key in ((_contact, "tenant_contact_id"), (find_lead, "tenant_lead_id")):
-        try:
-            rec = finder(tenant)
-        except ActionError:
-            continue
+    try:  # link the tenant to their lead when one has exactly that name
+        rec = find_lead(tenant)
         if rec.name.lower() == str(tenant).strip().lower():
-            body[key] = str(rec.id)
-            break
+            body["tenant_lead_id"] = str(rec.id)
+    except ActionError:
+        pass
     if start:
         body["start_date"] = "{{start_date}}"
         rows.append(change("start_date", "Starts", None, start.isoformat(), input="date", display_to=_day_label(start)))

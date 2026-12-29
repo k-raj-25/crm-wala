@@ -272,7 +272,7 @@ def create_signoff(d) -> VisitSignoff:
 
     meeting = _todays_visit(d.meeting_id, lead, pids)
     r = VisitSignoff(
-        id=uuid.uuid4(), workspace_id=ws.id, lead_id=lead.id if lead else None, contact_id=lead.converted_contact_id if lead else None,
+        id=uuid.uuid4(), workspace_id=ws.id, lead_id=lead.id if lead else None,
         meeting_id=meeting.id if meeting else None, user_id=user.id, client_name=d.client_name, client_phone=(d.client_phone or "").strip() or None,
         societies=societies, preferred_project_id=d.preferred_project_id, satisfaction=d.satisfaction, requests=d.requests,
         notes=d.notes, signature=_check_signature(d.signature), signed_at=utcnow(),

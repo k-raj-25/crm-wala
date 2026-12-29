@@ -23,7 +23,7 @@ export const LEADS: EntityConfig = {
     { key: "first_call", width: 140, label: "First call", feature: "reminders", filter: ["first_call"], render: (r) => <FirstCallChip fc={r.first_call} /> },
     { key: "wants", width: 200, label: "Looking for", filter: ["intent", "bhk"], render: (r) => <div className="min-w-[130px] max-w-[220px]"><div className="truncate text-[0.8125rem]">{[INTENTS.find((i) => i[0] === r.intent)?.[1]?.replace("Wants to ", "").replace(/^./, (c: string) => c.toUpperCase()), r.bhk].filter(Boolean).join(" · ") || "—"}</div>{(r.project_name || r.location) && <div className="truncate text-xs text-fg-subtle">{r.project_name ?? r.location}</div>}</div> },
     { key: "budget", width: 170, label: "Budget", filter: ["budget_max"], sort: "budget_max", render: (r) => <span className="tabular text-[0.8125rem]">{r.budget_min || r.budget_max ? `${r.budget_min ? money(r.budget_min) + " – " : "up to "}${money(r.budget_max)}`.replace("up to —", "") : "—"}</span> },
-    { key: "status", width: 150, label: "Status", filter: ["status"], sort: "status", render: (r, c) => <LeadStatus value={r.status} disabled={!c.canEdit} onChange={(s) => c.update(r.id, { status: s })} /> },
+    { key: "status", width: 150, label: "Status", filter: ["status"], sort: "status", render: (r, c) => <LeadStatus value={r.status} lead={r as never} disabled={!c.canEdit} onChange={(s) => c.update(r.id, { status: s })} /> },
     { key: "score", width: 90, label: "Score", filter: ["score"], sort: "score", render: (r) => <ScorePill score={r.score} />, defaultVisible: false },
     { key: "source", width: 130, label: "Source", filter: ["source"], sort: "source", render: (r) => <Muted>{label(r.source)}</Muted> },
     owner,
@@ -46,7 +46,7 @@ export const LEADS: EntityConfig = {
     { kind: "date", param: "created_at", label: "Created" },
   ],
   defaultViews: [
-    { id: "all", name: "All leads", params: {} }, { id: "mine", name: "My leads", params: { owner_id: "me" } }, { id: "hot", name: "Hot leads", params: { score_min: "70" } },
+    { id: "all", name: "All leads", params: {} }, { id: "clients", name: "Clients", params: { status: "converted" } }, { id: "mine", name: "My leads", params: { owner_id: "me" } }, { id: "hot", name: "Hot leads", params: { score_min: "70" } },
     { id: "buyers", name: "Buyers", params: { intent: "buy" } }, { id: "renters", name: "Renters", params: { intent: "rent" } }, { id: "investors", name: "Investors", params: { intent: "invest" } },
     { id: "followup", name: "Overdue follow-ups", params: { follow_up: "overdue" } }, { id: "stale", name: "Not contacted in 7 days", params: { stale_days: "7" } }, { id: "new", name: "New this week", params: { created_at_from: "date:7" } },
     { id: "first_call_late", name: "First call late", params: { first_call: "missed" } },
@@ -55,9 +55,9 @@ export const LEADS: EntityConfig = {
 };
 
 export const CONTACTS: EntityConfig = {
-  key: "contacts", title: "Clients", singular: "client", entityType: "contact", endpoint: "/api/v1/contacts", perm: "contacts.read", createKind: "contact", importAs: "contacts", defaultSort: "-created_at", bulk: ["assign", "tags", "consent", "delete"],
-  searchPlaceholder: "Search clients by name, phone or email…", href: (r) => `/app/contacts/${r.id}`,
-  empty: { title: "No clients yet", description: "Flat owners, buyers and tenants live here. Add one, or import them from a spreadsheet." },
+  key: "contacts", title: "Flat owners", singular: "flat owner", entityType: "contact", endpoint: "/api/v1/contacts", perm: "contacts.read", createKind: "contact", importAs: "contacts", defaultSort: "-created_at", bulk: ["assign", "tags", "consent", "delete"],
+  searchPlaceholder: "Search flat owners by name, phone or email…", href: (r) => `/app/contacts/${r.id}`,
+  empty: { title: "No flat owners yet", description: "People whose flats you sell or let. Buyers and tenants are in Leads." },
   columns: [
     { key: "name", width: 220, label: "Name", sort: "name", render: (r) => <span className="flex items-center gap-1.5"><NameCell name={r.name} sub={r.job_title} avatar={r.avatar_url} href={`/app/contacts/${r.id}`} /><AiMarkBadge ai={r.ai} compact /></span> },
     { key: "company", label: "Company", defaultVisible: false, render: (r) => r.company ? <Link href={`/app/companies/${r.company.id}`} className="text-[0.8125rem] hover:text-primary">{r.company.name}</Link> : <Muted /> },
@@ -67,7 +67,7 @@ export const CONTACTS: EntityConfig = {
     { key: "last_activity_at", label: "Last activity", sort: "last_activity_at", render: (r) => <Ago iso={r.last_activity_at} /> }, created,
   ],
   filters: [{ kind: "multi", param: "owner_id", label: "Owner", from: "members" }, { kind: "multi", param: "tags", label: "Tags", from: "tags" }, { kind: "date", param: "created_at", label: "Created" }, { kind: "date", param: "last_contacted_at", label: "Last contacted" }],
-  defaultViews: [{ id: "all", name: "All clients", params: {} }, { id: "mine", name: "My clients", params: { owner_id: "me" } }, { id: "new", name: "Added this month", params: { created_at_from: "date:30" } }],
+  defaultViews: [{ id: "all", name: "All flat owners", params: {} }, { id: "mine", name: "Mine", params: { owner_id: "me" } }, { id: "new", name: "Added this month", params: { created_at_from: "date:30" } }],
   mobile: (r) => ({ title: r.name, subtitle: [r.job_title, r.company?.name].filter(Boolean).join(" · ") || r.email }),
 };
 
@@ -81,14 +81,13 @@ export const COMPANIES: EntityConfig = {
     { key: "industry", label: "Industry", sort: "industry", render: (r) => <Muted>{r.industry}</Muted> }, { key: "size", label: "Size", sort: "size", render: (r) => <Muted>{r.size}</Muted> },
     { key: "location", label: "Location", filter: ["location"], render: (r) => <Muted>{r.location}</Muted> },
     { key: "projects", label: "Projects", filter: ["has_projects"], render: (r) => r.projects_count ? <span className="tabular text-[0.8125rem]">{r.projects_count}</span> : <Muted /> },
-    { key: "contacts", label: "Clients", render: (r) => <span className="tabular text-[0.8125rem]">{r.contacts_count}</span> },
     { key: "deals", label: "Open deals", render: (r) => r.open_deals_count ? <span className="text-[0.8125rem]"><span className="tabular font-medium">{formatMoneyCompact(r.open_deals_value)}</span> <span className="text-fg-subtle">· {r.open_deals_count}</span></span> : <Muted /> },
     owner, { key: "tags", label: "Tags", filter: ["tags"], render: (r) => <TagList tags={r.tags} />, defaultVisible: false }, { key: "last_activity_at", label: "Last activity", sort: "last_activity_at", render: (r) => <Ago iso={r.last_activity_at} /> },
   ],
   filters: [
     { kind: "multi", param: "industry", label: "Industry", from: "builder_industries" }, { kind: "multi", param: "size", label: "Size", from: "builder_sizes" },
     { kind: "multi", param: "location", label: "Location", from: "builder_locations" }, { kind: "select", param: "has_projects", label: "Projects in the CRM", options: YES_NO("Has projects", "No projects yet") },
-    { kind: "select", param: "has_deals", label: "Open deals", options: YES_NO("Has open deals", "No open deals") }, { kind: "select", param: "has_clients", label: "Clients", options: YES_NO("Has clients", "No clients") },
+    { kind: "select", param: "has_deals", label: "Open deals", options: YES_NO("Has open deals", "No open deals") },
     { kind: "select", param: "has_website", label: "Website", options: YES_NO("Has a website", "No website") },
     { kind: "multi", param: "owner_id", label: "Owner", from: "members" }, { kind: "multi", param: "tags", label: "Tags", from: "tags" },
     { kind: "range", param: "annual_revenue", label: "Annual revenue (₹)", money: true }, { kind: "date", param: "last_activity_at", label: "Last activity" }, { kind: "date", param: "created_at", label: "Added" },
@@ -101,14 +100,14 @@ const PRIO: Record<string, "neutral" | "info" | "warning" | "danger"> = { low: "
 export const DEALS: EntityConfig = {
   key: "deals", title: "Deals", singular: "deal", entityType: "deal", endpoint: "/api/v1/deals", perm: "deals.read", createKind: "deal", importAs: "deals", defaultSort: "-created_at", bulk: ["assign", "tags", "delete"],
   searchPlaceholder: "Search deals…", href: (r) => `/app/deals/${r.id}`,
-  empty: { title: "No deals yet", description: "Start a deal when a client is serious about a flat, then move it from enquiry to closed." },
+  empty: { title: "No deals yet", description: "Start a deal when a lead is serious about a flat, then move it from enquiry to closed." },
   columns: [
     { key: "name", width: 220, label: "Deal", sort: "name", render: (r) => <span className="flex items-center gap-1.5"><NameCell name={r.name} sub={r.unit?.label ?? r.company?.name} href={`/app/deals/${r.id}`} square /><AiMarkBadge ai={r.ai} compact /></span> },
     { key: "value", label: "Value", filter: ["value"], sort: "value", align: "right", render: (r) => <span className="tabular text-[0.8125rem] font-semibold">{formatMoney(r.value, r.currency)}</span> },
     { key: "stage", label: "Stage", filter: ["stage_id", "status"], render: (r, c) => <StageSelect deal={r as never} disabled={!c.canEdit || r.status !== "open"} onChange={(s) => c.update(r.id, { stage_id: s })} /> },
     { key: "probability", label: "Prob.", sort: "probability", render: (r) => <span className="tabular text-[0.8125rem] text-fg-muted">{r.probability}%</span> },
     { key: "expected_close_date", label: "Expected close", filter: ["expected_close_date"], sort: "expected_close_date", render: (r) => <DueCell iso={r.expected_close_date ? r.expected_close_date + "T00:00:00" : null} done={r.status !== "open"} /> },
-    { key: "contact", label: "Client", render: (r) => r.contact ? <Link href={`/app/contacts/${r.contact.id}`} className="text-[0.8125rem] hover:text-primary">{r.contact.name}</Link> : <Muted />, defaultVisible: false },
+    { key: "lead", label: "Lead", render: (r) => r.lead ? <Link href={`/app/leads/${r.lead.id}`} className="text-[0.8125rem] hover:text-primary">{r.lead.name}</Link> : <Muted />, defaultVisible: false },
     owner, { key: "priority", label: "Priority", filter: ["priority"], render: (r) => <Badge tone={PRIO[r.priority]}>{label(r.priority)}</Badge> },
     { key: "tags", label: "Tags", filter: ["tags"], render: (r) => <TagList tags={r.tags} />, defaultVisible: false }, created,
   ],

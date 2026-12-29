@@ -175,16 +175,16 @@ def _demo_locations(ws: Workspace, users: list[User], rnd: random.Random, now: d
 
 def _demo_rentals(ws: Workspace, users: list[User], units: list, rnd: random.Random, now: dt.datetime) -> None:
     """Rent agreements on the rented flats, ending at different times, so Rentals and its reminders have something to show."""
-    rented = [u for u in units if u.status == "rented" and u.occupant_contact_id]
+    rented = [u for u in units if u.status == "rented" and u.hold_lead_id]
     towers = {t.id: t.name for t in db.session.query(Tower).filter(Tower.workspace_id == ws.id)}
     projects = {p.id: p.name for p in db.session.query(Project).filter(Project.workspace_id == ws.id)}
     today = now.date()
     plan = [(-3, "pending"), (4, "pending"), (12, "pending"), (26, "pending"), (45, "pending"), (80, "pending"), (150, "pending"), (240, "pending"),
             (-40, "not_renewing"), (-20, "renewed")]
     for (left, status), u in zip(plan, rnd.sample(rented, min(len(rented), len(plan)))):
-        tenant = db.session.get(Contact, u.occupant_contact_id)
+        tenant = db.session.get(Lead, u.hold_lead_id)
         end = today + dt.timedelta(days=left)
-        ag = RentalAgreement(workspace_id=ws.id, unit_id=u.id, project_id=u.project_id, tenant_name=tenant.name, tenant_contact_id=tenant.id,
+        ag = RentalAgreement(workspace_id=ws.id, unit_id=u.id, project_id=u.project_id, tenant_name=tenant.name, tenant_lead_id=tenant.id,
                              landlord_contact_id=u.owner_contact_id, property_label=f"{'Office' if u.kind == 'office' else 'Flat'} {u.number} · {towers.get(u.tower_id)} · {projects.get(u.project_id)}",
                              monthly_rent=u.monthly_rent, deposit=(u.monthly_rent or 0) * 2 or None, start_date=end - dt.timedelta(days=334), end_date=end,
                              owner_id=users[rnd.randint(1, 3)].id, created_by=users[0].id, renewal_status=status)
@@ -194,7 +194,7 @@ def _demo_rentals(ws: Workspace, users: list[User], units: list, rnd: random.Ran
         db.session.add(ag)
         if status == "renewed":
             db.session.flush()
-            nxt = RentalAgreement(workspace_id=ws.id, unit_id=u.id, project_id=u.project_id, tenant_name=ag.tenant_name, tenant_contact_id=ag.tenant_contact_id,
+            nxt = RentalAgreement(workspace_id=ws.id, unit_id=u.id, project_id=u.project_id, tenant_name=ag.tenant_name, tenant_lead_id=ag.tenant_lead_id,
                                   landlord_contact_id=ag.landlord_contact_id, property_label=ag.property_label, monthly_rent=round(float(u.monthly_rent or 0) * 1.05, -2) or None,
                                   start_date=end + dt.timedelta(days=1), end_date=end + dt.timedelta(days=335), owner_id=ag.owner_id, created_by=ag.owner_id,
                                   renewed_from_id=ag.id)
@@ -255,16 +255,17 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
                 db.session.add(c)
                 builders.append(c)
             db.session.flush()
-            contacts: list[Contact] = []
+            owners: list[Contact] = []
+            clients: list[Lead] = []  # their status follows from their deals, below
             for first, last, kind in PEOPLE:
-                c = Contact(workspace_id=ws.id, first_name=first, last_name=last, email=f"{first.lower()}.{last.lower()}@gmail.com", phone=f"+91 9{rnd.randint(100000000, 999999999)}",
-                            job_title="Flat owner" if kind == "owner" else "Client", owner_id=users[rnd.randint(0, 3)].id, location="Gurgaon",
+                model, extra = (Contact, {"location": "Gurgaon"}) if kind == "owner" else (Lead, {"source": rnd.choice(["referral", "99acres", "walk_in"]), "status": "qualified"})
+                c = model(workspace_id=ws.id, first_name=first, last_name=last, email=f"{first.lower()}.{last.lower()}@gmail.com", phone=f"+91 9{rnd.randint(100000000, 999999999)}",
+                            owner_id=users[rnd.randint(0, 3)].id, **extra,
                             created_at=now - dt.timedelta(days=rnd.randint(5, 150)), custom={"preferred_language": rnd.choice(["English", "Hindi"])},
                             tags=["nri"] if rnd.random() < 0.12 else [], last_contacted_at=now - dt.timedelta(days=rnd.randint(0, 30)))
                 db.session.add(c)
-                contacts.append(c)
+                (owners if kind == "owner" else clients).append(c)
             db.session.flush()
-            owners, clients = contacts[:10], contacts[10:]
 
             # ---- projects, towers, units ---------------------------------------------------------------------------
             all_units: list[Unit] = []
@@ -297,7 +298,7 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
                                      status_changed_at=now - dt.timedelta(days=rnd.randint(1, 150), hours=rnd.randint(0, 20)),
                                      owner_contact_id=rnd.choice(owners).id if status != "vacant" or rnd.random() < 0.4 else None)
                             if status in ("sold", "rented", "booked"):
-                                u.occupant_contact_id = rnd.choice(clients).id
+                                u.hold_lead_id = rnd.choice(clients).id
                             if status == "on_hold":
                                 u.hold_until = now + dt.timedelta(hours=rnd.choice([6, 20, 30, 70]))
                                 u.held_by = users[rnd.randint(1, 3)].id
@@ -341,10 +342,10 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
             db.session.flush()
 
             # ---- deals (property bookings) ---------------------------------------------------------------------------
-            def make_deal(name, unit, contact, stage, owner, status, created, closed=None, close_in=None, prio="medium", source="referral", value=None):
+            def make_deal(name, unit, lead, stage, owner, status, created, closed=None, close_in=None, prio="medium", source="referral", value=None):
                 st = stages[stage]
                 price = value if value is not None else float(unit.sale_price or unit.monthly_rent or 0)
-                d = Deal(workspace_id=ws.id, name=name, contact_id=contact.id if contact else None, pipeline_id=pipeline.id, stage_id=st.id, value=price, currency="INR",
+                d = Deal(workspace_id=ws.id, name=name, lead_id=lead.id, pipeline_id=pipeline.id, stage_id=st.id, value=price, currency="INR",
                          probability=100 if status == "won" else 0 if status == "lost" else st.probability, priority=prio, owner_id=users[owner].id, source=source, status=status,
                          created_at=created, closed_at=closed, stage_entered_at=closed or created + dt.timedelta(days=rnd.randint(1, 8)),
                          expected_close_date=(now + dt.timedelta(days=close_in)).date() if close_in is not None else None, position=rnd.randint(1, 9) * 1000.0,
@@ -352,12 +353,14 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
                          custom={"payment_plan": rnd.choice(["Down payment", "Construction linked", "Possession linked"])})
                 db.session.add(d)
                 db.session.flush()
-                db.session.add(Activity(workspace_id=ws.id, type="created", title="Deal created in Enquiry", deal_id=d.id, contact_id=d.contact_id, user_id=d.owner_id, occurred_at=created, is_demo=True))
+                db.session.add(Activity(workspace_id=ws.id, type="created", title="Deal created in Enquiry", deal_id=d.id, lead_id=d.lead_id, user_id=d.owner_id, occurred_at=created, is_demo=True))
                 if status == "open" and stage != "Enquiry":
-                    db.session.add(Activity(workspace_id=ws.id, type="stage_changed", title=f"Moved to {stage}", deal_id=d.id, contact_id=d.contact_id, user_id=d.owner_id,
+                    db.session.add(Activity(workspace_id=ws.id, type="stage_changed", title=f"Moved to {stage}", deal_id=d.id, lead_id=d.lead_id, user_id=d.owner_id,
                                             occurred_at=now - dt.timedelta(days=rnd.randint(0, 12)), is_demo=True, data={"to": stage}))
                 if status in ("won", "lost"):
-                    db.session.add(Activity(workspace_id=ws.id, type=status, title="Deal closed 🎉" if status == "won" else "Deal lost", deal_id=d.id, contact_id=d.contact_id, user_id=d.owner_id, occurred_at=closed, is_demo=True))
+                    db.session.add(Activity(workspace_id=ws.id, type=status, title="Deal closed 🎉" if status == "won" else "Deal lost", deal_id=d.id, lead_id=d.lead_id, user_id=d.owner_id, occurred_at=closed, is_demo=True))
+                if status == "won" and (lead.converted_at is None or closed < lead.converted_at):
+                    lead.status, lead.converted_at = "converted", closed
                 d.last_activity_at = closed or now - dt.timedelta(days=rnd.choice([0, 1, 2, 3, 5, 8, 12, 17]))
                 return d
 
@@ -376,7 +379,7 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
                 # Spread the closings over ~5 months, a little heavier towards recent weeks, so reports have a shape to show.
                 closed = now - dt.timedelta(days=int(rnd.betavariate(1.1, 2.2) * 150) + 1, hours=rnd.randint(0, 9))
                 u.status_changed_at = closed
-                make_deal(f"{rnd.choice(clients).name} — {u.name}", u, u.occupant_contact_id and next(c for c in clients if c.id == u.occupant_contact_id), "Closed", rnd.randint(0, 3), "won",
+                make_deal(f"{rnd.choice(clients).name} — {u.name}", u, next(c for c in clients if c.id == u.hold_lead_id), "Closed", rnd.randint(0, 3), "won",
                           closed - dt.timedelta(days=rnd.randint(14, 45)), closed=closed, source=rnd.choice(["referral", "99acres", "walk_in"]))
             for i in range(5):
                 closed = now - dt.timedelta(days=rnd.randint(5, 120))
@@ -430,9 +433,9 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
                 inbound = i == 1
                 db.session.add(Email(workspace_id=ws.id, direction="inbound" if inbound else "outbound", status="received" if inbound else "sent", subject=subject,
                                      body="Hi,\n\nThanks for the details. We would like to visit this weekend.\n\nRegards", from_address=c.email if inbound else "aarav@sunrise.demo",
-                                     to_addresses=["aarav@sunrise.demo"] if inbound else [c.email], user_id=users[0].id, sent_at=when, contact_id=c.id,
+                                     to_addresses=["aarav@sunrise.demo"] if inbound else [c.email], user_id=users[0].id, sent_at=when, lead_id=c.id,
                                      opens=0 if inbound else rnd.randint(0, 4), tracking_id=None if inbound else f"demo{i}{rnd.randint(1000, 9999)}"))
-                db.session.add(Activity(workspace_id=ws.id, type="email", title=f"Email {'received' if inbound else 'sent'}: {subject}", contact_id=c.id, user_id=users[0].id, occurred_at=when, is_demo=True))
+                db.session.add(Activity(workspace_id=ws.id, type="email", title=f"Email {'received' if inbound else 'sent'}: {subject}", lead_id=c.id, user_id=users[0].id, occurred_at=when, is_demo=True))
             for i, body in enumerate(["Wants a vastu-compliant east-facing flat above the 6th floor.", "Pre-approved home loan up to ₹2.5 Cr. Decision in two weeks.",
                                       "NRI client — prefers WhatsApp. Family visits in December.", "Comparing with Godrej Aria. Our edge: ready to move in."]):
                 ld = leads[[0, 4, 11, 15][i]]
@@ -463,5 +466,5 @@ def seed_demo(reset: bool = False, plan: str = "trial") -> dict:
             feature_demo.seed(ws, ("marketing", "plan", "societies", "brokers"), now)  # Marketing & ROI, Today's Plan, Gurgaon societies on the Map, Broker Requirements
             ws.last_activity_at = now
             db.session.commit()
-            counts = {"projects": len(projects), "units": len(all_units), "leads": len(leads), "contacts": len(contacts), "deals": db.session.query(Deal).count()}
+            counts = {"projects": len(projects), "units": len(all_units), "leads": len(leads), "clients": len(clients), "deals": db.session.query(Deal).count()}
     return {"email": "demo@demo.crmwala.dev", "password": PASSWORD, "workspace": WORKSPACE, "counts": counts}

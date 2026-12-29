@@ -69,13 +69,10 @@ def test_spend_budget_and_crm_join_into_returns(app):
     start = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2)
     assert owner.post("/api/v1/meetings", json={"title": "Site visit: Ravi", "kind": "site_visit", "lead_id": buyer["id"], "starts_at": start.isoformat(),
                                                  "ends_at": (start + dt.timedelta(hours=1)).isoformat()}).status_code == 201
-    conv = owner.post(f"/api/v1/leads/{buyer['id']}/convert", json={"create_deal": True, "deal_value": 10000000})
+    conv = owner.post(f"/api/v1/leads/{buyer['id']}/convert", json={"value": 10000000})
     assert conv.status_code == 200, conv.get_json()
-    deal_id = owner.get(f"/api/v1/leads/{buyer['id']}").get_json()["data"]["converted_deal_id"]
-    _won(owner, deal_id)
-    # a second flat bought later by the same client (a new deal on the client, not the lead) still counts for 99acres
-    contact_id = owner.get(f"/api/v1/leads/{buyer['id']}").get_json()["data"]["converted_contact_id"]
-    owner.post("/api/v1/deals", json={"name": "Ravi shop", "contact_id": contact_id, "value": 5000000})
+    # a second flat for the same client later on still counts for 99acres
+    owner.post("/api/v1/deals", json={"name": "Ravi shop", "lead_id": buyer["id"], "value": 5000000})
 
     d = _ov(owner)
     rows = {r["key"]: r for r in d["platforms"]}

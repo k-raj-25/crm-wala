@@ -48,7 +48,7 @@ def test_what_is_saved_at_once_and_what_still_asks():
     base = {"ops": [op], "undo": [op]}
     for kind in ("create_lead", "create_task", "log_note", "log_call", "schedule_visit", "update_lead", "update_task"):
         assert actions.voice_auto({**base, "kind": kind}), kind
-    for kind in ("update_unit", "convert_lead", "update_visit", "bulk_update_leads", "data_fix", "navigate"):  # important: ask first
+    for kind in ("update_unit", "mark_client", "update_visit", "bulk_update_leads", "data_fix", "navigate"):  # important: ask first
         assert not actions.voice_auto({**base, "kind": kind}), kind
     assert not actions.voice_auto({**base, "kind": "create_lead", "duplicates": [{"id": "1"}]})  # might already exist: ask
     assert not actions.voice_auto({**base, "kind": "create_task", "undo": None})

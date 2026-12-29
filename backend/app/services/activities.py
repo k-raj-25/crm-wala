@@ -41,5 +41,5 @@ def links_for(entity_type: str, entity: Any) -> dict[str, Any]:
         out["company_id"] = entity.company_id
     if entity_type == "deal":
         out["company_id"] = entity.company_id
-        out["contact_id"] = entity.contact_id
+        out["lead_id"] = entity.lead_id
     return out

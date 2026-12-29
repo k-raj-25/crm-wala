@@ -17,6 +17,7 @@ import { CallButton } from "../calls/calling";
 import { DialButton, useDial } from "../calls/dial";
 import { WaCallButton } from "../whatsapp/wa-call";
 import { FirstCallBanner, dur, type FirstCall } from "../leads/first-call";
+import { canMarkClient } from "../leads/mark-client";
 import { NextActionCard, inDays } from "../leads/next-action";
 import { ShortlistsCard } from "../shortlists/lead-shortlists";
 import { isoDay, useTaskRights } from "../tasks/plan-kit";
@@ -40,7 +41,7 @@ export type LeadViewProps = {
   wa: boolean; companyCall: boolean;
   /** Pieces RecordPage builds: the voice log and WhatsApp helper buttons, each tab's content, the summary and the matches. */
   voice: React.ReactNode; waHelper: React.ReactNode;
-  panes: { notes: React.ReactNode; tasks: React.ReactNode; emails: React.ReactNode; calls: React.ReactNode; meetings: React.ReactNode; files: React.ReactNode; whatsapp: React.ReactNode | null };
+  panes: { notes: React.ReactNode; tasks: React.ReactNode; emails: React.ReactNode; calls: React.ReactNode; meetings: React.ReactNode; files: React.ReactNode; deals: React.ReactNode | null; whatsapp: React.ReactNode | null };
   ai: React.ReactNode | null; matches: React.ReactNode | null;
 };
 
@@ -284,7 +285,7 @@ export function LeadView(p: LeadViewProps) {
               <span className="inline-flex min-w-0 max-w-full">
         {canEdit && lead.status !== "converted" ? (
           <DropdownMenu><DropdownTrigger asChild><Button size="xs" variant="soft" data-action="status" className="max-w-full"><span className="min-w-0 truncate">{stageBtn}</span> <ChevronDown className="!size-3.5 opacity-80" /></Button></DropdownTrigger>
-            <DropdownContent align="start">{statuses.filter((s) => s.key !== "converted").map((s) => <DropdownItem key={s.key} onSelect={() => lead.status !== s.key && save({ status: s.key })}><span className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: s.color ?? "var(--fg-subtle)" }} />{s.label}{s.key === lead.status && <span className="text-xs text-fg-subtle">· current</span>}</span></DropdownItem>)}</DropdownContent></DropdownMenu>
+            <DropdownContent align="start">{statuses.filter((s) => s.key !== "converted" || canMarkClient(can)).map((s) => <DropdownItem key={s.key} onSelect={() => s.key === "converted" ? p.setConvert(true) : lead.status !== s.key && save({ status: s.key })}><span className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: s.color ?? "var(--fg-subtle)" }} />{s.label}{s.key === lead.status && <span className="text-xs text-fg-subtle">· current</span>}</span></DropdownItem>)}</DropdownContent></DropdownMenu>
         ) : <Badge tone="primary" data-action="status">{stageBtn}</Badge>}
               </span>
               {has("ai_assistant") && <AiMarkBadge ai={(lead as { ai?: AiMark }).ai} />}
@@ -311,8 +312,7 @@ export function LeadView(p: LeadViewProps) {
           <DropdownContent align="end">
             {can("meetings.create") && <DropdownItem icon={<CalendarPlus />} onSelect={visit}>Create visit</DropdownItem>}
             {can("units.read") && has("map") && <DropdownItem icon={<ListChecks />} onSelect={() => setShortlistAsk((n) => n + 1)}>Send shortlist</DropdownItem>}
-            {lead.status !== "converted" && can("leads.convert") && <DropdownItem icon={<UserCheck />} onSelect={() => p.setConvert(true)}>Convert to client</DropdownItem>}
-            {lead.converted_contact_id && <DropdownItem icon={<User />} onSelect={() => { window.location.href = `/app/contacts/${lead.converted_contact_id}`; }}>View client</DropdownItem>}
+            {lead.status !== "converted" && canMarkClient(can) && <DropdownItem icon={<UserCheck />} onSelect={() => p.setConvert(true)}>Mark as client</DropdownItem>}
             <DropdownSeparator />
             <DropdownItem icon={<RefreshCw className={cn(p.refreshing && "animate-spin")} />} onSelect={p.refresh}>Refresh</DropdownItem>
             <DropdownItem icon={<Copy />} onSelect={() => { navigator.clipboard?.writeText(`${window.location.origin}/app/leads/${id}`); toast.success("Link copied"); }}>Copy link</DropdownItem>
@@ -330,7 +330,7 @@ export function LeadView(p: LeadViewProps) {
     { k: "matches", l: <>Matches{matchCount ? <Badge tone="primary">{matchCount} flats</Badge> : null}</>, icon: <Sparkles />, show: !!p.matches },
     { k: "ai", l: "Summary", icon: <StickyNote />, show: !!p.ai },
     { k: "notes", l: "Notes", icon: null, show: true }, { k: "tasks", l: "Tasks", icon: null, show: true },
-    { k: "meetings", l: "Site visits", icon: null, show: true }, { k: "files", l: "Files", icon: null, show: true },
+    { k: "meetings", l: "Site visits", icon: null, show: true }, { k: "deals", l: "Deals", icon: null, show: !!p.panes.deals }, { k: "files", l: "Files", icon: null, show: true },
   ];
 
   const activity = (
@@ -367,6 +367,7 @@ export function LeadView(p: LeadViewProps) {
             {p.panes.notes}</div></TabsContent>
           <TabsContent value="tasks">{p.panes.tasks}</TabsContent>
           <TabsContent value="meetings">{p.panes.meetings}</TabsContent>
+          {p.panes.deals && <TabsContent value="deals">{p.panes.deals}</TabsContent>}
           <TabsContent value="files">{p.panes.files}</TabsContent>
         </div>
       </Tabs>

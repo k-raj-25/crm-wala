@@ -209,7 +209,7 @@ def propose_send_whatsapp_template(record: dict | str, template: str, params: li
 PROPOSERS = {"propose_share_society": propose_share_society, "propose_send_comparison": propose_send_comparison,
              "propose_send_whatsapp_template": propose_send_whatsapp_template}
 
-_REC = {"type": "object", "description": "The lead or client: {type: lead|contact, id or name}",
+_REC = {"type": "object", "description": "The person: {type: lead (clients too) | contact (a flat owner), id or name}",
         "properties": {"type": {"type": "string", "enum": ["lead", "contact"]}, "id": {"type": "string"}, "name": {"type": "string"}}}
 SPECS: list[dict] = [
     {"name": "propose_share_society", "description": "Send a lead or client a society's public page (photos, layouts, floor plans, brochure) on WhatsApp or by email.",

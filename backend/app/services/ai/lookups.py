@@ -38,7 +38,7 @@ LOOKUPS: dict[str, tuple[str, str | None, dict, str]] = {
     "project_documents": ("/api/v1/projects/{id}/media", "project", {}, "a project's photos, brochures, price lists and floor plans"),
     "project_flats_summary": ("/api/v1/projects/{id}/units-summary", "project", {}, "a project's flats by status, tower and type"),
     "deal_win_chance": ("/api/v1/deals/{id}/ai/probability", "deal", {}, "how likely a deal is to close, and why"),
-    "builder": ("/api/v1/companies/{id}/summary", "builder", {}, "a builder (company): its clients, deals and projects"),
+    "builder": ("/api/v1/companies/{id}/summary", "builder", {}, "a builder (company): its deals and projects"),
     "tasks_summary": ("/api/v1/tasks/summary", None, {}, "counts of overdue, today's and upcoming tasks"),
     "my_month": ("/api/v1/motivation/my-month", None, {}, "your sales this month against your target"),
     "leaderboard": ("/api/v1/motivation/leaderboard", None, {}, "the team's sales leaderboard"),
@@ -170,7 +170,7 @@ def lookup(what: str, record: str | None = None, from_date: str | None = None, t
         if kind == "person":
             from app.services.ai.more_actions import _person
 
-            t = "contact" if str(record_type or "").lower() in ("contact", "client") else "lead"
+            t = "contact" if str(record_type or "").lower() == "contact" else "lead"
             fk, row = _person({"type": t, "id": record, "name": record} if _uuid(record) else {"type": t, "name": record})
             q[fk] = str(row.id)
         elif kind:
@@ -228,7 +228,7 @@ SPEC = {"name": "crm_lookup",
                        + ". record: the lead, client, flat, project, deal, builder, campaign, automation or WhatsApp Automation it is about (name or id).",
         "input_schema": {"type": "object", "properties": {
             "what": {"type": "string", "enum": list(LOOKUPS)}, "record": {"type": "string", "description": "Name or id of the record (for record lookups)"},
-            "record_type": {"type": "string", "enum": ["lead", "contact"], "description": "For whatsapp_chat: a lead (default) or a client"},
+            "record_type": {"type": "string", "enum": ["lead", "contact"], "description": "For whatsapp_chat: a lead (default) or a contact (flat owner)"},
             "from_date": {"type": "string", "description": "YYYY-MM-DD"}, "to_date": {"type": "string", "description": "YYYY-MM-DD"},
             "days": {"type": "integer"}, "mine": {"type": "boolean"}, "month": {"type": "string", "description": "YYYY-MM"},
             "search": {"type": "string"}, "status": {"type": "string"}, "unread_only": {"type": "boolean"}, "team": {"type": "boolean"}},

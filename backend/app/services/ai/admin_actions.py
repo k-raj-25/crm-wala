@@ -351,7 +351,7 @@ def list_automations() -> dict:
 
 # ---- import from pasted rows --------------------------------------------------------------------------------------------
 
-IMPORT_ENTITIES = {"lead": "leads", "leads": "leads", "client": "contacts", "clients": "contacts", "contact": "contacts", "contacts": "contacts",
+IMPORT_ENTITIES = {"lead": "leads", "leads": "leads", "client": "leads", "clients": "leads", "contact": "contacts", "contacts": "contacts",
                    "company": "companies", "companies": "companies", "deal": "deals", "deals": "deals", "project": "projects", "projects": "projects"}
 MAX_CHAT_ROWS = 500
 
@@ -406,7 +406,7 @@ def propose_import(entity: str, text: str, skip_duplicates: bool = True) -> dict
 def find_duplicates(entity: str = "lead") -> dict:
     from app.api.v1.data import find_duplicate_groups
 
-    e = "contact" if str(entity).lower().startswith(("c", "client")) else "lead"
+    e = "contact" if str(entity).lower().startswith(("contact", "flat", "owner")) else "lead"
     if not _can(f"{e}s.read"):
         return {"error": f"Your role doesn't allow you to see {e}s."}
     groups = find_duplicate_groups(e)[:20]
@@ -430,7 +430,7 @@ def _dup_records(e: str, ids: list[str]):
 
 def propose_merge_duplicates(entity: str, keep: str, merge: list[str]) -> dict:
     """Merge duplicate leads or clients into the one to keep (its blanks are filled from the others; their history moves over)."""
-    e = "contact" if str(entity).lower().startswith(("c", "client")) else "lead"
+    e = "contact" if str(entity).lower().startswith(("contact", "flat", "owner")) else "lead"
     _need("contacts.update", "merge records")
     _need(f"{e}s.delete", f"merge {e}s")
     merge = [m for m in (merge or []) if m != keep]
@@ -447,7 +447,7 @@ def propose_merge_duplicates(entity: str, keep: str, merge: list[str]) -> dict:
 
 def propose_ignore_duplicates(entity: str, records: list[str]) -> dict:
     """Mark records as not duplicates, so they stop being suggested."""
-    e = "contact" if str(entity).lower().startswith(("c", "client")) else "lead"
+    e = "contact" if str(entity).lower().startswith(("contact", "flat", "owner")) else "lead"
     _need("contacts.update", "change records")
     recs = _dup_records(e, records or [])
     if len(recs) < 2:
@@ -459,12 +459,12 @@ def propose_ignore_duplicates(entity: str, records: list[str]) -> dict:
 # ---- custom fields ---------------------------------------------------------------------------------------------------------
 
 FIELD_TYPES = ["text", "number", "currency", "date", "dropdown", "multi_select", "checkbox", "url", "email", "phone"]
-FIELD_ON = {"lead": "lead", "leads": "lead", "client": "contact", "clients": "contact", "contact": "contact", "company": "company", "deal": "deal", "project": "project"}
+FIELD_ON = {"lead": "lead", "leads": "lead", "client": "lead", "clients": "lead", "contact": "contact", "company": "company", "deal": "deal", "project": "project"}
 
 
 def propose_manage_custom_field(action: str, label: str, on: str = "lead", field_type: str = "text", options: list[str] | None = None, new_label: str | None = None,
                                 required: bool | None = None) -> dict:
-    """Add, rename (or change options) or delete a custom field on leads, clients, companies, deals or projects."""
+    """Add, rename (or change options) or delete a custom field on leads, contacts (flat owners), companies, deals or projects."""
     _feature("custom_fields", "Custom fields")
     _need("settings.manage", "change custom fields")
     ent = FIELD_ON.get(str(on or "lead").strip().lower())
@@ -641,15 +641,15 @@ SPECS: list[dict] = [
      "input_schema": {"type": "object", "properties": {"automation": _S, "action": {"type": "string", "enum": ["on", "off", "rename", "delete", "test", "steps"]}, "name": _S,
                                                        "steps": {"type": "array", "items": {"type": "object"}}, "trigger": _S, "stage": _S},
                       "required": ["automation", "action"]}},
-    {"name": "propose_import", "description": "Import rows the user PASTED into the chat (CSV or copied from Excel, first line = headers) as leads, clients, companies, deals or projects. "
+    {"name": "propose_import", "description": "Import rows the user PASTED into the chat (CSV or copied from Excel, first line = headers) as leads, contacts (flat owners), companies, deals or projects. "
                                               "Up to 500 rows. A file on their device must go through Settings > Import.",
      "input_schema": {"type": "object", "properties": {"entity": {"type": "string", "enum": ["leads", "contacts", "companies", "deals", "projects"]}, "text": _S,
                                                        "skip_duplicates": {"type": "boolean"}}, "required": ["entity", "text"]}},
-    {"name": "propose_merge_duplicates", "description": "Merge duplicate leads or clients (ids from find_duplicates) into the one to keep.",
+    {"name": "propose_merge_duplicates", "description": "Merge duplicate leads or contacts (flat owners; ids from find_duplicates) into the one to keep.",
      "input_schema": {"type": "object", "properties": {"entity": {"type": "string", "enum": ["lead", "contact"]}, "keep": _S, "merge": _A}, "required": ["entity", "keep", "merge"]}},
-    {"name": "propose_ignore_duplicates", "description": "Mark leads or clients (ids from find_duplicates) as not duplicates.",
+    {"name": "propose_ignore_duplicates", "description": "Mark leads or contacts (flat owners; ids from find_duplicates) as not duplicates.",
      "input_schema": {"type": "object", "properties": {"entity": {"type": "string", "enum": ["lead", "contact"]}, "records": _A}, "required": ["entity", "records"]}},
-    {"name": "propose_manage_custom_field", "description": "Add, change (new_label, options, required) or delete a custom field on leads, clients, companies, deals or projects.",
+    {"name": "propose_manage_custom_field", "description": "Add, change (new_label, options, required) or delete a custom field on leads, contacts (flat owners), companies, deals or projects.",
      "input_schema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["add", "change", "delete"]}, "label": _S,
                                                        "on": {"type": "string", "enum": ["lead", "contact", "company", "deal", "project"]},
                                                        "field_type": {"type": "string", "enum": FIELD_TYPES}, "options": _A, "new_label": _S, "required": {"type": "boolean"}},

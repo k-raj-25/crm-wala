@@ -347,7 +347,6 @@ def _people_query(kind: str, args):
     model = Lead if kind == "leads" else Contact
     q = db.session.query(model).filter(model.workspace_id == g.workspace.id, model.deleted_at.is_(None))
     if model is Lead:
-        q = q.filter(Lead.converted_at.is_(None))
         if args.getlist("status"):
             q = q.filter(Lead.status.in_(args.getlist("status")[:30]))
         if args.getlist("source"):

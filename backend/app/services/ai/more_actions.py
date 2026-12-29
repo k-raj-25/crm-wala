@@ -297,32 +297,26 @@ def find_deal(ref) -> Deal:
 def _contact(ref) -> Contact:
     if isinstance(ref, dict):
         ref = ref.get("id") or ref.get("name")
-    _, row = record_ref({"type": "contact", "id": ref, "name": ref})
+    _, row = record_ref({"type": "flat owner", "id": ref, "name": ref})
     return row
 
 
-def propose_create_deal(name: str | None = None, value: float | str | None = None, client: str | None = None, lead: str | None = None, stage: str | None = None,
+def propose_create_deal(name: str | None = None, value: float | str | None = None, lead: str | None = None, stage: str | None = None,
                         expected_close_date: str | None = None, project: str | None = None, unit: str | None = None, owner: str | None = None) -> dict:
     _need("deals.create", "create deals")
-    c = _contact(client) if client else None
-    l = find_lead(lead) if lead and not c else None
-    if l is not None and l.converted_contact_id:  # the lead is already a client: the deal belongs to the client
-        c, l = db.session.get(Contact, l.converted_contact_id), None
+    l = find_lead(lead) if lead else None
     u = find_unit(unit, project) if unit else None
     p = find_project(project) if project else None
     if p is None and u is not None:
         from app.models import Project
 
         p = db.session.get(Project, u.project_id)
-    title = (name or " ".join(x for x in ((c.name if c else l.name if l else None), (unit_label(u) if u else p.name if p else None)) if x) or "New deal").strip()[:200]
+    title = (name or " ".join(x for x in (l.name if l else None, (unit_label(u) if u else p.name if p else None)) if x) or "New deal").strip()[:200]
     body: dict = {"name": "{{deal_name}}", "value": "{{deal_value}}"}
     rows = [change("deal_name", "Deal", None, title), change("deal_value", "Value", None, _num(value) or 0, input="money", display_to=money(_num(value) or 0) or "₹0")]
-    if c:
-        body["contact_id"] = str(c.id)
-        rows.append(change("client", "Client", None, c.name, input="readonly"))
-    elif l:
-        rows.append(change("lead", "For lead", None, l.name, input="readonly"))
-        body["description"] = f"For lead {l.name}"
+    if l:
+        body["lead_id"] = str(l.id)
+        rows.append(change("lead", "Lead", None, l.name, input="readonly"))
     if stage:
         st = _stage(None, stage)
         body["stage_id"] = str(st.id)
@@ -397,7 +391,7 @@ def propose_update_deal(deal: str, stage: str | None = None, outcome: str | None
                          warning="Marking a deal won or lost tells the team." if target is not None and target.kind in ("won", "lost") else None))
 
 
-# ---- clients --------------------------------------------------------------------------------------------------------------
+# ---- flat owners --------------------------------------------------------------------------------------------------------------
 
 CONTACT_FIELDS = {"first_name": "First name", "last_name": "Last name", "email": "Email", "phone": "Phone", "job_title": "Role", "location": "Location", "description": "Notes"}
 
@@ -436,23 +430,23 @@ def _contact_rows(c: Contact | None, fields: dict) -> tuple[list[dict], dict, di
     return rows, body, undo
 
 
-def propose_create_client(fields: dict) -> dict:
-    _need("contacts.create", "add clients")
+def propose_create_flat_owner(fields: dict) -> dict:
+    _need("contacts.create", "add flat owners")
     rows, body, _ = _contact_rows(None, fields)
     if "first_name" not in body:
-        raise ActionError("What is the client's name?")
+        raise ActionError("What is the flat owner's name?")
     name = " ".join(str(r["to"]) for r in rows if r["key"] in ("first_name", "last_name") and r["to"])
-    return _add(proposal("create_client", f"New client: {name}", changes=rows, ops=[{"method": "POST", "path": "/api/v1/contacts", "body": body}],
+    return _add(proposal("create_flat_owner", f"New flat owner: {name}", changes=rows, ops=[{"method": "POST", "path": "/api/v1/contacts", "body": body}],
                          undo=[{"method": "DELETE", "path": "/api/v1/contacts/{{result.0.id}}"}], extra={"open_result": "/app/contacts/{{result.0.id}}"}))
 
 
-def propose_update_client(client: str, changes: dict) -> dict:
-    _need("contacts.update", "edit clients")
-    c = _contact(client)
+def propose_update_flat_owner(owner: str, changes: dict) -> dict:
+    _need("contacts.update", "edit flat owners")
+    c = _contact(owner)
     rows, body, undo = _contact_rows(c, changes)
     if not rows:
-        raise ActionError("Nothing would change: the client already has those details.")
-    return _add(proposal("update_client", f"Update {c.name}", record={"type": "contact", "id": str(c.id), "name": c.name, "url": f"/app/contacts/{c.id}"}, changes=rows,
+        raise ActionError("Nothing would change: the flat owner already has those details.")
+    return _add(proposal("update_flat_owner", f"Update {c.name}", record={"type": "contact", "id": str(c.id), "name": c.name, "url": f"/app/contacts/{c.id}"}, changes=rows,
                          ops=[{"method": "PATCH", "path": f"/api/v1/contacts/{c.id}", "body": body}], undo=[{"method": "PATCH", "path": f"/api/v1/contacts/{c.id}", "body": undo}]))
 
 
@@ -537,7 +531,7 @@ def propose_call(record: dict | str) -> dict:
 
 # ---- delete (always a tap: there is no undo) -------------------------------------------------------------------------------
 
-DELETABLE = {"lead": ("leads", "leads.delete"), "client": ("contacts", "contacts.delete"), "contact": ("contacts", "contacts.delete"), "deal": ("deals", "deals.delete"),
+DELETABLE = {"lead": ("leads", "leads.delete"), "client": ("leads", "leads.delete"), "flat owner": ("contacts", "contacts.delete"), "deal": ("deals", "deals.delete"),
              "task": ("tasks", "tasks.delete"), "note": ("notes", "notes.delete"), "visit": ("meetings", "meetings.delete"),
              "rental": ("rentals", "units.delete"), "project": ("projects", "projects.delete"), "flat": ("units", "units.delete"),
              "builder": ("companies", "companies.delete"), "call": ("calls", "meetings.delete"), "meeting": ("meetings", "meetings.delete")}
@@ -546,12 +540,12 @@ DELETABLE = {"lead": ("leads", "leads.delete"), "client": ("contacts", "contacts
 def propose_delete(what: str, record: str) -> dict:
     t = str(what or "").lower().strip()
     if t not in DELETABLE:
-        raise ActionError("I can delete a lead, client, builder, deal, task, note, call log, site visit, meeting, rent agreement, project or flat.")
+        raise ActionError("I can delete a lead, flat owner, builder, deal, task, note, call log, site visit, meeting, rent agreement, project or flat.")
     path, perm = DELETABLE[t]
     _need(perm, f"delete {t}s")
-    if t == "lead":
+    if t in ("lead", "client"):
         row, label, url = (l := find_lead(record)), l.name, f"/app/leads/{l.id}"
-    elif t in ("client", "contact"):
+    elif t == "flat owner":
         row = _contact(record)
         label, url = row.name, f"/app/contacts/{row.id}"
     elif t == "deal":
@@ -625,13 +619,13 @@ def propose_delete(what: str, record: str) -> dict:
 PROPOSERS = {
     "propose_check_in": propose_check_in, "propose_check_out": propose_check_out, "propose_apply_leave": propose_apply_leave,
     "propose_cancel_leave": propose_cancel_leave, "propose_decide_leave": propose_decide_leave, "propose_mark_attendance": propose_mark_attendance,
-    "propose_create_deal": propose_create_deal, "propose_update_deal": propose_update_deal, "propose_create_client": propose_create_client,
-    "propose_update_client": propose_update_client, "propose_send_whatsapp": propose_send_whatsapp, "propose_send_email": propose_send_email,
+    "propose_create_deal": propose_create_deal, "propose_update_deal": propose_update_deal, "propose_create_flat_owner": propose_create_flat_owner,
+    "propose_update_flat_owner": propose_update_flat_owner, "propose_send_whatsapp": propose_send_whatsapp, "propose_send_email": propose_send_email,
     "propose_call": propose_call, "propose_delete": propose_delete,
 }
 
 _DATE = {"type": "string", "description": "Date as YYYY-MM-DD in the workspace's local calendar"}
-_REC = {"type": "object", "description": "The lead or client: {type: lead|contact, id or name}",
+_REC = {"type": "object", "description": "The person: {type: lead (clients too) | contact (a flat owner), id or name}",
         "properties": {"type": {"type": "string", "enum": ["lead", "contact"]}, "id": {"type": "string"}, "name": {"type": "string"}}}
 _CLIENT_PROPS = {"name": {"type": "string"}, "first_name": {"type": "string"}, "last_name": {"type": "string"}, "phone": {"type": "string"}, "email": {"type": "string"},
                  "job_title": {"type": "string"}, "location": {"type": "string"}, "description": {"type": "string"}, "owner": {"type": "string"},
@@ -654,19 +648,19 @@ SPECS: list[dict] = [
      "input_schema": {"type": "object", "properties": {"person": {"type": "string"}, "date": _DATE, "reason": {"type": "string"},
                                                        "status": {"type": "string", "enum": ["present", "half_day", "absent", "leave", "off"]},
                                                        "check_in_time": {"type": "string"}, "check_out_time": {"type": "string"}}, "required": ["person", "date", "reason"]}},
-    {"name": "propose_create_deal", "description": "Create a deal (a sale in progress), optionally for a client or lead, at a stage, for a project/flat, with a value and closing date.",
-     "input_schema": {"type": "object", "properties": {"name": {"type": "string"}, "value": {"type": "number", "description": "Rupees"}, "client": {"type": "string"},
+    {"name": "propose_create_deal", "description": "Create a deal (a sale in progress), optionally for a lead (clients are leads too), at a stage, for a project/flat, with a value and closing date.",
+     "input_schema": {"type": "object", "properties": {"name": {"type": "string"}, "value": {"type": "number", "description": "Rupees"},
                                                        "lead": {"type": "string"}, "stage": {"type": "string"}, "expected_close_date": _DATE, "project": {"type": "string"},
                                                        "unit": {"type": "string"}, "owner": {"type": "string"}}}},
     {"name": "propose_update_deal", "description": "Change a deal: move it to a stage, mark it won or lost (outcome), or change its value, closing date, chance (probability %) or owner.",
      "input_schema": {"type": "object", "properties": {"deal": {"type": "string", "description": "Deal id or name"}, "stage": {"type": "string"},
                                                        "outcome": {"type": "string", "enum": ["won", "lost"]}, "value": {"type": "number"}, "expected_close_date": _DATE,
                                                        "probability": {"type": "integer"}, "owner": {"type": "string"}, "lost_reason": {"type": "string"}}, "required": ["deal"]}},
-    {"name": "propose_create_client", "description": "Add a client (contact) directly. To turn a lead into a client use propose_convert_lead instead.",
+    {"name": "propose_create_flat_owner", "description": "Add a flat owner: someone who owns a flat you list. Buyers, tenants and enquiries are leads (propose_create_lead); a lead who bought is marked with propose_mark_client.",
      "input_schema": {"type": "object", "properties": {"fields": {"type": "object", "properties": _CLIENT_PROPS}}, "required": ["fields"]}},
-    {"name": "propose_update_client", "description": "Edit a client's details (name, phone, email, role, location, notes, owner, tags).",
-     "input_schema": {"type": "object", "properties": {"client": {"type": "string", "description": "Client id or name"}, "changes": {"type": "object", "properties": _CLIENT_PROPS}},
-                      "required": ["client", "changes"]}},
+    {"name": "propose_update_flat_owner", "description": "Edit a flat owner's details (name, phone, email, role, location, notes, owner, tags).",
+     "input_schema": {"type": "object", "properties": {"owner": {"type": "string", "description": "Flat owner id or name"}, "changes": {"type": "object", "properties": _CLIENT_PROPS}},
+                      "required": ["owner", "changes"]}},
     {"name": "propose_send_whatsapp", "description": "Send a WhatsApp message to a lead or client from the company number. Write the full message text.",
      "input_schema": {"type": "object", "properties": {"record": _REC, "text": {"type": "string"}}, "required": ["record", "text"]}},
     {"name": "propose_send_email", "description": "Send (or schedule) an email to a lead or client from the user's company email. Write the subject and the full message, "
@@ -680,9 +674,9 @@ SPECS: list[dict] = [
                       "required": ["record"]}},
     {"name": "propose_call", "description": "Call a lead or client through the company number (the user's phone or browser rings first).",
      "input_schema": {"type": "object", "properties": {"record": _REC}, "required": ["record"]}},
-    {"name": "propose_delete", "description": "Delete a lead, client, builder, deal, task, note, call log, site visit, meeting, rent agreement, project (with its towers and flats) "
+    {"name": "propose_delete", "description": "Delete a lead, flat owner, builder, deal, task, note, call log, site visit, meeting, rent agreement, project (with its towers and flats) "
                                               "or flat. Only when the user clearly asks to delete it.",
-     "input_schema": {"type": "object", "properties": {"what": {"type": "string", "enum": ["lead", "client", "builder", "deal", "task", "note", "call", "visit", "meeting", "rental",
+     "input_schema": {"type": "object", "properties": {"what": {"type": "string", "enum": ["lead", "flat owner", "builder", "deal", "task", "note", "call", "visit", "meeting", "rental",
                                                                                             "project", "flat"]},
                                                        "record": {"type": "string", "description": "Its id or name (for a task: words from its title; for a visit or call log: the lead's "
                                                                                                    "name; for a note: words from it; for a meeting: its title)"}},

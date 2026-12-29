@@ -48,14 +48,14 @@ def test_status_change_hold_and_history(client):
 def test_winning_a_deal_marks_the_flat_sold(client):
     pid, tid = _project(client)
     uid = client.get(f"/api/v1/projects/{pid}/towers/{tid}/building").get_json()["data"]["floors"][0]["units"][0]["id"]
-    contact = client.post("/api/v1/contacts", json={"first_name": "Meera", "last_name": "Nair"}).get_json()["data"]["id"]
+    lead = client.post("/api/v1/leads", json={"first_name": "Meera", "last_name": "Nair"}).get_json()["data"]["id"]
     stages = client.get("/api/v1/pipelines").get_json()["data"][0]["stages"]
     won = next(s for s in stages if s["kind"] == "won")
-    deal = client.post("/api/v1/deals", json={"name": "Meera - 301", "unit_id": uid, "contact_id": contact, "value": 20000000}).get_json()["data"]
+    deal = client.post("/api/v1/deals", json={"name": "Meera - 301", "unit_id": uid, "lead_id": lead, "value": 20000000}).get_json()["data"]
     assert deal["project_id"] == pid  # taken from the unit
     assert client.post(f"/api/v1/deals/{deal['id']}/move", json={"stage_id": won["id"]}).status_code == 200
     u = client.get(f"/api/v1/units/{uid}").get_json()["data"]
-    assert u["status"] == "sold" and u["occupant_contact"]["name"] == "Meera Nair"
+    assert u["status"] == "sold" and u["hold_lead"]["name"] == "Meera Nair"
 
 
 def test_matching_clients_and_homes(client):

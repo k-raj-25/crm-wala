@@ -21,7 +21,7 @@ export type Related = { type: "lead" | "contact" | "company" | "deal"; id: Id; l
 export type Lead = {
   id: Id; first_name: string; last_name: string | null; name?: string; email: string | null; phone: string | null; alternate_phone: string | null; company_name: string | null; job_title: string | null; source: string | null; status: string;
   owner_id: Id | null; owner: PersonRef | null; score: number; score_reasons: { label: string; points: number }[]; tags: string[]; locations: string[]; location: string | null; description: string | null; custom: Record<string, unknown>;
-  last_contacted_at: string | null; next_follow_up_at: string | null; created_at: string; /** days since it was added; working days since the first contact (null until then) */ age_days: number; contacted_at: string | null; contacted_days: number | null; converted_at: string | null; converted_contact_id: Id | null; converted_deal_id: Id | null;
+  last_contacted_at: string | null; next_follow_up_at: string | null; created_at: string; /** days since it was added; working days since the first contact (null until then) */ age_days: number; contacted_at: string | null; contacted_days: number | null; converted_at: string | null; converted_deal_id: Id | null;
   intent: string | null; property_type: string | null; bhk: string | null; budget_min: number | null; budget_max: number | null; project_id: Id | null; unit_id: Id | null; project_name?: string | null; unit_label?: string | null;
 };
 export type Contact = {
@@ -31,12 +31,12 @@ export type Contact = {
 };
 export type Company = {
   id: Id; name: string; website: string | null; industry: string | null; size: string | null; location: string | null; annual_revenue: number | null; phone: string | null; owner_id: Id | null; owner: PersonRef | null;
-  tags: string[]; description: string | null; custom: Record<string, unknown>; contacts_count: number; open_deals_count: number; open_deals_value: number; created_at: string; last_activity_at: string | null;
+  tags: string[]; description: string | null; custom: Record<string, unknown>; open_deals_count: number; open_deals_value: number; created_at: string; last_activity_at: string | null;
 };
 export type Stage = { id: Id; name: string; position: number; probability: number; kind: "open" | "won" | "lost"; color: string | null; pipeline_id: Id };
 export type Pipeline = { id: Id; name: string; is_default: boolean; currency: string; stages: Stage[] };
 export type Deal = {
-  id: Id; name: string; company: { id: Id; name: string } | null; contact: { id: Id; name: string } | null; company_id: Id | null; contact_id: Id | null; pipeline_id: Id; stage_id: Id;
+  id: Id; name: string; company: { id: Id; name: string } | null; lead: { id: Id; name: string } | null; company_id: Id | null; lead_id: Id | null; pipeline_id: Id; stage_id: Id;
   stage: { id: Id; name: string; kind: "open" | "won" | "lost"; color: string | null; position: number }; value: number; currency: string; probability: number; weighted_value: number; priority: "low" | "medium" | "high" | "urgent";
   expected_close_date: string | null; owner_id: Id | null; owner: PersonRef | null; source: string | null; tags: string[]; description: string | null; custom: Record<string, unknown>; status: "open" | "won" | "lost";
   unit_id?: Id | null; project_id?: Id | null; unit?: { id: Id; label: string | null } | null; project?: { id: Id; name: string | null } | null;

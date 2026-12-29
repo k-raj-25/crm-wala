@@ -324,11 +324,17 @@ def record_ref(record) -> tuple[str, Any]:
     if isinstance(record, str):
         record = {"type": "lead", "name": record}
     t = record.get("type", "lead")
-    if t == "lead":
-        return "lead_id", find_lead(record)
-    model = {"contact": Contact, "deal": Deal}.get(t)
+    lead_error = None
+    if t in ("lead", "client", "contact"):  # a client is a lead; what is left under contacts are flat owners
+        try:
+            return "lead_id", find_lead(record)
+        except ActionError as e:
+            if t == "lead":
+                raise
+            lead_error = e
+    model = {"client": Contact, "contact": Contact, "flat owner": Contact, "deal": Deal}.get(t)
     if not model:
-        raise ActionError("I can attach this to a lead, client or deal.")
+        raise ActionError("I can attach this to a lead, flat owner or deal.")
     rid = _uuid(record.get("id"))
     q = db.session.query(model).filter(model.workspace_id == g.workspace.id, model.deleted_at.is_(None))
     row = q.filter(model.id == rid).first() if rid else None
@@ -339,8 +345,8 @@ def record_ref(record) -> tuple[str, Any]:
             raise ActionError("Several records match: " + ", ".join(r.name for r in rows) + ". Ask which one.")
         row = rows[0] if rows else None
     if row is None:
-        raise ActionError(f"I couldn't find that {t}.")
-    return f"{t}_id", row
+        raise lead_error or ActionError(f"I couldn't find that {t}.")
+    return "deal_id" if model is Deal else "contact_id", row
 
 
 def _url(fk: str, row) -> str:
@@ -367,7 +373,7 @@ def _lead_changes(lead: Lead | None, changes: dict) -> tuple[list[dict], dict, d
         if k == "status":
             key = status_key(v)
             if key == "converted":
-                raise ActionError("To convert a lead into a client, use propose_convert_lead.")
+                raise ActionError("To make a lead a client (the flat is sold or rented to them), use propose_mark_client.")
             put("status", "status", g_("status"), key, "select", status_label(g_("status")), status_label(key), _status_options())
         elif k in ("owner", "owner_id", "assign_to"):
             u = find_member(v)
@@ -420,7 +426,7 @@ def propose_update_lead(lead: str | dict, changes: dict, reason: str | None = No
     _need("leads.update", "edit leads")
     l = find_lead(lead)
     if l.status == "converted" and "status" in (changes or {}):
-        raise ActionError("This lead has already become a client; its status can't change.")
+        raise ActionError("This lead is a client; their status can't change until their won deal is moved back.")
     rows, body, undo = _lead_changes(l, changes)
     if not rows:
         raise ActionError("Nothing would change: the lead already has those values.")
@@ -446,20 +452,25 @@ def propose_create_lead(fields: dict, reason: str | None = None, duplicates: lis
     return _add(p)
 
 
-def propose_convert_lead(lead: str | dict, create_deal: bool = True, deal_value: float | str | None = None) -> dict:
-    _need("leads.convert", "convert leads")
+def propose_mark_client(lead: str | dict, unit: str | None = None, value: float | str | None = None) -> dict:
+    _need("leads.convert", "mark leads as clients")
+    _need("deals.close", "close deals")
     l = find_lead(lead)
-    if l.converted_at:
+    if l.status == "converted":
         raise ActionError("This lead is already a client.")
-    body: dict = {"create_company": bool(l.company_name), "create_deal": bool(create_deal)}
-    rows = [change("convert", "Becomes", status_label(l.status), "Client" + (" + deal" if create_deal else ""), input="readonly")]
-    if create_deal and deal_value not in (None, ""):
-        n = _num(deal_value)
-        body["deal_value"] = "{{deal_value}}"
-        rows.append(change("deal_value", "Deal value", None, n, input="money", display_to=money(n)))
-    return _add(proposal("convert_lead", f"Convert {l.name} into a client", record=lead_ref(l), changes=rows,
+    body: dict = {}
+    rows = [change("convert", "Status", status_label(l.status), status_label("converted"), input="readonly")]
+    if unit:
+        u = find_unit(unit)
+        body["unit_id"] = str(u.id)
+        rows.append(change("unit", "Flat", None, unit_label(u), input="readonly"))
+    if value not in (None, ""):
+        n = _num(value)
+        body["value"] = "{{value}}"
+        rows.append(change("value", "Sale price", None, n, input="money", display_to=money(n)))
+    return _add(proposal("mark_client", f"Mark {l.name} as a client", record=lead_ref(l), changes=rows,
                          ops=[{"method": "POST", "path": f"/api/v1/leads/{l.id}/convert", "body": body}],
-                         warning="Converting can't be undone automatically.", extra={"open_result": "/app/contacts/{{result.0.contact_id}}"}))
+                         warning="This records the sale: their deal is won and the flat becomes sold or rented."))
 
 
 def _lead_query(f: dict):
@@ -716,7 +727,7 @@ def voice_confirmable(p: dict) -> bool:
 
 
 AUTO_KINDS = {"create_lead", "create_task", "log_note", "log_call", "schedule_visit", "visit_log", "update_lead", "update_task",
-              "apply_leave", "check_in", "check_out", "create_deal", "update_deal", "create_client", "update_client",
+              "apply_leave", "check_in", "check_out", "create_deal", "update_deal", "create_flat_owner", "update_flat_owner",
               "add_rental", "update_rental", "update_project", "edit_flat", "update_my_settings", "create_builder", "update_builder",
               "update_note", "update_call", "schedule_meeting", "notifications_read"}
 # The person's own check-in / check-out and a call that rings their own phone first have no undo, but a misheard "yes"
@@ -781,7 +792,7 @@ def propose_navigation(url: str, label: str, explanation: str | None = None) -> 
 
 
 PROPOSERS = {
-    "propose_update_lead": propose_update_lead, "propose_create_lead": propose_create_lead, "propose_convert_lead": propose_convert_lead,
+    "propose_update_lead": propose_update_lead, "propose_create_lead": propose_create_lead, "propose_mark_client": propose_mark_client,
     "propose_bulk_update_leads": propose_bulk_update_leads, "propose_create_task": propose_create_task, "propose_log_note": propose_log_note,
     "propose_log_call": propose_log_call, "propose_schedule_visit": propose_schedule_visit, "propose_update_unit": propose_update_unit,
     "propose_update_task": propose_update_task, "propose_update_visit": propose_update_visit, "propose_navigation": propose_navigation,
@@ -807,8 +818,9 @@ SPECS: list[dict] = [
                       "required": ["lead", "changes"]}},
     {"name": "propose_create_lead", "description": "Prepare a new lead from details the user gave.",
      "input_schema": {"type": "object", "properties": {"fields": {"type": "object", "properties": LEAD_CHANGE_PROPS}, "reason": {"type": "string"}}, "required": ["fields"]}},
-    {"name": "propose_convert_lead", "description": "Prepare converting a lead into a client (and optionally a deal).",
-     "input_schema": {"type": "object", "properties": {"lead": _LEAD, "create_deal": {"type": "boolean"}, "deal_value": {"type": "number"}}, "required": ["lead"]}},
+    {"name": "propose_mark_client", "description": "Mark a lead as a client because a flat was sold or rented to them: wins their deal (or makes one) and marks the flat.",
+     "input_schema": {"type": "object", "properties": {"lead": _LEAD, "unit": {"type": "string", "description": "The flat they took"}, "value": {"type": "number", "description": "Sale price in rupees"}},
+                      "required": ["lead"]}},
     {"name": "propose_bulk_update_leads", "description": "Prepare the same change to many leads that match conditions (max 200). Shows the list for approval.",
      "input_schema": {"type": "object", "properties": {
          "filter": {"type": "object", "properties": {"source": {"type": "string"}, "status": {"type": "string"}, "owner": {"type": "string", "description": "name, 'me' or 'unassigned'"},

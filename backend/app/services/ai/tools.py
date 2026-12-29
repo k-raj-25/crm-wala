@@ -159,20 +159,21 @@ def record_context(entity: str, ident: str) -> dict:
     notes = db.session.query(Note).filter(Note.workspace_id == g.workspace.id, Note.deleted_at.is_(None), getattr(Note, f"{entity}_id") == rid).order_by(Note.created_at.desc()).limit(5).all()
     base: dict[str, Any] = {"entity": entity, "id": str(rid), "name": getattr(rec, "name", None)}
     if entity == "deal":
-        base.update(_deal_row(rec), contact=rec.contact.name if rec.contact else None, status=rec.status, priority=rec.priority, description=rec.description)
+        lead = db.session.get(Lead, rec.lead_id) if rec.lead_id else None
+        base.update(_deal_row(rec), lead=lead.name if lead and lead_visibility.can_see(lead) else None, status=rec.status, priority=rec.priority, description=rec.description)
     elif entity == "lead":
         from app.services import inventory
 
         units, projects = inventory.labels_for({rec.unit_id}, {rec.project_id})
+        deals = db.session.query(Deal).filter(Deal.lead_id == rid, Deal.deleted_at.is_(None)).all() if _can("deals.read") else []
         base.update(_lead_row(rec), email=rec.email, phone=rec.phone, job_title=rec.job_title, description=rec.description,
                     next_follow_up=rec.next_follow_up_at.isoformat() if rec.next_follow_up_at else None, score_reasons=rec.score_reasons, intent=rec.intent,
                     property_type=rec.property_type, bhk=rec.bhk, budget_min=float(rec.budget_min) if rec.budget_min is not None else None,
                     budget_max=float(rec.budget_max) if rec.budget_max is not None else None, preferred_areas=rec.locations, tags=rec.tags,
-                    project=projects.get(rec.project_id), flat=units.get(rec.unit_id), owner=(db.session.get(User, rec.owner_id).name if rec.owner_id else None))
-    elif entity == "contact":
-        deals = db.session.query(Deal).filter(Deal.contact_id == rid, Deal.deleted_at.is_(None)).all() if _can("deals.read") else []
-        base.update(email=rec.email, job_title=rec.job_title, company=rec.company.name if rec.company else None, description=rec.description,
+                    project=projects.get(rec.project_id), flat=units.get(rec.unit_id), owner=(db.session.get(User, rec.owner_id).name if rec.owner_id else None),
                     deals=[{"name": d.name, "value": float(d.value), "status": d.status} for d in deals])
+    elif entity == "contact":
+        base.update(email=rec.email, job_title=rec.job_title, company=rec.company.name if rec.company else None, description=rec.description)
     else:
         deals = db.session.query(Deal).filter(Deal.company_id == rid, Deal.deleted_at.is_(None)).all() if _can("deals.read") else []
         base.update(industry=rec.industry, size=rec.size, deals=[{"name": d.name, "value": float(d.value), "status": d.status} for d in deals])
@@ -191,7 +192,7 @@ READ_SPECS: list[dict] = [
     {"name": "pipeline_summary", "description": "Open pipeline value and weighted value by stage.", "input_schema": {"type": "object", "properties": {}}},
     {"name": "team_performance", "description": "Per-salesperson wins, revenue, win rate and lead conversion.", "input_schema": {"type": "object", "properties": {"days": {"type": "integer"}}}},
     {"name": "revenue_trend", "description": "Revenue, wins/losses, conversion and new leads for the last N days.", "input_schema": {"type": "object", "properties": {"days": {"type": "integer"}}}},
-    {"name": "search_crm", "description": "Find contacts, leads, companies and deals by name or email.", "input_schema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
+    {"name": "search_crm", "description": "Find leads (clients are leads whose status is Client), flat owners, companies and deals by name or email.", "input_schema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
     {"name": "record_context", "description": "Full context (details, recent activity, notes) for one record.",
      "input_schema": {"type": "object", "properties": {"entity": {"type": "string", "enum": ["lead", "contact", "company", "deal"]}, "ident": {"type": "string"}}, "required": ["entity", "ident"]}},
 ]
@@ -419,7 +420,7 @@ READ_SPECS += [
     {"name": "list_campaigns", "description": "Owner only: WhatsApp campaigns with status and results (people, sent, delivered, read, replied, not sent). view: active, drafts, finished or all.",
      "input_schema": {"type": "object", "properties": {"view": {"type": "string", "enum": ["active", "drafts", "finished", "all"]}}}},
     {"name": "list_automations", "description": "Automations: name, on/off, when they run, their steps and how often they ran.", "input_schema": {"type": "object", "properties": {}}},
-    {"name": "find_duplicates", "description": "Possible duplicate leads or clients (same email, phone, or name and company), with record ids for merging.",
+    {"name": "find_duplicates", "description": "Possible duplicate leads or flat owners (contact) (same email, phone, or name and company), with record ids for merging.",
      "input_schema": {"type": "object", "properties": {"entity": {"type": "string", "enum": ["lead", "contact"]}}}},
     {"name": "get_settings", "description": "Current settings in one area (company areas, or the user's own: my_profile, my_look, my_language, my_celebrations, my_notifications). Shows the keys propose_update_settings takes.",
      "input_schema": {"type": "object", "properties": {"area": {"type": "string", "enum": ["attendance", "reminders", "lead_assignment", "welcome", "first_call", "lead_visibility", "motivation", "rentals", "campaigns", "company", "company_look", "company_language", "training", "calling", "ai", "my_profile", "my_look", "my_language", "my_celebrations", "my_notifications"]}}, "required": ["area"]}},

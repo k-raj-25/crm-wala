@@ -54,16 +54,16 @@ def build_audience(audience: dict | None) -> tuple[dict, list[dict]]:
     out: dict = {}
     rows: list[dict] = []
     ent = str(a.get("entity") or a.get("who") or "leads").strip().lower()
-    out["entity"] = {"lead": "leads", "leads": "leads", "client": "contacts", "clients": "contacts", "contacts": "contacts", "both": "both", "everyone": "both"}.get(ent)
+    out["entity"] = {"lead": "leads", "leads": "leads", "client": "leads", "clients": "leads", "flat owners": "contacts", "contacts": "contacts", "both": "both", "everyone": "both"}.get(ent)
     if not out["entity"]:
-        raise ActionError("Send to leads, clients or both?")
+        raise ActionError("Send to leads, flat owners or both?")
 
     def add(key, label, values, shown=None):
         if values:
             out[key] = values
             rows.append(change(f"aud_{key}", label, None, shown or ", ".join(str(x) for x in values), input="readonly"))
 
-    add("statuses", "Lead status", [status_key(s) for s in _list(a.get("statuses") or a.get("status"))])
+    add("statuses", "Lead status", [status_key(s) for s in _list(a.get("statuses") or a.get("status") or ("client" if ent.startswith("client") else None))])
     add("sources", "Source", [str(s).strip().lower() for s in _list(a.get("sources") or a.get("source"))])
     ps = [find_project(p) for p in _list(a.get("projects") or a.get("project"))]
     add("project_ids", "Project they enquired about", [str(p.id) for p in ps], ", ".join(p.name for p in ps))
@@ -331,7 +331,7 @@ def propose_set_wa_consent(record: dict | str, status: str, note: str | None = N
 PROPOSERS = {"propose_create_campaign": propose_create_campaign, "propose_campaign_action": propose_campaign_action, "propose_set_wa_consent": propose_set_wa_consent}
 
 _AUD = {"type": "object", "description": "Who gets it. Leave out what doesn't matter.",
-        "properties": {"entity": {"type": "string", "enum": ["leads", "clients", "both"]}, "statuses": {"type": "array", "items": {"type": "string"}},
+        "properties": {"entity": {"type": "string", "enum": ["leads", "clients", "flat owners", "both"], "description": "clients = leads who bought; both = leads and flat owners"}, "statuses": {"type": "array", "items": {"type": "string"}},
                        "sources": {"type": "array", "items": {"type": "string"}}, "projects": {"type": "array", "items": {"type": "string"}},
                        "areas": {"type": "array", "items": {"type": "string"}}, "tags": {"type": "array", "items": {"type": "string"}},
                        "reps": {"type": "array", "items": {"type": "string"}}, "intents": {"type": "array", "items": {"type": "string", "enum": INTENTS}},

@@ -127,13 +127,13 @@ def inbound_email(token):
     from app.models import Contact
 
     rel: dict = {}
-    c = db.session.query(Contact).filter(Contact.workspace_id == ws.id, Contact.deleted_at.is_(None), func.lower(Contact.email) == d.from_address).first()
-    if c:
-        rel = {"contact_id": c.id, "company_id": c.company_id}
+    l = db.session.query(Lead).filter(Lead.workspace_id == ws.id, Lead.deleted_at.is_(None), func.lower(Lead.email) == d.from_address).first()
+    if l:
+        rel = {"lead_id": l.id}
     else:
-        l = db.session.query(Lead).filter(Lead.workspace_id == ws.id, Lead.deleted_at.is_(None), func.lower(Lead.email) == d.from_address).first()
-        if l:
-            rel = {"lead_id": l.id}
+        c = db.session.query(Contact).filter(Contact.workspace_id == ws.id, Contact.deleted_at.is_(None), func.lower(Contact.email) == d.from_address).first()
+        if c:
+            rel = {"contact_id": c.id, "company_id": c.company_id}
     e = Email(workspace_id=ws.id, direction="inbound", status="received", subject=d.subject, body=d.text, from_address=d.from_address, to_addresses=d.to, sent_at=utcnow(),
               provider="inbound-webhook", provider_message_id=d.message_id, **rel)
     db.session.add(e)

@@ -90,7 +90,10 @@ def recipient(link: Link):
     if link.lead_id:
         return db.session.query(Lead).filter(Lead.id == link.lead_id, Lead.deleted_at.is_(None)).one_or_none()
     if link.contact_id:
-        return db.session.query(Contact).filter(Contact.id == link.contact_id, Contact.deleted_at.is_(None)).one_or_none()
+        c = db.session.get(Contact, link.contact_id)
+        if c is not None and c.source_lead_id:  # sent before clients became leads (migration 0054)
+            return db.session.query(Lead).filter(Lead.id == c.source_lead_id, Lead.deleted_at.is_(None)).one_or_none()
+        return c if c is not None and c.deleted_at is None else None
     return None
 
 

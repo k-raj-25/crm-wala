@@ -29,17 +29,17 @@ def merge_fields(text: str, ctx: dict[str, str]) -> str:
 
 
 def match_records(addresses: list[str]) -> dict:
-    """Find the contact/lead (and its company) for the first recognised address."""
+    """Find the lead, else the flat owner (and their company), for the first recognised address."""
     out: dict = {}
     for a in addresses:
         a = a.lower()
-        c = db.session.query(Contact).filter(Contact.workspace_id == g.workspace.id, Contact.deleted_at.is_(None), Contact.email.ilike(a)).first()
-        if c:
-            out.update(contact_id=c.id, company_id=c.company_id)
-            break
         l = db.session.query(Lead).filter(Lead.workspace_id == g.workspace.id, Lead.deleted_at.is_(None), Lead.email.ilike(a)).first()
         if l:
             out.update(lead_id=l.id)
+            break
+        c = db.session.query(Contact).filter(Contact.workspace_id == g.workspace.id, Contact.deleted_at.is_(None), Contact.email.ilike(a)).first()
+        if c:
+            out.update(contact_id=c.id, company_id=c.company_id)
             break
     return out
 

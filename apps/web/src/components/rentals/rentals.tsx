@@ -14,7 +14,7 @@ import { Divided, FieldRow, SettingsSection } from "../settings/ui";
 
 type Ref = { id: string; name: string | null } | null;
 export type Rental = {
-  id: string; unit_id: string | null; project_id: string | null; property_label: string | null; tenant_name: string; tenant_contact: Ref; tenant_lead: Ref;
+  id: string; unit_id: string | null; project_id: string | null; property_label: string | null; tenant_name: string; tenant_lead: Ref;
   landlord_name: string | null; landlord_contact: Ref; monthly_rent: number | null; deposit: number | null; start_date: string | null; end_date: string;
   days_left: number; owner_id: string | null; owner_name: string | null; renewal_status: "pending" | "renewed" | "not_renewing"; renewal_note: string | null;
   decided_at: string | null; decided_by_name: string | null; renewed_from_id: string | null; renewed_to_id: string | null; escalated: boolean;
@@ -48,16 +48,16 @@ export function EndsChip({ r }: { r: Pick<Rental, "days_left" | "renewal_status"
 
 /* ---------- add / edit ---------- */
 
-type Form = { unit_id: string | null; unit_label: string | null; property_label: string; tenant_name: string; tenant_contact_id: string | null; landlord_name: string;
+type Form = { unit_id: string | null; unit_label: string | null; property_label: string; tenant_name: string; tenant_lead_id: string | null; landlord_name: string;
   landlord_contact_id: string | null; monthly_rent: string; deposit: string; start_date: string; end_date: string; owner_id: string | null; notes: string };
 
 const blank = (prefill?: Partial<Form>): Form => {
   const start = iso(new Date());
-  return { unit_id: null, unit_label: null, property_label: "", tenant_name: "", tenant_contact_id: null, landlord_name: "", landlord_contact_id: null, monthly_rent: "", deposit: "",
+  return { unit_id: null, unit_label: null, property_label: "", tenant_name: "", tenant_lead_id: null, landlord_name: "", landlord_contact_id: null, monthly_rent: "", deposit: "",
     start_date: start, end_date: addDays(addMonths(start, 11), -1), owner_id: null, notes: "", ...prefill };
 };
 const fromRental = (r: Rental): Form => ({
-  unit_id: r.unit_id, unit_label: r.property_label, property_label: r.unit_id ? "" : r.property_label ?? "", tenant_name: r.tenant_name, tenant_contact_id: r.tenant_contact?.id ?? null,
+  unit_id: r.unit_id, unit_label: r.property_label, property_label: r.unit_id ? "" : r.property_label ?? "", tenant_name: r.tenant_name, tenant_lead_id: r.tenant_lead?.id ?? null,
   landlord_name: r.landlord_name ?? "", landlord_contact_id: r.landlord_contact?.id ?? null, monthly_rent: r.monthly_rent?.toString() ?? "", deposit: r.deposit?.toString() ?? "",
   start_date: r.start_date ?? "", end_date: r.end_date, owner_id: r.owner_id, notes: r.notes ?? "",
 });
@@ -76,7 +76,7 @@ export function RentalDialog({ open, onOpenChange, rental, prefill, onSaved }: {
   const save = async () => {
     setBusy(true); setErrors({});
     const body = {
-      unit_id: f.unit_id, property_label: f.unit_id ? undefined : f.property_label || null, tenant_name: f.tenant_name || null, tenant_contact_id: f.tenant_contact_id,
+      unit_id: f.unit_id, property_label: f.unit_id ? undefined : f.property_label || null, tenant_name: f.tenant_name || null, tenant_lead_id: f.tenant_lead_id,
       landlord_name: f.landlord_name || null, landlord_contact_id: f.landlord_contact_id, monthly_rent: num(f.monthly_rent), deposit: num(f.deposit),
       start_date: f.start_date || null, end_date: f.end_date || null, owner_id: f.owner_id ?? undefined, notes: f.notes || null,
     };
@@ -101,8 +101,8 @@ export function RentalDialog({ open, onOpenChange, rental, prefill, onSaved }: {
           {!f.unit_id && <Field label="Or the address"><Input value={f.property_label} maxLength={200} placeholder="e.g. B-402, Palm Residency, Sector 54" onChange={(e) => set({ property_label: e.target.value })} /></Field>}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Tenant" required error={errors.tenant_name}><Input value={f.tenant_name} maxLength={160} placeholder="Name" onChange={(e) => set({ tenant_name: e.target.value })} invalid={!!errors.tenant_name} /></Field>
-            <Field label="Tenant's client record" hint="Optional"><AsyncSelect value={f.tenant_contact_id} endpoint="/api/v1/contacts" placeholder="Search clients…" initialLabel={rental?.tenant_contact?.name}
-              onChange={(id, item) => set({ tenant_contact_id: id, tenant_name: f.tenant_name || (item ? String(item.name ?? "") : "") })} /></Field>
+            <Field label="Tenant's lead" hint="Optional"><AsyncSelect value={f.tenant_lead_id} endpoint="/api/v1/leads" placeholder="Search your leads…" initialLabel={rental?.tenant_lead?.name}
+              onChange={(id, item) => set({ tenant_lead_id: id, tenant_name: f.tenant_name || (item ? String(item.name ?? "") : "") })} /></Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Starts"><Input type="date" value={f.start_date} onChange={(e) => set({ start_date: e.target.value, end_date: e.target.value && !rental ? addDays(addMonths(e.target.value, 11), -1) : f.end_date })} /></Field>
@@ -119,7 +119,7 @@ export function RentalDialog({ open, onOpenChange, rental, prefill, onSaved }: {
           </div>
           <Field label="Notes" hint="Optional"><Textarea rows={2} maxLength={4000} value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
         </div>
-        <DialogFooter><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={save} loading={busy} disabled={!f.end_date || (!f.tenant_name && !f.tenant_contact_id)}>{rental ? "Save" : "Add agreement"}</Button></DialogFooter>
+        <DialogFooter><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={save} loading={busy} disabled={!f.end_date || (!f.tenant_name && !f.tenant_lead_id)}>{rental ? "Save" : "Add agreement"}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -279,7 +279,7 @@ export function UnitRental({ unitId, label, tenant, rent, canEdit }: { unitId: s
   const [open, setOpen] = React.useState(false);
   const q = useQuery({ queryKey: ["rentals", "unit", unitId], queryFn: () => api.get<ListResp>("/api/v1/rentals", { unit_id: unitId, view: "all" }) });
   const cur = q.data?.items.find((r) => r.renewal_status !== "renewed") ?? q.data?.items[0];
-  const prefill = React.useMemo(() => ({ unit_id: unitId, unit_label: label, tenant_name: tenant?.name ?? "", tenant_contact_id: tenant?.id ?? null, monthly_rent: rent?.toString() ?? "" }), [unitId, label, tenant, rent]);
+  const prefill = React.useMemo(() => ({ unit_id: unitId, unit_label: label, tenant_name: tenant?.name ?? "", tenant_lead_id: tenant?.id ?? null, monthly_rent: rent?.toString() ?? "" }), [unitId, label, tenant, rent]);
   if (!q.data) return null;
   return (
     <section aria-label="Rent agreement" className="flex items-center gap-3 rounded-xl border border-border p-3.5">

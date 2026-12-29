@@ -325,6 +325,7 @@ class CrudResource:
             for o in rows:
                 self.before_delete(o)
                 o.deleted_at = utcnow()
+                self.after_delete(o)
             audit.record(f"{self.entity_type}.bulk_deleted", entity_type=self.entity_type, summary=f"Deleted {len(rows)} {self.name}",
                          before={"ids": [str(o.id) for o in rows]})
         else:

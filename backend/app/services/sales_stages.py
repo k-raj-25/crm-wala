@@ -10,7 +10,7 @@
 - Site visit / Negotiation / Token paid: the furthest the lead got, from its site visits and from its deals' stage. Workspaces
   can rename stages, so a stage is recognised by its chance of closing (30 / 70 / 90 in the default pipeline).
   A lost deal counts for the stages it had passed before it was lost.
-- Closed: a won deal. Lost: no open or won deal, and the lead is Lost / Not interested or its deal was lost.
+- Closed: the lead is a client, which a won deal makes them (api/v1/deals.py, sync_lead). Lost: no open or won deal, and the lead is Lost / Not interested or its deal was lost.
 
 The numbers and the lead list behind each number come from the same query (`facts`), so they always agree.
 """
@@ -45,12 +45,8 @@ ANSWERED = and_(Call.status.in_(("completed", "in_progress")), func.coalesce(Cal
 
 
 def _pairs(ws: uuid.UUID):
-    """Every lead-deal pair: made from the lead, or belonging to the client the lead became."""
-    return union(
-        select(Deal.lead_id.label("lead_id"), Deal.id.label("deal_id")).where(Deal.workspace_id == ws, Deal.lead_id.isnot(None)),
-        select(Lead.id, Lead.converted_deal_id).where(Lead.workspace_id == ws, Lead.converted_deal_id.isnot(None)),
-        select(Lead.id, Deal.id).join(Deal, Deal.contact_id == Lead.converted_contact_id).where(Lead.workspace_id == ws, Deal.workspace_id == ws),
-    ).subquery()
+    """Every lead-deal pair."""
+    return select(Deal.lead_id.label("lead_id"), Deal.id.label("deal_id")).where(Deal.workspace_id == ws, Deal.lead_id.isnot(None)).subquery()
 
 
 def _met(ws: uuid.UUID, pairs):
@@ -59,7 +55,6 @@ def _met(ws: uuid.UUID, pairs):
     held = [Meeting.workspace_id == ws, Meeting.deleted_at.is_(None), Meeting.status != "canceled", or_(visit, Meeting.status == "completed")]
     return union(
         select(Meeting.lead_id.label("lead_id"), visit.label("visit"), Meeting.starts_at.label("at")).where(*held, Meeting.lead_id.isnot(None)),
-        select(Lead.id, visit, Meeting.starts_at).join(Meeting, Meeting.contact_id == Lead.converted_contact_id).where(Lead.workspace_id == ws, *held),
         select(pairs.c.lead_id, visit, Meeting.starts_at).join(Meeting, Meeting.deal_id == pairs.c.deal_id).where(*held),
     ).subquery()
 
@@ -92,13 +87,13 @@ def facts(ws: uuid.UUID):
     # any call logged on a new lead turns it Contacted, answered or not, so Contacted alone doesn't count when nobody ever picked up
     talked = and_(Lead.status.notin_(NOT_CONNECTED), or_(Lead.status != "contacted", calls.c.lead_id.is_(None)))
 
-    won = func.coalesce(deals.c.won, False)
+    won = or_(Lead.status == "converted", func.coalesce(deals.c.won, False))
     lost = and_(~won, ~func.coalesce(deals.c.open, False), or_(Lead.status.in_(LOST), deals.c.lead_id.isnot(None)))
     score = Lead.score - case({s: STATUS_POINTS[s] for s in LOST}, value=Lead.status, else_=0)
     return (select(Lead.id, won.label("won"), lost.label("lost"),
                    or_(talked, func.coalesce(calls.c.answered, False), met.c.lead_id.isnot(None), deals.c.lead_id.isnot(None)).label("connected"),
                    or_(score >= HOT_SCORE, Lead.tags.op("&&")(cast(["hot", "Hot"], ARRAY(String)))).label("hot"),
-                   func.greatest(func.coalesce(deals.c.depth, 1), case((met.c.visited, 2), else_=1)).label("depth"),
+                   func.greatest(func.coalesce(deals.c.depth, 1), case((won, 5), (met.c.visited, 2), else_=1)).label("depth"),
                    func.coalesce(met.c.visited, False).label("visited"))
             .outerjoin(deals, deals.c.lead_id == Lead.id).outerjoin(met, met.c.lead_id == Lead.id).outerjoin(calls, calls.c.lead_id == Lead.id)
             .where(Lead.workspace_id == ws, Lead.deleted_at.is_(None)).subquery())

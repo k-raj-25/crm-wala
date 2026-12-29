@@ -618,10 +618,9 @@ def test_uploaded_list_is_checked_deduped_and_follows_consent(app, meta):
     assert r.status_code == 200, r.get_json()
     assert r.get_json()["data"]["counts"]["sent"] == 3
     assert sorted(m["to"] for m in meta.messages) == ["919800000001", "919811100001", "919811100002"]
-    # new numbers became clients tagged "campaign upload" with the consent on their timeline
-    clients = owner.get("/api/v1/contacts?per_page=50").get_json()["data"]
-    new = {x["first_name"]: x for x in clients}
-    assert set(new) == {"Ravi", "Sita"} and all("campaign upload" in x["tags"] for x in new.values())
+    # new numbers became leads tagged "campaign upload" with the consent on their timeline
+    new = {x["first_name"]: x for x in owner.get("/api/v1/leads?per_page=50").get_json()["data"] if "campaign upload" in x["tags"]}
+    assert set(new) == {"Ravi", "Sita"}
     assert new["Sita"]["wa_marketing"] == "allowed" and "you confirmed" in new["Sita"]["wa_marketing_source"]
     assert owner.get(f"/api/v1/leads/{farah['id']}").get_json()["data"]["wa_marketing"] == "stopped"
 

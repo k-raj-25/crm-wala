@@ -6,6 +6,7 @@ import re
 import uuid
 
 from flask import Blueprint, g, request
+from pydantic import Field
 from sqlalchemy import exists, func, or_
 
 from app.core import search_expr
@@ -15,13 +16,12 @@ from app.core.errors import ApiError, conflict, bad_request
 from app.core.permissions import has_permission
 from app.core.responses import ok
 from app.extensions import db
-from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, Project, Unit
+from app.models import Lead, Project, Unit
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.schemas.crm import LeadIn, LeadPatch
-from app.services import activities, analytics, attendance, audit, events, first_call, inventory, lead_dedupe, lead_visibility, next_action, notifications, places, privacy, reminders, reporting, sales_stages, scoring
+from app.services import activities, analytics, attendance, audit, events, first_call, inventory, lead_dedupe, lead_visibility, next_action, notifications, places, privacy, project_access, reminders, reporting, sales_stages, scoring
 from app.services.tags import ensure_tags
-from app.services.usage import check_limit
 
 bp = Blueprint("leads", __name__, url_prefix="/api/v1/leads")
 
@@ -78,7 +78,7 @@ class LeadResource(CrudResource):
         ("Looking to", lambda o: o.intent), ("Property type", lambda o: o.property_type), ("Size (BHK)", lambda o: o.bhk),
         ("Budget from", lambda o: o.budget_min), ("Budget up to", lambda o: o.budget_max), ("Project", lambda o: o._project_name),
         ("Next follow-up", (lambda o: o.next_follow_up_at.isoformat() if o.next_follow_up_at else "")), ("Last contacted", (lambda o: o.last_contacted_at.isoformat() if o.last_contacted_at else "")), ("Lost reason", lambda o: o.lost_reason),
-        ("Score", lambda o: o.score), ("Last activity", (lambda o: o.last_activity_at.isoformat() if o.last_activity_at else "")), ("Converted on", (lambda o: o.converted_at.isoformat() if o.converted_at else "")),
+        ("Score", lambda o: o.score), ("Last activity", (lambda o: o.last_activity_at.isoformat() if o.last_activity_at else "")), ("Client since", (lambda o: o.converted_at.isoformat() if o.converted_at else "")),
         ("WhatsApp marketing", lambda o: o.wa_marketing), ("Created", lambda o: o.created_at.isoformat()),
     ]
 
@@ -187,7 +187,7 @@ class LeadResource(CrudResource):
         if status not in lead_statuses():
             raise ApiError(422, "validation_error", "Unknown lead status", {"status": "Choose a valid status"})
         if status == "converted":
-            raise ApiError(422, "validation_error", "Use “Convert lead” to convert a lead", {"status": "Use Convert lead"})
+            raise ApiError(422, "validation_error", "Use “Mark as client” to record the sale", {"status": "Use Mark as client"})
 
     def prepare_create(self, data):
         self._validate_status(data["status"])
@@ -221,7 +221,7 @@ class LeadResource(CrudResource):
             inventory.link_project(changes)
         if "status" in changes and changes["status"] != lead.status:
             if lead.status == "converted":
-                raise ApiError(422, "validation_error", "Converted leads can't change status", {"status": "Already converted"})
+                raise ApiError(422, "validation_error", "This lead is a client. To undo the sale, move their deal out of its closed stage.", {"status": "Already a client"})
             self._validate_status(changes["status"])
             if changes["status"] not in sales_stages.LOST:
                 changes["lost_reason"] = None  # reopened; the timeline keeps the old reason
@@ -309,69 +309,31 @@ def follow_up_done(ident):
 
 
 class ConvertIn(Schema):
-    create_company: bool = True
-    create_deal: bool = False
-    deal_name: str | None = None
-    deal_value: decimal.Decimal = decimal.Decimal(0)
-    pipeline_id: uuid.UUID | None = None
-    stage_id: uuid.UUID | None = None
-    expected_close_date: dt.date | None = None
+    unit_id: uuid.UUID | None = None
+    value: decimal.Decimal | None = Field(default=None, ge=0, le=decimal.Decimal("999999999999"))
 
 
 @bp.post("/<uuid:ident>/convert")
 @protect("leads.convert")
 def convert(ident):
+    """Mark as client: the sale is done. Wins the lead's deal (made here when there is none), which also marks the flat sold or rented."""
+    from app.api.v1.deals import close_sale
+
     lead = res.get_or_404(ident)
-    if lead.converted_at:
-        raise conflict("This lead has already been converted", "already_converted")
+    if lead.status == "converted":
+        raise conflict("This lead is already a client", "already_converted")
     data = parse(ConvertIn)
-    require("contacts.create")
-    check_limit(g.workspace, "contacts")
-    company = None
-    if lead.company_name and data.create_company:
-        require("companies.create")
-        company = db.session.query(Company).filter(Company.workspace_id == g.workspace.id, Company.deleted_at.is_(None),
-                                                   func.lower(Company.name) == lead.company_name.lower()).first()
-        if company is None:
-            company = Company(workspace_id=g.workspace.id, name=lead.company_name, owner_id=lead.owner_id, location=(lead.location or "")[:160] or None)
-            db.session.add(company)
-            db.session.flush()
-            activities.log_activity("created", "Company created from lead conversion", company_id=company.id)
-    contact = Contact(workspace_id=g.workspace.id, first_name=lead.first_name, last_name=lead.last_name, email=lead.email, phone=lead.phone,
-                      job_title=lead.job_title, company_id=company.id if company else None, owner_id=lead.owner_id, location=(lead.location or "")[:160] or None,
-                      tags=list(lead.tags or []), description=lead.description, custom=dict(lead.custom or {}), source_lead_id=lead.id,
-                      last_contacted_at=lead.last_contacted_at, other_phones=[lead.alternate_phone] if lead.alternate_phone else [])
-    db.session.add(contact)
-    db.session.flush()
-    deal = None
-    if data.create_deal:
-        require("deals.create")
-        from app.api.v1.deals import create_deal_record
-
-        unit = db.session.get(Unit, lead.unit_id) if lead.unit_id else None
-        value = data.deal_value or ((unit.monthly_rent if lead.intent == "rent" else unit.sale_price) if unit else None) or 0
-        name = data.deal_name or (f"{lead.name} — {unit.name}" if unit else f"{lead.company_name or lead.name} — New deal")
-        deal = create_deal_record(name=name, value=value, unit_id=lead.unit_id, project_id=lead.project_id,
-                                  company_id=company.id if company else None, contact_id=contact.id, pipeline_id=data.pipeline_id,
-                                  stage_id=data.stage_id, owner_id=lead.owner_id, source=lead.source, lead_id=lead.id,
-                                  expected_close_date=data.expected_close_date, lead_score=lead.score)
-    lead.status, lead.converted_at = "converted", utcnow()
-    lead.converted_contact_id, lead.converted_deal_id = contact.id, deal.id if deal else None
+    unit = None
+    if data.unit_id:
+        ensure_ref(Unit, data.unit_id, "unit_id")
+        unit = db.session.get(Unit, data.unit_id)
+        project_access.ensure_unit_editable(unit)
+    deal, party = close_sale(lead, unit, data.value)
     rescore(lead)
-    # Carry the lead's history over to the new contact.
-    from app.models import Activity, Call, Email, FileAsset, Meeting, Note, Task
-
-    for model in (Activity, Task, Note, Call, Meeting, Email, FileAsset):
-        db.session.query(model).filter(model.lead_id == lead.id, model.contact_id.is_(None)).update(
-            {"contact_id": contact.id, **({"company_id": company.id} if company else {})}, synchronize_session=False)
-    activities.log_activity("converted", f"Lead converted to contact{' and deal' if deal else ''}", lead_id=lead.id, contact_id=contact.id,
-                            company_id=company.id if company else None, deal_id=deal.id if deal else None)
-    audit.record("lead.converted", entity_type="lead", entity_id=lead.id, summary=f"Converted lead “{lead.name}”",
-                 after={"contact_id": str(contact.id), "deal_id": str(deal.id) if deal else None})
+    audit.record("lead.converted", entity_type="lead", entity_id=lead.id, summary=f"Marked “{lead.name}” as a client", after={"deal_id": str(deal.id)})
     analytics.track("lead_converted")
     db.session.commit()
-    return ok({"lead_id": str(lead.id), "contact_id": str(contact.id), "company_id": str(company.id) if company else None,
-               "deal_id": str(deal.id) if deal else None})
+    return ok({"lead_id": str(lead.id), "deal_id": str(deal.id), "celebration": party})
 
 
 @bp.get("/facets")

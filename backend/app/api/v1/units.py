@@ -48,7 +48,7 @@ class UnitResource(CrudResource):
                       ("Type", lambda o: o.kind), ("Size (BHK)", lambda o: o.bhk), ("Area (sq ft)", lambda o: o.area_sqft), ("Facing", lambda o: o.facing),
                       ("Status", lambda o: o.status), ("Sale price", lambda o: o.sale_price), ("Monthly rent", lambda o: o.monthly_rent),
                       ("Flat owner", lambda o: o._people.get(o.owner_contact_id)), ("Owner phone", lambda o: o._phones.get(o.owner_contact_id)),
-                      ("Owner email", lambda o: o._emails.get(o.owner_contact_id)), ("Buyer / tenant", lambda o: o._people.get(o.occupant_contact_id)),
+                      ("Owner email", lambda o: o._emails.get(o.owner_contact_id)), ("Buyer / tenant", lambda o: o._leads.get(o.hold_lead_id) if o.status != "on_hold" else None),
                       ("Assigned to", lambda o: o._team.get(o.assigned_to_id)), ("Next follow-up", lambda o: o.follow_up_at.isoformat() if o.follow_up_at else ""),
                       ("Project type", lambda o: o._place.get("kind")), ("Project stage", lambda o: o._place.get("stage")), ("City", lambda o: o._place.get("city")),
                       ("Region", lambda o: o._place.get("region")), ("Sector", lambda o: o._place.get("sector")),
@@ -60,15 +60,24 @@ class UnitResource(CrudResource):
     def export_prepare(self, rows):
         towers = dict(db.session.query(Tower.id, Tower.name).filter(Tower.id.in_({o.tower_id for o in rows})).all()) if rows else {}
         projects = dict(db.session.query(Project.id, Project.name).filter(Project.id.in_({o.project_id for o in rows})).all()) if rows else {}
-        people = {k: v["name"] for k, v in inventory.people({c for o in rows for c in (o.owner_contact_id, o.occupant_contact_id)}).items()}
+        people = {k: v["name"] for k, v in inventory.people({o.owner_contact_id for o in rows}).items()}
         owners = {r.id: r for r in db.session.query(Contact.id, Contact.phone, Contact.email).filter(Contact.id.in_({o.owner_contact_id for o in rows if o.owner_contact_id})).all()} if rows else {}
         phones, emails = {k: r.phone for k, r in owners.items()}, {k: r.email for k, r in owners.items()}
         team = inventory.user_names({o.assigned_to_id for o in rows})
         place = {r.id: {"kind": r.kind, "stage": r.stage, "city": r.city, "region": r.region, "sector": r.sector} for r in db.session.query(
             Project.id, Project.kind, Project.stage, Project.city, Project.region, Project.sector).filter(Project.id.in_({o.project_id for o in rows})).all()} if rows else {}
+        leads = self._leads(rows)
         for o in rows:
+            o._leads = leads
             o._tower, o._project, o._people = towers.get(o.tower_id), projects.get(o.project_id), people
             o._phones, o._emails, o._team, o._place = phones, emails, team, place.get(o.project_id, {})
+
+    @staticmethod
+    def _leads(rows) -> dict:
+        """Names of the leads these flats are held for, sold or rented to, for the ones this person may see."""
+        ids = {o.hold_lead_id for o in rows if o.hold_lead_id}
+        return {r.id: f"{r.first_name} {r.last_name or ''}".strip() for r in lead_visibility.apply(db.session.query(Lead.id, Lead.first_name, Lead.last_name)).filter(
+            Lead.id.in_(ids)).all()} if ids else {}
 
     def label(self, o):
         return o.name
@@ -80,9 +89,8 @@ class UnitResource(CrudResource):
         tower_ids, project_ids = {o.tower_id for o in objs}, {o.project_id for o in objs}
         towers = dict(db.session.query(Tower.id, Tower.name).filter(Tower.id.in_(tower_ids)).all())
         projects = {r.id: r for r in db.session.query(Project.id, Project.name, Project.city, Project.locality, Project.sector).filter(Project.id.in_(project_ids)).all()}
-        contacts = inventory.people({c for o in objs for c in (o.owner_contact_id, o.occupant_contact_id)})
-        leads = {r.id: f"{r.first_name} {r.last_name or ''}".strip() for r in lead_visibility.apply(db.session.query(Lead.id, Lead.first_name, Lead.last_name)).filter(
-            Lead.id.in_({o.hold_lead_id for o in objs if o.hold_lead_id})).all()} if any(o.hold_lead_id for o in objs) else {}
+        contacts = inventory.people({o.owner_contact_id for o in objs})
+        leads = self._leads(objs)
         users = inventory.user_names({o.held_by for o in objs} | {o.assigned_to_id for o in objs})
         now = utcnow()
         custom = {c["key"]: c for c in inventory.flat_statuses()}
@@ -93,7 +101,7 @@ class UnitResource(CrudResource):
             d["project_where"] = _where(p) if p else None
             d["floor_label"] = inventory.floor_label(o.floor)
             d["label"] = f"{o.number} · {d['tower_name']} · {d['project_name']}"
-            d["owner_contact"], d["occupant_contact"] = contacts.get(o.owner_contact_id), contacts.get(o.occupant_contact_id)
+            d["owner_contact"] = contacts.get(o.owner_contact_id)
             d["hold_lead"] = {"id": str(o.hold_lead_id), "name": leads.get(o.hold_lead_id)} if o.hold_lead_id else None
             d["held_by_name"] = users.get(o.held_by)
             d["assigned_to_name"] = users.get(o.assigned_to_id)
@@ -243,13 +251,15 @@ def set_status(ident):
     u = unit_res.get_or_404(ident)
     project_access.ensure_unit_editable(u)
     d = parse(StatusIn)
-    before = u.status
-    if d.contact_id and not db.session.query(Contact.id).filter(Contact.id == d.contact_id, Contact.workspace_id == g.workspace.id).first():
-        raise not_found("Contact")
+    before, buyer = u.status, u.hold_lead_id
     if d.lead_id and not db.session.query(Lead.id).filter(Lead.id == d.lead_id, Lead.workspace_id == g.workspace.id).first():
         raise not_found("Lead")
     lead_visibility.ensure_visible(d.lead_id)
-    inventory.apply_status(u, d.status, note=d.note, lead_id=d.lead_id, contact_id=d.contact_id, hold_hours=d.hold_hours)
+    inventory.apply_status(u, d.status, note=d.note, lead_id=d.lead_id, hold_hours=d.hold_hours)
+    if d.lead_id and u.status in ("sold", "rented") and (u.status, d.lead_id) != (before, buyer):
+        from app.api.v1.deals import close_sale
+
+        close_sale(db.session.get(Lead, d.lead_id), u)
     audit.record("unit.status_changed", entity_type="unit", entity_id=u.id, summary=f"{u.name}: {before} → {u.status}", before={"status": before}, after={"status": u.status})
     db.session.commit()
     return ok(unit_res.serialize(u))

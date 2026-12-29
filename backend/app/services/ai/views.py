@@ -75,7 +75,7 @@ def build(name: str, out: dict) -> list[dict]:
         views.append(_table("Your leave", [_col("label", "Leave"), _col("start_date", "From", "date"), _col("end_date", "To", "date"), _col("days", "Days"),
                                            _col("status", "Status", "label")], out.get("leave") or []))
     elif name == "search_crm":
-        for key, title in (("leads", "Leads"), ("contacts", "Clients"), ("deals", "Deals"), ("companies", "Companies")):
+        for key, title in (("leads", "Leads"), ("contacts", "Flat owners"), ("deals", "Deals"), ("companies", "Companies")):
             views.append(_table(title, [_col("name", "Name"), _col("company", "Company"), _col("stage", "Stage"), _col("value", "Value", "money")], out.get(key) or []))
     elif name == "record_context" and out.get("name"):
         fields = [{"label": label, "value": ", ".join(map(str, v)) if isinstance(v, list) else v, **({"format": fmt} if fmt else {})}

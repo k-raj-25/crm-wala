@@ -3,7 +3,8 @@ import Link from "next/link";
 import * as React from "react";
 import { Avatar, Badge, ColorChip, DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger, cn, formatDate, timeAgo } from "@crm/ui";
 import { ChevronDown } from "lucide-react";
-import { useMe, useMembers, usePipelines } from "@/lib/queries";
+import { useAccess, useMembers, usePipelines } from "@/lib/queries";
+import { MarkClientDialog, canMarkClient, type ClientLead } from "../leads/mark-client";
 import { label } from "@/lib/constants";
 
 export function NameCell({ name, sub, avatar, href, square }: { name: string; sub?: React.ReactNode; avatar?: string | null; href: string; square?: boolean }) {
@@ -40,16 +41,16 @@ export function InlineOwner({ value, owner, onChange, disabled }: { value: strin
   );
 }
 
-export function LeadStatus({ value, onChange, disabled }: { value: string; onChange?: (s: string) => void; disabled?: boolean }) {
-  const { data: me } = useMe();
+export function LeadStatus({ value, lead, onChange, disabled }: { value: string; lead: ClientLead; onChange?: (s: string) => void; disabled?: boolean }) {
+  const { me, can } = useAccess(); const [sold, setSold] = React.useState(false);
   const statuses = me?.workspace?.lead_statuses ?? [];
   const cur = statuses.find((s) => s.key === value);
   const chip = <ColorChip color={cur?.color}>{cur?.label ?? label(value)}</ColorChip>;
   if (disabled || value === "converted" || !onChange) return chip;
   return (
-    <DropdownMenu><DropdownTrigger asChild><button className="rounded-full focus-visible:outline-offset-2" aria-label="Change status">{chip}</button></DropdownTrigger>
-      <DropdownContent align="start">{statuses.filter((s) => s.key !== "converted").map((s) => <DropdownItem key={s.key} onSelect={() => s.key !== value && onChange(s.key)}><ColorChip color={s.color}>{s.label}</ColorChip></DropdownItem>)}</DropdownContent>
-    </DropdownMenu>
+    <><DropdownMenu><DropdownTrigger asChild><button className="rounded-full focus-visible:outline-offset-2" aria-label="Change status">{chip}</button></DropdownTrigger>
+      <DropdownContent align="start">{statuses.filter((s) => s.key !== "converted" || canMarkClient(can)).map((s) => <DropdownItem key={s.key} onSelect={() => s.key === "converted" ? setSold(true) : s.key !== value && onChange(s.key)}><ColorChip color={s.color}>{s.label}</ColorChip></DropdownItem>)}</DropdownContent>
+    </DropdownMenu>{sold && <MarkClientDialog lead={lead} onClose={() => setSold(false)} />}</>
   );
 }
 
