@@ -6,7 +6,7 @@ from flask import Flask, jsonify
 
 # Customer API modules (each exposes one or more Blueprints named `bp` / `*_bp`).
 CUSTOMER_MODULES = [
-    "auth", "workspace", "settings", "team", "projects", "units", "leads", "contacts", "companies", "deals", "pipelines", "tasks", "plan",
+    "auth", "workspace", "settings", "team", "projects", "project_database", "units", "leads", "contacts", "companies", "deals", "pipelines", "tasks", "plan",
     "interactions", "push", "team_chat", "company_email", "comparisons", "society_share", "site_visits", "activity", "analytics", "marketing", "billing", "data", "automations", "integrations", "whatsapp", "calling", "reminders", "auto_welcome", "wa_campaigns", "wa_flows", "first_call", "quiet_leads", "rentals", "broker_requirements", "shortlists", "visit_feedback", "attendance", "locations", "lead_routing", "lead_visibility", "project_access", "appearance", "motivation", "language", "help", "training", "learn", "ai", "public", "internal",
 ]
 

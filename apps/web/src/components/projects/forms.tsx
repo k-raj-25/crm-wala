@@ -8,9 +8,11 @@ import { ApiError, Button, Checkbox, Dialog, DialogContent, DialogFooter, Field,
 import { api } from "@/lib/api";
 import { BHK_OPTIONS, PROJECT_KINDS, PROJECT_STAGES, UNIT_KINDS } from "@/lib/realestate";
 import type { Project } from "@/lib/realestate";
-import { DetailsFields, emptyDetails, saveDetails } from "./details";
+import type { DatabaseProject } from "@/lib/database";
+import { DatabaseNameBox } from "@/components/database/name-box";
+import { DetailsFields, draftFrom, emptyDetails, saveDetails } from "./details";
 import type { DetailsDraft } from "./details";
-import { PlaceInputs, ProjectCustomFields, customBody, emptyPlace, placeBody, useUsualCountry } from "./place-fields";
+import { PlaceInputs, ProjectCustomFields, customBody, emptyPlace, placeBody, placeOf, useUsualCountry } from "./place-fields";
 
 const KIND_TO_UNIT: Record<string, string> = { residential: "apartment", commercial: "office", villa: "villa", plotted: "plot", mixed: "apartment" };
 
@@ -101,10 +103,14 @@ function TowerFields({ v, onChange, errors }: { v: TowerForm; onChange: (v: Towe
 const towerBody = (v: TowerForm) => ({ name: v.name.trim(), floors: v.floors, units_per_floor: v.per_floor,
   floor_units: Object.fromEntries(flatsByFloor(v).filter((f) => f.n !== v.per_floor).map((f) => [f.floor, f.n])), has_ground: v.ground, kind: v.kind, bhk: v.bhk || undefined, area_sqft: v.area ? Number(v.area) : undefined, sale_price: v.price ? Number(v.price) : undefined });
 
-export function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+const emptyBasics = () => ({ name: "", developer: "", kind: "residential", stage: "ready", possession_date: null as string | null });
+
+/** `from`: open already filled in with this project from the Database. */
+export function NewProjectDialog({ open, onOpenChange, from }: { open: boolean; onOpenChange: (o: boolean) => void; from?: DatabaseProject }) {
   const router = useRouter(); const qc = useQueryClient(); const toast = useToast();
   const [step, setStep] = React.useState<1 | 2 | 3>(1);
-  const [p, setP] = React.useState({ name: "", developer: "", kind: "residential", stage: "ready" });
+  const [p, setP] = React.useState(emptyBasics);
+  const [filled, setFilled] = React.useState(false); // from the Database
   const [place, setPlace] = React.useState(emptyPlace);
   const [custom, setCustom] = React.useState<Record<string, unknown>>({});
   const country = useUsualCountry();
@@ -113,7 +119,13 @@ export function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpen
   const [t, setT] = React.useState<TowerForm>(emptyTower());
   const [busy, setBusy] = React.useState<string | null>(null);
   const [err, setErr] = React.useState<Record<string, string>>({});
-  React.useEffect(() => { if (open) { setStep(1); setErr({}); } }, [open]);
+  const fill = (x: DatabaseProject) => {
+    const f = x.prefill; const kind = KIND_TO_UNIT[f.kind];
+    setP({ name: f.name, developer: f.developer ?? "", kind: f.kind, stage: f.stage, possession_date: f.possession_date }); setPlace(placeOf(f));
+    setD(draftFrom(f, { brochures: [], photos: [], floor_plans: [], max_photos: 0 })); setT(emptyTower("Tower A", kind)); setErr({}); setFilled(true);
+  };
+  const reset = () => { setP(emptyBasics()); setPlace({ ...emptyPlace(), country }); setD(emptyDetails()); setT(emptyTower()); setCustom({}); setFilled(false); };
+  React.useEffect(() => { if (open) { setStep(1); setErr({}); if (from) fill(from); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   // The first size entered becomes the tower's usual size and area
   const toTower = () => {
     const z = d.sizes.find((x) => x.label.trim());
@@ -125,10 +137,10 @@ export function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpen
   const create = async (withTower: boolean) => {
     setBusy("Creating…");
     try {
-      const proj = await api.post<Project>("/api/v1/projects", { name: p.name.trim(), developer: p.developer || undefined, ...placeBody(place), kind: p.kind, stage: p.stage, custom: customBody(custom) });
+      const proj = await api.post<Project>("/api/v1/projects", { name: p.name.trim(), developer: p.developer || undefined, ...placeBody(place), kind: p.kind, stage: p.stage, possession_date: p.possession_date, custom: customBody(custom) });
       const failed = await saveDetails(proj.id, d, undefined, (n, total) => total && setBusy(`Uploading ${Math.min(n + 1, total)} of ${total}…`));
       if (failed.length) toast.error("Some files couldn't be uploaded", `${failed.join(", ")}. Add them again from Edit details on the project page.`);
-      setD(emptyDetails()); setPlace(emptyPlace()); setCustom({}); setP({ name: "", developer: "", kind: "residential", stage: "ready" });
+      reset();
       let tid: string | undefined;
       if (withTower) tid = (await api.post<{ id: string }>(`/api/v1/projects/${proj.id}/towers`, towerBody(t))).id;
       qc.invalidateQueries({ queryKey: ["projects"] });
@@ -153,7 +165,9 @@ export function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpen
         {step === 1 ? (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2"><Field label="Project name" required error={err.name}><Input autoFocus value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} placeholder="Ireo Victory Valley" maxLength={160} /></Field></div>
+              <div className="col-span-2"><Field label="Project name" required error={err.name} hint={filled ? undefined : "Pick your project from the list as you type and we fill in its details, or type a new name."}>
+                <DatabaseNameBox autoFocus value={p.name} onChange={(name) => setP({ ...p, name })} onPick={fill} placeholder="Ireo Victory Valley" maxLength={160} /></Field>
+                {filled && <div role="status" className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-primary-soft px-3 py-2 text-[0.8125rem] text-primary"><span>Details filled in from the Database. Check each step and change anything you like.</span><Button size="xs" variant="ghost" onClick={reset}>Clear all</Button></div>}</div>
               <div className="col-span-2"><Field label="Builder / developer"><Input value={p.developer} onChange={(e) => setP({ ...p, developer: e.target.value })} placeholder="Ireo" /></Field></div>
               <Field label="Kind"><NativeSelect value={p.kind} onChange={(e) => kindChange(e.target.value)}>{PROJECT_KINDS.map(([a, b]) => <option key={a} value={a}>{b}</option>)}</NativeSelect></Field>
               <Field label="Status"><NativeSelect value={p.stage} onChange={(e) => setP({ ...p, stage: e.target.value })}>{PROJECT_STAGES.map(([a, b]) => <option key={a} value={a}>{b}</option>)}</NativeSelect></Field>

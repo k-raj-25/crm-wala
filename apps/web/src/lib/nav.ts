@@ -1,4 +1,4 @@
-import { Activity, BarChart3, BookOpen, Bot, Building2, CalendarDays, CheckSquare, Clock, DoorOpen, FileClock, GraduationCap, Handshake, Home, Kanban, Landmark, MapPinned, Megaphone, MessageSquareHeart, MessagesSquare, Plug, School, Settings, Sprout, UserRound, Users, Workflow } from "lucide-react";
+import { Activity, BarChart3, BookOpen, Bot, Building2, CalendarDays, CheckSquare, Clock, Database, DoorOpen, FileClock, GraduationCap, Handshake, Home, Kanban, Landmark, MapPinned, Megaphone, MessageSquareHeart, MessagesSquare, Plug, School, Settings, Sprout, UserRound, Users, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export type NavGroup = "work" | "sales" | "properties" | "insights" | "learn" | "tools";
@@ -29,6 +29,8 @@ export const NAV: NavItem[] = [
   { href: "/app/campaigns", label: "Campaigns", icon: Megaphone, perm: "campaigns.manage", feature: "whatsapp_integration", chord: "m", group: "sales" },
   { href: "/app/projects", label: "Projects", icon: Building2, perm: "projects.read", chord: "b", group: "properties" },
   { href: "/app/inventory", label: "Inventory", icon: DoorOpen, perm: "units.read", chord: "v", group: "properties" },
+  // real projects shared by every workspace, to look up and copy into Projects (every letter is taken, so no shortcut)
+  { href: "/app/database", label: "Database", icon: Database, perm: "projects.read", group: "properties" },
   // people whose flats we sell or let; buyers and tenants are leads
   { href: "/app/contacts", label: "Flat owners", icon: UserRound, perm: "contacts.read", chord: "c", group: "properties" },
   { href: "/app/rentals", label: "Rentals", icon: FileClock, perm: "units.read", feature: "rentals", chord: "y", group: "properties" },

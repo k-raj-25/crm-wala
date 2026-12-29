@@ -128,8 +128,8 @@ export function RouteSkeleton({ path }: { path: string }) {
   if (!section) return <DashboardSkeleton />;
   if (id && section === "leads") return <LeadSkeleton />;
   if (id && ["contacts", "companies", "deals"].includes(section)) return <RecordSkeleton />;
-  if (["leads", "contacts", "companies", "inventory"].includes(section)) return <ListSkeleton />;
+  if (["leads", "contacts", "companies", "inventory"].includes(section) || (section === "database" && !id)) return <ListSkeleton />;
   if (section === "pipeline" || section === "deals") return <BoardSkeleton />;
-  if (section === "projects") return id ? <ProjectSkeleton /> : <CardsSkeleton />;
+  if (section === "projects" || section === "database") return id ? <ProjectSkeleton /> : <CardsSkeleton />;
   return <PageSkeleton />;
 }

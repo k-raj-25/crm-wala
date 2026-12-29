@@ -19,6 +19,9 @@ export default function Page() {
         <div className="grid gap-4 lg:grid-cols-2">
           <NumberSetting s={by.trial_days} label="Free trial length" unit="days" editable={can()} />
           <NumberSetting s={by.grace_days} label="Failed-payment grace period" unit="days" editable={can()} />
+          <NumberSetting s={by.database_person_day} label="Database: one person, per day" unit="projects" editable={can()} />
+          <NumberSetting s={by.database_company_month} label="Database: one company, per 30 days" unit="projects" editable={can()} />
+          <NumberSetting s={by.database_trial_month} label="Database: a company on trial, per 30 days" unit="projects" editable={can()} />
           <SalesContactSetting s={by.sales_contact} editable={can()} />
           <TaxSetting s={by.tax} editable={can()} />
           <ToggleSetting s={by.signups_enabled} label="Allow new signups" invert={false} editable={can()} />

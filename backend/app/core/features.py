@@ -83,6 +83,9 @@ DEFAULT_FLAGS = [(k, v, f"Controls access to {v}.") for k, v in FEATURES.items()
 DEFAULT_PLATFORM_SETTINGS = {
     "trial_days": ({"value": 15}, "Length of the free trial in days"),
     "sales_contact": ({"phone": "", "email": ""}, "Phone and email shown on \"Contact sales to renew\" when a trial ends"),
+    "database_person_day": ({"value": 30}, "Projects one person can open on the Database page in 24 hours"),
+    "database_company_month": ({"value": 300}, "Projects one company can open on the Database page in 30 days"),
+    "database_trial_month": ({"value": 60}, "The same 30-day limit for companies on a free trial, and for the demo"),
     "grace_days": ({"value": 3}, "Days of access after a failed payment before the workspace is restricted"),
     "tax": ({"name": "GST", "percent": 18}, "Tax applied to invoices"),
     "annual_months_charged": ({"value": 10}, "Informational: months charged on annual plans"),

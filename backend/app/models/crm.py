@@ -549,6 +549,63 @@ class Project(Base, UUIDPk, Timestamps, Tenant, SoftDelete, Serializable):
     towers: Mapped[list["Tower"]] = relationship(back_populates="project", order_by="Tower.position", cascade="all, delete-orphan")
 
 
+class DatabaseProject(Base, UUIDPk, Timestamps, Serializable):
+    """A real project on the Database page, shared by every workspace (so not tenant-owned). Loaded only by a Super Admin's Excel
+    upload; read through services/project_database.py, which limits how many a person and a company can open."""
+
+    __tablename__ = "database_projects"
+    __table_args__ = (UniqueConstraint("city", "source_no", name="uq_database_project_source"),)
+    __hidden__ = ("source_no", "created_at")
+
+    city: Mapped[str] = mapped_column(String(80))
+    source_no: Mapped[int] = mapped_column(Integer)  # the file's own ID: uploading a newer file updates the same row
+    name: Mapped[str] = mapped_column(String(160))
+    developer: Mapped[str | None] = mapped_column(String(160))
+    sector: Mapped[str | None] = mapped_column(String(120))  # "Sector 65", or a colony like "DLF Phase 4"
+    market: Mapped[str | None] = mapped_column(String(120))  # the wider area, e.g. Dwarka Expressway
+    property_type: Mapped[str | None] = mapped_column(String(120))
+    building_type: Mapped[str | None] = mapped_column(String(40))  # High Rise|Mid Rise|Low Rise
+    status: Mapped[str | None] = mapped_column(String(40))  # as in the file: Ready to Move In|Under Construction|New Launch|Partially Delivered
+    possession: Mapped[str | None] = mapped_column(String(20))  # "Dec 2030", sometimes only "2012"
+    rera_possession: Mapped[str | None] = mapped_column(String(20))
+    rera_approved: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    launch_year: Mapped[int | None] = mapped_column(Integer)
+    price_min: Mapped[int | None] = mapped_column(BigInteger)  # rupees; the asking price the list shows, filters and sorts on
+    price_max: Mapped[int | None] = mapped_column(BigInteger)
+    # [from, to] in rupees: resale, builder, launch, rate and launch_rate (the rates are per sq ft). Blank ones are left out.
+    prices: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    acres: Mapped[float | None] = mapped_column(Float)
+    towers: Mapped[int | None] = mapped_column(Integer)
+    units: Mapped[int | None] = mapped_column(Integer)
+    plots: Mapped[int | None] = mapped_column(Integer)
+    plot_size: Mapped[str | None] = mapped_column(String(60))
+    ceiling_height: Mapped[str | None] = mapped_column(String(40))
+    lift_ratio: Mapped[str | None] = mapped_column(String(20))  # lifts : homes
+    open_area_pct: Mapped[int | None] = mapped_column(Integer)
+    carpet_pct: Mapped[int | None] = mapped_column(Integer)
+    builtup_pct: Mapped[int | None] = mapped_column(Integer)
+    club_sqft: Mapped[int | None] = mapped_column(Integer)
+    bhks: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))  # "3 BHK", "4 BHK": for the filter
+    sizes: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # [{label, area_sqft, units}]
+    amenities: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, server_default=text("'{}'"))
+    nearby: Mapped[list[dict]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))  # [{kind, name, km}], as in Project.facts
+
+
+class DatabaseOpen(Base, UUIDPk):
+    """The last time a person opened a Database project: what the daily and monthly limits count."""
+
+    __tablename__ = "database_opens"
+    __table_args__ = (
+        UniqueConstraint("user_id", "workspace_id", "project_id", name="uq_database_open"),
+        Index("ix_database_opens_workspace_opened", "workspace_id", "opened_at"),
+    )
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("database_projects.id", ondelete="CASCADE"), index=True)
+    opened_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=text("now()"))
+
+
 class ProjectAssignment(Base, UUIDPk, Timestamps, Tenant, Serializable):
     """A manager or sales rep the owner gave this project to (Settings > Project access). While that setting is on, managers and
     reps open only their assigned projects; the Inventory still lists every flat, and flats of other projects are read-only."""

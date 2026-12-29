@@ -157,7 +157,7 @@ export function DetailsFields({ v, onChange }: { v: DetailsDraft; onChange: (v: 
             placeholder={v.amenities.length ? "Add more…" : "Type an amenity and press Enter"} className="min-w-[140px] flex-1 bg-transparent text-sm outline-none placeholder:text-fg-subtle" />
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {AMENITY_IDEAS.filter((a) => !v.amenities.includes(a)).slice(0, 8).map((a) => <button key={a} type="button" onClick={() => addAmenity(a)} className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs text-fg-muted transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-fg"><Plus className="size-3" />{a}</button>)}
+          {AMENITY_IDEAS.filter((a) => !v.amenities.some((x) => x.toLowerCase() === a.toLowerCase())).slice(0, 8).map((a) => <button key={a} type="button" onClick={() => addAmenity(a)} className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs text-fg-muted transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-fg"><Plus className="size-3" />{a}</button>)}
         </div>
       </section>
 
@@ -167,7 +167,7 @@ export function DetailsFields({ v, onChange }: { v: DetailsDraft; onChange: (v: 
         <div className="space-y-2">
           {v.sizes.map((z, i) => <SizeRow key={z.key} z={z} onChange={(patch) => setSize(i, patch)} onRemove={() => set("sizes", v.sizes.filter((x) => x.key !== z.key))} />)}
         </div>
-        {v.sizes.length < 20 && <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={addSize}><Plus /> Add a size</Button>}
+        {v.sizes.length < 40 && <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={addSize}><Plus /> Add a size</Button>}
       </section>
 
       <FactsFields v={v.facts} onChange={(f) => set("facts", f)} />

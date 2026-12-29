@@ -12,7 +12,7 @@ from flask import current_app
 from jinja2.sandbox import SandboxedEnvironment
 
 from app.extensions import db
-from app.models import EmailLog, PlatformEmailTemplate
+from app.models import AdminUser, EmailLog, PlatformEmailTemplate
 from app.services.email_templates import DEFAULT_TEMPLATES, LAYOUT
 
 log = logging.getLogger("app.email")
@@ -147,6 +147,15 @@ def send_raw(to: str, subject: str, html: str, *, workspace_id=None, template_ke
     if error and raise_errors:
         raise RuntimeError(error)
     return status != "failed"
+
+
+def email_admins(subject: str, html: str, *, template_key: str, urgent: bool = False) -> None:
+    """Tell every active Super Admin, and the addresses in OPS_ALERT_EMAILS."""
+    to = {a.email for a in db.session.query(AdminUser).filter(AdminUser.status == "active")}
+    to |= {e.strip() for e in current_app.config.get("OPS_ALERT_EMAILS", "").split(",") if "@" in e}
+    body = f"<div style='font-family:system-ui,sans-serif;font-size:14px;line-height:1.5'>{html}</div>"
+    for addr in sorted(to):
+        send_raw(addr, subject, body, template_key=template_key, urgent=urgent)
 
 
 def send_template(key: str, to: str, ctx: dict, *, workspace_id=None) -> bool:

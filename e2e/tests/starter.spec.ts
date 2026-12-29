@@ -3,7 +3,7 @@ import { api, authFile, open, uniq, uniquePhone, watchErrors } from "./helpers";
 
 // Starter mode: a brand-new workspace shows only the basics; add-on packs stay hidden until we turn them on from the admin panel.
 const OFF = "Not turned on for your workspace";
-const BASIC = ["/app", "/app/tasks", "/app/attendance", "/app/leads", "/app/contacts", "/app/pipeline", "/app/projects", "/app/inventory", "/app/settings/custom-fields"];
+const BASIC = ["/app", "/app/tasks", "/app/attendance", "/app/leads", "/app/contacts", "/app/pipeline", "/app/projects", "/app/inventory", "/app/database", "/app/settings/custom-fields"];
 const ADDONS = ["/app/campaigns", "/app/reports", "/app/ai", "/app/rentals", "/app/map", "/app/automations", "/app/settings/reminders"];
 
 /** Signs up a new owner (a new workspace, nothing turned on) and returns a lead id. */
