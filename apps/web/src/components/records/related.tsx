@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Calendar, CheckCircle2, Mic, MicOff, Download, FileText, Lock, Mail, Paperclip, Phone, Pin, Play, Plus, Trash2, UploadCloud, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Avatar, Badge, Button, Card, ColorChip, ConfirmDialog, EmptyState, Input, SkeletonRows, Textarea, cn, formatDate, formatMoney, timeAgo, useModKey, useToast } from "@crm/ui";
+import { Avatar, Badge, Button, Card, CardBody, CardHeader, ColorChip, ConfirmDialog, EmptyState, Input, SkeletonRows, Textarea, cn, formatDate, formatMoney, timeAgo, useModKey, useToast } from "@crm/ui";
 import { api } from "@/lib/api";
 import { taskConfetti } from "@/lib/confetti";
 import { CALL_OUTCOMES, label } from "@/lib/constants";
@@ -19,20 +19,44 @@ import { FeedbackBadge, useFeedbackOpener } from "../visits/feedback-form";
 export type Scope = { entity: "lead" | "contact" | "company" | "deal"; id: string; label?: string };
 const fk = (s: Scope) => ({ [`${s.entity}_id`]: s.id });
 
-function useList<T>(key: string, path: string, s: Scope, extra: Record<string, unknown> = {}) {
-  return useQuery({ queryKey: [key, s.entity, s.id, extra], queryFn: () => api.page<T>(path, { ...fk(s), per_page: 50, ...extra }) });
+function useList<T>(key: string, path: string, s: Scope, extra: Record<string, unknown> = {}, enabled = true) {
+  return useQuery({ enabled, queryKey: [key, s.entity, s.id, extra], queryFn: () => api.page<T>(path, { ...fk(s), per_page: 50, ...extra }) });
 }
 const Loading = () => <SkeletonRows rows={4} />;
+const useNotes = (s: Scope) => useList<Note>("notes", "/api/v1/notes", s, { sort: "-created_at" });
+const useTasks = (s: Scope) => useList<Task>("tasks", "/api/v1/tasks", s, { sort: "due_at" });
+const useMeetings = (s: Scope) => useList<Meeting>("meetings", "/api/v1/meetings", s, { sort: "-starts_at" });
+const useDeals = (s: Scope, enabled = true) => useList<Deal>("deals", "/api/v1/deals", s, { sort: "-created_at" }, enabled);
+const useFiles = (s: Scope) => useQuery({ queryKey: ["files", s.entity, s.id], queryFn: () => api.get<FileRow[]>("/api/v1/files", fk(s)) });
 
-export function NotesTab({ scope }: { scope: Scope }) {
-  const q = useList<Note>("notes", "/api/v1/notes", scope, { sort: "-created_at" }); const { can, has } = useAccess(); const qc = useQueryClient(); const toast = useToast();
+/** How many of each a lead's Overview holds; the same requests its sections make, so nothing is read twice. */
+export function useSectionCounts(s: Scope): Record<string, number | undefined> {
+  const { can } = useAccess();
+  return { notes: useNotes(s).data?.meta.total, meetings: useMeetings(s).data?.meta.total, tasks: useTasks(s).data?.meta.total, files: useFiles(s).data?.length, deals: useDeals(s, can("deals.read")).data?.meta.total };
+}
+
+/** A tab's content, or with a `title`, one section of a lead's Overview: a card with its name, count and main button on top. */
+function Pane({ title, count, action, children }: { title?: string; count?: number; action?: React.ReactNode; children: React.ReactNode }) {
+  if (!title) return <div className="space-y-4">{action}{children}</div>;
+  return (
+    <Card>
+      <CardHeader className="items-center border-b border-border/60 py-3" title={<>{title}{count !== undefined && <span className="ml-1.5 font-normal text-fg-subtle">({count})</span>}</>} actions={action} />
+      <CardBody className="space-y-4">{children}</CardBody>
+    </Card>
+  );
+}
+
+/** `saved`: the note kept on the lead itself, shown above the rest. */
+export function NotesTab({ scope, title, saved }: { scope: Scope; title?: string; saved?: string | null }) {
+  const q = useNotes(scope); const { can, has } = useAccess(); const qc = useQueryClient(); const toast = useToast();
   const [body, setBody] = React.useState(""); const [del, setDel] = React.useState<string | null>(null); const mod = useModKey();
   const dictation = useDictation((t) => setBody((x) => (x ? `${x} ${t}` : t)));
   const add = useMutation({ mutationFn: () => api.post("/api/v1/notes", { body, ...fk(scope) }), onSuccess: () => { setBody(""); qc.invalidateQueries({ queryKey: ["notes"] }); qc.invalidateQueries({ queryKey: ["timeline"] }); toast.success("Note added"); }, onError: (e) => toast.error("Couldn't add note", (e as Error).message) });
   const pin = useMutation({ mutationFn: (n: Note) => api.patch(`/api/v1/notes/${n.id}`, { pinned: !n.pinned }), onSuccess: () => qc.invalidateQueries({ queryKey: ["notes"] }) });
   const notes = [...(q.data?.data ?? [])].sort((a, b) => Number(b.pinned) - Number(a.pinned));
   return (
-    <div className="space-y-4">
+    <Pane title={title} count={q.data?.meta.total}>
+      {saved && <div className="rounded-xl border border-border bg-surface p-4" data-lead-note><p className="text-xs font-semibold text-fg-muted">Saved with the lead</p><p translate="no" className="mt-1 whitespace-pre-line break-words text-sm">{saved}</p></div>}
       {can("notes.create") && <Card className="p-3"><Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} placeholder="Write a note… (visible to your team)" className="border-0 shadow-none focus:ring-0" onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && body.trim()) add.mutate(); }} /><div className="flex items-center justify-between px-1 pt-1"><span className="text-xs text-fg-subtle">{mod === "⌘" ? "⌘↵" : "Ctrl+Enter"} to save</span><span className="flex gap-2">
         {has("ai_assistant") && dictation.supported && <Button size="sm" variant="ghost" aria-pressed={dictation.on} onClick={() => (dictation.on ? dictation.stop() : dictation.start())} data-action="speak">{dictation.on ? <><MicOff /> Stop</> : <><Mic /> Speak</>}</Button>}
         <Button size="sm" onClick={() => { dictation.stop(); add.mutate(); }} disabled={!body.trim()} loading={add.isPending}>Add note</Button></span></div>
@@ -46,7 +70,7 @@ export function NotesTab({ scope }: { scope: Scope }) {
             <AiMarkBadge ai={(n as { ai?: AiMark }).ai} compact className="mt-1" />
           </li>))}</ul>)}
       <ConfirmDialog open={!!del} onOpenChange={(o) => !o && setDel(null)} title="Delete this note?" description="This can't be undone." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/api/v1/notes/${del}`); qc.invalidateQueries({ queryKey: ["notes"] }); toast.success("Note deleted"); }} />
-    </div>
+    </Pane>
   );
 }
 
@@ -87,15 +111,14 @@ export function useToggleTask() {
     onError: (e) => toast.error("Couldn't update task", (e as Error).message) });
 }
 
-export function TasksTab({ scope }: { scope: Scope }) {
-  const q = useList<Task>("tasks", "/api/v1/tasks", scope, { sort: "due_at" }); const toggle = useToggleTask(); const ui = useUI(); const { can } = useAccess();
+export function TasksTab({ scope, title }: { scope: Scope; title?: string }) {
+  const q = useTasks(scope); const toggle = useToggleTask(); const ui = useUI(); const { can } = useAccess();
   const tasks = q.data?.data ?? []; const open = tasks.filter((t) => t.status === "todo" || t.status === "in_progress"); const done = tasks.filter((t) => t.status === "completed" || t.status === "missed");
   return (
-    <div className="space-y-4">
-      {can("tasks.create") && <Button variant="secondary" size="sm" onClick={() => ui.openCreate("task", fk(scope))}><Plus /> Add task</Button>}
+    <Pane title={title} count={q.data?.meta.total} action={can("tasks.create") && <Button variant="secondary" size="sm" onClick={() => ui.openCreate("task", fk(scope))}><Plus /> Add task</Button>}>
       {q.isLoading ? <Loading /> : !tasks.length ? <EmptyState compact icon={<CheckCircle2 />} title="No tasks" description="Create a task so the next step never slips." /> : (
         <><ul>{open.map((t) => <TaskRow key={t.id} t={t} onToggle={(x) => toggle.mutate(x)} />)}</ul>{done.length > 0 && <details><summary className="cursor-pointer px-2 text-xs font-medium text-fg-subtle">Completed ({done.length})</summary><ul className="mt-2">{done.map((t) => <TaskRow key={t.id} t={t} onToggle={(x) => toggle.mutate(x)} />)}</ul></details>}</>)}
-    </div>
+    </Pane>
   );
 }
 
@@ -151,16 +174,16 @@ export function CallsTab({ scope }: { scope: Scope }) {
   );
 }
 
-export function MeetingsTab({ scope }: { scope: Scope }) {
-  const q = useList<Meeting>("meetings", "/api/v1/meetings", scope, { sort: "-starts_at" }); const ui = useUI(); const { can, has } = useAccess(); const qc = useQueryClient(); const toast = useToast();
+/** `visit`: what a new site visit is filled in with; without it the button books any meeting. */
+export function MeetingsTab({ scope, title, visit }: { scope: Scope; title?: string; visit?: Record<string, unknown> }) {
+  const q = useMeetings(scope); const ui = useUI(); const { can, has } = useAccess(); const qc = useQueryClient(); const toast = useToast();
   const done = useMutation({ mutationFn: (m: Meeting) => api.patch<Meeting>(`/api/v1/meetings/${m.id}`, { status: "completed" }), onSuccess: (m) => { qc.invalidateQueries({ queryKey: ["meetings"] }); qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["tasks"] }); if (m?.feedback?.status === "pending") toast.success("Visit done", "Now add the client's feedback — it takes a minute."); } });
   const sum = useMutation({ mutationFn: (m: Meeting) => api.post<{ summary: string }>("/api/v1/ai/meeting-summary", { meeting_id: m.id }), onError: (e) => toast.error("Couldn't summarize", (e as Error).message) });
   const [summaries, setSummaries] = React.useState<Record<string, string>>({});
   const [recording, setRecording] = React.useState<Meeting | null>(null); const fbOpen = useFeedbackOpener();
   const reload = () => { void qc.invalidateQueries({ queryKey: ["meetings"] }); void qc.invalidateQueries({ queryKey: ["files"] }); void qc.invalidateQueries({ queryKey: ["timeline"] }); };
   return (
-    <div className="space-y-4">
-      {can("meetings.create") && <Button variant="secondary" size="sm" onClick={() => ui.openCreate("meeting", fk(scope))}><Calendar /> Schedule meeting</Button>}
+    <Pane title={title} count={q.data?.meta.total} action={can("meetings.create") && <Button variant="secondary" size="sm" onClick={() => ui.openCreate("meeting", { ...fk(scope), ...visit })}><Calendar /> {visit ? "New visit" : "Schedule meeting"}</Button>}>
       {q.isLoading ? <Loading /> : !q.data?.data.length ? <EmptyState compact icon={<Calendar />} title="No meetings" description="Schedule a meeting and it'll appear on your calendar." /> : (
         <ul className="divide-y divide-border rounded-xl border border-border bg-surface">{q.data.data.map((m) => (
           <li key={m.id} className="px-4 py-3.5"><div className="flex items-start gap-3"><span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary"><Calendar className="size-4" /></span>
@@ -170,25 +193,24 @@ export function MeetingsTab({ scope }: { scope: Scope }) {
             <div className="flex shrink-0 gap-1">{can("meetings.update") && m.status !== "canceled" && <Button variant="ghost" size="xs" onClick={() => setRecording(m)} aria-label="Record this meeting"><Mic /> {m.recording_file_id ? "Record again" : "Record"}</Button>}{m.status === "scheduled" && can("meetings.update") && <Button variant="ghost" size="xs" onClick={() => done.mutate(m)}>Mark done</Button>}{m.feedback && can("meetings.update") && <Button variant={m.feedback.status === "pending" ? "soft" : "ghost"} size="xs" onClick={() => void fbOpen.open(m.feedback!.id)}>{m.feedback.status === "pending" ? "Give feedback" : "Feedback"}</Button>}{has("ai_assistant") && m.summary && <Button variant="ghost" size="xs" loading={sum.isPending} onClick={async () => { const r = await sum.mutateAsync(m); setSummaries((s) => ({ ...s, [m.id]: r.summary })); }}>Summarize</Button>}</div></div></li>))}</ul>)}
       {fbOpen.form}
       {recording && <MeetingRecorder meetingId={recording.id} title={recording.title} open={!!recording} onOpenChange={(o) => !o && setRecording(null)} onSaved={reload} />}
-    </div>
+    </Pane>
   );
 }
 
-export function DealsTab({ scope }: { scope: Scope }) {
-  const q = useList<Deal>("deals", "/api/v1/deals", scope, { sort: "-created_at" }); const ui = useUI(); const { can } = useAccess();
+export function DealsTab({ scope, title }: { scope: Scope; title?: string }) {
+  const q = useDeals(scope); const ui = useUI(); const { can } = useAccess();
   const defaults = { ...fk(scope), ...(scope.entity === "lead" ? { _lead_label: scope.label } : { _company_label: scope.label }) };
   return (
-    <div className="space-y-4">
-      {can("deals.create") && <Button variant="secondary" size="sm" onClick={() => ui.openCreate("deal", defaults)}><Plus /> New deal</Button>}
+    <Pane title={title} count={q.data?.meta.total} action={can("deals.create") && <Button variant="secondary" size="sm" onClick={() => ui.openCreate("deal", defaults)}><Plus /> New deal</Button>}>
       {q.isLoading ? <Loading /> : !q.data?.data.length ? <EmptyState compact title="No deals" description="Deals linked to this record show up here." /> : (
         <ul className="divide-y divide-border rounded-xl border border-border bg-surface">{q.data.data.map((d) => <li key={d.id}><Link href={`/app/deals/${d.id}`} className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-surface-hover"><span className="min-w-0"><span className="block truncate text-sm font-medium">{d.name}</span><span className="text-xs text-fg-muted">{d.expected_close_date ? `Close ${formatDate(d.expected_close_date + "T00:00:00")}` : "No close date"}</span></span><span className="flex items-center gap-3"><ColorChip color={d.stage.color}>{d.stage.name}</ColorChip><span className="tabular text-sm font-semibold">{formatMoney(d.value, d.currency)}</span></span></Link></li>)}</ul>)}
-    </div>
+    </Pane>
   );
 }
 
 type FileRow = { id: string; filename: string; size_bytes: number; mime_type: string; created_at: string; uploader: { name: string } | null };
-export function FilesTab({ scope }: { scope: Scope }) {
-  const q = useQuery({ queryKey: ["files", scope.entity, scope.id], queryFn: () => api.get<FileRow[]>("/api/v1/files", fk(scope)) }); const qc = useQueryClient(); const toast = useToast(); const { can } = useAccess();
+export function FilesTab({ scope, title }: { scope: Scope; title?: string }) {
+  const q = useFiles(scope); const qc = useQueryClient(); const toast = useToast(); const { can } = useAccess();
   const [drag, setDrag] = React.useState(false); const [busy, setBusy] = React.useState(false); const input = React.useRef<HTMLInputElement>(null); const [del, setDel] = React.useState<FileRow | null>(null);
   const upload = async (files: FileList | File[]) => {
     setBusy(true);
@@ -198,14 +220,14 @@ export function FilesTab({ scope }: { scope: Scope }) {
   const open = async (f: FileRow) => { const r = await api.get<{ url: string }>(`/api/v1/files/${f.id}/url`); window.open(r.url, "_blank"); };
   const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
   return (
-    <div className="space-y-4">
+    <Pane title={title} count={q.data?.length}>
       {can("files.create") && <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files); }} className={cn("flex flex-col items-center gap-2 rounded-xl border-2 border-dashed p-6 text-center transition-colors", drag ? "border-primary bg-primary-soft/40" : "border-border")}>
         <UploadCloud className="size-6 text-fg-subtle" /><p className="text-sm text-fg-muted">Drag files here or <button className="font-medium text-primary hover:underline" onClick={() => input.current?.click()}>browse</button></p><p className="text-xs text-fg-subtle">PDF, images, Office docs, CSV — up to 25 MB</p>
         <input ref={input} type="file" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />{busy && <p className="text-xs text-primary">Uploading…</p>}</div>}
       {q.isLoading ? <Loading /> : !q.data?.length ? <EmptyState compact icon={<Paperclip />} title="No files" description="Attach contracts, proposals and more." /> : (
         <ul className="divide-y divide-border rounded-xl border border-border bg-surface">{q.data.map((f) => <li key={f.id} className="flex items-center gap-3 px-4 py-3"><FileText className="size-5 shrink-0 text-fg-subtle" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{f.filename}</p><p className="text-xs text-fg-subtle">{size(f.size_bytes)} · {f.uploader?.name} · {timeAgo(f.created_at)}</p></div><Button variant="ghost" size="icon-sm" aria-label={`Download ${f.filename}`} onClick={() => open(f)}><Download /></Button>{can("files.delete") && <Button variant="ghost" size="icon-sm" aria-label="Delete file" onClick={() => setDel(f)}><Trash2 /></Button>}</li>)}</ul>)}
       <ConfirmDialog open={!!del} onOpenChange={(o) => !o && setDel(null)} title={`Delete ${del?.filename}?`} description="The file will no longer be accessible." confirmLabel="Delete" onConfirm={async () => { await api.delete(`/api/v1/files/${del!.id}`); qc.invalidateQueries({ queryKey: ["files"] }); toast.success("File deleted"); }} />
-    </div>
+    </Pane>
   );
 }
 export { Input };

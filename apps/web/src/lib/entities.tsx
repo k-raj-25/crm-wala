@@ -47,7 +47,7 @@ export const LEADS: EntityConfig = {
   ],
   defaultViews: [
     { id: "all", name: "All leads", params: {} }, { id: "clients", name: "Clients", params: { status: "converted" } }, { id: "mine", name: "My leads", params: { owner_id: "me" } }, { id: "hot", name: "Hot leads", params: { score_min: "70" } },
-    { id: "buyers", name: "Buyers", params: { intent: "buy" } }, { id: "renters", name: "Renters", params: { intent: "rent" } }, { id: "investors", name: "Investors", params: { intent: "invest" } },
+    { id: "buyers", name: "Buyers", params: { intent: "buy" } }, { id: "renters", name: "Tenants", params: { intent: "rent" } }, { id: "investors", name: "Investors", params: { intent: "invest" } },
     { id: "followup", name: "Overdue follow-ups", params: { follow_up: "overdue" } }, { id: "stale", name: "Not contacted in 7 days", params: { stale_days: "7" } }, { id: "new", name: "New this week", params: { created_at_from: "date:7" } },
     { id: "first_call_late", name: "First call late", params: { first_call: "missed" } },
   ],
@@ -57,7 +57,7 @@ export const LEADS: EntityConfig = {
 export const CONTACTS: EntityConfig = {
   key: "contacts", title: "Flat owners", singular: "flat owner", entityType: "contact", endpoint: "/api/v1/contacts", perm: "contacts.read", createKind: "contact", importAs: "contacts", defaultSort: "-created_at", bulk: ["assign", "tags", "consent", "delete"],
   searchPlaceholder: "Search flat owners by name, phone or email…", href: (r) => `/app/contacts/${r.id}`,
-  empty: { title: "No flat owners yet", description: "People whose flats you sell or let. Buyers and tenants are in Leads." },
+  empty: { title: "No flat owners yet", description: "People whose flats you sell or let. Buyers and tenants are in All Leads." },
   columns: [
     { key: "name", width: 220, label: "Name", sort: "name", render: (r) => <span className="flex items-center gap-1.5"><NameCell name={r.name} sub={r.job_title} avatar={r.avatar_url} href={`/app/contacts/${r.id}`} /><AiMarkBadge ai={r.ai} compact /></span> },
     { key: "company", label: "Company", defaultVisible: false, render: (r) => r.company ? <Link href={`/app/companies/${r.company.id}`} className="text-[0.8125rem] hover:text-primary">{r.company.name}</Link> : <Muted /> },

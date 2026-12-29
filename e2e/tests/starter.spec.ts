@@ -31,7 +31,7 @@ async function checkStarter(page: Page, menu: boolean) {
     for (const g of ["Insights", "Learn & Grow", "Tools"]) await expect(nav.getByRole("group", { name: g })).toHaveCount(0);
   }
   await open(page, `/app/leads/${lead}`);
-  await expect(page.getByRole("tab", { name: /activities/i }).first()).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Overview" }).first()).toBeVisible();
   await expect(page.getByRole("tab", { name: /Emails/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 }

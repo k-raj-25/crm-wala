@@ -12,16 +12,17 @@ export const NAV_GROUPS: { key: NavGroup; label: string }[] = [
   { key: "learn", label: "Learn & Grow" },
   { key: "tools", label: "Tools" },
 ];
-/** Built for realtors: Home on top, then the pages grouped by the job they help with, Settings at the bottom. */
+/** Built for realtors: Home, All Leads and Pipeline on top, then the pages grouped by the job they help with, Settings at the bottom. */
 export const NAV: NavItem[] = [
   { href: "/app", label: "Home", icon: Home, chord: "h" },
+  // the two big buttons under Home
+  { href: "/app/leads", label: "All Leads", icon: Users, perm: "leads.read", chord: "l" },
+  { href: "/app/pipeline", label: "Pipeline", icon: Kanban, perm: "deals.read", chord: "p" },
   { href: "/app/tasks", label: "Today's Plan", icon: CheckSquare, perm: "tasks.read", chord: "t", group: "work" },
   // Chats holds team chat and email (the old Inbox) on one page, with a switch at the top
   { href: "/app/chat", label: "Chats", icon: MessagesSquare, feature: "team_chat", chord: "x", group: "work" },
   { href: "/app/calendar", label: "Calendar", icon: CalendarDays, perm: "meetings.read", feature: "team_chat", chord: "k", group: "work" },
   { href: "/app/attendance", label: "Attendance", icon: Clock, chord: "e", group: "work" },
-  { href: "/app/leads", label: "Leads", icon: Users, perm: "leads.read", chord: "l", group: "sales" },
-  { href: "/app/pipeline", label: "Pipeline", icon: Kanban, perm: "deals.read", chord: "p", group: "sales" },
   { href: "/app/visit-feedback", label: "Visit feedback", icon: MessageSquareHeart, perm: "meetings.read", feature: "map", chord: "f", group: "sales" },
   // queries from brokers outside the CRM: their flat needs a buyer/tenant, or their client needs a flat
   { href: "/app/broker-requirements", label: "Broker Requirements", icon: Handshake, perm: "leads.read", feature: "broker_requirements", chord: "d", group: "sales" },
@@ -70,8 +71,10 @@ export function pageFeature(pathname: string): string | string[] | undefined {
 /** Whether a menu item is the page you're on (a deal page counts as Pipeline). */
 export const navActive = (href: string, pathname: string) =>
   href === "/app" || href === "/app/learn" ? pathname === href : pathname.startsWith(href) || (href === "/app/pipeline" && pathname.startsWith("/app/deals")) || (href === "/app/chat" && pathname.startsWith("/app/inbox"));
+/** All Leads and Pipeline: outside the folding sections, always in sight. */
+export const isMainNav = (n: NavItem) => n.href === "/app/leads" || n.href === "/app/pipeline";
 /** The section holding the page you're on, if any. */
 export const groupOf = (pathname: string) => NAV.find((n) => n.group && navActive(n.href, pathname))?.group;
 /** What a guided tour step points at for each menu item: `nav-leads`, `nav-home`… (see components/training). */
 export const navKey = (href: string) => `nav-${href === "/app" ? "home" : href.slice(5)}`;
-export const MOBILE_PRIMARY = ["/app", "/app/projects", "/app/leads", "/app/tasks"];
+export const MOBILE_PRIMARY = ["/app", "/app/leads", "/app/pipeline", "/app/tasks"];

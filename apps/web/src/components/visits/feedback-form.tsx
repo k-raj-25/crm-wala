@@ -147,7 +147,7 @@ export function FeedbackForm({ feedback, open, onOpenChange }: { feedback: Visit
   );
 }
 
-/** Opens the form for one site visit's feedback (used by the Site visits tab and lead Visits card). */
+/** Opens the form for one site visit's feedback (used by the Site visits of a lead). */
 export function useFeedbackOpener() {
   const [fb, setFb] = React.useState<VisitFeedback | null>(null); const toast = useToast();
   const open = async (id: string) => { try { setFb(await api.get<VisitFeedback>(`/api/v1/visit-feedback/${id}`)); } catch (e) { toast.error("Couldn't open the feedback", (e as Error).message); } };
