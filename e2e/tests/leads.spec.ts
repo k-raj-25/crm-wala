@@ -109,10 +109,10 @@ test.describe("leads", () => {
     await page.goto("/app/leads");
     await page.getByPlaceholder("Search leads by name, phone or email…").fill("Aarti Desai");
     await page.getByRole("link", { name: "Aarti Desai" }).first().click();
-    await page.waitForURL(/\/app\/leads\/[0-9a-f-]{36}/);
+    await page.waitForURL(/[?&]lead=[0-9a-f-]{36}/);
     await settled(page);
     await expect(page.getByText("Aarti Desai").first()).toBeVisible();
-    await expect(page.getByRole("tab", { name: /activities/i }).first()).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
     expect(errors).toEqual([]);
   });
 

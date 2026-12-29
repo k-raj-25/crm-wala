@@ -16,7 +16,6 @@ import { funnelDates, funnelLabel } from "@/lib/sales-funnel";
 import { PLACE_PARAMS, placeFrom, usePlaces } from "@/lib/places";
 import { PageContainer, PageHeader } from "../shell/page";
 import { useHoldToReorder } from "./hold-to-reorder";
-import { navigate } from "../shell/pending-nav";
 import { useUI } from "../shell/ui-context";
 import type { EntityConfig, FilterDef, Row } from "./types";
 
@@ -89,7 +88,7 @@ export function EntityList({ cfg, heading, embedded, actions, cards }: { cfg: En
   React.useEffect(() => { if ((params.get("q") ?? "") !== dsearch) setParam("q", dsearch || null); }, [dsearch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const page = Number(params.get("page") ?? 1), perPage = Number(params.get("per_page") ?? 25), sort = params.get("sort") ?? cfg.defaultSort;
-  const urlParams = Object.fromEntries([...params.entries()].filter(([k]) => !["page", "per_page", "sort", "view", "mode", "ai"].includes(k)));
+  const urlParams = Object.fromEntries([...params.entries()].filter(([k]) => !["page", "per_page", "sort", "view", "mode", "ai", "lead"].includes(k)));
   const apiParams = { ...cards?.params, ...urlParams, ...(embedded?.q ? { q: embedded.q } : {}), ...(embedded?.owner_id ? { owner_id: embedded.owner_id } : {}), ...(embedded?.priority ? { priority: embedded.priority } : {}) };
   const key = [cfg.key, { ...apiParams, page, perPage, sort }];
   const list = useQuery({ queryKey: key, queryFn: () => api.page<Row>(cfg.endpoint, { ...apiParams, page, per_page: perPage, sort }), placeholderData: keepPreviousData, refetchInterval: cards ? 60_000 : undefined }); // Pipeline follows what teammates change
@@ -253,8 +252,9 @@ export function EntityList({ cfg, heading, embedded, actions, cards }: { cfg: En
                         filter={defs.length ? defs.map((f) => <FilterField key={f.param} def={f} params={params} set={setParam} setMany={setParams} />) : undefined}
                         filterActive={keys.some((k) => !!params.get(k))} onFilterClear={() => setParams(Object.fromEntries(keys.map((k) => [k, null])))}>{c.label}</TH>;
                     })}</TR></THead>
+                  {/* a click anywhere on the row presses the row's own link, so a page that opens links its own way (LeadWindow) covers both */}
                   <tbody>{rows.map((r, i) => (
-                    <TR key={r.id} data-tour={i === 0 ? "list-row" : undefined} data-selected={selected.has(r.id) || undefined} className={cn("group cursor-pointer hover:bg-surface-hover", selected.has(r.id) && "bg-primary-soft/40")} onMouseEnter={() => router.prefetch(cfg.href(r))} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a,input,[role=checkbox],[role=combobox],[role=menuitem]")) return; navigate(router, cfg.href(r)); }}>
+                    <TR key={r.id} data-tour={i === 0 ? "list-row" : undefined} data-selected={selected.has(r.id) || undefined} className={cn("group cursor-pointer hover:bg-surface-hover", selected.has(r.id) && "bg-primary-soft/40")} onMouseEnter={() => router.prefetch(cfg.href(r))} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a,input,[role=checkbox],[role=combobox],[role=menuitem]")) return; e.currentTarget.querySelector<HTMLAnchorElement>(`a[href="${cfg.href(r)}"]`)?.click(); }}>
                       <TD className="pl-4" sticky={{ left: 0 }}><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label="Select row" /></TD>
                       {columns.map((c, ci) => <TD key={c.key} col={c.key} sticky={ci === 0 ? { left: CHECK_W, edge: true } : undefined} className={cn("overflow-hidden text-ellipsis whitespace-nowrap", c.align === "right" && "text-right", c.className)}>{c.render(r, ctx)}</TD>)}
                     </TR>))}</tbody>

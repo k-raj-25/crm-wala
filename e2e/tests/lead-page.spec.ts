@@ -4,8 +4,8 @@ import { test, expect, devices, type Page } from "@playwright/test";
 import { api, authFile, settled, uniq, uniquePhone, watchErrors, type Role } from "./helpers";
 
 /**
- * The lead page and the tabbed edit drawer.
- *  - opening a lead from the list goes to the full lead page, with the profile, notes & follow-ups and visits always on the right
+ * The lead window, the lead page and the tabbed edit drawer.
+ *  - opening a lead from the list shows it in a large window over the list, with the profile and follow-ups always on the right
  *  - one view shows details, activity, follow-ups, visits and the quick actions
  *  - Edit is a side drawer with three tabs
  *  - it holds up on a phone, in light and dark, in all three looks, and with thousands of leads behind it
@@ -28,37 +28,58 @@ async function openFromList(page: Page, name: string) {
   const link = page.getByRole("link", { name: new RegExp(name) }).first();
   await expect(link).toBeVisible();
   await link.click();
-  await expect(page).toHaveURL(/\/app\/leads\/[^/?]+/);
+  await expect(page).toHaveURL(/\/app\/leads\?.*lead=/);
   await expect(page.locator(PANEL)).toBeVisible();
 }
 
 test.describe("lead page (owner)", () => {
   test.use({ storageState: authFile("owner") });
 
-  test("opening a lead shows the full page with the profile, notes & follow-ups and visits on the right", async ({ page }) => {
+  test("opening a lead shows it in a window with the profile and follow-ups on the right", async ({ page }) => {
     const errors = watchErrors(page);
     const lead = await makeLead(page);
     try {
       await openFromList(page, lead.first);
-      await expect(page).toHaveURL(new RegExp(`/app/leads/${lead.id}$`));          // the link still works and is shareable
+      await expect(page).toHaveURL(new RegExp(`lead=${lead.id}`));          // a refresh opens it again
       const panel = page.locator(PANEL);
       await expect(panel.locator("h1").filter({ hasText: lead.full })).toBeVisible();
-      // no slide-over: it is a page of its own, and the right-hand cards sit beside the tabs
-      await expect(page.locator("[data-lead-panel]")).toHaveCount(0);
       await expect(panel.locator('[data-col="side"]')).toBeVisible();
-      // everything a rep needs in one view: the bar (where you are, Lead actions, Stage), the header with the facts and big buttons,
-      // the tabs, the profile, notes & follow-ups and visits
-      await expect(panel.getByRole("link", { name: /Leads/ })).toContainText("Leads"); await expect(panel.locator("h1")).toContainText(lead.full);
+      // everything a rep needs in one view: the header with the facts and big buttons, the tabs, the profile and follow-ups
+      await expect(panel.locator("h1")).toContainText(lead.full);
       await expect(panel.locator('[data-action="lead-actions"]')).toBeVisible();
       await expect(panel.locator('[data-action="status"]')).toContainText(/^Stage: /);
       for (const k of ["age", "contacted", "owner"]) await expect(panel.locator(`[data-meta="${k}"]`)).toBeVisible();
       await expect(panel.locator('[data-chip="score"]')).toBeVisible();
       await expect(panel.locator('[data-card="lead-profile"]').getByRole("tab")).toHaveText(["Lead Profile", "Requirements"]);
       await expect(panel.locator('[data-row="mobile"]')).toBeVisible();
-      await expect(panel.getByRole("tab", { name: /activities/i })).toHaveAttribute("aria-selected", "true");
+      await expect(panel.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
       await expect(panel.locator('[data-card="follow-ups"]')).toBeVisible();
-      await expect(panel.locator('[data-card="visits"]')).toBeVisible();
+      for (const s of ["Notes", "Site visits", "Tasks", "Files", "Deals"]) await expect(panel.getByRole("region", { name: s })).toBeAttached();   // one tab, every section
       await expect(panel.locator('[data-card="lead-profile"]').getByRole("button", { name: "Edit details" })).toBeVisible();
+      expect(errors).toEqual([]);
+    } finally { await remove(page, lead.id); }
+  });
+
+  test("closing the window leaves the list as it was, by Back, Esc or the X; a refresh opens it again", async ({ page }) => {
+    const errors = watchErrors(page);
+    const lead = await makeLead(page);
+    try {
+      await openFromList(page, lead.first);
+      const win = page.locator("[data-lead-window]"); const search = page.getByPlaceholder(SEARCH);
+      const closed = async () => { await expect(win).toHaveCount(0); await expect(page).not.toHaveURL(/lead=/); await expect(page).toHaveURL(/[?&]q=/); await expect(search).toHaveValue(lead.first); };
+      await page.goBack(); await closed();
+      const row = page.locator("tbody tr").first();
+      await row.locator("td").nth(3).click(); await expect(win).toBeVisible();              // anywhere on the row
+      const note = win.getByPlaceholder(/Write a note/); await note.fill("half a note");
+      await page.keyboard.press("Escape"); await expect(note).toHaveValue("half a note");   // Esc never drops what is being typed
+      await win.locator("h1").click(); await page.keyboard.press("Escape"); await closed();
+      await row.locator("td").nth(3).click(); await expect(win).toBeVisible();
+      await page.reload(); await expect(win.locator("h1")).toContainText(lead.full);
+      await win.getByRole("button", { name: "Close" }).click(); await closed();
+      await row.locator("td").nth(3).click();
+      await win.getByRole("link", { name: "Open full page" }).click();
+      await expect(page).toHaveURL(new RegExp(`/app/leads/${lead.id}$`)); await expect(win).toHaveCount(0);
+      await expect(page.locator(PANEL)).toHaveAttribute("data-lead-view", "page");
       expect(errors).toEqual([]);
     } finally { await remove(page, lead.id); }
   });

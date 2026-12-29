@@ -7,7 +7,7 @@ import { api, authFile, settled, uniq, uniquePhone, watchErrors } from "./helper
  * The lead view "at a glance": only what matters shows first, the rest is one click or a scroll away.
  *  - the profile card has two read-only tabs, Lead Profile and Requirements; Edit details opens the form
  *  - a long list of areas shows three and a "+N more" count
- *  - Follow-up shows the next one big, then three more to-dos; Visits starts closed with one line of what is inside; flats that fit sit in the Matches tab
+ *  - Follow-up shows the next one big, then three more to-dos; the Overview tab holds the notes, visits, to-dos, files and deals; flats that fit sit in the Matches tab
  *  - what a person keeps open is remembered on their device
  *  - it holds up with a heavy lead, an empty lead, a very long name, on a phone, and in every look, text size and spacing
  */
@@ -42,6 +42,7 @@ async function openLead(page: Page, id: string) {
   await expect(page.locator('[data-card="lead-profile"]')).toBeVisible();
 }
 const card = (page: Page, name: string) => page.locator(`[data-card="${name}"]`);
+const section = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 async function noSideScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, "the page is wider than the screen").toBeLessThanOrEqual(1);
@@ -77,10 +78,9 @@ test.describe("lead at a glance (owner)", () => {
       await c.getByRole("button", { name: "+5 more" }).click();
       for (const a of AREAS) await expect(c.getByText(a, { exact: true })).toBeVisible();
       await expect(c.locator("input, textarea")).toHaveCount(0);                               // nothing to edit until Edit details
-      for (const t of ["investor", "Met at the property expo"]) await expect(page.locator(VIEW).getByText(t)).toHaveCount(0);
-      // the note saved with the lead is kept, in the Notes tab
-      await page.getByRole("tab", { name: "Notes", exact: true }).click();
-      await expect(page.locator("[data-lead-note]")).toContainText("Husband works in Dubai");
+      for (const t of ["investor", "Met at the property expo"]) await expect(c.getByText(t)).toHaveCount(0);
+      // the note saved with the lead is kept, with the notes
+      await expect(section(page, "Notes").locator("[data-lead-note]")).toContainText("Husband works in Dubai");
       expect(errors).toEqual([]);
     } finally { await remove(page, lead.id); }
   });
@@ -159,24 +159,18 @@ test.describe("lead at a glance (owner)", () => {
     } finally { await remove(page, lead.id); }
   });
 
-  test("Visits starts closed and says what is inside; flats that fit are in the Matches tab", async ({ page }) => {
+  test("Overview shows the visits with their count; flats that fit are in the Matches tab", async ({ page }) => {
     const errors = watchErrors(page);
     const lead = await makeLead(page, { bhk: "2 BHK", intent: "buy", budget_max: 9000000 });
     try {
       await addVisits(page, lead.id, 1, 0);
       await openLead(page, lead.id);
-      await expect(card(page, "visits").locator("button[aria-expanded]")).toHaveAttribute("aria-expanded", "false");
-      await expect(card(page, "visits")).toContainText(/Last: .* · Completed/i);
-      await expect(card(page, "visits")).toContainText("(1)");
-      await expect(card(page, "visits").locator("li")).toHaveCount(0);
-      await card(page, "visits").locator("button[aria-expanded]").click();
-      await expect(card(page, "visits").locator("li")).toHaveCount(1);
+      await expect(section(page, "Site visits")).toContainText("(1)");
+      await expect(section(page, "Site visits")).toContainText("Site visit 1");
       await page.getByRole("tab", { name: /matches/i }).click();
       await expect(card(page, "flats")).toContainText(/Based on their budget|Nothing in your inventory|best 3/);
-      await page.getByRole("tab", { name: /activities/i }).click();
-      // the buttons on a closed card still work
-      await card(page, "visits").locator("button[aria-expanded]").click();
-      await card(page, "visits").getByRole("button", { name: "New visit" }).click();
+      await page.getByRole("tab", { name: "Overview" }).click();
+      await section(page, "Site visits").getByRole("button", { name: "New visit" }).click();
       await expect(page.getByRole("dialog").last()).toBeVisible();
       await page.keyboard.press("Escape");
       // the follow-up is never hidden
@@ -186,21 +180,19 @@ test.describe("lead at a glance (owner)", () => {
     } finally { await remove(page, lead.id); }
   });
 
-  test("the profile card always starts on Lead Profile; other blocks stay as the person left them", async ({ page }) => {
+  test("the profile card always starts on Lead Profile", async ({ page }) => {
     const a = await makeLead(page, { bhk: "2 BHK" }); const b = await makeLead(page, { bhk: "4 BHK" });
     try {
       await openLead(page, a.id);
       await card(page, "lead-profile").getByRole("tab", { name: "Requirements" }).click();
-      await card(page, "visits").locator("button[aria-expanded]").click();
       await openLead(page, b.id);
       await expect(card(page, "lead-profile").getByRole("tab", { name: "Lead Profile" })).toHaveAttribute("aria-selected", "true");
-      await expect(card(page, "visits").locator("button[aria-expanded]")).toHaveAttribute("aria-expanded", "true");
       await page.reload();
       await expect(card(page, "lead-profile").getByRole("tab", { name: "Lead Profile" })).toHaveAttribute("aria-selected", "true");
     } finally { await remove(page, a.id); await remove(page, b.id); }
   });
 
-  test("a heavy lead: 12 to-dos and 9 visits show the next three and the visit coming up, the rest is one click away", async ({ page }) => {
+  test("a heavy lead: 12 to-dos and 9 visits show the next three beside the full lists, one click away", async ({ page }) => {
     const errors = watchErrors(page);
     const lead = await makeLead(page, { locations: AREAS, tags: TAGS });
     try {
@@ -209,21 +201,19 @@ test.describe("lead at a glance (owner)", () => {
       for (let i = 0; i < 15; i++) await api(page, "POST", "/api/v1/notes", { body: `Glance note ${i + 1}`, lead_id: lead.id });
       const t0 = Date.now();
       await openLead(page, lead.id);
-      const fu = card(page, "follow-ups"); const visits = card(page, "visits");
+      const fu = card(page, "follow-ups"); const visits = section(page, "Site visits");
       await expect(fu.locator("[data-tasks] li")).toHaveCount(3);
       expect(Date.now() - t0, "a heavy lead took too long to show").toBeLessThan(8000);
       // the CRM may add its own first-call to-do to a new lead, so count what is really open
       const open = ((await api(page, "GET", `/api/v1/tasks?lead_id=${lead.id}&per_page=50`)).data as { status: string }[]).filter((t) => t.status !== "completed").length;
       expect(open).toBeGreaterThanOrEqual(12);
       await expect(visits).toContainText("(9)");
-      await expect(visits).toContainText(/Next: /);                                           // the visit coming up, without opening anything
-      await visits.locator("button[aria-expanded]").click();
-      await expect(visits.locator("li")).toHaveCount(4);
       await noSideScroll(page);
-      await visits.getByRole("button", { name: "See all 9" }).click();
-      await expect(page.getByRole("tab", { name: /site visits/i })).toHaveAttribute("aria-selected", "true");
-      await fu.getByRole("button", { name: `+${open - 4} more in the Tasks tab` }).click();
-      await expect(page.getByRole("tab", { name: /tasks/i })).toHaveAttribute("aria-selected", "true");
+      await page.getByRole("navigation", { name: "Overview sections" }).getByRole("button", { name: /^Deals/ }).click();
+      await expect(section(page, "Deals")).toBeInViewport();
+      await page.getByRole("tab", { name: /activities/i }).click();
+      await fu.getByRole("button", { name: `+${open - 4} more tasks` }).click();              // from another tab, straight to the section
+      await expect(section(page, "Tasks").getByText(/^Tasks/).first()).toBeInViewport();
       expect(errors).toEqual([]);
     } finally { await remove(page, lead.id); }
   });
@@ -237,8 +227,7 @@ test.describe("lead at a glance (owner)", () => {
       await openLead(page, r.data.id);
       const req = card(page, "lead-profile");
       await expect(req.locator('[data-row="alternate_phone"]')).toContainText("—");
-      await expect(card(page, "visits")).toContainText("No visits scheduled");
-      await expect(card(page, "visits")).toContainText("(0)");
+      for (const n of ["Notes", "Site visits", "Files", "Deals"]) await expect(section(page, n)).toContainText("(0)");
       await noSideScroll(page);
       expect(errors).toEqual([]);
     } finally { await remove(page, r.data.id); }
@@ -253,7 +242,7 @@ test.describe("lead at a glance (owner)", () => {
       await page.getByRole("link", { name: new RegExp(lead.first) }).first().click();
       const panel = page.locator("[data-lead-view]");
       await panel.locator('[data-card="lead-profile"]').getByRole("tab", { name: "Requirements" }).click();
-      await expect(panel.locator('[data-card="visits"] button[aria-expanded]')).toHaveAttribute("aria-expanded", "false");
+      await expect(panel.getByRole("region", { name: "Site visits" })).toBeVisible();
       await panel.locator('[data-card="lead-profile"]').getByRole("button", { name: "+5 more" }).click();
       await expect(panel.getByText("Sohna Road", { exact: true })).toBeVisible();
     } finally { await remove(page, lead.id); }
@@ -371,7 +360,7 @@ test.describe("lead at a glance (sales rep)", () => {
     await page.locator("a[href^='/app/leads/']").filter({ hasNotText: /Glance|Panel|Look|Bare|Compare|Test/ }).first().click();
     const panel = page.locator("[data-lead-view]");
     await expect(panel.locator('[data-card="lead-profile"]')).toBeVisible();
-    await expect(panel.locator('[data-card="visits"] button[aria-expanded]')).toHaveAttribute("aria-expanded", "false");
+    await expect(panel.getByRole("region", { name: "Site visits" })).toBeVisible();
     await expect(panel.locator("[data-band]")).not.toContainText(/\b\d{10}\b/);                 // the Call button shows the number masked
     await expect(panel.locator('[data-card="lead-profile"]')).not.toContainText(/\b\d{10}\b/);
     expect(errors).toEqual([]);
@@ -419,7 +408,6 @@ for (const look of LOOKS) {
             await shot("");
             // open everything: still nothing runs off the side
             await card(page, "lead-profile").getByRole("tab", { name: "Requirements" }).click();
-            await card(page, "visits").locator("button[aria-expanded]").click();
             await page.locator('[data-action="lead-actions"]').click();                       // the Lead actions menu fits too
             await expect(page.getByRole("menuitem", { name: "Refresh" })).toBeVisible();
             await page.keyboard.press("Escape");
