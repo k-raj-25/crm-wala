@@ -375,8 +375,8 @@ def put_setting(key):
         raise not_found("Setting")
     d = parse(SettingIn)
     v = d.value
-    if key in ("trial_days", "grace_days") and not (isinstance(v.get("value"), int) and 0 <= v["value"] <= 365):
-        raise ApiError(422, "validation_error", "Enter a whole number of days between 0 and 365", {"value": "Invalid"})
+    if key in ("trial_days", "grace_days", "database_person_day", "database_company_month", "database_trial_month") and not (isinstance(v.get("value"), int) and 0 <= v["value"] <= 365):
+        raise ApiError(422, "validation_error", "Enter a whole number between 0 and 365", {"value": "Invalid"})
     if key in ("signups_enabled", "maintenance_mode", "allow_sleep") and not isinstance(v.get("value"), bool):
         raise ApiError(422, "validation_error", "Choose on or off", {"value": "Invalid"})
     if key == "sales_contact":

@@ -179,14 +179,10 @@ def _email_admins(ws: Workspace, user: User) -> None:
     from flask import current_app
     from markupsafe import escape
 
-    from app.models import AdminUser
     from app.services import email as email_service
 
-    to = {a.email for a in db.session.query(AdminUser).filter(AdminUser.status == "active")}
-    to |= {e.strip() for e in current_app.config.get("OPS_ALERT_EMAILS", "").split(",") if "@" in e}
     link = current_app.config["ADMIN_ORIGIN"].rstrip("/") + f"/workspaces/{ws.id}"
-    html = (f"<div style='font-family:system-ui,sans-serif;font-size:14px;line-height:1.5'><p><b>{escape(ws.name)}</b> wants to renew. Their trial has ended.</p>"
+    html = (f"<p><b>{escape(ws.name)}</b> wants to renew. Their trial has ended.</p>"
             f"<p>Call <b>{escape(ws.renewal_phone)}</b> ({escape(user.name)}, {escape(user.email)}).</p>"
-            f"<p><a href='{escape(link)}'>Open the workspace in the Admin panel</a></p></div>")
-    for addr in sorted(to):
-        email_service.send_raw(addr, f"[Urgent] {ws.name} wants to renew: call {ws.renewal_phone}", html, template_key="renewal_request", urgent=True)
+            f"<p><a href='{escape(link)}'>Open the workspace in the Admin panel</a></p>")
+    email_service.email_admins(f"[Urgent] {ws.name} wants to renew: call {ws.renewal_phone}", html, template_key="renewal_request", urgent=True)

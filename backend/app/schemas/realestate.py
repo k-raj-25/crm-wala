@@ -78,7 +78,7 @@ class ProjectIn(Schema):
     cover_url: str | None = Field(default=None, max_length=500)
     owner_id: uuid.UUID | None = None
     tags: list[str] = Field(default_factory=list, max_length=25)
-    sizes: list[ProjectSize] = Field(default_factory=list, max_length=20)
+    sizes: list[ProjectSize] = Field(default_factory=list, max_length=40)
     video_url: str | None = Field(default=None, max_length=500)
     custom: dict[str, Any] = Field(default_factory=dict)
     facts: ProjectFacts = Field(default_factory=ProjectFacts)
