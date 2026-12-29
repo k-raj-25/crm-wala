@@ -5090,5 +5090,9 @@
 "Someone has already been in touch with this lead.": "इस लीड से पहले ही बात हो चुकी है।",
 "A site visit has already taken place.": "साइट विज़िट पहले ही हो चुकी है।",
 "Closing needs a deal. Move the lead to Negotiation or Token paid first.": "बंद करने के लिए डील चाहिए। पहले लीड को मोलभाव या टोकन दिया में ले जाएँ।",
-"You may not have access to this move.": "शायद आपको इसकी अनुमति नहीं है।"
+"You may not have access to this move.": "शायद आपको इसकी अनुमति नहीं है।",
+"Funnel": "फ़नल",
+"Flow": "फ़्लो",
+"Shown as % of all potential leads": "सभी संभावित लीड का %",
+"Shown as % of all hot leads": "सभी हॉट लीड का %"
 }

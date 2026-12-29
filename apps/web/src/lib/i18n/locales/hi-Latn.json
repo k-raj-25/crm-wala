@@ -4015,5 +4015,7 @@
 "Closing needs a deal. Move the lead to Negotiation or Token paid first.": "Close karne ke liye deal chahiye. Pehle lead ko Negotiation ya Token paid mein le jayein.",
 "You may not have access to this move.": "Shayad aapko iski permission nahi hai.",
 "Cards": "Cards",
-"Board": "Board"
+"Board": "Board",
+"Shown as % of all potential leads": "sabhi potential leads ka %",
+"Shown as % of all hot leads": "sabhi hot leads ka %"
 }
