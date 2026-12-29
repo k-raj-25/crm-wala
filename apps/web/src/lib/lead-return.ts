@@ -5,7 +5,8 @@ export type LeadReturn = { id: string; name: string; tab: string; y: number; /**
 const KEY = "crm-lead-return";
 
 export const leadReturn = {
-  get(): LeadReturn | null { try { return JSON.parse(sessionStorage.getItem(KEY) ?? "null"); } catch { return null; } },
+  // an entry saved before `href` existed was always left from the full page
+  get(): LeadReturn | null { try { const r = JSON.parse(sessionStorage.getItem(KEY) ?? "null"); return r && { href: `/app/leads/${r.id}`, ...r }; } catch { return null; } },
   set(r: LeadReturn) { try { sessionStorage.setItem(KEY, JSON.stringify(r)); } catch {} },
   clear() { try { sessionStorage.removeItem(KEY); } catch {} },
 };

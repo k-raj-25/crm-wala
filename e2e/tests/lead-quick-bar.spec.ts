@@ -75,6 +75,18 @@ for (const [size, use] of [["desktop", {}], ["tablet", { viewport: { width: 800,
       await api(page, "DELETE", `/api/v1/leads/${lead.id}`);
     });
 
+    test("a way back saved before the lead window existed still works", async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.goto("/app/projects"); const lead = await makeLead(page);
+      const old = () => page.evaluate((l) => sessionStorage.setItem("crm-lead-return", JSON.stringify({ id: l.id, name: l.name, tab: "overview", y: 0 })), lead); // no href
+      await settled(page); await old(); await page.reload();   // seeded here because the leads list clears it while loading
+      await expect(page.getByRole("link", { name: `Back to ${lead.name}` })).toHaveAttribute("href", `/app/leads/${lead.id}`);
+      await old(); await page.goto("/app/tasks"); await settled(page);
+      expect(await page.evaluate(() => sessionStorage.getItem("crm-lead-return"))).toBeNull();
+      expect(errors).toEqual([]);
+      await api(page, "DELETE", `/api/v1/leads/${lead.id}`);
+    });
+
     test("Compare shows how many are picked, and the floating compare strip stays off the lead", async ({ page }) => {
       await page.goto("/app/leads"); const lead = await makeLead(page);
       const units = (await api(page, "GET", "/api/v1/units?per_page=2")).data as { id: string; number: string }[];
