@@ -21,7 +21,6 @@ export const NAV: NavItem[] = [
   { href: "/app/calendar", label: "Calendar", icon: CalendarDays, perm: "meetings.read", feature: "team_chat", chord: "k", group: "work" },
   { href: "/app/attendance", label: "Attendance", icon: Clock, chord: "e", group: "work" },
   { href: "/app/leads", label: "Leads", icon: Users, perm: "leads.read", chord: "l", group: "sales" },
-  { href: "/app/contacts", label: "Clients", icon: UserRound, perm: "contacts.read", chord: "c", group: "sales" },
   { href: "/app/pipeline", label: "Pipeline", icon: Kanban, perm: "deals.read", chord: "p", group: "sales" },
   { href: "/app/visit-feedback", label: "Visit feedback", icon: MessageSquareHeart, perm: "meetings.read", feature: "map", chord: "f", group: "sales" },
   // queries from brokers outside the CRM: their flat needs a buyer/tenant, or their client needs a flat
@@ -29,6 +28,8 @@ export const NAV: NavItem[] = [
   { href: "/app/campaigns", label: "Campaigns", icon: Megaphone, perm: "campaigns.manage", feature: "whatsapp_integration", chord: "m", group: "sales" },
   { href: "/app/projects", label: "Projects", icon: Building2, perm: "projects.read", chord: "b", group: "properties" },
   { href: "/app/inventory", label: "Inventory", icon: DoorOpen, perm: "units.read", chord: "v", group: "properties" },
+  // people whose flats we sell or let; buyers and tenants are leads
+  { href: "/app/contacts", label: "Flat owners", icon: UserRound, perm: "contacts.read", chord: "c", group: "properties" },
   { href: "/app/rentals", label: "Rentals", icon: FileClock, perm: "units.read", feature: "rentals", chord: "y", group: "properties" },
   // societies on a map: the office, distances, the site-visit route and Client mode
   { href: "/app/map", label: "Map", icon: MapPinned, perm: "projects.read", feature: "map", chord: "q", group: "properties" },

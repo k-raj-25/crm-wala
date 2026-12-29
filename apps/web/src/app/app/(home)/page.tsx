@@ -70,7 +70,7 @@ export default function Home() {
     { done: counts.data.projects > 0, title: "Add your first project", description: "Draw the building and see every flat.", href: "/app/projects?new=1", cta: "Add a project" },
     { done: counts.data.leads > 0, title: "Add an enquiry", description: "Who is looking, for what, and the budget.", href: "/app/leads", cta: "Add a lead" },
     
-    { done: counts.data.deals > 0, title: "Start a deal", description: "Link a client to the flat they want.", href: "/app/pipeline/deals", cta: "Open deals board" },
+    { done: counts.data.deals > 0, title: "Start a deal", description: "Link a lead to the flat they want.", href: "/app/pipeline/deals", cta: "Open deals board" },
     { done: counts.data.won > 0, title: "Close a sale", description: "Drag it to Closed — the flat turns sold on the building.", href: "/app/pipeline/deals", cta: "Go to deals board" },
     { done: counts.data.team > 1, title: "Invite your team", description: "Share one live view of inventory.", href: "/app/settings/team", cta: "Invite people" },
   ] : [];

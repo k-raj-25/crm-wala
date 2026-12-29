@@ -6,7 +6,7 @@ RESOURCES = {
     "projects": "Projects",
     "units": "Inventory",
     "leads": "Leads",
-    "contacts": "Contacts",
+    "contacts": "Flat owners",
     "companies": "Companies",
     "deals": "Deals",
     "tasks": "Tasks",
@@ -80,7 +80,7 @@ SYSTEM_ROLES: dict[str, dict] = {
            "team.read", "integrations.manage", "phones.reveal", "calls.place"],
     },
     "sales_rep": {
-        "name": "Sales Representative", "rank": 40, "description": "Work leads, contacts, deals and tasks.",
+        "name": "Sales Representative", "rank": 40, "description": "Work leads, deals and tasks.",
         "permissions": _rw(*_CORE, delete=False) + ["pipelines.read", "automations.read", "leads.convert", "deals.close",
                                                     "data.export", "reports.read", "ai.use", "team.read", "calls.place"],
     },

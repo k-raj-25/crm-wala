@@ -237,7 +237,7 @@ def flat_statuses(ws=None) -> list[dict]:
     return list((ws.settings or {}).get("flat_statuses", [])) if ws is not None else []
 
 
-def apply_status(unit: Unit, status: str, *, note: str | None = None, lead_id=None, contact_id=None, hold_hours: int | None = None, user_id=None) -> None:
+def apply_status(unit: Unit, status: str, *, note: str | None = None, lead_id=None, hold_hours: int | None = None, user_id=None) -> None:
     custom = next((c for c in flat_statuses() if c["key"] == status), None)
     if custom:
         status = custom["base"]
@@ -260,15 +260,10 @@ def apply_status(unit: Unit, status: str, *, note: str | None = None, lead_id=No
         unit.hold_lead_id = lead_id
     else:
         unit.hold_until = unit.held_by = None
-        unit.hold_lead_id = lead_id if status == "booked" else None
-    if status in ("booked", "sold", "rented"):
-        if contact_id:
-            unit.occupant_contact_id = contact_id
-    elif status in ("vacant", "for_sale", "for_rent", "on_hold"):
-        unit.occupant_contact_id = None if status != "on_hold" else unit.occupant_contact_id
+        unit.hold_lead_id = lead_id if status in ("booked", "sold", "rented") else None  # the buyer or tenant
     unit.status, unit.status_changed_at = status, now
     log_event(unit, "status", from_status=before, to_status=status, from_custom=before_custom, to_custom=after_custom, note=note,
-              lead_id=lead_id, contact_id=contact_id, user_id=user_id)
+              lead_id=lead_id, user_id=user_id)
 
 
 def release_expired_holds(workspace_id=None) -> int:
@@ -546,9 +541,11 @@ def sync_deal_to_unit(deal, stage_kind: str) -> None:
     unit = db.session.get(Unit, deal.unit_id)
     if unit is None or unit.deleted_at is not None:
         return
-    if stage_kind == "won":
-        status = "rented" if (unit.status in ("for_rent", "rented") or (unit.monthly_rent and not unit.sale_price)) else "sold"
-        apply_status(unit, status, note=f"Deal won: {deal.name}", contact_id=deal.contact_id)
+    if stage_kind == "won" and unit.status in ("sold", "rented"):  # marked by hand already: only the buyer may be missing
+        unit.hold_lead_id = unit.hold_lead_id or deal.lead_id
+    elif stage_kind == "won":
+        status = "rented" if (unit.status == "for_rent" or (unit.monthly_rent and not unit.sale_price)) else "sold"
+        apply_status(unit, status, note=f"Deal won: {deal.name}", lead_id=deal.lead_id)
     elif unit.status in ("on_hold", "booked"):
         apply_status(unit, _fallback_status(unit), note=f"Deal lost: {deal.name}")
 

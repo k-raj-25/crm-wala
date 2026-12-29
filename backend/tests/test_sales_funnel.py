@@ -24,12 +24,12 @@ def _list(cl, key, qs=""):
 
 
 def _deal(cl, lead, *stages):
-    """Turns the lead into a client with a deal, then moves the deal through the named stages."""
+    """Starts a deal for the lead, then moves the deal through the named stages."""
     ids = {s["name"]: s["id"] for s in cl.get("/api/v1/pipelines").get_json()["data"][0]["stages"]}
-    r = cl.post(f"/api/v1/leads/{lead['id']}/convert", json={"create_deal": True, "deal_value": 100, "stage_id": ids[stages[0]]})
-    assert r.status_code == 200, r.get_json()
+    r = cl.post("/api/v1/deals", json={"name": "Deal", "lead_id": lead["id"], "value": 100, "stage_id": ids[stages[0]]})
+    assert r.status_code == 201, r.get_json()
     for s in stages[1:]:
-        r2 = cl.post(f"/api/v1/deals/{r.get_json()['data']['deal_id']}/move", json={"stage_id": ids[s]})
+        r2 = cl.post(f"/api/v1/deals/{r.get_json()['data']['id']}/move", json={"stage_id": ids[s]})
         assert r2.status_code == 200, r2.get_json()
 
 

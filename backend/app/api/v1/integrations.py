@@ -9,7 +9,7 @@ from app.core.auth import protect
 from app.core.errors import ApiError, bad_request, not_found
 from app.core.responses import ok
 from app.extensions import db
-from app.models import Contact, Integration
+from app.models import Integration, Lead
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.services import accounts, activities, audit, integrations as svc, portal_leads
@@ -169,15 +169,15 @@ def sync(provider):
             raise ApiError(502, "sync_failed", result["error"])
         return ok({"imported": result["created"], "result": result, "integration": svc.public_view(provider, i)})
     if provider == "google_contacts" and i.mode == "sandbox":
-        check_limit(g.workspace, "contacts", 5)
+        check_limit(g.workspace, "leads", 5)
         samples = [("Priya", "Nair", "priya.nair@example.org", "Product Manager"), ("Arjun", "Mehta", "arjun.mehta@example.org", "Founder"), ("Sana", "Khan", "sana.khan@example.org", "Marketing Lead"),
                    ("Rohan", "Das", "rohan.das@example.org", "Operations"), ("Meera", "Iyer", "meera.iyer@example.org", "Director")]
         for f, l, e, t in samples:
-            if not db.session.query(Contact.id).filter(Contact.workspace_id == g.workspace.id, Contact.email == e, Contact.deleted_at.is_(None)).first():
-                c = Contact(workspace_id=g.workspace.id, first_name=f, last_name=l, email=e, job_title=t, owner_id=g.user.id, tags=["google-sandbox"])
+            if not db.session.query(Lead.id).filter(Lead.workspace_id == g.workspace.id, Lead.email == e, Lead.deleted_at.is_(None)).first():
+                c = Lead(workspace_id=g.workspace.id, first_name=f, last_name=l, email=e, job_title=t, source="import", owner_id=g.user.id, tags=["google-sandbox"])
                 db.session.add(c)
                 db.session.flush()
-                activities.log_activity("created", "Contact imported from Google Contacts (sandbox)", contact_id=c.id)
+                activities.log_activity("created", "Lead imported from Google Contacts (sandbox)", lead_id=c.id)
                 imported += 1
     i.last_synced_at = utcnow()
     db.session.commit()

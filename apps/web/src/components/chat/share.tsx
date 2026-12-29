@@ -87,10 +87,10 @@ export function RecordPicker({ open, onOpenChange, onPick }: { open: boolean; on
     api.get<Record<string, { id: string; title: string; subtitle: string }[]>>("/api/v1/search", { q: dq.trim(), limit: 6 }).then((r) => { if (live) setRes(r); }).catch(() => undefined).finally(() => live && setBusy(false));
     return () => { live = false; };
   }, [dq]);
-  const groups: [string, RecordRef["type"], string][] = [["leads", "lead", "Leads"], ["contacts", "contact", "Clients"], ["deals", "deal", "Deals"], ["projects", "project", "Projects"], ["units", "unit", "Flats"]];
+  const groups: [string, RecordRef["type"], string][] = [["leads", "lead", "Leads"], ["contacts", "contact", "Flat owners"], ["deals", "deal", "Deals"], ["projects", "project", "Projects"], ["units", "unit", "Flats"]];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="Share a record" description="Search for a lead, client, deal, project or flat.">
+      <DialogContent title="Share a record" description="Search for a lead, flat owner, deal, project or flat.">
         <Input icon={<Search />} placeholder="Type a name or flat number" value={q} onChange={(e) => setQ(e.target.value)} autoFocus aria-label="Search records" />
         <div className="mt-3 max-h-80 space-y-3 overflow-y-auto">
           {groups.filter(([k]) => res[k]?.length).map(([k, type, label]) => (

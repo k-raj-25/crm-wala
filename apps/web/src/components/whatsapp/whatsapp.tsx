@@ -405,7 +405,7 @@ export function WhatsAppTab({ entity, id, firstName, name, draft, popup, active 
     dictation.start(DICTATION_LANG[lang] ?? "en-IN");
   };
   const title = name || firstName;
-  const recordWord = entity === "lead" ? "lead" : "client";
+  const recordWord = entity === "lead" ? "lead" : "flat owner";
   return (
     <div className={popup ? "flex h-full min-h-0 flex-col" : "space-y-3"}>
       {!popup && c.wa_marketing && <ConsentRow entity={entity} id={id} consent={c.wa_marketing} canEdit={can(entity === "lead" ? "leads.update" : "contacts.update")} />}
@@ -570,13 +570,12 @@ export function UnitDocuments({ unit, canEdit, defaultLead }: { unit: { id: stri
 
 function SendDocForm({ doc, unitId, defaultLead, onDone }: { doc: UnitDoc; unitId: string; defaultLead?: { id: string; name: string | null } | null; onDone: () => void }) {
   const qc = useQueryClient(); const toast = useToast();
-  const [to, setTo] = React.useState<"lead" | "contact">("lead");
   const [rid, setRid] = React.useState<string | null>(defaultLead?.id ?? null);
   const [caption, setCaption] = React.useState(""); const [busy, setBusy] = React.useState(false);
   const send = async () => {
     setBusy(true);
     try {
-      const m = await api.post<WaMessage>("/api/v1/whatsapp/send", { [`${to}_id`]: rid, file_id: doc.id, unit_id: unitId, caption: caption || undefined });
+      const m = await api.post<WaMessage>("/api/v1/whatsapp/send", { lead_id: rid, file_id: doc.id, unit_id: unitId, caption: caption || undefined });
       toast.success("Sent on WhatsApp", m.kind === "template" ? "They haven't replied in 24 hours, so it went with your brochure template." : undefined);
       ["unit-history", "timeline", "wa-conversation"].forEach((k) => qc.invalidateQueries({ queryKey: [k] })); onDone();
     } catch (e) { toast.error("Couldn't send", errText(e)); } finally { setBusy(false); }
@@ -584,8 +583,7 @@ function SendDocForm({ doc, unitId, defaultLead, onDone }: { doc: UnitDoc; unitI
   return (
     <div className="mb-3 space-y-3 rounded-xl border border-border bg-surface p-4">
       <p className="text-sm">Send <b>{doc.filename}</b> on WhatsApp</p>
-      <div className="flex gap-1">{(["lead", "contact"] as const).map((k) => <button key={k} type="button" onClick={() => { setTo(k); setRid(null); }} aria-pressed={to === k} className={cn("h-8 rounded-full border px-3 text-[0.8125rem] font-medium", to === k ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-muted hover:bg-surface-hover")}>{k === "lead" ? "Lead" : "Client"}</button>)}</div>
-      <Field label="To"><AsyncSelect value={rid} onChange={setRid} endpoint={`/api/v1/${to}s`} initialLabel={to === "lead" && rid === defaultLead?.id ? defaultLead?.name : undefined} placeholder={to === "lead" ? "Search your leads…" : "Search your clients…"} /></Field>
+      <Field label="To"><AsyncSelect value={rid} onChange={setRid} endpoint="/api/v1/leads" initialLabel={rid === defaultLead?.id ? defaultLead?.name : undefined} placeholder="Search your leads…" /></Field>
       <Field label="Message (optional)" hint="Sent with the file when they've written to you in the last 24 hours."><Input value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={1000} placeholder="Here's the floor plan we discussed" /></Field>
       <div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={onDone}>Cancel</Button><Button size="sm" loading={busy} disabled={!rid} onClick={send}><Send /> Send</Button></div>
     </div>

@@ -30,7 +30,7 @@ const KIND: Record<ReminderKind, { label: string; icon: React.ElementType; tone:
   task: { label: "Task", icon: Check, tone: "bg-info-soft text-info" },
   call: { label: "Scheduled call", icon: PhoneCall, tone: "bg-warning-soft text-warning" },
 };
-const RECORD: Record<string, string> = { lead: "lead", contact: "client", company: "company", deal: "deal" };
+const RECORD: Record<string, string> = { lead: "lead", contact: "flat owner", company: "company", deal: "deal" };
 
 /* ---------- the chime: made with Web Audio, so there is no sound file to load ---------- */
 

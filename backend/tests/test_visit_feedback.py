@@ -161,9 +161,9 @@ def test_reps_only_see_feedback_on_leads_they_can_see(app):
 
 def test_a_clients_deal_shows_feedback_from_their_visit(app):
     owner, _ = signup(app)
-    c = owner.post("/api/v1/contacts", json={"first_name": "Ravi", "last_name": "Shah"}).get_json()["data"]
-    deal = owner.post("/api/v1/deals", json={"name": "Ravi — B-1203", "value": 7000000, "contact_id": c["id"]}).get_json()["data"]
-    v = _visit(owner, None, contact_id=c["id"])
+    c = owner.post("/api/v1/leads", json={"first_name": "Ravi", "last_name": "Shah"}).get_json()["data"]
+    deal = owner.post("/api/v1/deals", json={"name": "Ravi — B-1203", "value": 7000000, "lead_id": c["id"]}).get_json()["data"]
+    v = _visit(owner, c["id"])
     owner.patch(f"/api/v1/meetings/{v['id']}", json={"status": "completed"})
     d = next(x for x in owner.get("/api/v1/deals").get_json()["data"] if x["id"] == deal["id"])
     assert d["visit_feedback"]["stage"] == "feedback_pending"

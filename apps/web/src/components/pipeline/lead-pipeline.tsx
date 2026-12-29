@@ -16,6 +16,7 @@ import { FUNNEL_LABELS, STAGE_COLOR, share } from "@/lib/sales-funnel";
 import type { Deal, Lead, Pipeline } from "@/lib/types";
 import { useDial } from "../calls/dial";
 import { DueCell } from "../list/cells";
+import { MarkClientDialog, canMarkClient } from "../leads/mark-client";
 import { EntityList, type Cards } from "../list/entity-list";
 import type { EntityConfig } from "../list/types";
 import { celebrateDeal, useMotivationPrefs } from "../motivation/celebration";
@@ -136,9 +137,9 @@ function LeadCard({ lead, inColumn }: { lead: Card; inColumn?: boolean }) {
 /** What can be done with a lead, for the Move menu and for dropping it in a column. A move that needs an answer first opens its dialog instead. */
 function useMoves() {
   const { can } = useAccess(); const ui = useUI(); const toast = useToast(); const qc = useQueryClient(); const cheer = useMotivationPrefs(); const pipelines = usePipelines();
-  const [start, setStart] = React.useState<{ lead: Card; to: string } | null>(null); const [dying, setDying] = React.useState<Card | null>(null);
+  const [start, setStart] = React.useState<{ lead: Card; to: string } | null>(null); const [sold, setSold] = React.useState<Card | null>(null); const [dying, setDying] = React.useState<Card | null>(null);
   const pipelineOf = ({ place: { deal } }: Card) => pipelines.data?.find((x) => (deal ? x.id === deal.pipeline_id : x.is_default)) ?? pipelines.data?.[0];
-  const refresh = () => Promise.all([["leads"], ["deals"], ["board"], ["contacts"], ["dashboard"], ["timeline"], ["record"]].map((queryKey) => qc.invalidateQueries({ queryKey })));
+  const refresh = () => Promise.all([["leads"], ["deals"], ["board"], ["dashboard"], ["timeline"], ["record"]].map((queryKey) => qc.invalidateQueries({ queryKey })));
   const run = async (work: () => Promise<unknown>) => {
     try { await work(); } catch (e) { toast.error("Couldn't move this lead", (e as Error).message); }
     await refresh();
@@ -159,13 +160,14 @@ function useMoves() {
       });
       return go;
     }
-    const open = can("deals.update") && deal, fresh = !deal && can("deals.create") && (lead.converted_contact_id || can("leads.convert"));
+    const open = can("deals.update") && deal, fresh = !deal && can("deals.create");
     if (stage === "not_connected") go.follow_up = () => run(async () => { await setLead(lead, { status: "qualified" }); moved("follow_up"); });
     if (!deal && stage !== "site_visit" && can("meetings.create")) go.site_visit = () => ui.openCreate("meeting", { lead_id: lead.id, kind: "site_visit", title: `Site visit with ${lead.name}`, ...(lead.unit_id ? { unit_id: lead.unit_id } : {}) });
     for (const k of ["follow_up", "site_visit", "negotiation", "token_paid", "closed"]) {
       if (k === stage || !dealStage(p, k) || (k === "follow_up" && visited)) continue; // a visit that took place can't be undone
       if (open && (k !== "closed" || can("deals.close"))) go[k] = () => run(async () => { const r = await moveDeal(lead, k); if (r.status === "won") celebrateDeal(r, cheer, toast); else moved(k); });
       else if (fresh && (k === "negotiation" || k === "token_paid")) go[k] = () => setStart({ lead, to: k });
+      else if (k === "closed" && !deal && canMarkClient(can)) go[k] = () => setSold(lead);
     }
     if (deal ? open && can("deals.close") && dealStage(p, "lost") : lead.status !== "converted") go.lost = () => setDying(lead);
     return go;
@@ -174,13 +176,13 @@ function useMoves() {
   const dialogs = (
     <>
       {start && <ConfirmDialog open onOpenChange={(o) => !o && setStart(null)} tone="primary" title={`Start a deal for ${start.lead.name}?`} confirmLabel="Start deal"
-        description={`${FUNNEL_LABELS[start.to]} needs a deal. We'll create one${start.lead.converted_contact_id ? "" : ` and make ${start.lead.name} a client`}. The lead and its history stay as they are.`}
+        description={`${FUNNEL_LABELS[start.to]} needs a deal. We'll create one. The lead and its history stay as they are.`}
         onConfirm={async () => {
           const { lead, to } = start, p = pipelineOf(lead)!, at = { pipeline_id: p.id, stage_id: dealStage(p, to)!.id };
-          if (lead.converted_contact_id) await api.post("/api/v1/deals", { ...at, name: `${lead.name} — New deal`, contact_id: lead.converted_contact_id, owner_id: lead.owner_id, unit_id: lead.unit_id, project_id: lead.project_id });
-          else await api.post(`/api/v1/leads/${lead.id}/convert`, { ...at, create_company: can("companies.create"), create_deal: true });
+          await api.post("/api/v1/deals", { ...at, name: lead.name, lead_id: lead.id, owner_id: lead.owner_id, unit_id: lead.unit_id, project_id: lead.project_id, source: lead.source });
           moved(to); void refresh();
         }} />}
+      {sold && <MarkClientDialog lead={sold} onClose={() => setSold(null)} />}
       {dying && <ConfirmDialog open onOpenChange={(o) => !o && setDying(null)} title={`Mark ${dying.name} as a dead lead?`} description="It moves to Dead leads, and you can reopen it any time." confirmLabel="Mark as dead" requireReason
         onConfirm={async ({ reason }) => { const why = reason.trim().slice(0, 200); if (dying.place.deal) await moveDeal(dying, "lost", why); else await setLead(dying, { status: "lost", lost_reason: why }); toast.success("Moved to Dead leads"); void refresh(); }} />}
     </>
@@ -246,7 +248,6 @@ const whyNot = ({ place }: Card, to: string) =>
   place.stage === "closed" ? "This deal is already closed."
   : to === "not_connected" ? "Someone has already been in touch with this lead."
   : to === "follow_up" && place.visited ? "A site visit has already taken place."
-  : to === "closed" && !place.deal ? "Closing needs a deal. Move the lead to Negotiation or Token paid first."
   : "You may not have access to this move.";
 
 function Column({ stage, leads, d, going, seeAll }: { stage: string; leads: Card[]; d: Numbers; going: { lead: Card; to: string } | null; seeAll: () => void }) {

@@ -141,13 +141,13 @@ def test_who_sees_and_looks_after_which_agreement(app):
 def test_a_flat_fills_in_the_property_tenant_and_rent(client):
     pid, tid = _project(client, monthly_rent=38000)
     unit = client.get("/api/v1/units", query_string={"project_id": pid}).get_json()["data"][0]
-    tenant = client.post("/api/v1/contacts", json={"first_name": "Kabir", "last_name": "Shah"}).get_json()["data"]
-    client.post(f"/api/v1/units/{unit['id']}/status", json={"status": "rented", "contact_id": tenant["id"]})
+    tenant = client.post("/api/v1/leads", json={"first_name": "Kabir", "last_name": "Shah"}).get_json()["data"]
+    client.post(f"/api/v1/units/{unit['id']}/status", json={"status": "rented", "lead_id": tenant["id"]})
     r = client.post("/api/v1/rentals", json={"unit_id": unit["id"], "end_date": "2031-03-31", "start_date": "2030-05-01"})
     assert r.status_code == 201, r.get_json()
     d = r.get_json()["data"]
     assert d["property_label"] == f"Flat {unit['number']} · Tower D-13 · Ireo Victory Valley" and d["project_id"] == pid
-    assert d["monthly_rent"] == 38000 and d["tenant_name"] == "Kabir Shah" and d["tenant_contact"]["id"] == tenant["id"]
+    assert d["monthly_rent"] == 38000 and d["tenant_name"] == "Kabir Shah" and d["tenant_lead"]["id"] == tenant["id"]
     assert client.get("/api/v1/rentals", query_string={"unit_id": unit["id"], "view": "all"}).get_json()["data"]["counts"]["all"] == 1
     bad = client.post("/api/v1/rentals", json={"tenant_name": "Y", "start_date": "2031-01-01", "end_date": "2030-01-01"})
     assert bad.status_code == 422

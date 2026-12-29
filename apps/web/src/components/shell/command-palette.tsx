@@ -13,7 +13,7 @@ import { navigate } from "./pending-nav";
 import { useUI } from "./ui-context";
 
 type Result = { id: string; title: string; subtitle?: string; url: string };
-const GROUPS: [string, string, React.ElementType][] = [["projects", "Projects", Building2], ["units", "Flats", Home], ["leads", "Leads", Users], ["contacts", "Clients", UserRound], ["companies", "Builders", Landmark], ["deals", "Deals", Handshake], ["tasks", "Tasks", CheckSquare], ["notes", "Notes", StickyNote], ["activities", "Activities", Activity]];
+const GROUPS: [string, string, React.ElementType][] = [["projects", "Projects", Building2], ["units", "Flats", Home], ["leads", "Leads", Users], ["contacts", "Flat owners", UserRound], ["companies", "Builders", Landmark], ["deals", "Deals", Handshake], ["tasks", "Tasks", CheckSquare], ["notes", "Notes", StickyNote], ["activities", "Activities", Activity]];
 
 export function CommandPalette() {
   const ui = useUI(); const router = useRouter(); const { can } = useAccess(); const nav = useNavItems(); const { resolved } = useTheme(); const setTheme = useSetTheme();
@@ -26,13 +26,13 @@ export function CommandPalette() {
   const create = (kind: Parameters<typeof ui.openCreate>[0]) => run(() => ui.openCreate(kind));
   const cmds = [
     { label: "Add lead", icon: Plus, perm: "leads.create", on: create("lead"), kw: "new enquiry buyer renter" }, { label: "New project", icon: Building2, perm: "projects.create", on: run(() => navigate(router, "/app/projects?new=1")), kw: "add tower building society" },
-    { label: "Add client", icon: Plus, perm: "contacts.create", on: create("contact"), kw: "new add person owner buyer tenant" },
+    { label: "Add flat owner", icon: Plus, perm: "contacts.create", on: create("contact"), kw: "new add person landlord seller" },
     { label: "New comparison", icon: Scale, perm: "units.read", on: run(() => navigate(router, "/app/compare?pick=1")), kw: "compare flats side by side shortlist share pdf" },
     { label: "Compare societies", icon: Scale, perm: "projects.read", on: run(() => navigate(router, "/app/compare?tab=societies&pick=1")), kw: "compare societies projects side by side layouts floor plans brochure photos share pdf" },
     { label: "Create deal", icon: Plus, perm: "deals.create", on: create("deal"), kw: "new add booking" }, { label: "Add to-do", icon: CheckSquare, perm: "tasks.create", on: create("task"), kw: "new add task reminder" },
     { label: "Add builder", icon: Landmark, perm: "companies.create", on: create("company"), kw: "new developer company" },
     { label: "Schedule event", icon: CalendarPlus, perm: "meetings.create", on: create("meeting"), kw: "calendar book meeting site visit show" }, { label: "Send email", icon: Mail, perm: "emails.create", on: run(() => ui.openCompose()), kw: "compose write" },
-    { label: "Import clients", icon: FileUp, perm: "data.import", on: run(() => navigate(router, "/app/settings/data?import=contacts")), kw: "csv upload" },
+    { label: "Import leads", icon: FileUp, perm: "data.import", on: run(() => navigate(router, "/app/settings/data?import=leads")), kw: "csv upload" },
     { label: "Import projects", icon: FileUp, perm: "data.import", on: run(() => navigate(router, "/app/settings/data?import=projects")), kw: "bulk upload csv excel spreadsheet societies" },
     { label: "Open settings", icon: Settings, perm: "", on: run(() => navigate(router, "/app/settings")), kw: "preferences" },
     { label: "Help and user guide", icon: HelpCircle, perm: "", on: run(() => navigate(router, "/app/help")), kw: "how to guide manual tutorial learn question support faq" },
@@ -51,7 +51,7 @@ export function CommandPalette() {
           <Command shouldFilter={false} loop>
             <div className="flex items-center gap-3 border-b border-border px-4">
               <Search className="size-4 text-fg-subtle" />
-              <Command.Input autoFocus value={q} onValueChange={setQ} placeholder="Search flats, projects, clients, deals… or type a command" className="h-14 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-fg-subtle" />
+              <Command.Input autoFocus value={q} onValueChange={setQ} placeholder="Search flats, projects, leads, deals… or type a command" className="h-14 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-fg-subtle" />
               {search.isFetching ? <Spinner className="text-fg-subtle" /> : <Kbd>esc</Kbd>}
             </div>
             <Command.List className="max-h-[min(60vh,440px)] overflow-y-auto p-2">

@@ -20,7 +20,7 @@ from sqlalchemy import text
 from app.core.tenant import bypass_scope, tenant_scope
 from app.extensions import db
 from app.models import (
-    Activity, Call, Contact, Deal, Lead, Meeting, Note, Pipeline, PipelineStage, Project, Role, Task, Tower, Unit, User,
+    Activity, Call, Deal, Lead, Meeting, Note, Pipeline, PipelineStage, Project, Role, Task, Tower, Unit, User,
     UserSession, Workspace, WorkspaceMember,
 )
 from app.models.base import utcnow
@@ -209,8 +209,8 @@ def _fill(ws: Workspace, user: User) -> dict:
     db.session.flush()
     for_sale = [u for u in units if u.status == "for_sale"]
 
-    clients = [Contact(workspace_id=wid, first_name=f, last_name=l, email=f"{f.lower()}.{l.lower()}@example.com", phone=_phone(50 + i), owner_id=uid,
-                       job_title="Client", location="Gurugram", created_at=ago(40 - i * 10), last_contacted_at=ago(3 + i))
+    clients = [Lead(workspace_id=wid, first_name=f, last_name=l, email=f"{f.lower()}.{l.lower()}@example.com", phone=_phone(50 + i), owner_id=uid,
+                       source="referral", status="qualified", tags=["practice"], created_at=ago(40 - i * 10), last_contacted_at=ago(3 + i))
                for i, (f, l) in enumerate([("Gaurav", "Sample"), ("Hina", "Demo")])]
     db.session.add_all(clients)
     db.session.flush()
@@ -235,7 +235,7 @@ def _fill(ws: Workspace, user: User) -> dict:
             ld.last_activity_at = ld.last_contacted_at
     db.session.add(Note(workspace_id=wid, body="Wants an east-facing flat above the 3rd floor. Can visit on weekends.", author_id=uid, lead_id=leads[3].id, pinned=True, created_at=ago(1)))
 
-    deal = Deal(workspace_id=wid, name=f"{clients[0].name} — {for_sale[-1].number}, {p1.name}", contact_id=clients[0].id, pipeline_id=pipeline.id,
+    deal = Deal(workspace_id=wid, name=f"{clients[0].name} — {for_sale[-1].number}, {p1.name}", lead_id=clients[0].id, pipeline_id=pipeline.id,
                 stage_id=stages["Site Visit"].id, value=float(for_sale[-1].sale_price or 0), currency=ws.currency or "INR", probability=stages["Site Visit"].probability,
                 owner_id=uid, source="referral", status="open", created_at=ago(10), stage_entered_at=ago(4), unit_id=for_sale[-1].id, project_id=p1.id,
                 expected_close_date=(now + dt.timedelta(days=20)).date(), last_activity_at=ago(2))

@@ -96,7 +96,7 @@ def _money(v) -> float | None:
 def rows(items: list[RentalAgreement], ws: Workspace) -> list[dict]:
     on = today(ws)
     users = {u.id: u.name for u in db.session.query(User.id, User.name).filter(User.id.in_({i.owner_id for i in items} | {i.decided_by for i in items}))}
-    contacts = {c.id: c.name for c in db.session.query(Contact).filter(Contact.id.in_({c for i in items for c in (i.tenant_contact_id, i.landlord_contact_id) if c}))}
+    contacts = {c.id: c.name for c in db.session.query(Contact).filter(Contact.id.in_({i.landlord_contact_id for i in items if i.landlord_contact_id}))}
     leads = {lead.id: lead.name for lead in db.session.query(Lead).filter(Lead.id.in_({i.tenant_lead_id for i in items if i.tenant_lead_id}))}
     out = []
     for i in items:
@@ -104,7 +104,6 @@ def rows(items: list[RentalAgreement], ws: Workspace) -> list[dict]:
         out.append({
             "id": str(i.id), "unit_id": str(i.unit_id) if i.unit_id else None, "project_id": str(i.project_id) if i.project_id else None,
             "property_label": i.property_label, "tenant_name": i.tenant_name,
-            "tenant_contact": {"id": str(i.tenant_contact_id), "name": contacts.get(i.tenant_contact_id)} if i.tenant_contact_id else None,
             "tenant_lead": {"id": str(i.tenant_lead_id), "name": leads.get(i.tenant_lead_id)} if i.tenant_lead_id else None,
             "landlord_name": i.landlord_name,
             "landlord_contact": {"id": str(i.landlord_contact_id), "name": contacts.get(i.landlord_contact_id)} if i.landlord_contact_id else None,
@@ -122,7 +121,7 @@ def rows(items: list[RentalAgreement], ws: Workspace) -> list[dict]:
 
 # ---- writing --------------------------------------------------------------------------------
 
-FIELDS = ("unit_id", "property_label", "tenant_name", "tenant_contact_id", "tenant_lead_id", "landlord_name", "landlord_contact_id",
+FIELDS = ("unit_id", "property_label", "tenant_name", "tenant_lead_id", "landlord_name", "landlord_contact_id",
           "monthly_rent", "deposit", "start_date", "end_date", "owner_id", "notes")
 
 
@@ -145,7 +144,7 @@ def apply(ag: RentalAgreement, ws: Workspace, data: dict) -> None:
     """Set fields from a create or edit, filling the flat's name, project, tenant and rent from the flat when they're blank."""
     data = {k: v for k, v in data.items() if k in FIELDS}
     unit = _ref(Unit, ws.id, data.get("unit_id"), "unit_id") if "unit_id" in data else None
-    for k, model in (("tenant_contact_id", Contact), ("landlord_contact_id", Contact), ("tenant_lead_id", Lead)):
+    for k, model in (("landlord_contact_id", Contact), ("tenant_lead_id", Lead)):
         if data.get(k):
             _ref(model, ws.id, data[k], k)
     if data.get("owner_id"):
@@ -159,14 +158,12 @@ def apply(ag: RentalAgreement, ws: Workspace, data: dict) -> None:
         if unit:
             if not data.get("property_label"):
                 ag.property_label = _unit_label(unit)
-            if not ag.tenant_contact_id and unit.occupant_contact_id:
-                ag.tenant_contact_id = unit.occupant_contact_id
+            if not ag.tenant_lead_id and unit.status == "rented":
+                ag.tenant_lead_id = unit.hold_lead_id
             if not ag.landlord_contact_id and unit.owner_contact_id:
                 ag.landlord_contact_id = unit.owner_contact_id
             if ag.monthly_rent is None and unit.monthly_rent is not None:
                 ag.monthly_rent = unit.monthly_rent
-    if not ag.tenant_name and ag.tenant_contact_id:
-        ag.tenant_name = db.session.get(Contact, ag.tenant_contact_id).name
     if not ag.tenant_name and ag.tenant_lead_id:
         ag.tenant_name = db.session.get(Lead, ag.tenant_lead_id).name
     if not ag.tenant_name:
@@ -204,7 +201,7 @@ def renew(ag: RentalAgreement, ws: Workspace, user_id, end_date: dt.date, monthl
         raise ApiError(422, "validation_error", "The new end date has to be after the new start date.", {"end_date": "Too early"})
     nxt = RentalAgreement(
         workspace_id=ws.id, unit_id=ag.unit_id, project_id=ag.project_id, property_label=ag.property_label, tenant_name=ag.tenant_name,
-        tenant_contact_id=ag.tenant_contact_id, tenant_lead_id=ag.tenant_lead_id, landlord_name=ag.landlord_name,
+        tenant_lead_id=ag.tenant_lead_id, landlord_name=ag.landlord_name,
         landlord_contact_id=ag.landlord_contact_id, monthly_rent=ag.monthly_rent if monthly_rent is None else monthly_rent, deposit=ag.deposit,
         start_date=start, end_date=end_date, owner_id=ag.owner_id, created_by=user_id, renewed_from_id=ag.id, notes=ag.notes,
     )
@@ -254,7 +251,7 @@ def _follow_up(ag: RentalAgreement, ws: Workspace, left: int, due: dt.datetime, 
         t.assignee_id = ag.owner_id
     else:
         t = Task(workspace_id=ws.id, title=title, description=desc, assignee_id=ag.owner_id, due_at=due, kind="follow_up",
-                 contact_id=ag.tenant_contact_id, lead_id=ag.tenant_lead_id)
+                 lead_id=ag.tenant_lead_id)
         t.id = uuid.uuid4()
         db.session.add(t)
         ag.task_id = t.id

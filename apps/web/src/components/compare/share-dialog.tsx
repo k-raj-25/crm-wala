@@ -10,7 +10,6 @@ import { api } from "@/lib/api";
 import { useAccess } from "@/lib/queries";
 
 type Channel = "whatsapp" | "email";
-type Who = "lead" | "contact";
 type Person = { id: string; name?: string; first_name?: string; email?: string | null; phone?: string | null };
 
 /** What's being compared: the API path under /api/v1/comparisons and the request body that names the flats or societies. */
@@ -35,7 +34,6 @@ export function ShareComparison({ open, onOpenChange, kind = "flats", body, labe
   const router = useRouter(); const toast = useToast(); const qc = useQueryClient(); const { can } = useAccess();
   const canEmail = can("emails.create");
   const [channel, setChannel] = React.useState<Channel>("whatsapp");
-  const [who, setWho] = React.useState<Who>("lead");
   const [person, setPerson] = React.useState<Person | null>(null);
   const [name, setName] = React.useState("");
   const [phone, setPhone] = React.useState("");
@@ -60,7 +58,7 @@ export function ShareComparison({ open, onOpenChange, kind = "flats", body, labe
     setPerson(p);
     if (p) { setName(String(p.name ?? p.first_name ?? "")); setPhone(isMasked(p.phone) ? "" : p.phone ?? ""); setEmail(p.email ?? ""); }
   };
-  const rel = person ? (who === "lead" ? { lead_id: person.id } : { contact_id: person.id }) : {};
+  const rel = person ? { lead_id: person.id } : {};
 
   const send = async () => {
     setErr(null);
@@ -71,9 +69,9 @@ export function ShareComparison({ open, onOpenChange, kind = "flats", body, labe
         ...(channel === "whatsapp" ? { phone: phone.trim() || undefined, message: merged(message) } : { to: email.split(/[,;\s]+/).filter(Boolean), subject, message }),
       });
       if (channel === "whatsapp") {
-        // the message goes out from the CRM's own WhatsApp chat on the lead or client page, not the WhatsApp app
+        // the message goes out from the CRM's own WhatsApp chat on the lead page, not the WhatsApp app
         if (r.chat_url) router.push(r.chat_url);
-        else { try { await navigator.clipboard.writeText(r.text ?? ""); } catch { /* shown below anyway */ } toast.success("Message copied", "Pick a lead or client to send it from the CRM's WhatsApp chat."); onOpenChange(false); return; }
+        else { try { await navigator.clipboard.writeText(r.text ?? ""); } catch { /* shown below anyway */ } toast.success("Message copied", "Pick a lead to send it from the CRM's WhatsApp chat."); onOpenChange(false); return; }
       }
       toast.success(channel === "whatsapp" ? "WhatsApp chat is open with your message and the PDF link" : r.status === "scheduled" ? "Email scheduled" : "Comparison emailed with the PDF attached");
       qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["emails"] });
@@ -100,11 +98,8 @@ export function ShareComparison({ open, onOpenChange, kind = "flats", body, labe
         <div className="space-y-4">
           <Segmented value={channel} onChange={(v) => setChannel(v)} className="w-full [&>*]:flex-1"
             options={[{ value: "whatsapp", label: "WhatsApp", icon: <WhatsAppIcon /> }, ...(canEmail ? [{ value: "email" as Channel, label: "Email", icon: <Mail /> }] : [])]} />
-          <Field label="Client">
-            <div className="flex gap-2">
-              <Segmented size="sm" value={who} onChange={(v) => { setWho(v); pick(null); }} options={[{ value: "lead", label: "Lead" }, { value: "contact", label: "Client" }]} />
-              <div className="min-w-0 flex-1"><AsyncSelect key={who} value={person?.id ?? null} onChange={pick} endpoint={who === "lead" ? "/api/v1/leads" : "/api/v1/contacts"} placeholder={who === "lead" ? "Search leads…" : "Search clients…"} /></div>
-            </div>
+          <Field label="Lead">
+            <AsyncSelect value={person?.id ?? null} onChange={pick} endpoint="/api/v1/leads" placeholder="Search leads…" />
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Name on the PDF"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Client's name" maxLength={120} /></Field>

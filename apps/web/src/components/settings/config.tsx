@@ -120,7 +120,7 @@ export function FlatStatusSettings() {
 }
 
 const FT = [["text", "Text"], ["number", "Number"], ["currency", "Currency"], ["date", "Date"], ["dropdown", "Dropdown"], ["radio", "Radio buttons"], ["multi_select", "Multi-select"], ["checkbox", "Yes / No"], ["url", "URL"], ["email", "Email"], ["phone", "Phone"]];
-const ENTITY_TABS = [["lead", "Leads"], ["contact", "Contacts"], ["company", "Companies"], ["deal", "Deals"], ["project", "Projects"], ["unit", "Flats"]] as const;
+const ENTITY_TABS = [["lead", "Leads"], ["contact", "Flat owners"], ["company", "Companies"], ["deal", "Deals"], ["project", "Projects"], ["unit", "Flats"]] as const;
 
 const EMPTY_FIELD = { label: "", field_type: "text", options: "", required: false, sizes: [] as string[], kinds: [] as string[] };
 const CHOICE_TYPES = ["dropdown", "radio", "multi_select"];
@@ -185,7 +185,7 @@ export function TagSettings() {
   const q = useQuery({ queryKey: keys.tags, queryFn: () => api.get<Tag[]>("/api/v1/tags") }); const [name, setName] = React.useState(""); const [del, setDel] = React.useState<Tag | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: keys.tags });
   return (
-    <SettingsSection title="Tags" description="Labels you can attach to leads, contacts, companies and deals. Renaming updates every record.">
+    <SettingsSection title="Tags" description="Labels you can attach to leads, flat owners, companies and deals. Renaming updates every record.">
       {q.isLoading ? <Skeleton className="h-24" /> : <ul className="flex flex-wrap gap-2">{q.data!.map((t) => <li key={t.id} className="group flex items-center gap-1 rounded-full border border-border bg-surface py-1 pl-1.5 pr-2"><ColorDot value={t.color ?? "#6366f1"} disabled={!manage} onChange={async (c) => { await api.patch(`/api/v1/tags/${t.id}`, { color: c }); refresh(); }} /><input defaultValue={t.name} disabled={!manage} aria-label="Tag name" className="w-24 bg-transparent text-sm outline-none" onBlur={async (e) => { const v = e.target.value.trim(); if (v && v !== t.name) { try { await api.patch(`/api/v1/tags/${t.id}`, { name: v }); refresh(); } catch (er) { toast.error("Couldn't rename", (er as Error).message); e.target.value = t.name; } } }} />{manage && <button aria-label={`Delete ${t.name}`} onClick={() => setDel(t)} className="rounded-full p-1 text-fg-subtle hover:bg-danger-soft hover:text-danger"><Trash2 className="size-3.5" /></button>}</li>)}{!q.data!.length && <li className="text-sm text-fg-muted">No tags yet — they're created as you use them.</li>}</ul>}
       {manage && <form className="mt-4 flex max-w-sm gap-2" onSubmit={async (e) => { e.preventDefault(); if (!name.trim()) return; try { await api.post("/api/v1/tags", { name: name.trim() }); setName(""); refresh(); } catch (er) { toast.error("Couldn't add tag", (er as Error).message); } }}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New tag" aria-label="New tag" /><Button type="submit" variant="secondary" disabled={!name.trim()}><Plus /> Add</Button></form>}
       <ConfirmDialog open={!!del} onOpenChange={(o) => !o && setDel(null)} title={`Delete tag “${del?.name}”?`} description="It's removed from every record that uses it." confirmLabel="Delete tag" onConfirm={async () => { await api.delete(`/api/v1/tags/${del!.id}`); refresh(); }} />

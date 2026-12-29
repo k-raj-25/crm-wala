@@ -106,7 +106,6 @@ class RentalIn(Schema):
     unit_id: uuid.UUID | None = None
     property_label: str | None = Field(default=None, max_length=200)
     tenant_name: str | None = Field(default=None, max_length=160)
-    tenant_contact_id: uuid.UUID | None = None
     tenant_lead_id: uuid.UUID | None = None
     landlord_name: str | None = Field(default=None, max_length=160)
     landlord_contact_id: uuid.UUID | None = None

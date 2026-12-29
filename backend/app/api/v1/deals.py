@@ -5,7 +5,7 @@ import decimal
 import uuid
 
 from flask import Blueprint, g, request
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from app.core import search_expr
 from app.core.auth import protect, require
@@ -13,11 +13,11 @@ from app.core.crud import CrudResource, users_map
 from app.core.errors import ApiError, bad_request
 from app.core.responses import ok
 from app.extensions import db
-from app.models import Company, Contact, Deal, Lead, Pipeline, PipelineStage, Project, Unit
+from app.models import Company, Deal, Lead, Pipeline, PipelineStage, Project, Unit, Workspace
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
 from app.schemas.crm import DealIn, DealPatch
-from app.services import activities, analytics, audit, events, inventory, motivation, notifications, scoring, visit_feedback
+from app.services import activities, analytics, audit, events, inventory, lead_visibility, motivation, notifications, scoring, visit_feedback
 from app.services.tags import ensure_tags
 
 bp = Blueprint("deals", __name__, url_prefix="/api/v1/deals")
@@ -60,6 +60,35 @@ def apply_stage(deal: Deal, stage: PipelineStage) -> None:
         deal.status, deal.closed_at, deal.lost_reason = "open", None, None
 
 
+def sync_lead(deal: Deal, was_won: bool = False, lead_id: uuid.UUID | None = None) -> None:
+    """Keep the lead's status in step with its deals: a won deal makes the lead a client. Call after every change of a deal's stage.
+    `was_won`: this deal was a sale until now. Only then does a client go back to being a lead. `lead_id`: the lead it belonged to before."""
+    db.session.flush()
+    lead_id = lead_id or deal.lead_id
+    lead = db.session.get(Lead, lead_id) if lead_id else None
+    if lead is None or lead.deleted_at is not None:
+        return
+    deals = {s for (s,) in db.session.query(Deal.status).filter(Deal.lead_id == lead.id, Deal.deleted_at.is_(None))}
+    old, new = lead.status, lead.status
+    if "won" in deals:
+        new = "converted"
+    elif old == "converted" and not was_won:
+        return
+    elif "open" in deals or not deals:
+        if old in ("converted", "lost", "unqualified") and (deals or old == "converted"):
+            keys = [s["key"] for s in (db.session.get(Workspace, lead.workspace_id).settings or {}).get("lead_statuses", [])]
+            new = "qualified" if "qualified" in keys else "new"
+    elif old != "unqualified":
+        new = "lost"
+    if new == old:
+        return
+    lead.status = new
+    lead.converted_at = (deal.closed_at or utcnow()) if new == "converted" else None
+    lead.lost_reason = deal.lost_reason if new == "lost" else None
+    activities.log_activity("converted" if new == "converted" else "status_changed", "Became a client" if new == "converted" else f"Status changed from {old} to {new}",
+                            workspace_id=lead.workspace_id, lead_id=lead.id, deal_id=deal.id, data={"from": old, "to": new}, body=lead.lost_reason)
+
+
 def create_deal_record(**kw) -> Deal:
     pipeline = db.session.get(Pipeline, kw.pop("pipeline_id", None)) if kw.get("pipeline_id") else default_pipeline()
     stage = _stage(kw.pop("stage_id"), pipeline.id) if kw.get("stage_id") else db.session.query(PipelineStage).filter_by(
@@ -72,11 +101,44 @@ def create_deal_record(**kw) -> Deal:
     deal.position = _next_position(stage.id)
     db.session.add(deal)
     db.session.flush()
-    activities.log_activity("created", f"Deal created in {stage.name}", deal_id=deal.id, contact_id=deal.contact_id, company_id=deal.company_id,
+    activities.log_activity("created", f"Deal created in {stage.name}", deal_id=deal.id, lead_id=deal.lead_id, company_id=deal.company_id,
                             data={"value": float(deal.value)})
     events.emit("deal.created", {"deal_id": str(deal.id), "name": deal.name, "value": float(deal.value), "owner_id": str(deal.owner_id)})
     analytics.track("deal_created")
+    sync_lead(deal)
     return deal
+
+
+def close_sale(lead: Lead, unit: Unit | None = None, value=None) -> tuple[Deal, dict | None]:
+    """The unit is sold (or rented) to this lead: wins their open deal, or a new one when there is none, which makes the lead a client."""
+    require("deals.close")
+    open_deals = db.session.query(Deal).filter(Deal.lead_id == lead.id, Deal.deleted_at.is_(None), Deal.status == "open")
+    if unit:
+        open_deals = open_deals.filter(or_(Deal.unit_id == unit.id, Deal.unit_id.is_(None))).order_by(Deal.unit_id.is_(None))
+    deal = open_deals.order_by(Deal.probability.desc(), Deal.created_at).first()
+    price = value
+    if price is None and unit:  # the flat's own price, whatever the lead first asked for
+        price = (unit.monthly_rent if unit.status in ("for_rent", "rented") else unit.sale_price) or unit.sale_price or unit.monthly_rent
+    if deal is None:
+        require("deals.create")
+        deal = create_deal_record(name=f"{lead.name} — {unit.name}"[:200] if unit else lead.name, value=price or 0, unit_id=unit.id if unit else None,
+                                  project_id=unit.project_id if unit else lead.project_id, lead_id=lead.id, owner_id=lead.owner_id, source=lead.source, lead_score=lead.score)
+    else:
+        if unit:
+            deal.unit_id, deal.project_id = unit.id, unit.project_id
+        if value is not None or not deal.value:
+            deal.value = price or 0
+    sold = db.session.get(Unit, deal.unit_id) if deal.unit_id else None
+    if sold and sold.status in ("sold", "rented") and sold.hold_lead_id not in (None, lead.id):
+        raise ApiError(409, "already_sold", f"{sold.name} is already {sold.status} to someone else. If it changed hands, change the status on the flat itself.", {"unit_id": "Already taken"})
+    stage = db.session.query(PipelineStage).filter_by(pipeline_id=deal.pipeline_id, kind="won").order_by(PipelineStage.position).first()
+    if stage is None:
+        raise ApiError(409, "no_won_stage", "This pipeline has no stage for closed deals. Add one in Settings, Pipelines.")
+    before = deal.to_dict()
+    res._move(deal, stage, before)
+    b, a = audit.diff(before, deal.to_dict(), ignore=("updated_at", "position"))
+    audit.record("deal.stage_changed", entity_type="deal", entity_id=deal.id, summary=f"Moved deal “{deal.name}” to {stage.name}", before=b, after=a)
+    return deal, motivation.celebration(g.workspace, deal, g.user)
 
 
 class DealResource(CrudResource):
@@ -90,18 +152,18 @@ class DealResource(CrudResource):
     }
     filters = {
         "status": ("in", Deal.status), "owner_id": ("in", Deal.owner_id), "company_id": ("in", Deal.company_id),
-        "contact_id": ("in", Deal.contact_id), "pipeline_id": ("in", Deal.pipeline_id), "stage_id": ("in", Deal.stage_id),
+        "lead_id": ("in", Deal.lead_id), "pipeline_id": ("in", Deal.pipeline_id), "stage_id": ("in", Deal.stage_id),
         "priority": ("in", Deal.priority), "tags": ("array", Deal.tags), "value": ("num", Deal.value),
         "expected_close_date": ("date", Deal.expected_close_date), "created_at": ("date", Deal.created_at),
         "closed_at": ("date", Deal.closed_at), "source": ("in", Deal.source),
         "project_id": ("in", Deal.project_id), "unit_id": ("in", Deal.unit_id),
     }
-    refs = {"owner_id": "member", "company_id": Company, "contact_id": Contact, "project_id": Project, "unit_id": Unit}
+    refs = {"owner_id": "member", "company_id": Company, "lead_id": Lead, "project_id": Project, "unit_id": Unit}
     custom_fields = True
     bulk_fields = {"priority"}
     export_columns = [
         ("Deal name", lambda o: o.name), ("Company", lambda o: o.company.name if o.company else ""),
-        ("Contact", lambda o: o.contact.name if o.contact else ""), ("Contact email", lambda o: o.contact.email if o.contact else ""),
+        ("Lead", lambda o: o._lead[0]), ("Lead email", lambda o: o._lead[1]),
         ("Value", lambda o: o.value), ("Currency", lambda o: o.currency),
         ("Stage", lambda o: o.stage.name), ("Status", lambda o: o.status), ("Probability", lambda o: o.probability),
         ("Priority", lambda o: o.priority), ("Expected close", lambda o: o.expected_close_date), ("Closed on", (lambda o: o.closed_at.isoformat() if o.closed_at else "")),
@@ -112,8 +174,16 @@ class DealResource(CrudResource):
 
     def export_prepare(self, rows):
         units, projects = inventory.labels_for({o.unit_id for o in rows}, {o.project_id for o in rows})
+        leads = self._leads(rows)
         for o in rows:
+            o._lead = (leads[o.lead_id].name, leads[o.lead_id].email) if o.lead_id in leads else ("", "")
             o._project_name, o._unit_label = projects.get(o.project_id), units.get(o.unit_id)
+
+    @staticmethod
+    def _leads(deals) -> dict:
+        """The leads of these deals that this person may see."""
+        ids = {o.lead_id for o in deals if o.lead_id}
+        return {r.id: r for r in lead_visibility.apply(db.session.query(Lead)).filter(Lead.id.in_(ids), Lead.deleted_at.is_(None))} if ids else {}
 
     def extra_filters(self, q):
         if request.args.get("closing") == "this_month":
@@ -128,20 +198,20 @@ class DealResource(CrudResource):
     def serialize_many(self, objs):
         out = super().serialize_many(objs)
         units, projects = inventory.labels_for({o.unit_id for o in objs}, {o.project_id for o in objs})
+        leads = self._leads(objs)
         for d, o in zip(out, objs):
+            d["lead"] = {"id": str(o.lead_id), "name": leads[o.lead_id].name} if o.lead_id in leads else None
             d["unit"] = {"id": str(o.unit_id), "label": units.get(o.unit_id)} if o.unit_id else None
             d["project"] = {"id": str(o.project_id), "name": projects.get(o.project_id)} if o.project_id else None
             d["company"] = {"id": str(o.company.id), "name": o.company.name} if o.company else None
-            d["contact"] = {"id": str(o.contact.id), "name": o.contact.name} if o.contact else None
             d["stage"] = {"id": str(o.stage.id), "name": o.stage.name, "kind": o.stage.kind, "color": o.stage.color, "position": o.stage.position}
             d["weighted_value"] = round(float(o.value) * o.probability / 100, 2)
             d["days_in_stage"] = (utcnow() - o.stage_entered_at).days if o.stage_entered_at else None
         # site-visit feedback on the pipeline card: the newest visit's, for this deal or the lead it came from
         by_deal = visit_feedback.latest_stage_by("deal_id", {o.id for o in objs})
         by_lead = visit_feedback.latest_stage_by("lead_id", {o.lead_id for o in objs if o.lead_id and o.id not in by_deal})
-        by_client = visit_feedback.latest_stage_by("contact_id", {o.contact_id for o in objs if o.contact_id and o.id not in by_deal and o.lead_id not in by_lead})
         for d, o in zip(out, objs):
-            d["visit_feedback"] = by_deal.get(o.id) or by_lead.get(o.lead_id) or by_client.get(o.contact_id)
+            d["visit_feedback"] = by_deal.get(o.id) or by_lead.get(o.lead_id)
         return out
 
     def create(self):
@@ -179,6 +249,10 @@ class DealResource(CrudResource):
         stage = changes.pop("_stage", None)
         if "tags" in changes:
             ensure_tags(deal.tags)
+        if "lead_id" in changes and before["lead_id"] != (str(deal.lead_id) if deal.lead_id else None):
+            sync_lead(deal)
+            if before["lead_id"]:
+                sync_lead(deal, was_won=deal.status == "won", lead_id=uuid.UUID(before["lead_id"]))
         if stage is not None and stage.id != deal.stage_id:
             self._move(deal, stage, before)
 
@@ -187,9 +261,10 @@ class DealResource(CrudResource):
         apply_stage(deal, stage)
         deal.position = position if position is not None else _next_position(stage.id)
         inventory.sync_deal_to_unit(deal, stage.kind)
+        sync_lead(deal, was_won=before["status"] == "won")
         kind = {"won": "won", "lost": "lost"}.get(stage.kind, "stage_changed")
         title = {"won": "Deal won 🎉", "lost": "Deal lost"}.get(stage.kind, f"Moved from {old_stage.name if old_stage else '—'} to {stage.name}")
-        activities.log_activity(kind, title, deal_id=deal.id, contact_id=deal.contact_id, company_id=deal.company_id,
+        activities.log_activity(kind, title, deal_id=deal.id, lead_id=deal.lead_id, company_id=deal.company_id,
                                 data={"from": old_stage.name if old_stage else None, "to": stage.name, "value": float(deal.value)})
         events.emit("deal.stage_changed", {"deal_id": str(deal.id), "name": deal.name, "stage": stage.name, "stage_kind": stage.kind, "value": float(deal.value)})
         if stage.kind in ("won", "lost"):
@@ -199,6 +274,9 @@ class DealResource(CrudResource):
             analytics.track(f"deal_{stage.kind}", {"value": float(deal.value)})
         elif deal.owner_id and deal.owner_id != g.user.id:
             notifications.notify(g.workspace.id, [deal.owner_id], "deal_update", f"{deal.name} moved to {stage.name}", None, f"/app/deals/{deal.id}", exclude_user_id=g.user.id)
+
+    def after_delete(self, deal):
+        sync_lead(deal, was_won=deal.status == "won")
 
 
 res = DealResource()
@@ -224,9 +302,9 @@ def move(ident):
         if data.position is not None:
             deal.position = data.position
     else:
-        res._move(deal, stage, before, data.position)
         if stage.kind == "lost" and data.lost_reason:
             deal.lost_reason = data.lost_reason
+        res._move(deal, stage, before, data.position)
     b, a = audit.diff(before, deal.to_dict(), ignore=("updated_at", "position"))
     if a:
         audit.record("deal.stage_changed", entity_type="deal", entity_id=deal.id, summary=f"Moved deal “{deal.name}” to {stage.name}", before=b, after=a)

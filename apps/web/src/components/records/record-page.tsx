@@ -2,11 +2,11 @@
 import { AiMarkBadge } from "@/components/ai/ai-mark";
 import type { AiMark } from "@/lib/ai";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Building2, Calendar, CheckSquare, ChevronRight, Copy, Handshake, Link2, Mail, MoreHorizontal, Pencil, Phone, Sparkles, StickyNote, Trash2, Trophy, UserCheck, XCircle } from "lucide-react";
+import { ArrowLeft, Building2, Calendar, CheckSquare, ChevronRight, Copy, Handshake, Link2, Mail, MoreHorizontal, Pencil, Phone, Sparkles, StickyNote, Trash2, Trophy, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Avatar, Badge, Button, Card, CardBody, CardHeader, ColorChip, ConfirmDialog, Dialog, DialogContent, DialogFooter, Drawer, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, ErrorState, Field, Input, PriceInput, Skeleton, Switch, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
+import { Avatar, Badge, Button, Card, CardBody, CardHeader, ColorChip, ConfirmDialog, Drawer, DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger, ErrorState, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney, timeAgo, useToast, WhatsAppIcon } from "@crm/ui";
 import { api } from "@/lib/api";
 import { WA_CHAT_EVENT } from "@/lib/wa-chat";
 import { celebrateDeal, useMotivationPrefs } from "@/components/motivation/celebration";
@@ -24,6 +24,7 @@ import { Markdown } from "../markdown";
 import { PageContainer } from "../shell/page";
 import { LeadSkeleton, RecordSkeleton } from "../shell/route-skeleton";
 import { leadReturn } from "@/lib/lead-return";
+import { MarkClientDialog } from "../leads/mark-client";
 import { LeadView } from "./lead-view";
 import { useUI } from "../shell/ui-context";
 import { InlineField } from "./inline-field";
@@ -31,7 +32,7 @@ import { CustomRow, InlineTitle, Row } from "./record-bits";
 import { PhoneField, isMasked } from "./phone-field";
 import { CallButton, useCanCall } from "../calls/calling";
 import { DialButton } from "../calls/dial";
-import { CallsTab, ContactsTab, DealsTab, EmailsTab, FilesTab, MeetingsTab, NotesTab, TasksTab, type Scope } from "./related";
+import { CallsTab, DealsTab, EmailsTab, FilesTab, MeetingsTab, NotesTab, TasksTab, type Scope } from "./related";
 import { Timeline } from "./timeline";
 import { WA_GREEN, WhatsAppTab } from "../whatsapp/whatsapp";
 import { WaCallButton } from "../whatsapp/wa-call";
@@ -45,32 +46,6 @@ type Rec = (Lead | Contact | Company | Deal) & Record<string, any>; // eslint-di
 
 function Section({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return <Card><CardHeader title={title} actions={actions} className="!pt-4" /><CardBody className="pt-2"><dl className="divide-y divide-border/60">{children}</dl></CardBody></Card>;
-}
-
-function ConvertDialog({ lead, open, onOpenChange }: { lead: Lead; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const router = useRouter(); const qc = useQueryClient(); const toast = useToast(); const { can } = useAccess(); const pipelines = usePipelines();
-  const [company, setCompany] = React.useState(true); const [deal, setDeal] = React.useState(false); const [name, setName] = React.useState(""); const [value, setValue] = React.useState(""); const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState<string | null>(null);
-  React.useEffect(() => { if (open) { setName(`${lead.name} — ${(lead as { unit_label?: string }).unit_label ? "Unit " + (lead as { unit_label?: string }).unit_label!.split(" · ")[0] : "New deal"}`); setValue(""); setErr(null); } }, [open, lead]);
-  const go = async () => {
-    setBusy(true); setErr(null);
-    try {
-      const r = await api.post<{ contact_id: string; deal_id: string | null }>(`/api/v1/leads/${lead.id}/convert`, { create_company: company && !!lead.company_name, create_deal: deal, deal_name: name, deal_value: Number(value) || 0 });
-      qc.invalidateQueries(); toast.success("Lead converted", deal ? "Client and deal created." : "Client created."); onOpenChange(false); router.push(r.deal_id ? `/app/deals/${r.deal_id}` : `/app/contacts/${r.contact_id}`);
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
-  };
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="sm" title="Convert to client" description={`${lead.name} becomes a client. Their history comes with them.`}>
-        <div className="space-y-4">
-          {lead.company_name && <label className="flex items-center justify-between gap-4 rounded-lg border border-border p-3.5 text-sm"><span><span className="block font-medium">Create company “{lead.company_name}”</span><span className="text-xs text-fg-muted">Reuses an existing company with the same name</span></span><Switch checked={company} onCheckedChange={setCompany} aria-label="Create company" /></label>}
-          {can("deals.create") && <label className="flex items-center justify-between gap-4 rounded-lg border border-border p-3.5 text-sm"><span><span className="block font-medium">Create a deal</span><span className="text-xs text-fg-muted">Starts in {pipelines.data?.find((p) => p.is_default)?.stages[0]?.name ?? "the first stage"}</span></span><Switch checked={deal} onCheckedChange={setDeal} aria-label="Create deal" /></label>}
-          {deal && <div className="animate-fade-in space-y-3"><Field label="Deal name"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field><Field label="Deal value"><PriceInput value={value} onValueChange={setValue} placeholder="0" /></Field></div>}
-          {err && <p role="alert" className="text-sm text-danger">{err}</p>}
-        </div>
-        <DialogFooter><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={go} loading={busy}><UserCheck /> Convert to client</Button></DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 function StageStepper({ deal, onMove }: { deal: Deal; onMove: (stageId: string, extra?: Record<string, unknown>) => void }) {
@@ -131,7 +106,11 @@ export function RecordPage({ entity }: { entity: Entity }) {
   const runAi = async () => { setAiBusy(true); try { const r = await api.post<{ summary: string; ai: boolean }>("/api/v1/ai/summarize", { entity, id }); setAi(r); qc.invalidateQueries({ queryKey: ["ai-usage"] }); } catch (e) { toast.error("Couldn't summarize", (e as Error).message); } finally { setAiBusy(false); } };
   React.useEffect(() => { if (entity === "deal" && has("ai_assistant")) api.get<{ suggested: number; reasons: string[] }>(`${base}/${id}/ai/probability`).then(setAiSug).catch(() => {}); }, [entity, id, base, has, (rec as Deal | undefined)?.stage_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (q.isLoading) return entity === "lead" ? <LeadSkeleton /> : <RecordSkeleton />;
+  // clients became leads: an old client link goes on to the lead
+  const movedTo = entity === "contact" ? (q.error as { details?: Record<string, string> } | null)?.details?.lead_id : undefined;
+  React.useEffect(() => { if (movedTo) router.replace(`/app/leads/${movedTo}`); }, [movedTo, router]);
+
+  if (q.isLoading || movedTo) return entity === "lead" ? <LeadSkeleton /> : <RecordSkeleton />;
   if (q.isError || !rec) return <PageContainer><ErrorState kind={(q.error as { status?: number })?.status === 404 ? "generic" : "unavailable"} title={(q.error as { status?: number })?.status === 404 ? `This ${entity} doesn't exist` : undefined} description={(q.error as { status?: number })?.status === 404 ? "It may have been deleted, or you may not have access." : undefined} onRetry={() => q.refetch()} action={<Button variant="secondary" asChild><Link href={listHref}>Back to {plural}</Link></Button>} /></PageContainer>;
 
   const name: string = (rec as Contact).name ?? (rec as Lead).name ?? "";
@@ -145,7 +124,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
 
   const wa = (entity === "lead" || entity === "contact") && has("whatsapp_integration");
   const companyCall = canCall && has("calling") && (entity === "lead" || entity === "contact") && !!(rec.phone as string | null);
-  const tabs: [string, string][] = [["overview", "Activity"], ["notes", "Notes"], ["tasks", "Tasks"], ...(has("email") ? [["emails", "Emails"] as [string, string]] : []), ["calls", "Calls"], ["meetings", "Site visits"], ...(wa ? [["whatsapp", "WhatsApp"] as [string, string]] : []), ...(entity === "contact" || entity === "company" ? [["deals", "Deals"] as [string, string]] : []), ...(entity === "company" ? [["contacts", "Contacts"] as [string, string]] : []), ["files", "Files"]];
+  const tabs: [string, string][] = [["overview", "Activity"], ["notes", "Notes"], ["tasks", "Tasks"], ...(has("email") ? [["emails", "Emails"] as [string, string]] : []), ["calls", "Calls"], ["meetings", "Site visits"], ...(wa ? [["whatsapp", "WhatsApp"] as [string, string]] : []), ...(entity === "company" ? [["deals", "Deals"] as [string, string]] : []), ["files", "Files"]];
 
   const activityTabs = (
           <Tabs value={tab} onValueChange={setTab}>
@@ -158,8 +137,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
               <TabsContent value="calls"><CallsTab scope={scope} /></TabsContent>
               <TabsContent value="meetings"><MeetingsTab scope={scope} /></TabsContent>
               {wa && <TabsContent value="whatsapp"><WhatsAppTab entity={entity as "lead" | "contact"} id={id} firstName={rec.first_name as string} name={name} draft={draft} onPopOut={() => setTab("overview")} /></TabsContent>}
-              {(entity === "contact" || entity === "company") && <TabsContent value="deals"><DealsTab scope={scope} /></TabsContent>}
-              {entity === "company" && <TabsContent value="contacts"><ContactsTab companyId={id} companyName={name} /></TabsContent>}
+              {entity === "company" && <TabsContent value="deals"><DealsTab scope={scope} /></TabsContent>}
               <TabsContent value="files"><FilesTab scope={scope} /></TabsContent>
             </div>
           </Tabs>
@@ -179,7 +157,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
 
   const dialogs = (
     <>
-      {entity === "lead" && <ConvertDialog lead={lead} open={convert} onOpenChange={setConvert} />}
+      {convert && <MarkClientDialog lead={{ ...lead, name }} onClose={() => setConvert(false)} />}
       <ConfirmDialog open={del} onOpenChange={setDel} title={`Delete ${name}?`} description={<>This {entity} and its place in reports will be removed. It's recorded in the audit log.</>} confirmLabel={`Delete ${entity}`} onConfirm={async () => { await api.delete(`${base}/${id}`); qc.invalidateQueries({ queryKey: [plural] }); toast.success(`${label(entity)} deleted`); router.replace(listHref); }} />
       <ConfirmDialog open={lostOpen} onOpenChange={setLostOpen} title="Mark deal as lost?" description="Tell your team why — it makes win/loss reports far more useful." confirmLabel="Mark as lost" requireReason onConfirm={async ({ reason }) => { const l = pipelines.data?.find((p) => p.id === deal.pipeline_id)?.stages.find((s) => s.kind === "lost"); if (l) await move(l.id, { lost_reason: reason }); }} />
       <Drawer open={edit} onOpenChange={setEdit} title={entity === "lead" ? `Edit lead: ${name}` : `Edit ${entity}`} description={entity === "lead" ? "Update the details of this lead" : undefined} width={entity === "lead" ? 720 : 480} footer={<><Button variant="secondary" onClick={() => setEdit(false)}>Cancel</Button><Button type="submit" form={`form-${entity}`}>Save changes</Button></>}>
@@ -195,7 +173,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
       voice={<LeadVoiceLog leadId={id} phone={lead.phone} iconOnly />} waHelper={<LeadWhatsApp leadId={id} phone={lead.phone} iconOnly />}
       panes={{
         notes: <NotesTab scope={scope} />, tasks: <TasksTab scope={scope} />, emails: <EmailsTab scope={scope} defaults={composeDefaults} />, calls: <CallsTab scope={scope} />,
-        meetings: <MeetingsTab scope={scope} />, files: <FilesTab scope={scope} />,
+        meetings: <MeetingsTab scope={scope} />, files: <FilesTab scope={scope} />, deals: can("deals.read") ? <DealsTab scope={scope} /> : null,
         whatsapp: wa ? <WhatsAppTab entity="lead" id={id} firstName={rec.first_name as string} name={name} draft={draft} onPopOut={() => setTab("communication")} /> : null,
       }}
       ai={has("ai_assistant") && can("ai.use") ? <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary-soft/60 to-surface p-4" data-card="summary">
@@ -211,7 +189,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
 
   return (
     <PageContainer>
-      <Link href={listHref} className="mb-4 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> {label(plural)}</Link>
+      <Link href={listHref} className="mb-4 inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> {entity === "contact" ? "Flat owners" : label(plural)}</Link>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
           <Avatar name={name} src={(rec as Contact).avatar_url} size={56} square={entity === "company" || entity === "deal"} />
@@ -275,7 +253,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
               <InlineField label="Location" value={company.location} onSave={(v) => save({ location: v })} editable={canEdit} />
               <InlineField label="Revenue" type="money" value={company.annual_revenue} display={company.annual_revenue ? formatMoney(company.annual_revenue) : undefined} onSave={(v) => save({ annual_revenue: v === null ? null : Number(v) })} editable={canEdit} mono />
               <PhoneField plural="companies" id={id} value={company.phone} onSave={(v) => save({ phone: v })} editable={canEdit} />
-              <Row label="Contacts">{company.contacts_count}</Row><Row label="Open deals">{company.open_deals_count} · {formatMoney(company.open_deals_value)}</Row>
+              <Row label="Open deals">{company.open_deals_count} · {formatMoney(company.open_deals_value)}</Row>
             </>}
             {entity === "deal" && <>
               <InlineField label="Value" type="money" value={deal.value} currency={deal.currency} display={formatMoney(deal.value, deal.currency)} onSave={(v) => save({ value: Number(v ?? 0) })} editable={canEdit} mono />
@@ -285,7 +263,7 @@ export function RecordPage({ entity }: { entity: Entity }) {
               <InlineField label="Priority" value={deal.priority} display={label(deal.priority)} options={PRIORITIES.map(([k, l]) => [k, l])} onSave={(v) => v && save({ priority: v })} editable={canEdit} />
               <Row label="Flat">{deal.unit ? <Link className="text-primary hover:underline" href={`/app/projects/${deal.project?.id}?unit=${deal.unit.id}`}>{deal.unit.label}</Link> : "—"}</Row>
               <Row label="Builder">{deal.company ? <Link className="text-primary hover:underline" href={`/app/companies/${deal.company.id}`}>{deal.company.name}</Link> : "—"}</Row>
-              <Row label="Client">{deal.contact ? <Link className="text-primary hover:underline" href={`/app/contacts/${deal.contact.id}`}>{deal.contact.name}</Link> : "—"}</Row>
+              <Row label="Lead">{deal.lead ? <Link className="text-primary hover:underline" href={`/app/leads/${deal.lead.id}`}>{deal.lead.name}</Link> : "—"}</Row>
               <InlineField label="Source" value={deal.source} display={deal.source && label(deal.source)} options={SOURCES.map((s) => [s, label(s)])} onSave={(v) => save({ source: v })} editable={canEdit} />
               <Row label="In stage">{deal.days_in_stage != null ? `${deal.days_in_stage} day${deal.days_in_stage === 1 ? "" : "s"}` : "—"}</Row>
               {deal.status === "lost" && deal.lost_reason && <Row label="Lost reason">{deal.lost_reason}</Row>}

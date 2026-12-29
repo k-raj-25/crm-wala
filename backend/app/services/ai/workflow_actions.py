@@ -407,7 +407,7 @@ def propose_whatsapp_automation_action(automation: str, action: str, name: str |
 
 # ---- downloads ----------------------------------------------------------------------------------------------------------------
 
-EXPORTS = {"leads": ("leads", "leads.read"), "clients": ("contacts", "contacts.read"), "contacts": ("contacts", "contacts.read"), "builders": ("companies", "companies.read"),
+EXPORTS = {"leads": ("leads", "leads.read"), "clients": ("leads", "leads.read"), "contacts": ("contacts", "contacts.read"), "builders": ("companies", "companies.read"),
            "companies": ("companies", "companies.read"), "deals": ("deals", "deals.read"), "tasks": ("tasks", "tasks.read"), "notes": ("notes", "notes.read"),
            "calls": ("calls", "meetings.read"), "visits": ("meetings", "meetings.read"), "meetings": ("meetings", "meetings.read"),
            "projects": ("projects", "projects.read"), "flats": ("units", "units.read"), "units": ("units", "units.read")}
@@ -425,15 +425,15 @@ def propose_download(what: str, report: str | None = None, days: int | None = No
         path, perm = EXPORTS[w]
         _need("data.export", "download data")
         _need(perm, f"see {w}")
-        label = {"contacts": "clients", "companies": "builders", "units": "flats", "meetings": "visits"}.get(w, w)
-        op = {"method": "GET", "path": f"/api/v1/{path}/export", "download": f"{label}-{today}.csv"}
+        label = {"contacts": "flat-owners", "companies": "builders", "units": "flats", "meetings": "visits"}.get(w, w)
+        op = {"method": "GET", "path": f"/api/v1/{path}/export" + ("?status=converted" if w == "clients" else ""), "download": f"{label}-{today}.csv"}
         title_, rows = f"Download {label} (CSV)", [change("file", "File", None, op["download"], input="readonly")]
         desc = "Every row you can see, as a spreadsheet file (opens in Excel or Google Sheets)." + ("" if _phones_ok() else " Phone numbers stay hidden, as on the screen.")
     elif w == "everything":
         _need("data.export", "download data")
         op = {"method": "GET", "path": "/api/v1/export/workspace", "download": f"{g.workspace.slug or 'crm'}-export-{today}.zip"}
         title_, rows = "Download everything (ZIP)", [change("file", "File", None, op["download"], input="readonly")]
-        desc = "A ZIP of CSV files: leads, clients, builders, deals, tasks and notes."
+        desc = "A ZIP of CSV files: leads, flat owners, builders, deals, tasks and notes."
     elif w == "report":
         _need("data.export", "download data")
         _need("reports.read", "see reports")
@@ -490,7 +490,7 @@ def _phones_ok() -> bool:
 
 # ---- bulk changes to any list ---------------------------------------------------------------------------------------------------
 
-BULK = {"lead": ("leads", "leads", "owner_id"), "client": ("contacts", "contacts", "owner_id"), "contact": ("contacts", "contacts", "owner_id"),
+BULK = {"lead": ("leads", "leads", "owner_id"), "client": ("leads", "leads", "owner_id"), "contact": ("contacts", "contacts", "owner_id"),
         "builder": ("companies", "companies", "owner_id"), "deal": ("deals", "deals", "owner_id"), "task": ("tasks", "tasks", "assignee_id"),
         "note": ("notes", "notes", None), "visit": ("meetings", "meetings", "organizer_id"), "meeting": ("meetings", "meetings", "organizer_id"),
         "call": ("calls", "meetings", None), "project": ("projects", "projects", "owner_id"), "flat": ("units", "units", None)}
@@ -516,10 +516,10 @@ def _bulk_rows(what: str, records: list, task_view: str | None):
         raise ActionError("Which ones? Name them (or for tasks say overdue or today).")
     out = []
     for r in records:
-        if what == "lead":
+        if what in ("lead", "client"):
             out.append(find_lead(r))
-        elif what in ("client", "contact"):
-            out.append(record_ref({"type": "contact", "id": r, "name": r})[1])
+        elif what == "contact":
+            out.append(record_ref({"type": "flat owner", "id": r, "name": r})[1])
         elif what == "builder":
             out.append(find_builder(r))
         elif what == "deal":
@@ -561,7 +561,7 @@ def _name(row) -> str:
 def propose_bulk_update(what: str, action: str, records: list[str] | None = None, value=None, task_view: str | None = None) -> dict:
     """Change many records of one kind at once: assign, add_tags, remove_tags, delete, complete / reopen (tasks), priority (deals, tasks), status (flats)."""
     w = str(what or "").strip().lower().rstrip("s").replace("builder", "builder")
-    w = {"contact": "client", "companie": "builder", "company": "builder", "unit": "flat", "site_visit": "visit", "meeting": "visit"}.get(w, w)
+    w = {"flat owner": "contact", "companie": "builder", "company": "builder", "unit": "flat", "site_visit": "visit", "meeting": "visit"}.get(w, w)
     if w not in BULK:
         raise ActionError("Bulk changes work on: " + ", ".join(sorted({k for k in BULK if k not in ('contact', 'meeting')})) + ".")
     path, perm, owner_field = BULK[w]
@@ -1006,7 +1006,7 @@ PROPOSERS = {"propose_create_builder": propose_create_builder, "propose_update_b
 
 _S = {"type": "string"}
 _A = {"type": "array", "items": _S}
-_REC = {"type": "object", "description": "{type: lead|contact|deal|builder, id or name}",
+_REC = {"type": "object", "description": "{type: lead (clients too) | contact (a flat owner) | deal | builder, id or name}",
         "properties": {"type": {"type": "string", "enum": ["lead", "contact", "deal", "builder"]}, "id": _S, "name": _S}}
 _BUILDER = {"type": "object", "description": "Builder fields: " + ", ".join(BUILDER_FIELDS) + " (owner: teammate name; tags: list)."}
 _STEP = {"type": "object", "properties": {"name": _S, "text": _S, "answers": {"type": "array", "items": {"type": "object", "properties": {"label": _S, "next": _S}}},

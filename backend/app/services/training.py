@@ -106,11 +106,11 @@ TUTORIALS: list[dict] = [
             "You get an alert when the client opens it."),
      ]},
     {"id": "deals", "title": "Clients and deals", "minutes": 2, "icon": "kanban", "perm": "deals.read",
-     "blurb": "Converting a lead and moving its deal to won.",
+     "blurb": "Marking a lead as a client and moving its deal to won.",
      "articles": ["convert-lead", "pipeline"],
      "quiz": [
-         _q("How does an interested lead become a client?", ["Open the lead and press Convert to client", "Make a new lead", "Ask the owner to retype it"], 0,
-            "Open the lead and press Convert to client; it keeps its full history."),
+         _q("How does an interested lead become a client?", ["Open the lead and press Mark as client", "Make a new lead", "Ask the owner to retype it"], 0,
+            "When the sale is done, open the lead and press Mark as client; it stays the same lead with its full history."),
          _q("You mark a deal won. What happens to its flat?", ["Nothing", "It becomes Sold or Rented", "It is deleted"], 1,
             "Winning a deal marks its flat Sold or Rented."),
      ]},
@@ -147,7 +147,7 @@ MISSIONS: list[dict] = [
     {"id": "task", "title": "Finish a task in Today's Plan", "points": 20, "icon": "check", "perm": "tasks.update", "link": "/app/tasks",
      "hint": "Open Today's Plan and tick off one of today's tasks."},
     {"id": "convert", "title": "Turn a lead into a client", "points": 35, "icon": "trophy", "perm": "leads.convert", "link": "/app/leads",
-     "hint": "Open Divya, who is marked Interested, and press Convert to client."},
+     "hint": "Open Divya, who is marked Interested, and press Mark as client."},
 ]
 MISSION_BY_ID = {m["id"]: m for m in MISSIONS}
 DEFAULT_MISSIONS = [m["id"] for m in MISSIONS]

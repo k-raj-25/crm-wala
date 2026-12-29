@@ -47,13 +47,12 @@ export function UnitDrawer({ unitId, onClose, canEdit: mayEdit }: { unitId: stri
   const { resolved } = useTheme();
   const [pending, setPending] = React.useState<UnitStatus | null>(null);
   const [hours, setHours] = React.useState(48);
-  const [clientId, setClientId] = React.useState<string | null>(null);
   const [leadId, setLeadId] = React.useState<string | null>(null);
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
   const [visit, setVisit] = React.useState<{ lead: string | null; at: string } | null>(null);
-  React.useEffect(() => { setPending(null); setEditing(false); setVisit(null); setClientId(null); setLeadId(null); setNote(""); }, [unitId]);
+  React.useEffect(() => { setPending(null); setEditing(false); setVisit(null); setLeadId(null); setNote(""); }, [unitId]);
   // Header status button: scroll to "Change status" and give the current status a short wiggle.
   const statusRef = React.useRef<HTMLElement>(null);
   const [wiggle, setWiggle] = React.useState(0);
@@ -87,22 +86,25 @@ export function UnitDrawer({ unitId, onClose, canEdit: mayEdit }: { unitId: stri
       await api.post(`/api/v1/units/${unitId}/status`, { status, ...extra });
       toast.success(`${u?.name ?? "Unit"} is now ${(STATUS[status as UnitStatus]?.label ?? me?.workspace?.flat_statuses?.find((c) => c.key === status)?.label ?? status).toLowerCase()}`);
       if (status === "sold" || status === "booked") celebrate({ title: status === "sold" ? "Flat sold" : "Flat booked", value: u?.sale_price ?? null, currency: "INR", name: [u?.project_name, u?.name].filter(Boolean).join(" · "), lines: [], badges: [] }, cheer);
-      setPending(null); setCustomKey(null); setNote(""); setClientId(null); setLeadId(null);
+      setPending(null); setCustomKey(null); setNote(""); setLeadId(null);
       refresh();
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
   const pick = (s: UnitStatus) => {
     if (!canEdit || !u || (s === u.status && !u.custom_status)) return;
+    setLeadId(u.hold_lead?.id ?? null);
     if (s === "on_hold" || NEEDS_CLIENT.includes(s)) setPending(s); else setStatus(s);
   };
   const pickCustom = (c: { key: string; base: string }) => {
     if (!canEdit || !u || u.custom_status === c.key) return;
+    setLeadId(u.hold_lead?.id ?? null);
     if (NEEDS_CLIENT.includes(c.base as UnitStatus)) { setPending(c.base as UnitStatus); setCustomKey(c.key); } else setStatus(c.key);
   };
   const confirm = () => {
     if (!pending) return;
-    setStatus(customKey ?? pending, { note: note || undefined, ...(pending === "on_hold" ? { hold_hours: hours, lead_id: leadId } : { contact_id: clientId }) });
+    setStatus(customKey ?? pending, { note: note || undefined, ...(pending === "on_hold" ? { hold_hours: hours } : {}), lead_id: leadId });
   };
+  const buyer = u && NEEDS_CLIENT.includes(u.status) ? u.hold_lead : null;
   const holdFor = (m: MatchLead) => setStatus("on_hold", { hold_hours: 48, lead_id: m.id, note: `Held for ${m.name}` });
 
   const scheduleVisit = async () => {
@@ -120,7 +122,7 @@ export function UnitDrawer({ unitId, onClose, canEdit: mayEdit }: { unitId: stri
     if (!u) return;
     setBusy(true);
     try {
-      const d = await api.post<{ id: string }>("/api/v1/deals", { name: `${u.name}, ${u.tower_name ?? ""}`.replace(/, $/, ""), unit_id: u.id, value: (u.status === "for_rent" ? u.monthly_rent : u.sale_price) ?? 0, contact_id: u.occupant_contact?.id ?? undefined });
+      const d = await api.post<{ id: string }>("/api/v1/deals", { name: `${u.name}, ${u.tower_name ?? ""}`.replace(/, $/, ""), unit_id: u.id, value: (u.status === "for_rent" ? u.monthly_rent : u.sale_price) ?? 0, lead_id: u.hold_lead?.id });
       router.push(`/app/deals/${d.id}`);
     } catch (e) { fail(e); setBusy(false); }
   };
@@ -183,7 +185,7 @@ export function UnitDrawer({ unitId, onClose, canEdit: mayEdit }: { unitId: stri
                         <Field label="For which client? (optional)"><AsyncSelect value={leadId} onChange={setLeadId} endpoint="/api/v1/leads" placeholder="Search your leads…" /></Field>
                       </>
                     ) : (
-                      <Field label={pending === "rented" ? "Who is the tenant? (optional)" : "Who is the buyer? (optional)"}><AsyncSelect value={clientId} onChange={setClientId} endpoint="/api/v1/contacts" placeholder="Search your contacts…" /></Field>
+                      <Field label={pending === "rented" ? "Who is the tenant? (optional)" : "Who is the buyer? (optional)"}><AsyncSelect value={leadId} initialLabel={leadId === u.hold_lead?.id ? u.hold_lead?.name : undefined} onChange={setLeadId} endpoint="/api/v1/leads" placeholder="Search your leads…" /></Field>
                     )}
                     <Field label="Note (optional)"><Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything worth remembering" maxLength={500} /></Field>
                     <div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={() => { setPending(null); setCustomKey(null); }}>Cancel</Button><Button size="sm" loading={busy} onClick={confirm}>Mark as {STATUS[pending].label.toLowerCase()}</Button></div>
@@ -193,7 +195,7 @@ export function UnitDrawer({ unitId, onClose, canEdit: mayEdit }: { unitId: stri
             </section>
           )}
 
-          {u.status === "rented" && <UnitRental unitId={u.id} label={`Flat ${u.number} · ${u.tower_name ?? ""} · ${u.project_name ?? ""}`} tenant={u.occupant_contact ? { id: u.occupant_contact.id, name: u.occupant_contact.name } : null} rent={u.monthly_rent} canEdit={canEdit} />}
+          {u.status === "rented" && <UnitRental unitId={u.id} label={`Flat ${u.number} · ${u.tower_name ?? ""} · ${u.project_name ?? ""}`} tenant={u.hold_lead} rent={u.monthly_rent} canEdit={canEdit} />}
 
           <section aria-label="Details">
             <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Details</h3>{canEdit && !editing && <Button variant="ghost" size="sm" onClick={() => setEditing(true)}><Pencil /> Edit</Button>}</div>
@@ -209,12 +211,12 @@ export function UnitDrawer({ unitId, onClose, canEdit: mayEdit }: { unitId: stri
             )}
           </section>
 
-          {(u.owner_contact || u.occupant_contact) && (
+          {(u.owner_contact || buyer) && (
             <section aria-label="People" className="grid gap-2 sm:grid-cols-2">
-              {([["Owner", u.owner_contact], [u.status === "rented" ? "Tenant" : "Buyer", u.occupant_contact]] as const).map(([label, p]) => p && (
-                <Link key={label} href={`/app/contacts/${p.id}`} className="flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-surface-hover">
+              {([["Owner", u.owner_contact, "contacts"], [u.status === "rented" ? "Tenant" : "Buyer", buyer, "leads"]] as const).map(([label, p, at]) => p && (
+                <Link key={label} href={`/app/${at}/${p.id}`} className="flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-surface-hover">
                   <span className="grid size-9 place-items-center rounded-full bg-primary-soft text-primary"><UserRound className="size-4" /></span>
-                  <span className="min-w-0"><span className="block text-xs text-fg-muted">{label}</span><span className="block truncate text-sm font-medium">{p.name}</span>{p.phone && <span className="block truncate text-xs text-fg-subtle">{p.phone}</span>}</span>
+                  <span className="min-w-0"><span className="block text-xs text-fg-muted">{label}</span><span className="block truncate text-sm font-medium">{p.name}</span>{"phone" in p && p.phone && <span className="block truncate text-xs text-fg-subtle">{p.phone}</span>}</span>
                 </Link>
               ))}
             </section>
@@ -338,7 +340,7 @@ function EditUnit({ u, onDone, onError }: { u: Unit; onDone: () => void; onError
       <Field label="Size"><NativeSelect value={f.bhk} onChange={set("bhk")}><option value="">—</option>{BHK_OPTIONS.map((b) => <option key={b}>{b}</option>)}</NativeSelect></Field>
       <Field label="Area (sq ft)"><Input type="number" min={0} value={f.area_sqft} onChange={set("area_sqft")} /></Field>
       <Field label="Facing"><NativeSelect value={f.facing} onChange={set("facing")}><option value="">—</option>{FACINGS.map((b) => <option key={b}>{b}</option>)}</NativeSelect></Field>
-      <Field label="Owner"><AsyncSelect value={f.owner_contact_id} onChange={(id) => setF({ ...f, owner_contact_id: id })} endpoint="/api/v1/contacts" initialLabel={u.owner_contact?.name} placeholder="Search contacts…" /></Field>
+      <Field label="Owner"><AsyncSelect value={f.owner_contact_id} onChange={(id) => setF({ ...f, owner_contact_id: id })} endpoint="/api/v1/contacts" initialLabel={u.owner_contact?.name} placeholder="Search flat owners…" /></Field>
       <Field label={`Sale price (${currencySymbol()})`}><PriceInput value={f.sale_price} onValueChange={(x) => setF((p) => ({ ...p, sale_price: x }))} /></Field>
       <Field label={`Monthly rent (${currencySymbol()})`}><PriceInput value={f.monthly_rent} onValueChange={(x) => setF((p) => ({ ...p, monthly_rent: x }))} /></Field>
       {(fields.length > 0 || makesFields) && (

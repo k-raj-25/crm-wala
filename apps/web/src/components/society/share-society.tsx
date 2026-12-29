@@ -11,7 +11,6 @@ import { useAccess } from "@/lib/queries";
 import type { Project } from "@/lib/realestate";
 
 type Channel = "whatsapp" | "email" | "link";
-type Who = "lead" | "contact";
 type Person = { id: string; name?: string; first_name?: string; email?: string | null; phone?: string | null };
 type ShareOut = { url: string; chat_url?: string | null; text?: string; status?: string };
 
@@ -30,7 +29,6 @@ function ShareSocietyDialog({ open, onOpenChange, p }: { open: boolean; onOpenCh
   const router = useRouter(); const toast = useToast(); const qc = useQueryClient(); const { can } = useAccess();
   const canEmail = can("emails.create");
   const [channel, setChannel] = React.useState<Channel>("whatsapp");
-  const [who, setWho] = React.useState<Who>("lead");
   const [person, setPerson] = React.useState<Person | null>(null);
   const [name, setName] = React.useState("");
   const [phone, setPhone] = React.useState("");
@@ -58,7 +56,7 @@ function ShareSocietyDialog({ open, onOpenChange, p }: { open: boolean; onOpenCh
     setPerson(x);
     if (x) { setName(String(x.first_name ?? x.name ?? "")); setPhone(isMasked(x.phone) ? "" : x.phone ?? ""); setEmail(x.email ?? ""); }
   };
-  const rel = person ? (who === "lead" ? { lead_id: person.id } : { contact_id: person.id }) : {};
+  const rel = person ? { lead_id: person.id } : {};
 
   const post = (body: Record<string, unknown>) => api.post<ShareOut>(`/api/v1/projects/${p.id}/share`, { ...rel, hide_prices: !prices, client_name: name.trim() || undefined, ...body });
   const fail = (e: unknown) => setErr(e instanceof ApiError ? (e.details ? String(Object.values(e.details)[0]) : e.message) : "Couldn't share. Please try again.");
@@ -79,9 +77,9 @@ function ShareSocietyDialog({ open, onOpenChange, p }: { open: boolean; onOpenCh
     try {
       const r = await post(channel === "whatsapp" ? { channel, phone: phone.trim() || undefined, message: merged(message) } : { channel, to: email.split(/[,;\s]+/).filter(Boolean), subject, message });
       if (channel === "whatsapp") {
-        // the message goes out from the CRM's own WhatsApp chat on the lead or client page, not the WhatsApp app
+        // the message goes out from the CRM's own WhatsApp chat on the lead page, not the WhatsApp app
         if (r.chat_url) router.push(r.chat_url);
-        else { try { await navigator.clipboard.writeText(r.text ?? ""); } catch { /* shown below anyway */ } toast.success("Message copied", "Pick a lead or client to send it from the CRM's WhatsApp chat."); onOpenChange(false); return; }
+        else { try { await navigator.clipboard.writeText(r.text ?? ""); } catch { /* shown below anyway */ } toast.success("Message copied", "Pick a lead to send it from the CRM's WhatsApp chat."); onOpenChange(false); return; }
       }
       toast.success(channel === "whatsapp" ? "WhatsApp chat is open with your message and the link" : r.status === "scheduled" ? "Email scheduled" : "Email sent with the link");
       qc.invalidateQueries({ queryKey: ["timeline"] }); qc.invalidateQueries({ queryKey: ["emails"] });
@@ -101,11 +99,8 @@ function ShareSocietyDialog({ open, onOpenChange, p }: { open: boolean; onOpenCh
         <div className="space-y-4">
           <Segmented value={channel} onChange={(v) => { setChannel(v); setErr(null); }} className="w-full [&>*]:flex-1"
             options={[{ value: "whatsapp", label: "WhatsApp", icon: <WhatsAppIcon /> }, ...(canEmail ? [{ value: "email" as Channel, label: "Email", icon: <Mail /> }] : []), { value: "link", label: "Copy link", icon: <Link2 /> }]} />
-          <Field label="Client" hint={channel === "link" ? "Optional. Pick one and you'll be told when they open the page." : "We'll note it on their timeline and tell you when they open the page."}>
-            <div className="flex gap-2">
-              <Segmented size="sm" value={who} onChange={(v) => { setWho(v); pick(null); }} options={[{ value: "lead", label: "Lead" }, { value: "contact", label: "Client" }]} />
-              <div className="min-w-0 flex-1"><AsyncSelect key={who} value={person?.id ?? null} onChange={pick} endpoint={who === "lead" ? "/api/v1/leads" : "/api/v1/contacts"} placeholder={who === "lead" ? "Search leads…" : "Search clients…"} /></div>
-            </div>
+          <Field label="Lead" hint={channel === "link" ? "Optional. Pick one and you'll be told when they open the page." : "We'll note it on their timeline and tell you when they open the page."}>
+            <AsyncSelect value={person?.id ?? null} onChange={pick} endpoint="/api/v1/leads" placeholder="Search leads…" />
           </Field>
           {channel !== "link" && (
             <div className="grid gap-3 sm:grid-cols-2">

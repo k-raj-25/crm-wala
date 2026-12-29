@@ -26,7 +26,7 @@ DEFAULT_LEAD_STATUSES = [
     {"key": "contacted", "label": "Contacted", "color": "#0ea5e9"},
     {"key": "qualified", "label": "Interested", "color": "#10b981"},
     {"key": "unqualified", "label": "Not interested", "color": "#94a3b8"},
-    {"key": "converted", "label": "Became a client", "color": "#8b5cf6"},
+    {"key": "converted", "label": "Client", "color": "#8b5cf6"},
     {"key": "lost", "label": "Lost", "color": "#ef4444"},
 ]
 

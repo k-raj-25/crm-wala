@@ -105,7 +105,7 @@ CompanyPatch = patchify(CompanyIn, "CompanyPatch")
 class DealIn(_Tagged):
     name: str = Field(min_length=1, max_length=200)
     company_id: uuid.UUID | None = None
-    contact_id: uuid.UUID | None = None
+    lead_id: uuid.UUID | None = None
     pipeline_id: uuid.UUID | None = None
     stage_id: uuid.UUID | None = None
     value: decimal.Decimal = Field(default=decimal.Decimal(0), ge=0, le=decimal.Decimal("999999999999"))

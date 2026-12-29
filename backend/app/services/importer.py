@@ -20,7 +20,7 @@ from app.extensions import db
 from app.models import Activity, Company, Contact, Deal, Lead, Pipeline, PipelineStage, Project
 from app.models.base import utcnow
 from app.schemas.crm import CompanyIn, ContactIn, DealIn, LeadIn
-from app.services import custom_fields, lead_dedupe, privacy
+from app.services import custom_fields, lead_dedupe, lead_visibility, privacy
 from app.services import import_utils as iu
 from app.services import inventory_import, project_import
 
@@ -60,7 +60,7 @@ FIELDS: dict[str, list[dict]] = {
         {"key": "phone", "label": "Phone"}, OWNER, {"key": "tags", "label": "Tags"}, {"key": "description", "label": "Notes"},
     ],
     "deals": [
-        {"key": "name", "label": "Deal name", "required": True}, {"key": "company", "label": "Company"}, {"key": "contact_email", "label": "Contact email"},
+        {"key": "name", "label": "Deal name", "required": True}, {"key": "company", "label": "Company"}, {"key": "contact_email", "label": "Lead email", "hint": "A lead already in your CRM"},
         {"key": "value", "label": "Value", "hint": "e.g. 1.2 Cr or 500000"}, {"key": "currency", "label": "Currency", "hint": "Left blank: INR"},
         {"key": "stage", "label": "Stage", "hint": "Matched by name"},
         {"key": "expected_close_date", "label": "Expected close", "hint": "YYYY-MM-DD"}, {"key": "priority", "label": "Priority", "hint": "low, medium, high, urgent"},
@@ -464,6 +464,7 @@ def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_dupli
             # A mapped "Source" column is already in data; fall back to "import" only when it's blank.
             data["source"] = data.get("source") or "import"
             obj = Lead(**{"workspace_id": ws, "owner_id": g.user.id, **data})
+            obj.converted_at = now if obj.status == "converted" else None  # a list of past clients
             db.session.add(obj)
             db.session.flush()
             rescore(obj)
@@ -475,7 +476,7 @@ def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_dupli
             obj.unsubscribed = bool(extras.get("unsubscribed"))
             db.session.add(obj)
             db.session.flush()
-            db.session.add(Activity(workspace_id=ws, type="created", title="Contact imported from CSV", contact_id=obj.id, company_id=obj.company_id, user_id=g.user.id, occurred_at=now))
+            db.session.add(Activity(workspace_id=ws, type="created", title="Flat owner imported from CSV", contact_id=obj.id, company_id=obj.company_id, user_id=g.user.id, occurred_at=now))
         elif entity == "companies":
             from app.api.v1.companies import domain_of
 
@@ -485,19 +486,20 @@ def commit(entity: str, mapping: dict[str, str], rows: list[dict], *, skip_dupli
             db.session.flush()
             db.session.add(Activity(workspace_id=ws, type="created", title="Company imported from CSV", company_id=obj.id, user_id=g.user.id, occurred_at=now))
         else:
-            from app.api.v1.deals import apply_stage
+            from app.api.v1.deals import apply_stage, sync_lead
 
             cname, cemail, sname = extras.get("company"), extras.get("contact_email"), extras.get("stage")
             data = DealIn.model_validate(d).model_dump(exclude_unset=True)
-            contact = db.session.query(Contact).filter(Contact.workspace_id == ws, Contact.deleted_at.is_(None), func.lower(Contact.email) == cemail.lower()).first() if cemail else None
+            lead = lead_visibility.apply(db.session.query(Lead)).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), func.lower(Lead.email) == cemail.lower()).first() if cemail else None
             stage = stages.get((sname or "").lower(), first_stage)
-            fields = {k: v for k, v in data.items() if k not in ("probability", "pipeline_id", "stage_id", "company_id", "contact_id")}
+            fields = {k: v for k, v in data.items() if k not in ("probability", "pipeline_id", "stage_id", "company_id", "lead_id")}
             obj = Deal(**{"workspace_id": ws, "owner_id": g.user.id, "pipeline_id": default_pipeline.id, "stage_id": stage.id,
-                          "company_id": company_id_for(cname) or (contact.company_id if contact else None), "contact_id": contact.id if contact else None, **fields})
+                          "company_id": company_id_for(cname), "lead_id": lead.id if lead else None, **fields})
             apply_stage(obj, stage)
             db.session.add(obj)
             db.session.flush()
-            db.session.add(Activity(workspace_id=ws, type="created", title=f"Deal imported into {stage.name}", deal_id=obj.id, company_id=obj.company_id, contact_id=obj.contact_id, user_id=g.user.id, occurred_at=now))
+            db.session.add(Activity(workspace_id=ws, type="created", title=f"Deal imported into {stage.name}", deal_id=obj.id, company_id=obj.company_id, lead_id=obj.lead_id, user_id=g.user.id, occurred_at=now))
+            sync_lead(obj)
         created += 1
     if lead_ids:
         from app.services import auto_welcome

@@ -128,15 +128,13 @@ def test_not_enough_leave_asks_instead_of_failing_on_approve(app, monkeypatch):
 
 
 def test_deals_clients_and_delete(client, monkeypatch):
-    r, _ = _ask(client, monkeypatch, [("propose_create_client", {"fields": {"name": "Ravi Kumar", "email": "ravi@example.com", "location": "Gurugram"}})])
-    p = r["proposals"][0]
-    c = approve(client, p)[0]
-    assert c["first_name"] == "Ravi" and c["last_name"] == "Kumar"
-    r, _ = _ask(client, monkeypatch, [("propose_create_deal", {"client": "Ravi Kumar", "value": 8500000, "stage": "negotiation"})], connect=False)
+    c = _lead(client, first_name="Ravi", last_name="Kumar", email="ravi@example.com")
+    _connect(client, monkeypatch)
+    r, _ = _ask(client, monkeypatch, [("propose_create_deal", {"lead": "Ravi Kumar", "value": 8500000, "stage": "negotiation"})], connect=False)
     p = r["proposals"][0]
     assert p["kind"] == "create_deal"
     d = approve(client, p)[0]
-    assert d["contact_id"] == c["id"] and float(d["value"]) == 8500000
+    assert d["lead_id"] == c["id"] and float(d["value"]) == 8500000
     r, _ = _ask(client, monkeypatch, [("propose_update_deal", {"deal": d["id"], "outcome": "won", "value": 9000000})], connect=False)
     p = r["proposals"][0]
     assert p["warning"] and not actions.voice_auto(p)  # telling the team a deal is won asks first
@@ -145,9 +143,15 @@ def test_deals_clients_and_delete(client, monkeypatch):
     assert got["status"] == "won" and float(got["value"]) == 9000000
     undo(client, p, res)
     assert client.get(f"/api/v1/deals/{d['id']}").get_json()["data"]["status"] == "open"
-    r, _ = _ask(client, monkeypatch, [("propose_update_client", {"client": "Ravi", "changes": {"job_title": "Doctor"}})], connect=False)
+    r, _ = _ask(client, monkeypatch, [("propose_mark_client", {"lead": "Ravi"})], voice=True, connect=False)
+    p = r["proposals"][0]
+    assert p["kind"] == "mark_client" and not actions.voice_auto(p)  # a sale is always confirmed
+    approve(client, p)
+    assert client.get(f"/api/v1/leads/{c['id']}").get_json()["data"]["status"] == "converted"
+    r, _ = _ask(client, monkeypatch, [("propose_create_flat_owner", {"fields": {"name": "Meera Nair"}})], connect=False)
     approve(client, r["proposals"][0])
-    assert client.get(f"/api/v1/contacts/{c['id']}").get_json()["data"]["job_title"] == "Doctor"
+    r, _ = _ask(client, monkeypatch, [("propose_update_flat_owner", {"owner": "Meera", "changes": {"job_title": "Doctor"}})], connect=False)
+    assert approve(client, r["proposals"][0])[0]["job_title"] == "Doctor"
     r, _ = _ask(client, monkeypatch, [("propose_delete", {"what": "deal", "record": d["id"]})], voice=True, connect=False)
     p = r["proposals"][0]
     assert p["kind"] == "delete" and not p["auto"] and not p["voice_confirm"]  # deleting always needs a tap
@@ -179,7 +183,7 @@ def test_a_rep_cannot_do_more_through_the_assistant_than_on_the_screens(app, mon
 
 def test_voice_rules_for_the_new_kinds():
     op = {"method": "POST", "path": "/api/v1/x", "body": {}}
-    for kind in ("apply_leave", "create_deal", "create_client", "update_client"):
+    for kind in ("apply_leave", "create_deal", "create_flat_owner", "update_flat_owner"):
         assert actions.voice_auto({"kind": kind, "ops": [op], "undo": [op]}), kind
     for kind in ("check_in", "check_out"):  # your own day: no undo, but saved when asked
         assert actions.voice_auto({"kind": kind, "ops": [op], "undo": None}), kind

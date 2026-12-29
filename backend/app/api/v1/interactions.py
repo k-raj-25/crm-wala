@@ -18,7 +18,7 @@ from app.schemas.common import parse
 from app.schemas.crm import (
     CallIn, CallPatch, DialledIn, EmailLogIn, EmailSendIn, EmailTemplateIn, MeetingIn, MeetingPatch, NoteIn, NotePatch,
 )
-from app.services import activities, audit, events, inventory, mailbox, notifications, visit_feedback
+from app.services import activities, audit, events, inventory, lead_visibility, mailbox, notifications, visit_feedback
 from app.services.related import attach_related
 from app.services.usage import check_limit
 
@@ -38,17 +38,19 @@ def _rel(o) -> dict:
 
 
 def _fill_company(data: dict) -> dict:
-    """If only a contact/deal is given, also link its company so company timelines aggregate."""
+    """If only a contact/deal is given, also link its company and lead so their timelines show it too."""
     if data.get("contact_id") and not data.get("company_id"):
         c = db.session.get(Contact, data["contact_id"])
         if c and c.company_id:
             data["company_id"] = c.company_id
-    if data.get("deal_id") and not (data.get("company_id") and data.get("contact_id")):
+    if data.get("deal_id") and not (data.get("company_id") and data.get("lead_id")):
         d = db.session.get(Deal, data["deal_id"])
         if d:
             data.setdefault("company_id", None)
             data["company_id"] = data["company_id"] or d.company_id
-            data["contact_id"] = data.get("contact_id") or d.contact_id
+            lead = db.session.get(Lead, d.lead_id) if d.lead_id and not data.get("contact_id") else None
+            if lead and lead_visibility.can_see(lead):  # on someone else's lead it stays with the deal only, or its writer couldn't see it
+                data["lead_id"] = data.get("lead_id") or lead.id
     return data
 
 

@@ -16,7 +16,8 @@ from app.core.errors import ApiError, bad_request, not_found
 from app.core.responses import ok
 from app.extensions import db, limiter
 from app.models import (
-    Activity, Call, Company, Contact, Deal, DuplicateDismissal, Email, FileAsset, ImportJob, Lead, Meeting, Note, Task, User,
+    Activity, Call, Company, Contact, Deal, DuplicateDismissal, Email, FileAsset, ImportJob, Lead, Meeting, Note, RentalAgreement, Task, Unit, User,
+    WhatsAppMessage,
 )
 from app.models.base import utcnow
 from app.schemas.common import Schema, parse
@@ -289,10 +290,13 @@ def duplicate_merge():
         if d.entity_type == "lead":
             primary.locations = [*(primary.locations or []), *(o.locations or [])]
         primary.custom = {**(o.custom or {}), **(primary.custom or {})}
-        for rel in (Activity, Task, Note, Call, Meeting, Email, FileAsset):
+        for rel in (Activity, Task, Note, Call, Meeting, Email, FileAsset, WhatsAppMessage, *([Deal] if d.entity_type == "lead" else [])):
             db.session.query(rel).filter(getattr(rel, fk) == o.id).update({fk: primary.id}, synchronize_session=False)
-        if d.entity_type == "contact":
-            db.session.query(Deal).filter(Deal.contact_id == o.id).update({"contact_id": primary.id}, synchronize_session=False)
+        if d.entity_type == "lead":
+            for col in (Unit.hold_lead_id, RentalAgreement.tenant_lead_id):
+                db.session.query(col.class_).filter(col == o.id).update({col: primary.id}, synchronize_session=False)
+            if o.status == "converted" and primary.status != "converted":
+                primary.status, primary.converted_at, primary.lost_reason = o.status, o.converted_at, None
         o.deleted_at = utcnow()
     from app.services import activities
 

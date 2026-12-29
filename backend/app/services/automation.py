@@ -245,7 +245,8 @@ def _perform(action: str, cfg: dict, run: AutomationRun, ws) -> str:
             u = db.session.get(User, owner_id)
             to = u.email if u else None
         elif rec is not None:
-            to = getattr(rec, "email", None) or (rec.contact.email if isinstance(rec, Deal) and rec.contact else None)
+            lead = db.session.get(Lead, rec.lead_id) if isinstance(rec, Deal) and rec.lead_id else None
+            to = lead.email if lead else getattr(rec, "email", None)
         if not to:
             return "Skipped: no recipient email"
         subject, body = _fmt(cfg.get("subject") or "Hello", rec, payload), _fmt(cfg.get("body") or "", rec, payload)
@@ -300,9 +301,11 @@ def _perform(action: str, cfg: dict, run: AutomationRun, ws) -> str:
             st = db.session.query(PipelineStage).filter(PipelineStage.pipeline_id == rec.pipeline_id, func.lower(PipelineStage.name) == value.lower()).first()
             if st is None:
                 raise ValueError(f"No stage named “{value}”")
-            from app.api.v1.deals import apply_stage
+            from app.api.v1.deals import apply_stage, sync_lead
 
+            was_won = rec.status == "won"
             apply_stage(rec, st)
+            sync_lead(rec, was_won)
             return f"Deal stage → {st.name}"
         return "Skipped: nothing to change"
     if action == "send_notification":

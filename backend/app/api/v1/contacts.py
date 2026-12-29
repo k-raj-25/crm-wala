@@ -4,6 +4,8 @@ from flask import Blueprint, g
 
 from app.core import search_expr
 from app.core.crud import CrudResource, users_map
+from app.core.errors import ApiError
+from app.extensions import db
 from app.models import Company, Contact
 from app.schemas.crm import ContactIn, ContactPatch
 from app.services import activities, events, notifications
@@ -41,6 +43,13 @@ class ContactResource(CrudResource):
         ("Unsubscribed from email", lambda o: o.unsubscribed), ("WhatsApp marketing", lambda o: o.wa_marketing), ("Created", lambda o: o.created_at.isoformat()),
     ]
 
+    def get_or_404(self, ident):
+        try:
+            return super().get_or_404(ident)
+        except ApiError as e:  # a client who is a lead now (migration 0054): old links open the lead
+            lead_id = db.session.query(Contact.source_lead_id).filter(Contact.id == ident, Contact.workspace_id == g.workspace.id).scalar()
+            raise ApiError(e.status, e.code, e.message, {"lead_id": str(lead_id)}) if lead_id else e
+
     def label(self, o):
         return o.name
 
@@ -57,9 +66,9 @@ class ContactResource(CrudResource):
 
     def after_create(self, c, data):
         ensure_tags(c.tags)
-        activities.log_activity("created", "Contact created", contact_id=c.id, company_id=c.company_id)
+        activities.log_activity("created", "Flat owner added", contact_id=c.id, company_id=c.company_id)
         if c.owner_id != g.user.id:
-            notifications.notify(g.workspace.id, [c.owner_id], "task_assigned", f"Contact assigned: {c.name}", None, f"/app/contacts/{c.id}", exclude_user_id=g.user.id)
+            notifications.notify(g.workspace.id, [c.owner_id], "task_assigned", f"Flat owner assigned: {c.name}", None, f"/app/contacts/{c.id}", exclude_user_id=g.user.id)
 
     def after_update(self, c, before, changes):
         if "tags" in changes:

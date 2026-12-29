@@ -692,10 +692,10 @@ def test_chat_attach_lists_property_documents_and_sends_one(client, meta):
     assert by["Victory Valley brochure.pdf"]["project"] == {"id": pid, "name": "Ireo Victory Valley"} and by["Victory Valley brochure.pdf"]["unit"] is None
     assert by["rates.xlsx"]["sendable"] is False and by["Aardvark brochure.pdf"]["sendable"] is True
     # a client's projects come from their deals
-    contact = client.post("/api/v1/contacts", json={"first_name": "Meena", "phone": "+91 98111 22233"}).get_json()["data"]
-    assert not any(d["for_them"] for d in client.get(f"/api/v1/whatsapp/documents?contact_id={contact['id']}").get_json()["data"])
-    assert client.post("/api/v1/deals", json={"name": "Aardvark 2BHK", "contact_id": contact["id"], "project_id": other}).status_code == 201
-    assert [d["filename"] for d in client.get(f"/api/v1/whatsapp/documents?contact_id={contact['id']}").get_json()["data"] if d["for_them"]] == ["Aardvark brochure.pdf", "rates.xlsx"]
+    buyer = client.post("/api/v1/leads", json={"first_name": "Meena", "phone": "+91 98111 22233"}).get_json()["data"]
+    assert not any(d["for_them"] for d in client.get(f"/api/v1/whatsapp/documents?lead_id={buyer['id']}").get_json()["data"])
+    assert client.post("/api/v1/deals", json={"name": "Aardvark 2BHK", "lead_id": buyer["id"], "project_id": other}).status_code == 201
+    assert [d["filename"] for d in client.get(f"/api/v1/whatsapp/documents?lead_id={buyer['id']}").get_json()["data"] if d["for_them"]] == ["Aardvark brochure.pdf", "rates.xlsx"]
     # search by file, project or flat
     assert [d["filename"] for d in client.get(f"/api/v1/whatsapp/documents?lead_id={lead['id']}&q=aardvark").get_json()["data"]] == ["Aardvark brochure.pdf", "rates.xlsx"]
     assert [d["filename"] for d in client.get(f"/api/v1/whatsapp/documents?lead_id={lead['id']}&q=301").get_json()["data"]] == ["301 floor plan.pdf"]

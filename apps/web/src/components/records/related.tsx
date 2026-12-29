@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { taskConfetti } from "@/lib/confetti";
 import { CALL_OUTCOMES, label } from "@/lib/constants";
 import { useAccess } from "@/lib/queries";
-import type { Call, Contact, Deal, EmailMsg, Meeting, Note, Task } from "@/lib/types";
+import type { Call, Deal, EmailMsg, Meeting, Note, Task } from "@/lib/types";
 import { useUI } from "../shell/ui-context";
 import { OutcomeBadge, SourceBadge, TimeSpent, isoDay, lockedReason, useTaskRights } from "../tasks/plan-kit";
 import { CallAiNotes, MeetingRecorder, MeetingRecording } from "./ai-recording";
@@ -176,23 +176,12 @@ export function MeetingsTab({ scope }: { scope: Scope }) {
 
 export function DealsTab({ scope }: { scope: Scope }) {
   const q = useList<Deal>("deals", "/api/v1/deals", scope, { sort: "-created_at" }); const ui = useUI(); const { can } = useAccess();
-  const defaults = { ...fk(scope), ...(scope.entity === "contact" ? { _contact_label: scope.label } : { _company_label: scope.label }) };
+  const defaults = { ...fk(scope), ...(scope.entity === "lead" ? { _lead_label: scope.label } : { _company_label: scope.label }) };
   return (
     <div className="space-y-4">
       {can("deals.create") && <Button variant="secondary" size="sm" onClick={() => ui.openCreate("deal", defaults)}><Plus /> New deal</Button>}
       {q.isLoading ? <Loading /> : !q.data?.data.length ? <EmptyState compact title="No deals" description="Deals linked to this record show up here." /> : (
         <ul className="divide-y divide-border rounded-xl border border-border bg-surface">{q.data.data.map((d) => <li key={d.id}><Link href={`/app/deals/${d.id}`} className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-surface-hover"><span className="min-w-0"><span className="block truncate text-sm font-medium">{d.name}</span><span className="text-xs text-fg-muted">{d.expected_close_date ? `Close ${formatDate(d.expected_close_date + "T00:00:00")}` : "No close date"}</span></span><span className="flex items-center gap-3"><ColorChip color={d.stage.color}>{d.stage.name}</ColorChip><span className="tabular text-sm font-semibold">{formatMoney(d.value, d.currency)}</span></span></Link></li>)}</ul>)}
-    </div>
-  );
-}
-
-export function ContactsTab({ companyId, companyName }: { companyId: string; companyName: string }) {
-  const q = useQuery({ queryKey: ["contacts", "company", companyId], queryFn: () => api.page<Contact>("/api/v1/contacts", { company_id: companyId, per_page: 50 }) }); const ui = useUI(); const { can } = useAccess();
-  return (
-    <div className="space-y-4">
-      {can("contacts.create") && <Button variant="secondary" size="sm" onClick={() => ui.openCreate("contact", { company_id: companyId, _company_label: companyName })}><Plus /> Add contact</Button>}
-      {q.isLoading ? <Loading /> : !q.data?.data.length ? <EmptyState compact title="No contacts" description="Add the people you work with at this company." /> : (
-        <ul className="divide-y divide-border rounded-xl border border-border bg-surface">{q.data.data.map((c) => <li key={c.id}><Link href={`/app/contacts/${c.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-hover"><Avatar name={c.name} size={34} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{c.name}</span><span className="block truncate text-xs text-fg-muted">{c.job_title ?? c.email}</span></span><span className="text-xs text-fg-subtle">{c.last_activity_at ? timeAgo(c.last_activity_at) : ""}</span></Link></li>)}</ul>)}
     </div>
   );
 }

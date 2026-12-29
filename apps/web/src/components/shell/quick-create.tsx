@@ -11,7 +11,7 @@ import { useAccess } from "@/lib/queries";
 export const CREATE_ITEMS: { kind: CreateKind | "project" | "comparison"; label: string; icon: React.ElementType; perm: string; defaults?: Record<string, unknown> }[] = [
   { kind: "lead", label: "New Lead", icon: Users, perm: "leads.create" }, { kind: "project", label: "New Project", icon: Building2, perm: "projects.create" },
   { kind: "meeting", label: "New Event", icon: CalendarPlus, perm: "meetings.create" }, { kind: "deal", label: "New Deal", icon: Handshake, perm: "deals.create" },
-  { kind: "contact", label: "New Client", icon: UserRound, perm: "contacts.create" }, { kind: "task", label: "New To-do", icon: CheckSquare, perm: "tasks.create" },
+  { kind: "contact", label: "New Flat Owner", icon: UserRound, perm: "contacts.create" }, { kind: "task", label: "New To-do", icon: CheckSquare, perm: "tasks.create" },
   { kind: "call", label: "Log Call", icon: Phone, perm: "meetings.create" }, { kind: "note", label: "New Note", icon: StickyNote, perm: "notes.create" },
   { kind: "company", label: "New Builder", icon: Landmark, perm: "companies.create" }, { kind: "comparison", label: "New Comparison", icon: Scale, perm: "units.read" },
 ];

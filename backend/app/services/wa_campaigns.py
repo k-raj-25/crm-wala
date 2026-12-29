@@ -262,9 +262,9 @@ def clean_upload(u) -> dict:
 
 def _lead_query(ws_id, a: dict, since: dt.datetime | None):
     q = db.session.query(Lead.id, Lead.first_name, Lead.last_name, Lead.phone, Lead.tags, Lead.wa_marketing, Lead.created_at) \
-        .filter(Lead.workspace_id == ws_id, Lead.deleted_at.is_(None), Lead.converted_at.is_(None))
-    if a["statuses"]:
-        q = q.filter(Lead.status.in_(a["statuses"]))
+        .filter(Lead.workspace_id == ws_id, Lead.deleted_at.is_(None))
+    # clients only get a campaign when their status is picked
+    q = q.filter(Lead.status.in_(a["statuses"]) if a["statuses"] else Lead.status != "converted")
     if a["sources"]:
         q = q.filter(Lead.source.in_(a["sources"]))
     if a["project_ids"]:
@@ -417,8 +417,6 @@ def _picked_rows(ws_id, a: dict) -> list[tuple[str, tuple]]:
             continue
         q = db.session.query(model.id, model.first_name, model.last_name, model.phone, model.tags, model.wa_marketing, model.created_at) \
             .filter(model.workspace_id == ws_id, model.deleted_at.is_(None), model.id.in_(ids))
-        if model is Lead:
-            q = q.filter(Lead.converted_at.is_(None))
         out += [(etype, r) for r in q]
     return out
 
@@ -428,18 +426,16 @@ def _last10(col):
 
 
 def match_numbers(ws_id, phones: list[str]) -> dict[str, tuple[str, tuple]]:
-    """Uploaded number -> the CRM lead / client with that number (clients first, as WhatsApp matching does)."""
+    """Uploaded number -> the CRM lead / flat owner with that number (leads first, as WhatsApp matching does)."""
     by10: dict[str, list[str]] = {}
     for p in phones:
         by10.setdefault(p[-10:], []).append(p)
     found: dict[str, tuple[str, tuple]] = {}
     keys = list(by10)
-    for etype, model in (("contact", Contact), ("lead", Lead)):
+    for etype, model in (("lead", Lead), ("contact", Contact)):
         for k in range(0, len(keys), 1000):
             q = db.session.query(model.id, model.first_name, model.last_name, model.phone, model.tags, model.wa_marketing, model.created_at) \
                 .filter(model.workspace_id == ws_id, model.deleted_at.is_(None), _last10(model.phone).in_(keys[k:k + 1000]))
-            if model is Lead:
-                q = q.filter(Lead.converted_at.is_(None))
             for r in q.order_by(model.created_at.desc()):
                 d = re.sub(r"\D", "", r[3] or "")[-10:]
                 for p in by10.get(d, []):
@@ -615,19 +611,21 @@ def launch(c: WhatsAppCampaign, ws: Workspace, user: User, when: dt.datetime | N
 
 
 def _save_uploaded(ws: Workspace, user: User, a: dict, people: list[dict]) -> None:
-    """New numbers from an uploaded file become clients, and consent the file gave is written on each person's record."""
+    """New numbers from an uploaded file become leads, and consent the file gave is written on each person's record."""
     files = ", ".join(a["upload"]["files"])[:60] or "an uploaded list"
     source = f"Campaign list {files}" + (": you confirmed they agreed" if a["upload"]["agreed"] else "")
+    from app.services import lead_dedupe
+
     for p in people:
         if p.get("new"):
             first, _, last = (p["name"] or "").partition(" ")
-            ct = Contact(workspace_id=ws.id, first_name=(first or f"+{p['phone']}")[:100], last_name=last[:100] if last else None,
-                         phone=f"+{p['phone']}", owner_id=user.id, tags=[UPLOAD_TAG])
-            db.session.add(ct)
+            lead = lead_dedupe.find(ws.id, p["phone"]) or Lead(workspace_id=ws.id, first_name=(first or f"+{p['phone']}")[:100], last_name=last[:100] if last else None,
+                                                                phone=f"+{p['phone']}", owner_id=user.id, source="whatsapp", tags=[UPLOAD_TAG])
+            db.session.add(lead)
             db.session.flush()
-            p["contact_id"] = ct.id
+            p["lead_id"] = lead.id
             p["name"] = p["name"] or f"+{p['phone']}"
-            set_consent(ct, "allowed", source, user_id=user.id)
+            set_consent(lead, "allowed", source, user_id=user.id)
         elif p.get("grant"):
             model, eid = (Lead, p["lead_id"]) if p["lead_id"] else (Contact, p["contact_id"])
             entity = db.session.get(model, eid)

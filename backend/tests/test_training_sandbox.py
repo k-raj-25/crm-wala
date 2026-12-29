@@ -47,7 +47,7 @@ def _do_every_mission(rep):
     assert rep.post(f"/api/v1/units/{unit['id']}/status", json={"status": "on_hold", "hold_hours": 24}).status_code == 200
     task = rep.get("/api/v1/tasks?per_page=20").get_json()["data"][0]
     assert rep.patch(f"/api/v1/tasks/{task['id']}", json={"status": "completed"}).status_code == 200
-    r = rep.post(f"/api/v1/leads/{divya['id']}/convert", json={"create_deal": False})
+    r = rep.post(f"/api/v1/leads/{divya['id']}/convert", json={})
     assert r.status_code in (200, 201), r.get_json()
 
 
@@ -71,7 +71,7 @@ def test_rep_trains_in_their_own_workspace_and_it_is_deleted(app):
 
     # only dummy data in there, given to them; the company's lead isn't visible, and the company can't see the dummy leads
     leads = rep.get("/api/v1/leads?per_page=50").get_json()["data"]
-    assert len(leads) == len(sandbox.LEADS) and real["id"] not in {x["id"] for x in leads}
+    assert len(leads) == len(sandbox.LEADS) + 2 and real["id"] not in {x["id"] for x in leads}
     assert all(x["phone"].endswith(x["phone"][-2:]) for x in leads)
     assert rep.get(f"/api/v1/leads/{real['id']}").status_code == 404
     assert {x["first_name"] for x in owner.get("/api/v1/leads?per_page=50").get_json()["data"]} == {"Real"}

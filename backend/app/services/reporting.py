@@ -9,7 +9,7 @@ from flask import g
 from sqlalchemy import and_, case, func, or_
 
 from app.extensions import db
-from app.models import TASK_OPEN, Activity, Company, Contact, Deal, Lead, Meeting, PipelineStage, Project, Task, User, WorkspaceMember
+from app.models import TASK_OPEN, Activity, Deal, Lead, Meeting, PipelineStage, Project, Task, User, WorkspaceMember
 from app.models.base import utcnow
 from app.services import lead_visibility
 
@@ -167,7 +167,7 @@ def lead_journey(ws, start, end, owner=None) -> list[dict]:
     from app.services.marketing import BOOKING_PROBABILITY, QUALIFIED_STATUSES
 
     L, now = Lead, utcnow()
-    linked = or_(Deal.lead_id == L.id, Deal.id == L.converted_deal_id, and_(L.converted_contact_id.isnot(None), Deal.contact_id == L.converted_contact_id))
+    linked = Deal.lead_id == L.id
     deal = [Deal.workspace_id == L.workspace_id, Deal.deleted_at.is_(None), linked]
     sold = db.session.query(Deal.id).filter(*deal, Deal.status == "won").exists()
     booked = db.session.query(Deal.id).join(PipelineStage, PipelineStage.id == Deal.stage_id).outerjoin(Unit, Unit.id == Deal.unit_id).filter(
@@ -175,8 +175,7 @@ def lead_journey(ws, start, end, owner=None) -> list[dict]:
     visited = db.session.query(Meeting.id).filter(
         Meeting.workspace_id == L.workspace_id, Meeting.deleted_at.is_(None), Meeting.kind == "site_visit", Meeting.status != "canceled",
         or_(Meeting.status == "completed", Meeting.starts_at <= now),
-        or_(Meeting.lead_id == L.id, and_(L.converted_contact_id.isnot(None), Meeting.contact_id == L.converted_contact_id),
-            Meeting.deal_id.in_(db.session.query(Deal.id).filter(Deal.deleted_at.is_(None), linked)))).exists()
+        or_(Meeting.lead_id == L.id, Meeting.deal_id.in_(db.session.query(Deal.id).filter(Deal.deleted_at.is_(None), linked)))).exists()
     has_deal = db.session.query(Deal.id).filter(*deal).exists()
     reach = [booked, or_(booked, visited), or_(booked, visited, has_deal, L.status.in_(QUALIFIED_STATUSES), L.converted_at.isnot(None))]
     n, interested, site, book, buy = db.session.query(func.count(), func.count().filter(reach[2]), func.count().filter(reach[1]), func.count().filter(reach[0]),
@@ -307,7 +306,7 @@ def run_report(rtype: str, start: dt.datetime, end: dt.datetime, owner=None, pip
         cols = [_col("rep", "Rep"), _col("deals_won", "Won", "number"), _col("deals_lost", "Lost", "number"), _col("win_rate", "Win rate", "percent"), _col("revenue", "Revenue", "currency"),
                 _col("open_deals", "Open deals", "number"), _col("open_value", "Open value", "currency")]
         if rtype == "team_performance":
-            cols += [_col("new_leads", "New leads", "number"), _col("leads_converted", "Converted", "number"), _col("activities", "Activities", "number"), _col("tasks_completed", "Tasks done", "number")]
+            cols += [_col("new_leads", "New leads", "number"), _col("leads_converted", "New clients", "number"), _col("activities", "Activities", "number"), _col("tasks_completed", "Tasks done", "number")]
         return {"title": REPORT_TYPES[rtype], "columns": cols, "rows": rows, "chart": {"type": "bar", "x": "rep", "series": [{"key": "revenue", "label": "Revenue"}]},
                 "summary": [{"label": "Revenue", "value": sum(r["revenue"] for r in rows), "format": "currency"}, {"label": "Deals won", "value": sum(r["deals_won"] for r in rows), "format": "number"}]}
     if rtype == "leads":
@@ -330,7 +329,7 @@ def run_report(rtype: str, start: dt.datetime, end: dt.datetime, owner=None, pip
                                                                                                              Lead.created_at <= end).group_by(Lead.source).all()
         return {"title": "Conversion", "columns": [_col("status", "Status"), _col("count", "Leads", "number"), _col("share", "Share", "percent")], "rows": rows,
                 "chart": {"type": "bar", "x": "status", "series": [{"key": "count", "label": "Leads"}]},
-                "summary": [{"label": "Lead → customer", "value": round(conv / total * 100, 1) if total else 0, "format": "percent"}, {"label": "Leads", "value": total, "format": "number"}],
+                "summary": [{"label": "Lead → client", "value": round(conv / total * 100, 1) if total else 0, "format": "percent"}, {"label": "Leads", "value": total, "format": "number"}],
                 "breakdown": {"title": "Conversion by source", "rows": [{"label": r[0].replace("_", " "), "value": round(r[2] / r[1] * 100, 1) if r[1] else 0, "format": "percent"} for r in src]}}
     if rtype == "pipeline":
         rows = pipeline_by_stage(ws, pipeline)
@@ -361,15 +360,12 @@ def run_report(rtype: str, start: dt.datetime, end: dt.datetime, owner=None, pip
                 "chart": {"type": "bar", "x": "period", "series": [{"key": "commit", "label": "Commit"}, {"key": "weighted", "label": "Weighted"}, {"key": "best_case", "label": "Best case"}]},
                 "summary": [{"label": "Weighted (6 mo)", "value": sum(r["weighted"] for r in rows), "format": "currency"}, {"label": "Commit (6 mo)", "value": sum(r["commit"] for r in rows), "format": "currency"}]}
     if rtype == "customer_acquisition":
-        first_won = db.session.query(Deal.company_id, func.min(Deal.closed_at).label("first")).filter(Deal.workspace_id == ws, Deal.deleted_at.is_(None), Deal.status == "won",
-                                                                                                    Deal.company_id.isnot(None)).group_by(Deal.company_id).subquery()
-        b = func.date_trunc("month" if bucket != "day" else "week", first_won.c.first)
-        rows_ = db.session.query(b, func.count()).filter(first_won.c.first >= start, first_won.c.first <= end).group_by(b).order_by(b).all()
+        b = func.date_trunc("month" if bucket != "day" else "week", Lead.converted_at)
+        rows_ = db.session.query(b, func.count()).filter(Lead.workspace_id == ws, Lead.deleted_at.is_(None), *_lv(), Lead.converted_at >= start, Lead.converted_at <= end).group_by(b).order_by(b).all()
         rows = [{"period": r[0].date().isoformat(), "new_customers": r[1]} for r in rows_]
-        contacts = db.session.query(func.count()).filter(Contact.workspace_id == ws, Contact.deleted_at.is_(None), Contact.created_at >= start, Contact.created_at <= end).scalar()
-        return {"title": "Customer acquisition", "columns": [_col("period", "Period", "date"), _col("new_customers", "New customers", "number")], "rows": rows,
-                "chart": {"type": "bar", "x": "period", "series": [{"key": "new_customers", "label": "New customers"}]},
-                "summary": [{"label": "New customers", "value": sum(r["new_customers"] for r in rows), "format": "number"}, {"label": "New contacts", "value": contacts, "format": "number"}]}
+        return {"title": "New clients", "columns": [_col("period", "Period", "date"), _col("new_customers", "New clients", "number")], "rows": rows,
+                "chart": {"type": "bar", "x": "period", "series": [{"key": "new_customers", "label": "New clients"}]},
+                "summary": [{"label": "New clients", "value": sum(r["new_customers"] for r in rows), "format": "number"}]}
     if rtype == "inventory":
         from app.models import Unit
         names = dict(s.query(Project.id, Project.name).filter(Project.workspace_id == ws, Project.deleted_at.is_(None)))

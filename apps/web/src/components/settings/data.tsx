@@ -11,7 +11,7 @@ import { useAccess } from "@/lib/queries";
 import { Divided, FieldRow, SettingsSection } from "./ui";
 
 type Ent = "leads" | "contacts" | "companies" | "deals" | "projects" | "units" | "rentals";
-const ENT_NAME: Record<Ent, string> = { leads: "leads", contacts: "contacts", companies: "companies", deals: "deals", projects: "projects", units: "flats", rentals: "rental agreements" };
+const ENT_NAME: Record<Ent, string> = { leads: "leads", contacts: "flat owners", companies: "companies", deals: "deals", projects: "projects", units: "flats", rentals: "rental agreements" };
 const ENT_PAGE: Record<Ent, string> = { leads: "/app/leads", contacts: "/app/contacts", companies: "/app/companies", deals: "/app/deals", projects: "/app/projects", units: "/app/inventory", rentals: "/app/rentals" };
 const ENT_TIP: Partial<Record<Ent, string>> = {
   projects: "headers like “Project name”, “Builder”, “RERA No.”, “Towers”",
@@ -27,7 +27,7 @@ type Err = { row: number; field: string; message: string; severity?: string; val
 type Validation = { total: number; valid: number; errors: Err[]; new_projects?: string[]; projects?: { valid: number; duplicates: number }; plan?: Plan };
 function ImportWizard() {
   const sp = useSearchParams(); const toast = useToast(); const qc = useQueryClient();
-  const [ent, setEnt] = React.useState<Ent>((sp.get("import") as Ent) || "contacts"); const [step, setStep] = React.useState(0);
+  const [ent, setEnt] = React.useState<Ent>((sp.get("import") as Ent) || "leads"); const [step, setStep] = React.useState(0);
   const [parsed, setParsed] = React.useState<Parsed | null>(null); const [rows, setRows] = React.useState<Record<string, string>[]>([]); const [map, setMap] = React.useState<Record<string, string>>({});
   const [val, setVal] = React.useState<Validation | null>(null); const [busy, setBusy] = React.useState(false); const [skipDup, setSkipDup] = React.useState(true); const [createMissing, setCreateMissing] = React.useState(true); const [result, setResult] = React.useState<Result | null>(null); const [drag, setDrag] = React.useState(false);
   const input = React.useRef<HTMLInputElement>(null);
@@ -49,10 +49,10 @@ function ImportWizard() {
   const ready = !val ? 0 : val.projects ? val.projects.valid - (skipDup ? val.projects.duplicates : 0) : val.valid - (skipDup ? dupRows.filter((r) => !errRows.includes(r)).length : 0);
   const steps = ["Upload", "Map columns", "Review", "Done"];
   return (
-    <SettingsSection title="Import data" description="Bring leads, contacts, companies, deals, projects, flats or rental agreements from a CSV or Excel file. Fix problems before anything is imported.">
+    <SettingsSection title="Import data" description="Bring leads, flat owners, companies, deals, projects, flats or rental agreements from a CSV or Excel file. Fix problems before anything is imported.">
       <ol className="mb-5 flex flex-wrap items-center gap-2 text-sm" aria-label="Import steps">{steps.map((s, i) => <li key={s} className="flex items-center gap-2"><span className={cn("flex size-6 items-center justify-center rounded-full text-xs font-semibold", i < step ? "bg-success text-white" : i === step ? "bg-primary text-primary-fg" : "bg-bg-subtle text-fg-subtle")}>{i < step ? <Check className="size-3.5" /> : i + 1}</span><span className={cn("hidden sm:inline", i === step ? "font-medium" : "text-fg-muted")}>{s}</span>{i < 3 && <span className="mx-1 h-px w-6 bg-border" />}</li>)}</ol>
       {step === 0 && (
-        <div className="space-y-4"><Segmented value={ent} onChange={(v) => setEnt(v)} options={[{ value: "contacts", label: "Contacts" }, { value: "leads", label: "Leads" }, { value: "companies", label: "Companies" }, { value: "deals", label: "Deals" }, { value: "projects", label: "Projects" }, { value: "units", label: "Flats" }, { value: "rentals", label: "Rentals" }]} />
+        <div className="space-y-4"><Segmented value={ent} onChange={(v) => setEnt(v)} options={[{ value: "leads", label: "Leads" }, { value: "contacts", label: "Flat owners" }, { value: "companies", label: "Companies" }, { value: "deals", label: "Deals" }, { value: "projects", label: "Projects" }, { value: "units", label: "Flats" }, { value: "rentals", label: "Rentals" }]} />
           <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); e.dataTransfer.files[0] && upload(e.dataTransfer.files[0]); }} className={cn("flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center sm:p-12 transition-colors", drag ? "border-primary bg-primary-soft/40" : "border-border")}>
             <span className="flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary"><UploadCloud className="size-6" /></span><p className="text-sm">Drag a CSV or Excel file here, or <button className="font-medium text-primary hover:underline" onClick={() => input.current?.click()}>choose a file</button></p><p className="text-xs text-fg-subtle">Up to 5,000 rows · first row must be headers · CSV or Excel (.xlsx)</p>{busy && <Progress value={60} className="w-48" />}
             <input ref={input} type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} /></div>
@@ -93,12 +93,12 @@ function ImportWizard() {
 
 type Group = { reason: string; key: string; records: { id: string; name: string; email: string | null; phone: string | null; company: string | null; created_at: string }[] };
 function Duplicates() {
-  const { can } = useAccess(); const toast = useToast(); const [type, setType] = React.useState<"contact" | "lead">("contact"); const [primary, setPrimary] = React.useState<Record<string, string>>({});
+  const { can } = useAccess(); const toast = useToast(); const [type, setType] = React.useState<"contact" | "lead">("lead"); const [primary, setPrimary] = React.useState<Record<string, string>>({});
   const q = useQuery({ queryKey: ["duplicates", type], queryFn: () => api.get<Group[]>("/api/v1/duplicates", { entity_type: type }) });
   const merge = async (g: Group) => { const p = primary[g.key] ?? g.records[0].id; try { await api.post("/api/v1/duplicates/merge", { entity_type: type, primary_id: p, merge_ids: g.records.map((r) => r.id).filter((x) => x !== p) }); toast.success("Merged", "History and related records moved to the kept record."); q.refetch(); } catch (e) { toast.error("Couldn't merge", (e as Error).message); } };
   const ignore = async (g: Group) => { await api.post("/api/v1/duplicates/ignore", { entity_type: type, ids: g.records.map((r) => r.id) }); toast.success("Marked as not duplicates"); q.refetch(); };
   return (
-    <SettingsSection title="Possible duplicates" description="Matched on email, phone and name + company. Merging keeps all history." actions={<Segmented size="sm" value={type} onChange={setType} options={[{ value: "contact", label: "Contacts" }, { value: "lead", label: "Leads" }]} />}>
+    <SettingsSection title="Possible duplicates" description="Matched on email, phone and name + company. Merging keeps all history." actions={<Segmented size="sm" value={type} onChange={setType} options={[{ value: "lead", label: "Leads" }, { value: "contact", label: "Flat owners" }]} />}>
       {q.isLoading ? <Skeleton className="h-32" /> : !q.data?.length ? <EmptyState compact icon={<CheckCircle2 />} title="No duplicates found" description="Your data looks clean." /> : (
         <ul className="space-y-4">{q.data.map((g) => (
           <li key={g.key} className="rounded-xl border border-border"><div className="flex items-center justify-between border-b border-border bg-surface-2 px-4 py-2.5"><span className="flex items-center gap-2 text-[0.8125rem] font-medium"><AlertTriangle className="size-4 text-warning" />Possible duplicate · <span className="text-fg-muted">{g.reason}</span></span>{can(`${type}s.update`) && <div className="flex gap-2"><Button size="xs" variant="ghost" onClick={() => ignore(g)}>Ignore</Button><Button size="xs" onClick={() => merge(g)} disabled={!can(`${type}s.delete`)}><GitMerge /> Merge</Button></div>}</div>
@@ -115,8 +115,8 @@ export function DataSettings() {
     <div className="space-y-6">
       {can("data.import") && <ImportWizard />}
       {can("data.export") && <SettingsSection title="Export your data" description="Your data is always yours — export it any time, even if your subscription lapses."><Divided>
-        <FieldRow label="Everything" hint="ZIP with leads, clients, companies, deals, tasks, projects, flats, rental agreements and notes (CSV). Every column, including your custom fields."><Button variant="secondary" onClick={() => exp("/api/v1/export/workspace", "workspace-export.zip")}><Download /> Download full export</Button></FieldRow>
-        <FieldRow label="Individual lists" hint="Respects your phone-number privacy setting: people who can't see numbers get them hidden."><div className="flex flex-wrap gap-2">{[["leads", "Leads"], ["contacts", "Contacts"], ["companies", "Companies"], ["deals", "Deals"], ["tasks", "Tasks"], ["projects", "Projects"], ["units", "Flats"], ["rentals", "Rentals"]].map(([e, label]) => <Button key={e} size="sm" variant="secondary" onClick={() => exp(`/api/v1/${e}/export`, `${e}.csv`)}>{label} CSV</Button>)}</div></FieldRow></Divided></SettingsSection>}
+        <FieldRow label="Everything" hint="ZIP with leads, flat owners, companies, deals, tasks, projects, flats, rental agreements and notes (CSV). Every column, including your custom fields."><Button variant="secondary" onClick={() => exp("/api/v1/export/workspace", "workspace-export.zip")}><Download /> Download full export</Button></FieldRow>
+        <FieldRow label="Individual lists" hint="Respects your phone-number privacy setting: people who can't see numbers get them hidden."><div className="flex flex-wrap gap-2">{[["leads", "Leads"], ["contacts", "Flat owners"], ["companies", "Companies"], ["deals", "Deals"], ["tasks", "Tasks"], ["projects", "Projects"], ["units", "Flats"], ["rentals", "Rentals"]].map(([e, label]) => <Button key={e} size="sm" variant="secondary" onClick={() => exp(`/api/v1/${e}/export`, `${e}.csv`)}>{label} CSV</Button>)}</div></FieldRow></Divided></SettingsSection>}
       {can("contacts.update") && <Duplicates />}
       {!!jobs.data?.length && <SettingsSection title="Import history"><ul className="divide-y divide-border">{jobs.data.map((j) => <li key={j.id} className="flex items-center justify-between gap-3 py-3 text-sm"><span><span className="font-medium capitalize">{j.entity_type}</span> <span className="text-fg-muted">· {j.filename ?? "CSV"}</span></span><span className="text-xs text-fg-muted">{j.created_count} created · {j.skipped_count} skipped · {formatDate(j.created_at, "datetime")}</span></li>)}</ul></SettingsSection>}
     </div>
