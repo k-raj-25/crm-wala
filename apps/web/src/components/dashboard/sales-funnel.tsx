@@ -1,21 +1,24 @@
 "use client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, ChevronRight, PhoneCall, PhoneOff, Users, XCircle } from "lucide-react";
+import { ArrowRight, CalendarCheck, CheckCircle2, ChevronDown, ChevronRight, Filter, Handshake, BadgeCheck, Network, PhoneCall, PhoneOff, PhoneOutgoing, Users, XCircle } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { Button, Card, CardBody, Input, Segmented, cn, formatNumber } from "@crm/ui";
+import { Button, Card, CardBody, Input, Segmented, cn, formatNumber, useLocalStorage } from "@crm/ui";
 import { api } from "@/lib/api";
 import { FUNNEL_LABELS, funnelDates, funnelLabel, share, type FunnelPipeline, type SalesFunnel } from "@/lib/sales-funnel";
 
 const RANGES = [{ value: "today", label: "Today" }, { value: "7d", label: "7 days" }, { value: "30d", label: "30 days" }, { value: "custom", label: "Custom" }];
 const COLOR = { potential: "var(--series-1)", hot: "var(--series-2)" };
 const HINT = { potential: "Connected, lead score under 70", hot: "Lead score 70 or more, or tagged hot" };
+const LAYOUTS = [{ value: "funnel", label: "Funnel", icon: <Filter /> }, { value: "flow", label: "Flow", icon: <Network /> }];
+const STAGE_ICON: Record<string, React.ElementType> = { follow_up: PhoneOutgoing, site_visit: CalendarCheck, negotiation: Handshake, token_paid: BadgeCheck, closed: CheckCircle2 };
 type Href = (key: string) => string;
 
 /** All leads -> Connected / Not connected -> Potential / Hot -> the sales stages. Every number opens exactly the leads it counts. */
 export function SalesFunnelCard({ scope, memberId }: { scope: "team" | "mine" | "member"; memberId?: string }) {
   const [range, setRange] = React.useState("30d");
   const [from, setFrom] = React.useState(""); const [to, setTo] = React.useState("");
+  const [layout, setLayout] = useLocalStorage("sales-funnel-layout", "funnel");
   const custom = range === "custom";
   const q = useQuery({
     queryKey: ["dashboard", "sales-funnel", range, custom && from, custom && to, scope, memberId], enabled: !custom || !!(from || to),
@@ -34,6 +37,7 @@ export function SalesFunnelCard({ scope, memberId }: { scope: "team" | "mine" | 
           <p className="mt-0.5 text-[0.8125rem] text-fg-muted">{d ? `Leads from ${funnelDates(d.from, d.to) || "any time"}, and how far they have got. Tap a number to see them.` : "From first enquiry to closed deal"}</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Segmented size="sm" value={layout} onChange={setLayout} options={LAYOUTS} />
           <Segmented size="sm" value={range} onChange={(v) => { if (v === "custom" && d) { setFrom(d.from ?? ""); setTo(d.to ?? ""); } setRange(v); }} options={RANGES} />
           {custom && <div className="flex items-center gap-2 @3xl:-order-1"><Input type="date" className="h-8 w-36" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} aria-label="From" /><span className="text-fg-subtle">–</span><Input type="date" className="h-8 w-36" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-label="To" /></div>}
         </div>
@@ -41,6 +45,7 @@ export function SalesFunnelCard({ scope, memberId }: { scope: "team" | "mine" | 
       <CardBody className="pt-3">
         {q.isError ? <div className="flex flex-wrap items-center justify-between gap-3 py-6 text-sm"><p>The sales funnel couldn't load.</p><Button variant="secondary" size="sm" onClick={() => q.refetch()} loading={q.isFetching}>Try again</Button></div>
           : !d ? <div className="skeleton h-96 rounded-xl" />
+          : layout === "flow" ? <div className={cn("transition-opacity", q.isPlaceholderData && "opacity-60")}><Flow d={d} href={href} /></div>
           : <div className={cn("space-y-3 transition-opacity", q.isPlaceholderData && "opacity-60")}>
               <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-3">
                 <Tile href={href("all")} icon={Users} label={FUNNEL_LABELS.all} n={d.total} className="col-span-2 @2xl:col-span-1" />
@@ -99,6 +104,64 @@ function Pipeline({ p, connected, href }: { p: FunnelPipeline; connected: number
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Tile href={href(`${p.key}.closed`)} icon={CheckCircle2} tone="text-success" label={FUNNEL_LABELS.closed} n={closed.count} note={share(closed.count, steps[steps.length - 1].count, "of token paid")} />
         <Tile href={href(`${p.key}.lost`)} icon={XCircle} tone="text-danger" label={FUNNEL_LABELS.lost} n={p.lost} note={share(p.lost, p.total, `of ${p.key}`)} />
+      </div>
+    </section>
+  );
+}
+
+const LINE = "absolute border-border-strong";
+const Arrow = ({ className }: { className: string }) => <ChevronDown className={cn("absolute -bottom-1.5 size-3.5 -translate-x-1/2 text-fg-subtle", className)} />;
+
+/** The same numbers as a branching chart: one box per step, joined by lines. Boxes sit at a quarter and three quarters of the width, so the lines always meet them. */
+function Flow({ d, href }: { d: SalesFunnel; href: Href }) {
+  return (
+    <div>
+      <Tile href={href("all")} icon={Users} label={FUNNEL_LABELS.all} n={d.total} className="mx-auto w-1/2 max-w-72" />
+      <div aria-hidden className="relative h-8">
+        <span className={cn(LINE, "left-1/2 top-0 h-1/2 border-l")} /><span className={cn(LINE, "inset-x-1/4 bottom-0 top-1/2 rounded-t-lg border-x border-t")} />
+        <Arrow className="left-1/4" /><Arrow className="left-3/4" />
+      </div>
+      <div className="grid grid-cols-2">
+        <div className="px-1.5"><Tile href={href("connected")} icon={PhoneCall} label={FUNNEL_LABELS.connected} n={d.connected} note={share(d.connected, d.total, "of all leads")} className="mx-auto h-full max-w-72" /></div>
+        <div className="px-1.5"><Tile href={href("not_connected")} icon={PhoneOff} label={FUNNEL_LABELS.not_connected} n={d.not_connected} note={share(d.not_connected, d.total, "of all leads")} className="mx-auto h-full max-w-72" /></div>
+      </div>
+      <div aria-hidden className="relative h-8">
+        <span className={cn(LINE, "inset-y-0 left-1/4 border-l")} /><span className={cn(LINE, "inset-x-1/4 bottom-0 top-1/2 hidden rounded-tr-lg border-r border-t @[58rem]:block")} />
+        <Arrow className="left-1/4" /><Arrow className="left-3/4 hidden @[58rem]:block" />
+      </div>
+      <div className="grid gap-3 @[58rem]:grid-cols-2">{d.pipelines.map((p) => <FlowPipeline key={p.key} p={p} connected={d.connected} href={href} />)}</div>
+    </div>
+  );
+}
+
+function FlowPipeline({ p, connected, href }: { p: FunnelPipeline; connected: number; href: Href }) {
+  return (
+    <section aria-label={FUNNEL_LABELS[p.key]} className="@container min-w-0 overflow-hidden rounded-xl border border-border">
+      <Link href={href(p.key)} title={HINT[p.key]} className="group flex flex-wrap items-baseline gap-x-2 px-3.5 py-2.5" style={{ background: `color-mix(in srgb, ${COLOR[p.key]} 12%, transparent)` }}>
+        <span className="size-2.5 shrink-0 self-center rounded-full" style={{ background: COLOR[p.key] }} /><span className="text-sm font-semibold group-hover:text-primary">{FUNNEL_LABELS[p.key]}</span>
+        <span className="tabular text-xl font-semibold leading-tight">{formatNumber(p.total)}</span><span className="text-xs text-fg-muted">{share(p.total, connected, "of connected")}</span>
+      </Link>
+      {/* Side by side when there is room for five boxes, else one under the other. */}
+      <ol className="flex flex-col gap-1.5 p-3 @md:flex-row @md:gap-4">
+        {p.stages.map((s, i) => {
+          const Icon = STAGE_ICON[s.key], closed = s.key === "closed";
+          return (
+            <li key={s.key} className="relative min-w-0 flex-1">
+              {i > 0 && <ArrowRight aria-hidden className="absolute -left-3.5 top-1/2 hidden size-3 -translate-y-1/2 text-fg-subtle @md:block" />}
+              <Link href={href(`${p.key}.${s.key}`)} aria-label={`${funnelLabel(`${p.key}.${s.key}`)}: ${s.count}`}
+                className={cn("flex h-full items-center gap-2.5 rounded-lg border px-3 py-2 transition-colors @md:flex-col @md:gap-0.5 @md:px-0.5 @md:py-2.5 @md:text-center", closed ? "border-success/40 bg-success-soft hover:border-success" : "border-border bg-surface hover:border-primary/40 hover:bg-surface-hover")}>
+                <Icon className={cn("size-4 shrink-0", closed && "text-success")} style={closed ? undefined : { color: COLOR[p.key] }} />
+                <span className="flex-1 whitespace-nowrap text-xs font-medium @md:mt-0.5 @md:flex-none">{FUNNEL_LABELS[s.key]}</span>
+                <span className="tabular text-lg font-semibold leading-tight">{formatNumber(s.count)}</span>
+                <span className="tabular w-10 text-right text-xs text-fg-muted @md:w-auto">{share(s.count, p.total, "") ?? "–"}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3.5 pb-3 text-xs text-fg-subtle">
+        <Link href={href(`${p.key}.lost`)} className="group flex items-center gap-1.5"><XCircle className="size-3.5 text-danger" /><span className="font-medium text-fg-muted group-hover:text-primary">{FUNNEL_LABELS.lost}</span><b className="tabular text-sm font-semibold text-fg">{formatNumber(p.lost)}</b><span>{share(p.lost, p.total, `of ${p.key}`)}</span></Link>
+        <span>{p.key === "hot" ? "Shown as % of all hot leads" : "Shown as % of all potential leads"}</span>
       </div>
     </section>
   );
